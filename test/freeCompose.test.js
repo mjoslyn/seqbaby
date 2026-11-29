@@ -6,6 +6,7 @@ import {
   dropWindow,
   freeConfig,
   hashIp,
+  ipNetwork,
   mintFree,
   readFree,
   takeDaily,
@@ -15,15 +16,17 @@ import {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-test("free compose is on with a secret and a turn count, off without either", () => {
-  const on = freeConfig({ BETTER_AUTH_SECRET: "s" });
+test("free compose is on with a secret, a turn count and a robot check, off without any", () => {
+  const on = freeConfig({ BETTER_AUTH_SECRET: "s", TURNSTILE_SECRET_KEY: "t" });
   assert.equal(on.on, true);
   assert.equal(on.turns, 10);
   assert.equal(on.windowMs, 30 * DAY);
   assert.equal(on.ipPerDay, 20);
   assert.equal(on.sitePerDay, 2000);
   assert.equal(freeConfig({}).on, false, "no secret, no free turns");
-  assert.equal(freeConfig({ BETTER_AUTH_SECRET: "s", COMPOSE_FREE_TURNS: "0" }).on, false);
+  assert.equal(freeConfig({ BETTER_AUTH_SECRET: "s" }).on, false, "no robot check, no free turns");
+  assert.equal(freeConfig({ BETTER_AUTH_SECRET: "s", COMPOSE_FREE_NO_CHECK: "1" }).on, true, "unless asked to run without one");
+  assert.equal(freeConfig({ BETTER_AUTH_SECRET: "s", TURNSTILE_SECRET_KEY: "t", COMPOSE_FREE_TURNS: "0" }).on, false);
   assert.equal(freeConfig({ COMPOSE_FREE_SECRET: "a", BETTER_AUTH_SECRET: "b" }).secret, "a");
   assert.equal(freeConfig({ BETTER_AUTH_SECRET: "s", COMPOSE_FREE_TURNS: "junk" }).turns, 10);
   assert.equal(FREE_MODEL, "claude-haiku-5-5");
@@ -47,6 +50,17 @@ test("an address hashes the same every time, and never to itself", async () => {
   assert.notEqual(a, await hashIp("203.0.113.10", "s"));
   assert.notEqual(a, await hashIp("203.0.113.9", "t"));
   assert.ok(!a.includes("203"));
+});
+
+test("an IPv6 address counts as its /64, an IPv4 one whole", async () => {
+  assert.equal(ipNetwork("203.0.113.9"), "203.0.113.9");
+  assert.equal(ipNetwork("::ffff:203.0.113.9"), "203.0.113.9");
+  assert.equal(ipNetwork("2001:db8:1:2:aaaa::1"), "2001:db8:1:2::/64");
+  assert.equal(ipNetwork("2001:DB8:1:2:ffff:ffff:ffff:ffff"), "2001:db8:1:2::/64");
+  assert.equal(ipNetwork("2001:db8::1"), "2001:db8:0:0::/64");
+  assert.equal(ipNetwork("2001:0db8:0001:0002::9%eth0"), "2001:db8:1:2::/64");
+  assert.equal(await hashIp("2001:db8:1:2::1", "s"), await hashIp("2001:db8:1:2:dead:beef::7", "s"));
+  assert.notEqual(await hashIp("2001:db8:1:2::1", "s"), await hashIp("2001:db8:1:3::1", "s"));
 });
 
 test("a visitor gets N turns in the window, then none, then more as old ones age out", () => {

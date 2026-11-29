@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cfEnv } from "@/lib/cf";
+import { takeSoundRequest } from "@/lib/soundLimit";
 import { SOUND_MAX_SECONDS, SoundError, searchSounds } from "@/lib/freesound.js";
 
 // GET /api/sounds?q=<words>&max=<seconds> -> { count, sounds }
@@ -15,6 +16,9 @@ export async function GET(req: Request) {
   const max = Number(url.searchParams.get("max")) || SOUND_MAX_SECONDS.sampler;
   try {
     const env = await cfEnv();
+    if (env.FREESOUND_API_KEY && !(await takeSoundRequest(env, req))) {
+      return NextResponse.json({ error: "that's a lot of sound searches today; try again tomorrow" }, { status: 429 });
+    }
     const out = await searchSounds({ key: env.FREESOUND_API_KEY, query: q, maxSeconds: max, limit: 20 });
     // The browser's own cache only: the query is in the query string, and a
     // shared cache keyed on the path would hand one search to everyone.

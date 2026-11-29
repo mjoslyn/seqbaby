@@ -27,10 +27,12 @@ BETTER_AUTH_SECRET=change-me-to-a-long-random-string
 # A code shared as /studio?unlock=<code>: compose without an account, and
 # sonnet / opus in its model menu. Change it to rotate (old links and cookies stop).
 # COMPOSE_UNLOCK_CODE=some-code
-# Free compose with no account, on Haiku (lib/freeCompose.js). On by default
-# wherever BETTER_AUTH_SECRET is set; COMPOSE_FREE_TURNS=0 switches it off.
-# With TURNSTILE_SECRET_KEY set (and NEXT_PUBLIC_TURNSTILE_SITE_KEY at build),
-# a visitor's first free turn needs the robot check.
+# Free compose with no account, on Haiku (lib/freeCompose.js). On wherever
+# BETTER_AUTH_SECRET and TURNSTILE_SECRET_KEY (with NEXT_PUBLIC_TURNSTILE_SITE_KEY
+# at build) are set: a visitor's first free turn needs the robot check.
+# COMPOSE_FREE_TURNS=0 switches it off; COMPOSE_FREE_NO_CHECK=1 runs it without
+# the robot check (local dev only).
+# COMPOSE_FREE_NO_CHECK=1
 # COMPOSE_FREE_TURNS=10
 # COMPOSE_FREE_WINDOW_DAYS=30
 # COMPOSE_FREE_IP_PER_DAY=20

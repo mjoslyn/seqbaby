@@ -13,6 +13,7 @@ import * as profiles from "../lib/data/profiles.js";
 import { INLINE_MAX } from "../lib/data/blob.js";
 import * as turns from "../lib/data/composeTurns.js";
 import * as sets from "../lib/data/sets.js";
+import { SET_MAX_BYTES, SET_MAX_PER_ACCOUNT } from "../lib/setRecording.js";
 import * as admin from "../lib/data/admin.js";
 import * as proRequests from "../lib/data/proRequests.js";
 
@@ -401,6 +402,13 @@ test("a fork names a set the caller could read, and a bad recording is refused",
   assert.match((await sets.saveSet(env, alice, { recording: { _set: 1 } })).error, /not a readable set/);
   assert.match((await sets.saveSet(env, alice, { recording: { ...recording(), events: [[5, 0, "perf", {}], [2, 0, "perf", {}]] } })).error, /out of order/);
   assert.equal((await sets.saveSet(env, null, { recording: recording() })).error, "sign in to save a set");
+  // a recording past the size limit, and an account past its count, are refused
+  const huge = { ...recording(), pad: "x".repeat(SET_MAX_BYTES + 1) };
+  assert.match((await sets.saveSet(env, alice, { recording: huge })).error, /too big/);
+  const have = env.DB.sqlite.prepare("select count(*) as n from sets where owner_id = ?").get(alice).n;
+  const ins = env.DB.sqlite.prepare("insert into sets (id, owner_id, title) values (?, ?, 'pad')");
+  for (let i = have; i < SET_MAX_PER_ACCOUNT; i++) ins.run(`pad-${i}`, alice);
+  assert.match((await sets.saveSet(env, alice, { recording: recording() })).error, /delete one/);
   // deleting the account takes its sets
   env.DB.sqlite.prepare('delete from "user" where id = ?').run(alice);
   assert.equal(env.DB.sqlite.prepare("select count(*) as n from sets where owner_id = ?").get(alice).n, 0);

@@ -4725,8 +4725,9 @@ The shell moved off Supabase and Netlify. What each piece is now:
   address, 6-character minimum (Supabase's). Ids are uuids. A user's profile
   is made by a database hook on create (`createProfile`, the username from
   the email the way Supabase's `name_base` made it). The base URL is
-  `BETTER_AUTH_URL`, else the request's own host (so previews and localhost
-  each work). Sessions last 60 days, extended by use; the cookie cache
+  `BETTER_AUTH_URL`, else the request's own `Host` (so previews and localhost
+  each work), never `X-Forwarded-Host`, which a client can set and which would
+  put its host in reset and sign-in links. Sessions last 60 days, extended by use; the cookie cache
   saves a D1 read per page for five minutes. A bcrypt hash (an account
   brought over from Supabase) is verified as such; new ones are scrypt.
 - **Email** goes through Cloudflare Email Service (`send_email` binding
@@ -5881,14 +5882,18 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
   pick only from that list. Signed out there is no song to save into, so a
   kept turn says to press save. `test/unlock.test.js`.
 - **Free compose: a few turns with no account** (`lib/freeCompose.js`, on
-  wherever a signing secret exists; `COMPOSE_FREE_TURNS=0` turns it off). A
+  wherever a signing secret AND `TURNSTILE_SECRET_KEY` exist, since without
+  the robot check a new visitor cookie is free for the asking;
+  `COMPOSE_FREE_NO_CHECK=1` runs it without one for local dev;
+  `COMPOSE_FREE_TURNS=0` turns it off). A
   signed-out visitor without an unlock gets `COMPOSE_FREE_TURNS` (10) turns per
   `COMPOSE_FREE_WINDOW_DAYS` (30), always on `FREE_MODEL` (Haiku), whatever
   the browser asks for. Three limits, each a `ComposeLimits` object, taken in
   order and given back if a later one refuses: the visitor (`free/<id>`, a
   signed cookie `sq_free` minted by the compose route, after Turnstile when
   `TURNSTILE_SECRET_KEY` is set: `lib/turnstile.js`, `app/turnstile.ts`), the
-  address (`freeip/<hmac of the IP>`, `COMPOSE_FREE_IP_PER_DAY`), and the site
+  address (`freeip/<hmac of the IP>`, an IPv6 address counted as its /64 by
+  `ipNetwork`, `COMPOSE_FREE_IP_PER_DAY`), and the site
   (`free-site`, `COMPOSE_FREE_SITE_PER_DAY`), which bounds the worst case. A
   refusal answers `signup: true`; the panel's `FreeStrip` says how many are
   left and links to sign up. `test/freeCompose.test.js`.
@@ -6651,7 +6656,9 @@ events are.
   what is touched there is the frame's alone, the replay goes on over it and
   a seek puts the set back. It is covered only while the studio is set up.
 - **Storage**: a `sets` row (0003_sets.sql) for the lists, the recording in R2
-  at `sets/<id>/set.json`. `lib/data/sets.js`, its rules in
+  at `sets/<id>/set.json`, at most `SET_MAX_BYTES` (48MB of JSON) each and
+  `SET_MAX_PER_ACCOUNT` (200) an account (lib/setRecording.js; the route
+  refuses an oversized body before parsing it). `lib/data/sets.js`, its rules in
   `test/data.test.js`; routes `app/api/sets` (bodies are megabytes). The
   server's reading of the format is `lib/setRecording.js`, held to the
   engine's by `test/setFormat.test.js`, since public/js stays out of the Next
@@ -6790,7 +6797,9 @@ carry it with no code of their own. Two ways in:
   reads back carries the audio (`summarizeTrack().sound` names it, and the
   shared `export_song` leaves it out).
 - Freesound's default quota is about 2000 requests a day for the whole
-  site. `test/freesound.test.js` runs all of it against a fetch of its own;
+  site, so `/api/sounds` and `/api/sounds/<id>` are counted per connection
+  (an IPv4 address or an IPv6 /64), `SOUNDS_PER_DAY` (200) a day in a
+  `ComposeLimits` object of its own (`lib/soundLimit.ts`), 429 past it. `test/freesound.test.js` runs all of it against a fetch of its own;
   nothing here has been run against the live API.
 
 Adding a new engine: catalog entry + voice class dispatch in

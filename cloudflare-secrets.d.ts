@@ -31,6 +31,9 @@ interface CloudflareEnv {
   COMPOSE_FREE_IP_PER_DAY?: string;
   COMPOSE_FREE_SITE_PER_DAY?: string;
   COMPOSE_FREE_SECRET?: string;
+  /** "1": free compose without TURNSTILE_SECRET_KEY (local dev). Without
+   *  either, free compose is off. */
+  COMPOSE_FREE_NO_CHECK?: string;
   /** A freesound.org API key (lib/freesound.js): sound search in the sampler's
    *  picker and in a compose turn. Without it neither is offered. */
   FREESOUND_API_KEY?: string;

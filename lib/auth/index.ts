@@ -13,14 +13,17 @@ const cache = new WeakMap<object, Map<string, Auth>>();
 
 /** This request's own origin: what Better Auth puts in emailed links and
  *  checks a form's Origin header against. The Host can be trusted here: only
- *  hostnames routed to this Worker reach it. */
+ *  hostnames routed to this Worker reach it. X-Forwarded-Host and
+ *  X-Forwarded-Proto can NOT: Cloudflare passes a client's own through, so
+ *  reading them let anyone ask for a password reset whose emailed link points
+ *  at a host of their choosing. */
 async function requestOrigin(): Promise<string | undefined> {
   try {
     const h = await headers();
-    const host = h.get("x-forwarded-host") ?? h.get("host");
+    const host = h.get("host");
     if (!host) return undefined;
     const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
-    const proto = h.get("x-forwarded-proto") ?? (local ? "http" : "https");
+    const proto = local ? "http" : "https";
     return `${proto}://${host}`;
   } catch {
     return undefined; // no request (a build-time prerender)
