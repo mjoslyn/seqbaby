@@ -159,7 +159,8 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
     <p>This is the firmware seqbaby puts on an M-VAVE FM-1, running in the browser. It is a controller: it makes no sound
       of its own. Its keys, buttons and knobs play and edit the song open in the studio, and its screen and lights show
       that song. The labels drawn on the panel say what each control does there
-      (<span class="sel">in this colour: with SEL held</span>).</p>
+      (<span class="sel">in this colour: with SEL held</span>). The names under the knobs follow the screen: they change
+      with the track and with the page of knobs.</p>
   </section>
   <section>
     <h2>Connect it</h2>
@@ -255,7 +256,30 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   // knobs: one line under each
   const KNOBS = [[105, 100, "not used", ""], [215, 100, "vol", "track"], [105, 205, "reson", "tempo"], [215, 205, "cutoff", "pattern"],
                  [610, 100, "slider 1", "fine"], [714, 100, "slider 2", "fine"], [818, 100, "slider 3", "fine"], [922, 100, "slider 4", "fine"]];
-  for (const [x, y, a, s] of KNOBS) put(x - 55, y + 30, 110, 18, `<span>${a}</span>${s ? `<i>${s}</i>` : ""}`, a === "not used" ? "k note" : "k");
+  // by encoder (SELECT, ALGORITHM, PRESETS, KNOB1..4): which caption is its
+  const ENC_OF = [-1, 0, 2, 1, 3, 4, 5, 6], caps = [];
+  KNOBS.forEach(([x, y, a, s], i) => {
+    put(x - 55, y + 30, 110, 18, `<span>${a}</span>${s ? `<i>${s}</i>` : ""}`, a === "not used" ? "k note" : "k");
+    if (ENC_OF[i] >= 0) caps[ENC_OF[i]] = { el: map.lastChild.firstChild, own: a };
+  });
+  // While the studio is connected the captions are the knobs' names as it
+  // sends them to the screen (text slots 4..10), so they follow the track,
+  // the fx page and the MOD page. Without it for 4 s: the SOUND page's again.
+  if (typeof BroadcastChannel !== "undefined") {
+    const ch = new BroadcastChannel("fm1-emu");
+    let quiet = 0;
+    const rest = () => { for (const c of caps) c.el.textContent = c.own; };
+    ch.onmessage = (e) => {
+      const m = e.data || {}, d = m.data;
+      if (m.t !== "to" || !d || d[0] !== 0xF0 || d[1] !== 0x7D || d[2] !== 0x53 || d[3] !== 0x51) return;
+      clearTimeout(quiet);
+      quiet = setTimeout(rest, 4000);
+      if (d[4] !== 3 || d[5] < 4 || d[5] > 10) return;
+      let name = "";
+      for (let i = 7; i < d.length && d[i] !== 0xF7; i++) name += String.fromCharCode(d[i]);
+      caps[d[5] - 4].el.textContent = name.trim().toLowerCase() || "-";
+    };
+  }
   // buttons: the name, what it does, what it does with SEL
   const ROWS = [[["FX", "next page", "prev page"], ["SEL", "shift", "(hold)"], ["ENV", "mutes 1", "store"], ["LFO", "mod page", ""],
                  ["EDIT", "fill", "(hold)"], ["GLO", "mutes 2", "store"]],

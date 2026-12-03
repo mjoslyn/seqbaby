@@ -4738,7 +4738,10 @@ connects it.
   put in front of the page's `</main>` by `emu.sh`, so a rebuild keeps it):
   what each control does in the studio drawn over the panel (`.sqmap`, laid
   out in the panel's own 1000 x 640 units; the bar's `Mapping` button shows
-  and hides it, remembered per browser), then how to connect, how to work
+  and hides it, remembered per browser; the captions under the seven
+  encoders are the names the studio sends to the screen, read off the same
+  BroadcastChannel, so they follow the track and the knob page, and go back
+  to the SOUND page's after 4s without the studio), then how to connect, how to work
   the panel with a mouse (shift-click or right-click latches SEL), and the
   keys, buttons and knob pages as tables. It is a second copy of the map in
   fm1.js: change both. `firmware/fm1/mapping.png` (the README's diagram) is
