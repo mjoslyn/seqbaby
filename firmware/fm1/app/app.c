@@ -381,8 +381,12 @@ static void draw(void)
             char eng[SQ_TEXT_MAX + 1];
             int32_t x = 6 + text_w(&FONT_B, host.text[SQ_SLOT_TITLE]) + 8;
             int32_t room = 234 - text_w(&FONT_XS, host.text[SQ_SLOT_INFO]) - 8 - x;
-            uint32_t len = (uint32_t)strlen(host.text[SQ_SLOT_ENGINE]);
-            memcpy(eng, host.text[SQ_SLOT_ENGINE], len + 1);
+            uint32_t len = 0;       /* by hand: the device links no strlen */
+            while (len < SQ_TEXT_MAX && host.text[SQ_SLOT_ENGINE][len]) {
+                eng[len] = host.text[SQ_SLOT_ENGINE][len];
+                len++;
+            }
+            eng[len] = 0;
             while (len && text_w(&FONT_XS, eng) > room)
                 eng[--len] = 0;
             if (len)
