@@ -37,6 +37,7 @@ import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
 import { setStatus } from "./dom.js";
 import { fxStageAdd } from "./render.js";
 import { FX_STAGE_KEYS } from "./constants.js";
+import { engineByKey } from "./catalog.js";
 
 const PREF_KEY = "seqbaby.fm1.v1";
 const PAINT_MS = 33;
@@ -392,6 +393,7 @@ function paintScreen(t) {
   const { SLOT, COL } = P;
   const bpm = Math.round(Number(/** @type {HTMLInputElement|null} */ (document.getElementById("bpm"))?.value) || 0);
   text(SLOT.TITLE, COL.WHITE, t ? (t.name || "track") : "no track");
+  text(SLOT.ENGINE, COL.AMB, t ? (engineByKey(t.engineKey)?.label || t.engineKey || "") : "");
   text(SLOT.INFO, COL.GRAY, `P${(t ? trackSlot(t) : state.activePattern) + 1}  ${bpm}`);
 
   let mode;

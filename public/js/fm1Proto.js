@@ -30,8 +30,8 @@ export const ENCODERS = ["SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"];
 export const WHITE_KEYS = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];
 export const BLACK_KEYS = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25];
 
-export const SLOT = { TITLE: 0, INFO: 1, MODE: 2, STATE: 3, NAME0: 4, VALUE0: 11, FOOT: 18 };
-export const NSLOT = 19;
+export const SLOT = { TITLE: 0, INFO: 1, MODE: 2, STATE: 3, NAME0: 4, VALUE0: 11, FOOT: 18, ENGINE: 19 };
+export const NSLOT = 20;
 export const TEXT_MAX = 20;
 export const COL = { DIM: 0, GRAY: 1, AMB: 2, HI: 3, WHITE: 4 };
 

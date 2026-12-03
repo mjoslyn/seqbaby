@@ -27,6 +27,7 @@ test("the numbers are the firmware's", () => {
   assert.equal(P.SLOT.NAME0, def("SQ_SLOT_NAME0"));
   assert.equal(P.SLOT.VALUE0, def("SQ_SLOT_VALUE0"));
   assert.equal(P.SLOT.FOOT, def("SQ_SLOT_FOOT"));
+  assert.equal(P.SLOT.ENGINE, def("SQ_SLOT_ENGINE"));
   assert.equal(P.NSLOT, def("SQ_NSLOT"));
   assert.equal(P.TEXT_MAX, def("SQ_TEXT_MAX"));
   for (const [k, v] of Object.entries(P.COL)) assert.equal(v, def(`SQ_COL_${k}`), k);
@@ -50,7 +51,7 @@ test("the panel's shape", () => {
   // the slots do not overlap
   assert.equal(P.SLOT.VALUE0, P.SLOT.NAME0 + P.ENCODERS.length);
   assert.equal(P.SLOT.FOOT, P.SLOT.VALUE0 + P.ENCODERS.length);
-  assert.equal(P.NSLOT, P.SLOT.FOOT + 1);
+  assert.equal(P.NSLOT, P.SLOT.ENGINE + 1);
 });
 
 const sevenBit = (f) => f.slice(1, -1).every(b => b >= 0 && b < 0x80);

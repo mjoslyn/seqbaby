@@ -67,6 +67,8 @@ wait 30
 # the screen: a title, the info, the mode, the state, seven knobs, a message
 sysex F0 7D 53 51 03 00 04 61 63 69 64 20 62 61 73 73 F7
 expect title_len 9
+sysex F0 7D 53 51 03 13 02 73 69 6C 76 65 72 62 6F 78 F7
+expect engine_len 9
 sysex F0 7D 53 51 03 01 01 50 33 20 31 32 38 F7
 sysex F0 7D 53 51 03 02 03 53 54 45 50 53 20 31 2D 31 36 F7
 sysex F0 7D 53 51 03 03 03 50 4C 41 59 F7

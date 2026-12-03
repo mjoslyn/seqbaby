@@ -4689,7 +4689,9 @@ where there is no Web MIDI) connects it.
   computer keyboard's own path with a velocity, so record, step input, chord
   mode and capture work the same.
 - **Painting is a diff**: every 33ms the LEDs and each screen slot are built
-  from engine state and sent only when they changed. The firmware forgets the
+  from engine state and sent only when they changed. The header is the
+  track's name, its engine (`SLOT.ENGINE`, the catalog's label, cut to what
+  the name and the pattern / tempo leave), the pattern and the tempo. The firmware forgets the
   studio after 3s without a HELLO and shows itself again, so after a long gap
   between paints (a throttled tab) everything is sent again.
 - **MIDI with SysEx is its own permission**, asked on the button's click and

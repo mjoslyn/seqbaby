@@ -54,7 +54,8 @@
 #define SQ_SLOT_NAME0   4u      /* 4..10: the seven encoders' names */
 #define SQ_SLOT_VALUE0  11u     /* 11..17: their values */
 #define SQ_SLOT_FOOT    18u     /* the bottom line: a message */
-#define SQ_NSLOT        19u
+#define SQ_SLOT_ENGINE  19u     /* top, small, after the track: its engine */
+#define SQ_NSLOT        20u
 #define SQ_TEXT_MAX     20u
 
 /* a line's colour */

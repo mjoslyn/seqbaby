@@ -138,7 +138,7 @@ static uint32_t bits7(const uint8_t *p, uint32_t n)      /* n bytes of 7 bits, l
 
 static uint32_t slot_region(uint32_t slot)
 {
-    if (slot <= SQ_SLOT_INFO) return 1u << R_HEAD;
+    if (slot <= SQ_SLOT_INFO || slot == SQ_SLOT_ENGINE) return 1u << R_HEAD;
     if (slot <= SQ_SLOT_STATE) return 1u << R_STATE;
     if (slot == SQ_SLOT_FOOT) return 1u << R_FOOT;
     {
@@ -377,6 +377,17 @@ static void draw(void)
         cv_begin(240, 30, C_BLACK);
         slot_text(6, 4, &FONT_B, SQ_SLOT_TITLE);
         slot_right(234, 9, &FONT_XS, SQ_SLOT_INFO);
+        {   /* the engine, in what the track's name and the info leave */
+            char eng[SQ_TEXT_MAX + 1];
+            int32_t x = 6 + text_w(&FONT_B, host.text[SQ_SLOT_TITLE]) + 8;
+            int32_t room = 234 - text_w(&FONT_XS, host.text[SQ_SLOT_INFO]) - 8 - x;
+            size_t len = strlen(host.text[SQ_SLOT_ENGINE]);
+            memcpy(eng, host.text[SQ_SLOT_ENGINE], len + 1);
+            while (len && text_w(&FONT_XS, eng) > room)
+                eng[--len] = 0;
+            if (len)
+                cv_text(x, 9, &FONT_XS, eng, colour(host.col[SQ_SLOT_ENGINE]));
+        }
         cv_blit(0, 0);
     }
     if (d >> R_STATE & 1u) {
@@ -469,6 +480,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "step4")) *got = host.step[4];
     else if (!strncmp(what, "knob", 4) && what[4] >= '0' && what[4] < '0' + NE && !what[5]) *got = host.knob[what[4] - '0'];
     else if (!strcmp(what, "title_len")) *got = (int)strlen(host.text[SQ_SLOT_TITLE]);
+    else if (!strcmp(what, "engine_len")) *got = (int)strlen(host.text[SQ_SLOT_ENGINE]);
     else if (!strcmp(what, "led_btn")) *got = (int)ctl.led[0];
     else if (!strcmp(what, "led_keys")) *got = (int)ctl.led[1];
     else if (!strcmp(what, "led_dkeys")) *got = (int)ctl.led[3];
