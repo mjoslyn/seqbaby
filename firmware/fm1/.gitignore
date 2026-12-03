@@ -2,3 +2,4 @@ platform
 app/build/
 app/web/
 __pycache__/
+firmware.json
