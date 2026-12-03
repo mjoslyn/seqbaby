@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "seqbaby",
+  "name": "seqbaby",
+  "license": "MPL-2.0",
+  "tagline": "the FM-1 as seqbaby's controller",
+  "source": "https://github.com/mjoslyn/seqbaby",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["velocity", "pressure", "screen-reader"]
+  },
+  "credits": "built on fm1-base and felucca-bsp, after fm1-ctrl"
+}

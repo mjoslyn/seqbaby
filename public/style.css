@@ -3487,7 +3487,7 @@ a.sq-modal__ok:active { transform: translateY(1px); }
      "C4" in the middle of the transport that nothing on a phone could change or
      act on. It is a sibling of #kbd-chord rather than inside it, so the modal
      does not carry it along. */
-  #kbd-label, #kbd-record, #kbd-capture, #kbd-icon, #vim-toggle, #code-btn,
+  #kbd-label, #kbd-record, #kbd-capture, #kbd-icon, #vim-toggle, #code-btn, #fm1-btn,
   #kbd-octave { display: none !important; }
   .sq-transport #kbd-chord, .sq-transport #kbd-arp { display: none !important; }
   .sq-transport .sq-logo { padding-right: 4px; gap: 6px; }
@@ -4687,6 +4687,8 @@ html.sq-preloading, html.sq-preloading body { overflow: hidden; }
 }
 body.has-code-drawer { padding-bottom: min(46vh, 420px); }
 #code-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+#fm1-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+#fm1-btn.is-waiting { border-style: dashed; }
 .sq-code__bar {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   padding: 6px 10px;

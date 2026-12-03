@@ -1,0 +1,12 @@
+# seqbaby's controller firmware for the M-VAVE FM-1 (fm1-base's tools/build.py)
+name = "seqbaby"
+id_prefix = "FM-1_57"          # dev builds FM-1_5700, releases FM-1_57XXYYZZ
+usb_manufacturer = "seqbaby"
+usb_product = "FM-1 seqbaby"   # the Web MIDI port's name: public/js/fm1.js looks for "FM-1"
+o2 = []
+usb_audio_in = false           # a controller makes no sound
+usb_audio_out = false
+tagline = "the FM-1 as seqbaby's controller"
+repo = "https://github.com/mjoslyn/seqbaby"
+licence = "MPL-2.0"
+credits = "built on fm1-base and felucca-bsp, after fm1-ctrl"

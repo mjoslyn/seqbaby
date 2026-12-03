@@ -78,6 +78,8 @@ export const ENGINE_MODULES = [
   "eqDraw.js",
   "euclid.js",
   "filterModels.js",
+  "fm1.js",
+  "fm1Proto.js",
   "fxRack.js",
   "generate.js",
   "guitar.js",

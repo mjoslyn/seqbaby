@@ -128,6 +128,7 @@ env / fx / eq / comp / mod / automation per track.
 │   └── README.md              connecting a client, the tool list, env
 ├── .claude/skills/compose/    the compose guide: which engine, step strings, order of work
 │                              (served by the server as seqbaby://guide)
+├── firmware/fm1/              the M-VAVE FM-1 controller firmware (C, on fm1-base; its own README)
 ├── server.js                  legacy static server (npm run legacy:dev)
 └── next.config.mjs  tsconfig.json (excludes public/js from TS)
 ```
@@ -237,6 +238,10 @@ env / fx / eq / comp / mod / automation per track.
   gain and the limiter, and its panel. See the master chain section.
 - `trackSwitch.js` — the transport's `track` select: go to a track from the
   pinned bar (`focusTrack`). See the transport section.
+- `fm1.js` / `fm1Proto.js` — an M-VAVE FM-1 running seqbaby's firmware
+  (`firmware/fm1`) as the studio's controller, over Web MIDI. `fm1Proto.js`
+  is the wire, **no imports**, held to the firmware's header by
+  `test/fm1Proto.test.js`. See the FM-1 section.
 - `cue.js` — the headphone cue: a cue button per track, a cue bus, and where
   it goes (split mono, or an interface's second pair). Also the one place the
   master meets `ctx.destination`. See the cue section.
@@ -4653,6 +4658,55 @@ vim, text on desktop and icon over its
 `.sq-btn__label` caption on a phone, as clear and roll are, and the pattern bar it opens as a modal is hidden outright below
 768px, since everything in it was already only reachable through that modal.
 
+## The FM-1 as a controller (`fm1.js` + `fm1Proto.js` + `firmware/fm1`)
+
+An M-VAVE FM-1 (a pocket FM synth: 27 keys, 14 buttons, 7 encoders, 41 LEDs, a
+240x240 screen) flashed with the firmware in `firmware/fm1` is the studio's
+controller over USB. The transport's `fm-1` button (note row, desktop, hidden
+where there is no Web MIDI) connects it.
+
+- **The firmware is a thin panel, both ways.** Every control is sent as its
+  own MIDI event (fm1-ctrl's map: notes 53..79, encoders CC 20..26 relative,
+  buttons CC 40..53), and the lights and the screen show what the studio last
+  sent as SysEx (`F0 7D 53 51 cmd ...`: LEDS, TEXT by slot, KNOBS, STEPS, and
+  a HELLO heartbeat the firmware answers). So what a control means is
+  `fm1.js`'s, and a new mode is no reflash. `firmware/fm1/app/proto.h` and
+  `fm1Proto.js` are the two ends; the test reads the header's numbers.
+- **The map** (the comment at the top of fm1.js is the list): keys play the
+  keyboard's track; SEQ makes the 16 white keys the track's steps (OCT pages
+  them) and the black keys tracks; SEL is shift (white keys patterns, black
+  keys tracks, the first three encoders track / pattern / tempo, the others
+  fine). The encoders are a page of seven knobs: SOUND (vol, cutoff, reson,
+  the four sliders), then one page per fx stage on the track (the live rows
+  of `t._fxPanelEl`, their range inputs as drawn), then ADD FX (`fxStageAdd`).
+  FX turns the page. PLAY, REC, EDIT (fill), ENV / LFO / GLO (mute scenes
+  1..3), HOME / SAVE (track; with SEL undo / redo), ARP (mute; with SEL solo).
+- **Every edit goes the way a hand's does**: a knob through `writeKnobValue`
+  (its own `input` event), a step through `startNote` / `removeNote` plus
+  `markExternalEdit` (history watches DOM events, and a MIDI message is not
+  one), play / record / mute through the buttons' own clicks. Notes go
+  through `kbdNoteDown(id, midi, vel)` / `kbdNoteUp(id)` (keyboard.js), the
+  computer keyboard's own path with a velocity, so record, step input, chord
+  mode and capture work the same.
+- **Painting is a diff**: every 33ms the LEDs and each screen slot are built
+  from engine state and sent only when they changed. The firmware forgets the
+  studio after 3s without a HELLO and shows itself again, so after a long gap
+  between paints (a throttled tab) everything is sent again.
+- **MIDI with SysEx is its own permission**, asked on the button's click and
+  never at load: a reconnect at boot happens only when the permission is
+  already granted (`seqbaby.fm1.v1`). The engine's MIDI out
+  (`requestMidiIfNeeded`) is a separate access without SysEx.
+- This screen's only: the mode, the page and the octave are not saved, undone
+  or shared. Not built in the `?embed` frame. `window.seqbaby.fm1`.
+- **The firmware** is C on fm1-base (MPL-2.0), fetched by
+  `firmware/fm1/setup.sh` at a pinned commit (not a submodule: deploys clone
+  this repository). `firmware/fm1/test.sh` runs the real `app.c` in fm1-base's
+  host simulator; the device build needs JieLi's toolchain and runs in the
+  `fm-1 firmware` GitHub Action. Not in `npm test`.
+- Known limits: USB only (the firmware's SysEx hook is USB's, so no
+  Bluetooth); MASTER is sent and unused; fx copies and removal are the
+  studio's; mix decks are not reachable; not yet run on a real FM-1.
+
 ## Server / data surface
 
 | surface | what |
@@ -7144,7 +7198,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 106 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 108 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.

@@ -1,0 +1,131 @@
+# seqbaby's firmware in fm1-base's host simulator (../test.sh).
+wait 600
+expect host 0
+shot idle.png
+
+# alone, the panel is a plain controller: fm1-ctrl's map (the simulator turns an
+# encoder a detent at a time, and reads a top-row key a little harder)
+key 0 down
+wait 30
+expect_out USB 90 35 64
+key 0 up
+wait 30
+expect_out USB 80 35 00
+key 26 down
+wait 30
+expect_out USB 90 4F 65
+key 26 up
+wait 30
+press FX
+wait 30
+expect_out USB B0 28 7F
+expect led_btn 1
+release FX
+wait 30
+expect_out USB B0 28 00
+expect led_btn 0
+tap OCT+
+wait 30
+expect_out USB B0 35 7F
+turn SELECT 3
+wait 30
+expect_out USB B0 14 41
+turn K4 -2
+wait 30
+expect_out USB B0 1A 3F
+master 4096
+wait 300
+expect_out USB B0 1B 7F
+
+# a frame that is not ours is not taken, and changes nothing
+sysex F0 7D 4C 53 F7
+wait 20
+expect host 0
+
+# seqbaby says hello: answered with what this firmware speaks
+sysex_out
+sysex F0 7D 53 51 00 F7
+wait 30
+expect host 1
+expect_sysex F0 7D 53 51 01 01 00 01 F7
+
+# the lights are seqbaby's now: SEQ (bit 9) and PLAY's green (bit 14) lit,
+# white keys 0 and 4 lit, key 2 dim; a held key lights nothing by itself
+sysex F0 7D 53 51 02 00 04 01  11 00 00 00  00 00  04 00 00 00 F7
+wait 30
+expect led_btn 16896
+expect led_keys 17
+expect led_dkeys 4
+leds
+key 7 down
+wait 30
+expect led_keys 17
+expect_out USB 90 3C 64
+key 7 up
+wait 30
+
+# the screen: a title, the info, the mode, the state, seven knobs, a message
+sysex F0 7D 53 51 03 00 04 61 63 69 64 20 62 61 73 73 F7
+expect title_len 9
+sysex F0 7D 53 51 03 01 01 50 33 20 31 32 38 F7
+sysex F0 7D 53 51 03 02 03 53 54 45 50 53 20 31 2D 31 36 F7
+sysex F0 7D 53 51 03 03 03 50 4C 41 59 F7
+sysex F0 7D 53 51 03 04 01 56 4F 4C F7
+sysex F0 7D 53 51 03 05 01 43 55 54 4F 46 46 F7
+sysex F0 7D 53 51 03 06 01 52 45 53 4F F7
+sysex F0 7D 53 51 03 07 01 48 41 52 4D F7
+sysex F0 7D 53 51 03 08 01 54 49 4D 42 F7
+sysex F0 7D 53 51 03 09 01 4D 4F 52 50 48 F7
+sysex F0 7D 53 51 03 0A 01 44 45 43 41 59 F7
+sysex F0 7D 53 51 03 0B 03 30 2E 38 30 F7
+sysex F0 7D 53 51 03 0C 03 31 2E 32 6B F7
+sysex F0 7D 53 51 03 0D 03 30 2E 34 35 F7
+sysex F0 7D 53 51 03 0E 03 30 2E 35 30 F7
+sysex F0 7D 53 51 03 0F 03 30 2E 32 30 F7
+sysex F0 7D 53 51 03 10 03 30 2E 37 30 F7
+sysex F0 7D 53 51 03 11 03 30 2E 33 30 F7
+sysex F0 7D 53 51 03 12 01 53 45 4C 20 2B 20 4B 45 59 3A 20 50 41 54 54 45 52 4E F7
+sysex F0 7D 53 51 04 50 3C 2D 32 14 46 1E F7
+expect knob0 80
+expect knob6 30
+# 32 steps, playing step 5, the keys on the first sixteen
+sysex F0 7D 53 51 05 20 05 00  02 00 00 00 01 03 00 00  02 00 01 00 00 00 01 00  02 00 00 00 01 00 00 00  02 00 00 01 00 00 01 00 F7
+wait 60
+expect steps 32
+expect head 5
+expect page 0
+expect step0 2
+expect step4 1
+shot screen.png
+
+# a slot out of range, a short LEDS frame: taken, nothing changed
+sysex F0 7D 53 51 03 7F 01 41 F7
+sysex F0 7D 53 51 02 7F F7
+wait 30
+expect led_keys 17
+
+# no hello for three seconds: seqbaby has gone, the panel shows itself again
+wait 3200
+expect host 0
+expect led_btn 0
+expect led_keys 0
+shot gone.png
+
+# back: nothing of the last session's is left
+sysex F0 7D 53 51 00 F7
+wait 30
+expect host 1
+expect steps 0
+expect title_len 0
+
+# the cable out and in is a new session too
+sysex F0 7D 53 51 03 00 04 41 F7
+usb unplug
+wait 30
+expect host 0
+usb plug
+wait 30
+sysex F0 7D 53 51 00 F7
+wait 30
+expect host 1
+expect title_len 0

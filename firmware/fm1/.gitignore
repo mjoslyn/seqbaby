@@ -1,0 +1,4 @@
+platform
+app/build/
+app/web/
+__pycache__/

@@ -1,0 +1,58 @@
+# seqbaby's controller firmware for the M-VAVE FM-1 (firmware/fm1): the host
+# simulator's tests, then the device build, with the package (.fwsc) kept as an
+# artifact. Only runs when the firmware changes, or by hand.
+name: fm-1 firmware
+
+on:
+  push:
+    paths:
+      - "firmware/fm1/**"
+      - ".github/workflows/fm1-firmware.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pillow (the build rasterises the fonts)
+        run: pip install pillow
+
+      - name: fm1-base, at the pinned commit
+        run: firmware/fm1/setup.sh
+
+      - name: Host simulator tests
+        run: firmware/fm1/test.sh
+
+      # JieLi's Linux toolchain and the three SDK files a package needs, each
+      # checked against the hash or commit in fm1-base's tools/toolchain.lock.
+      - name: The pinned toolchain
+        working-directory: firmware/fm1/platform
+        run: tools/setup_toolchain.sh --only jieli,ac79-sdk
+
+      - name: Build the firmware
+        working-directory: firmware/fm1
+        run: python3 platform/tools/build.py app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seqbaby-fm1-firmware
+          path: |
+            firmware/fm1/app/build/*.fwsc
+            firmware/fm1/app/build/*.bin
+          if-no-files-found: error

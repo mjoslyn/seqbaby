@@ -1,0 +1,82 @@
+# seqbaby on an M-VAVE FM-1
+
+Custom firmware that turns the FM-1 pocket synth into seqbaby's controller,
+over USB. The firmware is a thin panel: every key, button and encoder is sent
+as its own MIDI event, and the studio sends back what the 41 LEDs and the
+240x240 screen show. What a control means is decided in the studio
+(`public/js/fm1.js`), so a new mode needs no new firmware.
+
+Built on [fm1-base](https://github.com/charlesvestal/fm1-base) (MPL-2.0),
+after [fm1-ctrl](https://github.com/johnskiller/fm1-ctrl). The files in `app/`
+are MPL-2.0.
+
+**Status: runs in fm1-base's host simulator; not yet run on an FM-1.**
+
+## What it does
+
+| control | in the studio |
+| --- | --- |
+| 27 keys | notes on the keyboard's track, with velocity; recorded when record is armed |
+| SEQ | steps mode: the 16 white keys are 16 steps of the track, the black keys pick a track |
+| SEL (held) | shift: white keys pick pattern 1..16, black keys a track |
+| 7 encoders | a page of knobs. SOUND: vol, cutoff, reson and the engine's four sliders |
+| FX | the next knob page (SEL + FX: the one before): one page per fx stage on the track, then ADD FX |
+| ADD FX page | SELECT picks a stage, a turn of ALGO to the right puts it on the track |
+| SEL + SELECT / ALGO / PRESET | track, pattern, tempo. SEL + another encoder: fine |
+| PLAY, REC | play / stop, record |
+| EDIT (held) | fill |
+| ENV, LFO, GLO | mute scenes 1..3 (SEL + one: store) |
+| HOME, SAVE | the track before / after (SEL: undo / redo) |
+| ARP | mute the track (SEL: solo) |
+| OCT-, OCT+ | the keys' octave; in steps mode, which sixteen steps |
+
+The screen shows the track, pattern and tempo, the seven knobs with their
+names and values, and the track's steps with the playhead. MASTER is sent
+(CC 27) and not used yet.
+
+Without the studio the panel is a plain MIDI controller (fm1-ctrl's map: notes
+53..79, encoders CC 20..26 relative, buttons CC 40..53).
+
+## Use it
+
+1. Flash the firmware (below).
+2. Plug the FM-1 in over USB and open the studio in Chrome or Edge.
+3. Press `fm-1` on the studio's note row and allow MIDI with SysEx. It
+   reconnects by itself after that.
+
+## Build
+
+```sh
+./setup.sh      # fm1-base at the pinned commit, into ./platform
+./test.sh       # the host simulator's tests: no hardware, no JieLi toolchain
+```
+
+The device build needs JieLi's Linux x86-64 toolchain:
+
+```sh
+(cd platform && tools/setup_toolchain.sh --only jieli,ac79-sdk)
+python3 platform/tools/build.py app          # app/build/seqbaby.fwsc
+```
+
+The `fm-1 firmware` GitHub Action does the same on a push that touches this
+directory and keeps the package as an artifact.
+
+## Flash
+
+Read this first: an FM-1 has no safe recovery of its own. A write that is
+interrupted can leave it unable to start, and bringing it back then needs the
+chip's USB download mode (a dongle).
+
+- Take a full backup with [m-flasher](https://github.com/jvitkauskas/m-flasher)
+  before the first custom install.
+- Charge the battery and use a good cable.
+- Custom firmware expects stock V15 as the starting point.
+
+Install `app/build/seqbaby.fwsc` with fm1-base's installer
+(`python3 platform/tools/fm1_install.py`, or its web installer page). The same
+tools put stock firmware back.
+
+## The wire
+
+`app/proto.h` is the protocol and `public/js/fm1Proto.js` its other end;
+`test/fm1Proto.test.js` holds the two together.

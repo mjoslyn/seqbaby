@@ -261,6 +261,7 @@ async function pressNote(k, midi) {
   const opts = hitOptsFor(t);
   const rec = held.get(k);
   rec.t = t; rec.midi = midi;
+  const vel = rec.vel ?? 0.85;         // a computer key has no velocity; a MIDI key brings its own
   // The track is playing for as long as this key is down: its vinyl / cassette
   // beds open with the note and close a moment after the release (signal.js).
   holdNoiseBed(t); rec.bedHeld = true;
@@ -277,10 +278,10 @@ async function pressNote(k, midi) {
   rec.toneAt = strum.map(s => now + s);
   if (typeof t.voice.noteOn === "function") {
     rec.usedNoteOn = true;
-    tones.forEach((n, i) => { try { t.voice.noteOn(n, rec.toneAt[i], 0.85, opts); } catch (e) { console.warn("kbd noteOn", e); } });
+    tones.forEach((n, i) => { try { t.voice.noteOn(n, rec.toneAt[i], vel, opts); } catch (e) { console.warn("kbd noteOn", e); } });
   } else {
     rec.usedNoteOn = false;
-    tones.forEach((n, i) => { try { t.voice.hit(n, rec.toneAt[i], HELD_HIT_DUR, 0.85, opts); } catch (e) { console.warn("kbd hit", e); } });
+    tones.forEach((n, i) => { try { t.voice.hit(n, rec.toneAt[i], HELD_HIT_DUR, vel, opts); } catch (e) { console.warn("kbd hit", e); } });
   }
 }
 
@@ -388,7 +389,7 @@ function releaseNote(k) {
 // step quantize). In chord mode the pressed key writes root + chord type + cpx.
 // Otherwise every held key is recorded as its own note — the lowest is the step's
 // root, the rest go into the step's polyphonic extras (t.extraNotes).
-function captureNote(pressedMidi) {
+function captureNote(pressedMidi, vel = KBD_REC_VEL) {
   if (!state.kbdRecord || !state.playing) return;
   const t = targetTrack();
   if (!t || !Array.isArray(t.steps)) return;
@@ -398,7 +399,7 @@ function captureNote(pressedMidi) {
   const noteLen = Array.isArray(t.lengths) ? Math.max(1, t.lengths[idx] || 1) : 1;
   t.steps[idx] = 1;
   if (Array.isArray(t.lengths)) t.lengths[idx] = noteLen;
-  if (Array.isArray(t.velocities)) t.velocities[idx] = KBD_REC_VEL;
+  if (Array.isArray(t.velocities)) t.velocities[idx] = vel;
   if (Array.isArray(t.extraNotes))   t.extraNotes[idx]   = null;
   if (Array.isArray(t.extraLengths)) t.extraLengths[idx] = null;
   if (state.kbdChordType) {
@@ -453,7 +454,7 @@ function stepInputTrack() {
   return t;
 }
 
-function writeEntry(t, idx, sel, len) {
+function writeEntry(t, idx, sel, len, vel = KBD_REC_VEL) {
   let { root, chord, cpx, extras } = sel;
   // As startNote does: a chord on a kit is one sample fired at three pitches.
   if (t.isDrumKit && chord) { chord = ""; cpx = 0; extras = null; }
@@ -461,7 +462,7 @@ function writeEntry(t, idx, sel, len) {
   t.steps[idx] = 1;
   t.lengths[idx] = len;
   t.notes[idx] = root;
-  if (Array.isArray(t.velocities)) t.velocities[idx] = KBD_REC_VEL;
+  if (Array.isArray(t.velocities)) t.velocities[idx] = vel;
   if (Array.isArray(t.chords)) t.chords[idx] = chord || "";
   if (Array.isArray(t.complexities)) t.complexities[idx] = chord ? (cpx | 0) : 0;
   if (Array.isArray(t.extraNotes)) t.extraNotes[idx] = extras && extras.length ? extras.slice() : null;
@@ -472,13 +473,13 @@ function writeEntry(t, idx, sel, len) {
 }
 
 /** A note key went down in step input: write it (with whatever else is held) at the cursor. */
-function stepInputNote(k, midi) {
+function stepInputNote(k, midi, vel = KBD_REC_VEL) {
   if (stepEntry && !state.tracks.includes(stepEntry.t)) stepEntry = null;
   const t = stepEntry?.t || stepInputTrack();
   if (!t) return;
   if (!stepEntry) stepEntry = { t, idx: cursorIdx(t), len: 1, keys: new Set() };
   stepEntry.keys.add(k);
-  writeEntry(t, stepEntry.idx, kbdSelection(midi), stepEntry.len);
+  writeEntry(t, stepEntry.idx, kbdSelection(midi), stepEntry.len, vel);
   try { renderStepGrid(t); } catch {}
 }
 
@@ -589,8 +590,23 @@ function onKeyDown(e) {
   // Inert note key (the black row under a scale) — still swallow it, so it can't
   // reach a focused control as type-ahead.
   if (midi == null) { e.preventDefault(); return; }
-  held.set(k, { t: null, midi, tones: null, usedNoteOn: false, arp: null });
   e.preventDefault();
+  kbdNoteDown(k, midi);
+}
+
+/**
+ * A note key went down: play it on the keyboard's track, and record it when
+ * record is armed (live onto the playing step, or at the step cursor while
+ * stopped). The computer keyboard's own keydown ends here, and so does a note
+ * from a MIDI controller (fm1.js), which is why `id` is any string that names
+ * the key until kbdNoteUp(id), and `vel` (0..1) is the controller's velocity;
+ * a computer key has none.
+ * @param {string} k @param {number} midi @param {number} [vel]
+ */
+export function kbdNoteDown(k, midi, vel) {
+  if (held.has(k) || !Number.isFinite(midi)) return;
+  const v = Number.isFinite(vel) ? Math.max(0.05, Math.min(1, vel)) : undefined;
+  held.set(k, { t: null, midi, tones: null, usedNoteOn: false, arp: null, vel: v });
   state.kbdLast = kbdSelection(midi);   // remember for click-to-apply on a step
   // Buffer for capture at press time (monotonic clock) — independent of whether
   // audio is unlocked, so Capture works like Ableton's retroactive capture. The
@@ -602,15 +618,19 @@ function onKeyDown(e) {
       ? [bufferForCapture(sel.root, now, sel.chord, sel.cpx)]   // one chord, not one entry per tone
       : tonesFor(midi).map(n => bufferForCapture(n, now));
   }
-  if (stepInputActive()) stepInputNote(k, midi);
-  else captureNote(midi);
+  if (stepInputActive()) stepInputNote(k, midi, v);
+  else captureNote(midi, v);
   pressNote(k, midi);
 }
 
-function onKeyUp(e) {
-  const k = (e.key || "").toLowerCase();
+/** The key `id` of kbdNoteDown was let go. */
+export function kbdNoteUp(k) {
   releaseNote(k);
   stepInputRelease(k);
+}
+
+function onKeyUp(e) {
+  kbdNoteUp((e.key || "").toLowerCase());
 }
 
 const _OCT_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
