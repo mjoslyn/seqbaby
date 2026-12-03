@@ -4684,7 +4684,13 @@ connects it.
   them) and the black keys tracks; SEL is shift (white keys patterns, black
   keys tracks, the first three encoders track / pattern / tempo, the others
   fine). The encoders are a page of seven knobs: SOUND (vol, cutoff, reson,
-  the four sliders), then one page per fx stage on the track (the live rows
+  the four sliders), then the instrument's own panel (`instrumentPages`:
+  every visible `.sq-param-group` of the synth row but the timbre one, a
+  page per row of it, a row over seven controls dealt out evenly; range
+  inputs, selects and checkboxes, a select or checkbox turned one choice a
+  detent through its own `change` event, `turnPick`, so a preset select
+  loads each preset it passes; read off the DOM, so a new engine's panel
+  needs nothing here), then one page per fx stage on the track (the live rows
   of `t._fxPanelEl`, their range inputs in order on KNOB 1..4 first, then
   the top row: `FX_ENC`), then ADD FX (`fxStageAdd`).
   FX turns the page. PLAY, REC, EDIT (fill), ENV / GLO (mute scenes 1 and
@@ -4748,7 +4754,7 @@ connects it.
   fm1.js: change both. `firmware/fm1/mapping.png` (the README's diagram) is
   a screenshot of that panel connected to the studio.
 - Known limits: USB only (the firmware's SysEx hook is USB's, so no
-  Bluetooth); MASTER is sent and unused; fx copies and removal are the
+  Bluetooth); a text control (the vox's lyric) has no knob; MASTER is sent and unused; fx copies and removal are the
   studio's; mix decks are not reachable; not yet run on a real FM-1.
 
 ## Server / data surface

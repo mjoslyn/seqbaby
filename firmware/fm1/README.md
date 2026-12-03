@@ -20,7 +20,7 @@ are MPL-2.0.
 | SEQ | steps mode: the 16 white keys are 16 steps of the track, the black keys pick a track |
 | SEL (held) | shift: white keys pick pattern 1..16, black keys a track |
 | 7 encoders | a page of knobs. SOUND: vol, cutoff, reson and the engine's four sliders |
-| FX | the next knob page (SEL + FX: the one before): one page per fx stage on the track (its knobs on KNOB 1 to 4 first, then the top row), then ADD FX |
+| FX | the next knob page (SEL + FX: the one before): the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then one page per fx stage on the track (its knobs on KNOB 1 to 4 first, then the top row), then ADD FX |
 | ADD FX page | SELECT picks a stage, a turn of ALGO to the right puts it on the track |
 | SEL + SELECT / ALGO / PRESET | track, pattern, tempo. SEL + another encoder: fine |
 | PLAY, REC | play / stop, record |

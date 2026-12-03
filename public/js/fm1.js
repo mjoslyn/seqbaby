@@ -116,24 +116,78 @@ function rowTitle(row) {
   return (row.querySelector(".sq-fx__title")?.textContent || row.dataset.fx || "").replace(/\(.*\)/, "").trim();
 }
 
-/** Which encoder an fx stage's n-th knob is on: KNOB 1..4, then the top row. */
+/** Which encoder a page's n-th control is on: KNOB 1..4, then the top row. */
 const FX_ENC = [3, 4, 5, 6, 0, 1, 2];
 
+/** n controls laid out on the encoders, KNOB 1..4 first. */
+function onEncoders(els) {
+  const at = new Array(NKNOB).fill(null);
+  els.slice(0, NKNOB).forEach((el, i) => { at[FX_ENC[i]] = el; });
+  return at;
+}
+
+// ---- the instrument's own panel, as pages ------------------------------------
+
+const PANEL_CTL = 'input[type="range"], select, input[type="checkbox"]';
+
+/** The controls under a node that are in use: not hidden, not disabled. */
+function liveControls(node, top) {
+  return [...node.querySelectorAll(PANEL_CTL)].filter(el => {
+    if (el.disabled) return false;
+    for (let n = el; n && n !== top.parentNode; n = n.parentNode) {
+      if (n.hidden || n.style?.display === "none") return false;
+    }
+    return true;
+  });
+}
+
+function rowName(node) {
+  const lbl = [...node.children].find(c => /(__|-)(lbl|opn)\b/.test(c.className || ""));
+  return (lbl?.textContent || "").trim();
+}
+
 /**
- * The knob pages of a track: SOUND, one per fx stage on it, ADD FX.
- * @returns {Array<{title: string, els: Array<HTMLInputElement|null>, add?: boolean}>}
+ * A panel node as pages of at most seven controls: one page when it fits,
+ * else a page per row, else its controls dealt out evenly.
+ */
+function panelPages(node, top, name, out) {
+  const els = liveControls(node, top);
+  if (!els.length) return;
+  const title = rowName(node) || name;
+  if (els.length <= NKNOB) { out.push({ title, els: onEncoders(els) }); return; }
+  const kids = [...node.children].filter(c => liveControls(c, top).length);
+  if (kids.length > 1 && kids.some(c => liveControls(c, top).length > 1)) {
+    for (const c of kids) panelPages(c, top, title, out);
+    return;
+  }
+  const n = Math.ceil(els.length / NKNOB), per = Math.ceil(els.length / n);
+  for (let i = 0; i < n; i++) out.push({ title: i ? `${title} ${"abcdefgh"[i]}` : title, els: onEncoders(els.slice(i * per, (i + 1) * per)) });
+}
+
+/** The pages of the track's instrument panel: every group its engine shows but the four sliders. */
+function instrumentPages(t) {
+  const row = t ? trackControl(t, ".sq-track__synth-row") : null;
+  const out = [];
+  if (!row) return out;
+  for (const g of row.querySelectorAll(".sq-param-group")) {
+    if (g.classList.contains("sq-param-group--timbre")) continue;
+    const name = (g.className.match(/sq-param-group--([\w-]+)/)?.[1] || "inst").replace("-", " ");
+    panelPages(g, g, name, out);
+  }
+  return out;
+}
+
+/**
+ * The knob pages of a track: SOUND, the instrument's own panel, one per fx
+ * stage on it, ADD FX.
+ * @returns {Array<{title: string, els: Array<HTMLElement|null>, add?: boolean, row?: Element}>}
  */
 function knobPages(t) {
   const out = [{ title: "SOUND", els: KNOB_SEL.map((_, i) => soundKnob(t, i)) }];
+  out.push(...instrumentPages(t));
   for (const row of fxRows(t)) {
     const els = [...row.querySelectorAll('input[type="range"]')].filter(el => !el.closest("[hidden]") || el.closest("[hidden]").contains(row));
-    // A stage's knobs go on KNOB 1..4 first (encoders 3..6), the ones a hand
-    // is on, and only a stage with more than four reaches the top row.
-    if (els.length) {
-      const at = new Array(NKNOB).fill(null);
-      els.slice(0, NKNOB).forEach((el, i) => { at[FX_ENC[i]] = el; });
-      out.push({ title: rowTitle(row), els: at });
-    }
+    if (els.length) out.push({ title: rowTitle(row), els: onEncoders(els), row });
   }
   if (t) out.push({ title: "ADD FX", els: [], add: true });
   return out;
@@ -152,23 +206,34 @@ function addStage(t) {
   flushHistory();
   fxStageAdd(t, stage);
   markExternalEdit(`fm-1 add ${stage}`);
-  const rows = fxRows(t);
   let at = -1;
-  rows.forEach((row, i) => { if (row.dataset.fx === stage) at = i; });
-  ctl.knobPage = at >= 0 ? at + 1 : ctl.knobPage;
+  knobPages(t).forEach((pg, i) => { if (pg.row?.dataset.fx === stage) at = i; });
+  if (at >= 0) ctl.knobPage = at;
   say(`${stage} added`);
 }
 
 function knobLabel(el) {
-  return el.closest(".sq-fx__ctl, .sq-field, label")?.querySelector("span, label")?.textContent?.trim() || "";
+  const own = el.closest(".sq-fx__ctl, .sq-field, label")?.querySelector("span, label")?.textContent?.trim();
+  if (own) return own;
+  // A bare select is named by the row label before it; a grid cell by its key.
+  const prev = el.previousElementSibling;
+  if (prev && /(__|-)lbl\b/.test(prev.className || "")) return prev.textContent.trim();
+  const key = [...el.classList].find(c => c.startsWith("p-"))?.slice(2) || "";
+  return key.replace(/^(brt|gt|ldr|sge|hlo|lnc|sng|drn|sub|orc|bs|sb|d\d|d(?=lfo)|v(?=[a-z]{4}))/, "") || (el.tagName === "SELECT" ? "pick" : "");
 }
 
+const isPick = (el) => el.tagName === "SELECT" || el.type === "checkbox";
+
 function knobUnit(el) {
+  if (el.type === "checkbox") return el.checked ? 1 : 0;
+  if (el.tagName === "SELECT") return el.options.length > 1 ? Math.max(0, el.selectedIndex) / (el.options.length - 1) : 0;
   const min = Number(el.min === "" ? 0 : el.min), max = Number(el.max === "" ? 1 : el.max);
   return max > min ? (Number(el.value) - min) / (max - min) : 0;
 }
 
 function knobText(el) {
+  if (el.type === "checkbox") return el.checked ? "on" : "off";
+  if (el.tagName === "SELECT") return (el.selectedOptions[0]?.textContent || el.value || "").trim().replace(/\u2190/g, "<");
   try { return el._knob ? String(readoutText(el)) : String(el.value); } catch { return String(el.value); }
 }
 
@@ -359,7 +424,26 @@ function onKey(key, down, vel) {
   kbdNoteDown(id, midi, vel);
 }
 
+/** A select or a checkbox under an encoder: one choice a detent, through its own change event. */
+function turnPick(el, delta) {
+  const d = Math.sign(delta);
+  if (!d) return;
+  flushHistory();
+  if (el.type === "checkbox") {
+    if (el.checked === d > 0) return;
+    el.checked = d > 0;
+  } else {
+    const to = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + d));
+    if (to === el.selectedIndex) return;
+    el.selectedIndex = to;
+  }
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+  markExternalEdit(`fm-1 ${knobLabel(el)}`);
+}
+
 function turnKnob(el, delta, fine) {
+  if (isPick(el)) { turnPick(el, delta); return; }
   const min = Number(el.min === "" ? 0 : el.min), max = Number(el.max === "" ? 1 : el.max);
   const span = max - min;
   const step = Number(el.step) > 0 ? Number(el.step) : span / 100;
@@ -397,7 +481,7 @@ function onEncoder(enc, delta) {
     return;
   }
   const el = pg.els[enc];
-  if (el) { ctl.last = el; turnKnob(el, delta, ctl.shift); }
+  if (el) { if (!isPick(el)) ctl.last = el; turnKnob(el, delta, ctl.shift); }
 }
 
 function clickOn(t, sel) { trackControl(t, sel)?.click(); }
@@ -772,7 +856,9 @@ export function disconnectFm1() {
 
 /** What the controller is doing, for window.seqbaby.fm1 and the tests. */
 export function fm1State() {
-  return { on: ctl.on, connected: !!ctl.input, twoWay: !!ctl.output, firmware: ctl.fw, mode: ctl.mode, shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage };
+  return { on: ctl.on, connected: !!ctl.input, twoWay: !!ctl.output, firmware: ctl.fw, mode: ctl.mode, shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
+    // The knob pages of the keyboard's track, each encoder's control by name.
+    pages: knobPages(activeTrack()).map(pg => ({ title: pg.title, knobs: pg.els.map(el => el ? knobLabel(el) : null) })) };
 }
 
 /** Wire the transport's fm-1 button; reconnect by itself when MIDI was already allowed. */
