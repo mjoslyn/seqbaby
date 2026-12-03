@@ -4685,7 +4685,8 @@ connects it.
   keys tracks, the first three encoders track / pattern / tempo, the others
   fine). The encoders are a page of seven knobs: SOUND (vol, cutoff, reson,
   the four sliders), then one page per fx stage on the track (the live rows
-  of `t._fxPanelEl`, their range inputs as drawn), then ADD FX (`fxStageAdd`).
+  of `t._fxPanelEl`, their range inputs in order on KNOB 1..4 first, then
+  the top row: `FX_ENC`), then ADD FX (`fxStageAdd`).
   FX turns the page. PLAY, REC, EDIT (fill), ENV / GLO (mute scenes 1 and
   2), HOME / SAVE (track; with SEL undo / redo), ARP (mute; with SEL solo).
 - **LFO opens the MOD page of the knob turned last** (`ctl.mod`, `modInfo`,

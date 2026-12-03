@@ -116,6 +116,9 @@ function rowTitle(row) {
   return (row.querySelector(".sq-fx__title")?.textContent || row.dataset.fx || "").replace(/\(.*\)/, "").trim();
 }
 
+/** Which encoder an fx stage's n-th knob is on: KNOB 1..4, then the top row. */
+const FX_ENC = [3, 4, 5, 6, 0, 1, 2];
+
 /**
  * The knob pages of a track: SOUND, one per fx stage on it, ADD FX.
  * @returns {Array<{title: string, els: Array<HTMLInputElement|null>, add?: boolean}>}
@@ -124,7 +127,13 @@ function knobPages(t) {
   const out = [{ title: "SOUND", els: KNOB_SEL.map((_, i) => soundKnob(t, i)) }];
   for (const row of fxRows(t)) {
     const els = [...row.querySelectorAll('input[type="range"]')].filter(el => !el.closest("[hidden]") || el.closest("[hidden]").contains(row));
-    if (els.length) out.push({ title: rowTitle(row), els: els.slice(0, NKNOB) });
+    // A stage's knobs go on KNOB 1..4 first (encoders 3..6), the ones a hand
+    // is on, and only a stage with more than four reaches the top row.
+    if (els.length) {
+      const at = new Array(NKNOB).fill(null);
+      els.slice(0, NKNOB).forEach((el, i) => { at[FX_ENC[i]] = el; });
+      out.push({ title: rowTitle(row), els: at });
+    }
   }
   if (t) out.push({ title: "ADD FX", els: [], add: true });
   return out;
