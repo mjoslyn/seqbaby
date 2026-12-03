@@ -4679,8 +4679,17 @@ where there is no Web MIDI) connects it.
   fine). The encoders are a page of seven knobs: SOUND (vol, cutoff, reson,
   the four sliders), then one page per fx stage on the track (the live rows
   of `t._fxPanelEl`, their range inputs as drawn), then ADD FX (`fxStageAdd`).
-  FX turns the page. PLAY, REC, EDIT (fill), ENV / LFO / GLO (mute scenes
-  1..3), HOME / SAVE (track; with SEL undo / redo), ARP (mute; with SEL solo).
+  FX turns the page. PLAY, REC, EDIT (fill), ENV / GLO (mute scenes 1 and
+  2), HOME / SAVE (track; with SEL undo / redo), ARP (mute; with SEL solo).
+- **LFO opens the MOD page of the knob turned last** (`ctl.mod`, `modInfo`,
+  `modTurn`, `modCells`): that knob's lfo on the seven encoders (on, shape,
+  amount, length or rate, phase, sync, polarity), written to `t.lfoConfig`
+  as the mod row writes it, then `syncLFO`; the mod panel is redrawn and the
+  edit marked once the turning stops (`modSettle`). A knob an automation
+  lane owns shows the lane instead (on / off, remove), a havoc pad's says so,
+  as one owner per parameter has it. A knob's name on the screen starts `~`
+  with an lfo on it and `*` with a lane (`knobMark`). Lanes are written by
+  knob recording, which hears the encoders as any knob.
 - **Every edit goes the way a hand's does**: a knob through `writeKnobValue`
   (its own `input` event), a step through `startNote` / `removeNote` plus
   `markExternalEdit` (history watches DOM events, and a MIDI message is not

@@ -12,9 +12,14 @@
 //             (the stage's own knobs, as its row draws them), and ADD FX
 //             (SELECT picks a stage, a turn of ALGO to the right adds it)
 //             SEL held: SELECT track, ALGO pattern, PRESET tempo; the rest fine
+//             MOD (the LFO button, on the knob turned last): that knob's lfo,
+//             SELECT on / off, ALGO shape, PRESET amount, K1 length (or rate),
+//             K2 phase, K3 sync, K4 polarity. On a knob with an automation
+//             lane: SELECT the lane on / off, a turn of ALGO to the left removes it
 //   buttons   PLAY, REC, SEQ (steps mode), SEL (shift), FX (the next knob page;
 //             with SEL: the one before), EDIT (fill, held),
-//             ENV LFO GLO (mute scenes 1..3; with SEL: store),
+//             ENV GLO (mute scenes 1 and 2; with SEL: store),
+//             LFO (the MOD page of the knob turned last; again, or FX, leaves it),
 //             HOME / SAVE (track before / after; with SEL: undo / redo),
 //             ARP (mute the track; with SEL: solo), OCT- / OCT+ (octave, or step page)
 //
@@ -28,15 +33,16 @@ import * as P from "./fm1Proto.js";
 import { kbdNoteDown, kbdNoteUp } from "./keyboard.js";
 import { focusTrack } from "./trackSwitch.js";
 import { writeKnobValue, readoutText } from "./knob.js";
-import { trackControl } from "./paramTargets.js";
+import { trackControl, targetsForControl, trackForControl, hasMod, hasMacroOn, refreshParamIndicators } from "./paramTargets.js";
+import { canModulate, syncLFO, freshLfoEntry, lfoBipolar, lfoPhase, lfoEuclid, lfoRateLabel } from "./lfo.js";
 import { anchorCovering, removeNote, startNote } from "./track.js";
 import { renderStepGrid } from "./stepGrid.js";
 import { liveGeneratorOf } from "./stepSource.js";
 import { setFill, tapMuteScene, storeMuteScene } from "./perform.js";
 import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
 import { setStatus } from "./dom.js";
-import { fxStageAdd } from "./render.js";
-import { FX_STAGE_KEYS } from "./constants.js";
+import { fxStageAdd, renderModPanel, renderAutomationPanel } from "./render.js";
+import { FX_STAGE_KEYS, LFO_DIVS, lfoDivIndex, rateToSlider, sliderToRate } from "./constants.js";
 import { engineByKey } from "./catalog.js";
 
 const PREF_KEY = "seqbaby.fm1.v1";
@@ -47,7 +53,9 @@ const HELLO_MS = 1000;
 const KNOB_SEL = [".p-vol", ".p-cutoff", ".p-reson", ".p-harm", ".p-timb", ".p-morph", ".p-decay"];
 const NKNOB = KNOB_SEL.length;
 const ADD_STAGES = FX_STAGE_KEYS.slice().sort();
-const SCENE_BTNS = ["ENV", "LFO", "GLO"];
+const SCENE_BTNS = ["ENV", "GLO"];
+const MOD_SHAPES = [["sine", "SINE"], ["triangle", "TRI"], ["sawtooth", "SAW"], ["square", "SQUARE"], ["randsq", "RND SQ"], ["euclid", "EUCLID"]];
+const MOD_NAMES = ["LFO", "SHAPE", "AMOUNT", "LENGTH", "PHASE", "SYNC", "POLAR"];
 const SHIFT_NAMES = ["TRACK", "PATTERN", "BPM"];
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const noteName = (m) => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
@@ -61,6 +69,9 @@ const ctl = {
   page: 0,                   // steps mode: which sixteen
   knobPage: 0,               // which page of knobs the encoders are on
   addIdx: 0,                 // the ADD FX page: which stage SELECT is on
+  last: null,                // the knob an encoder turned last
+  mod: null,                 // the MOD page: the knob it is about
+  modTimer: null,
   heldKeys: new Set(),       // keys down on the panel
   sounding: new Map(),       // key -> the kbdNoteDown id it started
   fw: null,                  // the firmware's hello: {proto, major, minor}
@@ -157,6 +168,131 @@ function say(text) {
   ctl.toastUntil = performance.now() + 1500;
 }
 
+// ---- the MOD page: one knob's lfo, or its automation lane --------------------
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/**
+ * What the MOD page is about, or null when it is shut (or its knob has gone,
+ * or belongs to another track by now).
+ * kind: "lfo" (the knob's lfo, on or not), "lane" (an automation lane owns
+ * it), "pad" (a havoc pad does), "none" (nothing can modulate it).
+ */
+function modInfo(t) {
+  const el = ctl.mod;
+  if (!el) return null;
+  if (!t || !el.isConnected || trackForControl(el) !== t) { ctl.mod = null; return null; }
+  const spec = targetsForControl(el) || {};
+  const label = knobLabel(el) || "knob";
+  const lane = spec.auto ? t.automation?.[spec.auto] : null;
+  if (lane) return { el, label, kind: "lane", key: spec.auto, lane };
+  if (spec.auto && hasMacroOn(t, spec.auto)) return { el, label, kind: "pad" };
+  if (spec.lfo && canModulate(t, spec.lfo)) return { el, label, kind: "lfo", key: spec.lfo, cfg: t.lfoConfig?.[spec.lfo] || freshLfoEntry() };
+  return { el, label, kind: "none", auto: !!spec.auto };
+}
+
+function toggleMod(t) {
+  if (ctl.mod) { ctl.mod = null; return; }
+  const el = ctl.last;
+  if (!t || !el || !el.isConnected || trackForControl(el) !== t) { say("turn a knob first"); return; }
+  ctl.mod = el;
+  ctl.toast = "";
+}
+
+/** The panels and the undo stack hear of a mod edit once the turning stops. */
+function modSettle(t, label) {
+  clearTimeout(ctl.modTimer);
+  ctl.modTimer = setTimeout(() => {
+    try {
+      if (t._modPanelEl) renderModPanel(t, t._modPanelEl);
+      if (t._autPanelEl && t._autModal) renderAutomationPanel(t, t._autPanelEl);
+    } catch (err) { console.warn("fm1 mod", err); }
+    markExternalEdit(label);
+  }, 300);
+}
+
+function modTurn(t, m, enc, delta, fine) {
+  const up = delta > 0;
+  if (m.kind === "lane") {
+    if (enc === 0) m.lane.enabled = up;
+    else if (enc === 1 && !up) { delete t.automation[m.key]; say("lane removed"); }
+    else return;
+    refreshParamIndicators(t);
+    modSettle(t, "fm-1 lane");
+    return;
+  }
+  if (m.kind !== "lfo") return;
+  if (!t.lfoConfig) t.lfoConfig = {};
+  const cfg = t.lfoConfig[m.key] || (t.lfoConfig[m.key] = freshLfoEntry());
+  const s = Math.sign(delta);
+  switch (enc) {
+    case 0: if (cfg.enabled === up) return; cfg.enabled = up; break;
+    case 1: {
+      const at = Math.max(0, MOD_SHAPES.findIndex(([v]) => v === cfg.type));
+      const to = clamp(at + s, 0, MOD_SHAPES.length - 1);
+      if (to === at) return;
+      cfg.type = MOD_SHAPES[to][0];
+      // The ring's fields are written once the shape is picked, as the row does.
+      if (cfg.type === "euclid") {
+        const e = lfoEuclid(cfg);
+        cfg.epulses = e.pulses; cfg.esteps = e.steps; cfg.erotate = e.rotate; cfg.edecay = e.decay;
+      }
+      break;
+    }
+    case 2: cfg.depth = Math.round(clamp((Number(cfg.depth) || 0) + delta * (fine ? 0.0025 : 0.01), 0, 1) * 10000) / 10000; break;
+    case 3:
+      if (cfg.sync) cfg.div = LFO_DIVS[clamp(lfoDivIndex(cfg.div) + s, 0, LFO_DIVS.length - 1)].div;
+      else cfg.rate = sliderToRate(clamp(rateToSlider(cfg.rate) + delta * (fine ? 0.0025 : 0.01), 0, 1));
+      break;
+    case 4: cfg.phase = clamp(Math.round(lfoPhase(cfg) * 360) + delta * (fine ? 1 : 5), 0, 360) / 360; break;
+    case 5: if (!!cfg.sync === up) return; cfg.sync = up; break;
+    case 6: if (lfoBipolar(cfg) === up) return; cfg.bipolar = up; break;
+    default: return;
+  }
+  syncLFO(t, m.key);
+  refreshParamIndicators(t);
+  modSettle(t, "fm-1 mod");
+}
+
+/** The MOD page as the screen draws it: seven [name, value, unit] cells and a foot. */
+function modCells(m) {
+  const cells = MOD_NAMES.map(() => ["", "", null]);
+  if (m.kind === "lane") {
+    cells[0] = ["LANE", m.lane.enabled ? "ON" : "OFF", null];
+    cells[1] = ["REMOVE", "< TURN", null];
+    return { cells, foot: `AUT: ${m.label}` };
+  }
+  if (m.kind === "pad") { cells[0] = ["PAD", "OWNS IT", null]; return { cells, foot: `MOD: ${m.label}` }; }
+  if (m.kind === "none") {
+    cells[0] = ["LFO", "NONE", null];
+    return { cells, foot: m.auto ? "REC + TURN: AUTOMATE" : `MOD: ${m.label}` };
+  }
+  const cfg = m.cfg;
+  const shape = MOD_SHAPES.find(([v]) => v === cfg.type)?.[1] || String(cfg.type || "");
+  return {
+    cells: [
+      ["LFO", cfg.enabled ? "ON" : "OFF", null],
+      ["SHAPE", shape, null],
+      ["AMOUNT", (Number(cfg.depth) || 0).toFixed(2), Number(cfg.depth) || 0],
+      [cfg.sync ? "LENGTH" : "RATE", String(lfoRateLabel(cfg)).split("·")[0].trim(),
+        cfg.sync ? lfoDivIndex(cfg.div) / (LFO_DIVS.length - 1) : rateToSlider(cfg.rate)],
+      ["PHASE", `${Math.round(lfoPhase(cfg) * 360)}`, lfoPhase(cfg)],
+      ["SYNC", cfg.sync ? "ON" : "FREE", null],
+      ["POLAR", lfoBipolar(cfg) ? "+/-" : "+", null],
+    ],
+    foot: `MOD: ${m.label}`,
+  };
+}
+
+/** What is on a knob, for its name on the screen: "~" an lfo, "*" a lane. */
+function knobMark(t, el) {
+  const spec = targetsForControl(el);
+  if (!spec || !t) return "";
+  if (hasMod(t, spec.lfo)) return "~";
+  if (spec.auto && t.automation?.[spec.auto]?.enabled) return "*";
+  return "";
+}
+
 // ---- panel -> studio ---------------------------------------------------------
 
 function selectTrack(i) {
@@ -229,6 +365,8 @@ function turnKnob(el, delta, fine) {
 }
 
 function onEncoder(enc, delta) {
+  const mod = modInfo(activeTrack());
+  if (mod) { modTurn(activeTrack(), mod, enc, delta, ctl.shift); return; }
   if (ctl.shift && enc < 3) {
     if (enc === 0) stepTrack(Math.sign(delta));
     else if (enc === 1) {
@@ -250,7 +388,7 @@ function onEncoder(enc, delta) {
     return;
   }
   const el = pg.els[enc];
-  if (el) turnKnob(el, delta, ctl.shift);
+  if (el) { ctl.last = el; turnKnob(el, delta, ctl.shift); }
 }
 
 function clickOn(t, sel) { trackControl(t, sel)?.click(); }
@@ -268,12 +406,14 @@ function onButton(btn, down) {
       ctl.mode = ctl.mode === "steps" ? "keys" : "steps";
       say(ctl.mode === "steps" ? "steps: white keys" : "keys");
       break;
+    case "LFO": toggleMod(t); break;
     case "FX": {
+      if (ctl.mod) { ctl.mod = null; break; }
       const n = knobPages(t).length;
       ctl.knobPage = (Math.min(ctl.knobPage, n - 1) + (ctl.shift ? n - 1 : 1)) % n;
       break;
     }
-    case "ENV": case "LFO": case "GLO": {
+    case "ENV": case "GLO": {
       const i = SCENE_BTNS.indexOf(name);
       if (ctl.shift) { storeMuteScene(i); say(`scene ${i + 1} stored`); }
       else { tapMuteScene(i); say(`mute scene ${i + 1}`); }
@@ -340,6 +480,8 @@ function paintLeds(t) {
   if (ctl.shift) lit(B.SEL);
   if (state.fill) lit(B.EDIT);
   if (knobPage(t).at > 0) lit(B.FX); else dimBtn += 2 ** B.FX;
+  if (modInfo(t)) lit(B.LFO);
+  else if (t && Object.values(t.lfoConfig || {}).some(c => c?.enabled)) dimBtn += 2 ** B.LFO;
   SCENE_BTNS.forEach((n, i) => {
     if (state._muteScene === i) lit(B[n]);
     else if (state.muteScenes?.[i]) dimBtn += 2 ** B[n];
@@ -407,7 +549,15 @@ function paintScreen(t) {
     state.kbdRecord ? "REC" : state.playing ? "PLAY" : "STOP");
 
   const units = [], pg = knobPage(t);
+  const m = modInfo(t), mp = m ? modCells(m) : null;
   for (let i = 0; i < NKNOB; i++) {
+    if (mp) {
+      const [name, value, unit] = mp.cells[i];
+      text(SLOT.NAME0 + i, i === 0 && m.kind !== "none" ? COL.WHITE : COL.GRAY, name);
+      text(SLOT.VALUE0 + i, COL.HI, value);
+      units.push(unit);
+      continue;
+    }
     if (ctl.shift && i < 3) {
       text(SLOT.NAME0 + i, COL.WHITE, SHIFT_NAMES[i]);
       const list = tracks();
@@ -423,7 +573,8 @@ function paintScreen(t) {
     }
     const el = pg.els[i];
     if (!el) { text(SLOT.NAME0 + i, COL.DIM, pg.add ? "" : "-"); text(SLOT.VALUE0 + i, COL.DIM, ""); units.push(null); continue; }
-    text(SLOT.NAME0 + i, COL.GRAY, knobLabel(el));
+    const mark = knobMark(t, el);
+    text(SLOT.NAME0 + i, mark ? COL.WHITE : COL.GRAY, mark + knobLabel(el));
     text(SLOT.VALUE0 + i, COL.HI, knobText(el));
     units.push(knobUnit(el));
   }
@@ -438,7 +589,7 @@ function paintScreen(t) {
 
   let foot = ctl.toast && performance.now() < ctl.toastUntil ? ctl.toast : "";
   if (!foot) {
-    foot = ctl.shift ? "KEYS: PATTERN/TRACK" : `FX: ${pg.title} ${pg.at + 1}/${pg.count}`;
+    foot = ctl.shift ? "KEYS: PATTERN/TRACK" : mp ? mp.foot : `FX: ${pg.title} ${pg.at + 1}/${pg.count}`;
   }
   text(SLOT.FOOT, ctl.toast && foot === ctl.toast ? COL.WHITE : COL.DIM, foot);
 }

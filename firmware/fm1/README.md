@@ -25,12 +25,17 @@ are MPL-2.0.
 | SEL + SELECT / ALGO / PRESET | track, pattern, tempo. SEL + another encoder: fine |
 | PLAY, REC | play / stop, record |
 | EDIT (held) | fill |
-| ENV, LFO, GLO | mute scenes 1..3 (SEL + one: store) |
+| ENV, GLO | mute scenes 1 and 2 (SEL + one: store) |
+| LFO | the MOD page of the knob turned last (LFO again, or FX, leaves it): SELECT lfo on / off, ALGO shape, PRESET amount, K1 length (rate when free), K2 phase, K3 sync, K4 polarity; SEL: fine. On a knob with an automation lane: SELECT the lane on / off, ALGO to the left removes it |
 | HOME, SAVE | the track before / after (SEL: undo / redo) |
 | ARP | mute the track (SEL: solo) |
 | OCT-, OCT+ | the keys' octave; in steps mode, which sixteen steps |
 
-The screen shows the track, pattern and tempo, the seven knobs with their
+A knob's name starts with `~` while an lfo is on it and `*` while an
+automation lane is. With REC on and the transport playing, turning a knob
+records its lane.
+
+The screen shows the track, its engine, pattern and tempo, the seven knobs with their
 names and values, and the track's steps with the playhead. MASTER is sent
 (CC 27) and not used yet.
 
