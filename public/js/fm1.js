@@ -661,10 +661,20 @@ function emuAccess(onChange) {
   return access;
 }
 
+/**
+ * Alpha: the emulator only. A real FM-1 on USB is switched off until the
+ * firmware has been run on one, so nothing here asks for MIDI.
+ */
+const REAL_DEVICE = false;
+
+function openEmulator() {
+  try { window.open(EMU_URL, "seqbaby-fm1", "width=920,height=860"); } catch {}
+}
+
 function findPorts() {
   const pick = (ports) => { for (const p of ports?.values() || []) if (P.isFm1Port(p.name) && p.state !== "disconnected") return p; return null; };
   // A real FM-1 on USB first, else an emulated one.
-  let input = pick(ctl.access?.inputs), output = pick(ctl.access?.outputs);
+  let input = REAL_DEVICE ? pick(ctl.access?.inputs) : null, output = REAL_DEVICE ? pick(ctl.access?.outputs) : null;
   if (!input && ctl.emu?.inputs.size) {
     const emu = ctl.emu.inputs.keys().next().value;
     input = ctl.emu.inputs.get(emu);
@@ -679,7 +689,8 @@ function findPorts() {
   ctl.sent.clear();
   if (input) input.onmidimessage = onMessage;
   if (input) setStatus(input.emulator ? "fm-1: the emulator is connected" : output ? "fm-1 found, waiting for its firmware to answer" : "fm-1 found (input only: its lights and screen stay its own)");
-  else setStatus(`fm-1: no FM-1 on USB. Plug it in, or open the emulator at ${EMU_URL}. It connects by itself`);
+  else setStatus(REAL_DEVICE ? `fm-1: no FM-1 on USB. Plug it in, or open the emulator at ${EMU_URL}. It connects by itself`
+    : "fm-1 (alpha): press Switch on in the emulator window. It connects by itself");
   syncButton();
   paint();
 }
@@ -689,8 +700,9 @@ function syncButton() {
   if (!btn) return;
   btn.setAttribute("aria-pressed", String(ctl.on && !!ctl.input));
   btn.classList.toggle("is-waiting", ctl.on && !ctl.input);
-  btn.title = !ctl.on ? `use an M-VAVE FM-1 running seqbaby's firmware as the controller (USB, Chrome or Edge), or an emulated one (right-click opens it)`
-    : !ctl.input ? "fm-1: waiting for an FM-1 on USB or the emulator. click to stop looking"
+  btn.title = !ctl.on ? (REAL_DEVICE ? `use an M-VAVE FM-1 running seqbaby's firmware as the controller (USB, Chrome or Edge), or an emulated one (right-click opens it)`
+      : "alpha: an emulated M-VAVE FM-1 as the studio's controller. click opens it in a window and connects (a real FM-1 on USB is not switched on yet)")
+    : !ctl.input ? (REAL_DEVICE ? "fm-1: waiting for an FM-1 on USB or the emulator. click to stop looking" : "fm-1: waiting for the emulator window. click to stop looking")
     : ctl.input.emulator ? "fm-1 emulator connected. click to disconnect"
     : ctl.fw ? `fm-1 connected (firmware ${ctl.fw.major}.${ctl.fw.minor}). click to disconnect`
     : "fm-1 connected. click to disconnect";
@@ -710,7 +722,12 @@ export async function connectFm1({ ask = true } = {}) {
     if (ctl.on) return true;
   }
   const emulated = !!ctl.emu?.inputs.size;
-  if (!emulated && !ctl.access) {
+  if (!REAL_DEVICE) {
+    if (!ctl.emu) return false;
+    // At load, only an emulator that is already open; a click opens one and waits for it.
+    if (!emulated && !ask) return false;
+    if (!emulated) openEmulator();
+  } else if (!emulated && !ctl.access) {
     if (!ask) return false;
     if (navigator.requestMIDIAccess) {
       try { ctl.access = await navigator.requestMIDIAccess({ sysex: true }); }
@@ -724,7 +741,7 @@ export async function connectFm1({ ask = true } = {}) {
   try { localStorage.setItem(PREF_KEY, "on"); } catch {}
   ctl.timer = setInterval(paint, PAINT_MS);
   findPorts();
-  if (!ctl.access && !ctl.input) setStatus(`fm-1: MIDI with SysEx is not available here, so only the emulator at ${EMU_URL} can connect`, true);
+  if (REAL_DEVICE && !ctl.access && !ctl.input) setStatus(`fm-1: MIDI with SysEx is not available here, so only the emulator at ${EMU_URL} can connect`, true);
   syncButton();
   return true;
 }
@@ -753,12 +770,13 @@ export function fm1State() {
 export function initFm1() {
   const btn = document.getElementById("fm1-btn");
   if (!btn) return;
-  if (typeof navigator === "undefined" || (!navigator.requestMIDIAccess && typeof BroadcastChannel === "undefined")) { btn.hidden = true; return; }
+  if (typeof navigator === "undefined" || typeof BroadcastChannel === "undefined") { btn.hidden = true; return; }
   btn.addEventListener("click", () => { if (ctl.on) disconnectFm1(); else connectFm1(); });
   // A right-click opens the emulated FM-1 in a window of its own and connects to it.
   btn.addEventListener("contextmenu", (e) => {
     e.preventDefault();
-    window.open(EMU_URL, "seqbaby-fm1", "width=920,height=860");
+    openEmulator();
+    if (!REAL_DEVICE) { if (!ctl.on) connectFm1(); return; }
     if (!ctl.on) connectFm1({ ask: false }).then(ok => { if (!ok) setTimeout(() => connectFm1({ ask: false }), 3000); });
   });
   syncButton();
@@ -769,7 +787,7 @@ export function initFm1() {
   // put a prompt up before the first click, which is the play button's to
   // spend. An emulator needs none.
   const quiet = () => connectFm1({ ask: false });
-  if (!navigator.permissions?.query || !navigator.requestMIDIAccess) { quiet(); return; }
+  if (!REAL_DEVICE || !navigator.permissions?.query || !navigator.requestMIDIAccess) { quiet(); return; }
   navigator.permissions.query(/** @type {any} */ ({ name: "midi", sysex: true }))
     .then(p => connectFm1({ ask: p.state === "granted" }))
     .catch(quiet);

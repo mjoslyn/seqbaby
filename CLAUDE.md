@@ -4662,8 +4662,15 @@ vim, text on desktop and icon over its
 
 An M-VAVE FM-1 (a pocket FM synth: 27 keys, 14 buttons, 7 encoders, 41 LEDs, a
 240x240 screen) flashed with the firmware in `firmware/fm1` is the studio's
-controller over USB. The transport's `fm-1` button (note row, desktop, hidden
-where there is no Web MIDI) connects it.
+controller over USB. The transport's `fm-1 alpha` button (note row, desktop)
+connects it.
+
+- **Alpha: the emulator only** (`REAL_DEVICE = false`, fm1.js). The firmware
+  has not been run on a real FM-1, so the button never asks for MIDI and
+  `findPorts` takes emulated ports alone. A click connects to an emulator
+  already open, or opens one in a window (`openEmulator`) and waits for its
+  `Switch on`; at load only an emulator already open is taken. Flip the flag
+  and the USB path below is back as written.
 
 - **The firmware is a thin panel, both ways.** Every control is sent as its
   own MIDI event (fm1-ctrl's map: notes 53..79, encoders CC 20..26 relative,
@@ -4703,7 +4710,7 @@ where there is no Web MIDI) connects it.
   the name and the pattern / tempo leave), the pattern and the tempo. The firmware forgets the
   studio after 3s without a HELLO and shows itself again, so after a long gap
   between paints (a throttled tab) everything is sent again.
-- **MIDI with SysEx is its own permission**, asked on the button's click and
+- **MIDI with SysEx is its own permission** (with `REAL_DEVICE` on), asked on the button's click and
   never at load: a reconnect at boot happens only when the permission is
   already granted (`seqbaby.fm1.v1`). The engine's MIDI out
   (`requestMidiIfNeeded`) is a separate access without SysEx.
@@ -4723,8 +4730,9 @@ where there is no Web MIDI) connects it.
   origin, no permission. `emuAccess` in fm1.js is the other end, and
   `findPorts` takes an emulated FM-1 when no real one is on USB.
   `connectFm1` looks for one first (350ms) and asks for MIDI only when there
-  is none; `{ask: false}` (at load) never prompts. A right-click on the
-  `fm-1` button opens the emulator in a window. Its files are fm1-base's
+  is none (with `REAL_DEVICE` off it opens the emulator instead);
+  `{ask: false}` (at load) never prompts or opens anything. A right-click on
+  the `fm-1` button opens the emulator in a window. Its files are fm1-base's
   (MPL-2.0, their headers kept).
 - Known limits: USB only (the firmware's SysEx hook is USB's, so no
   Bluetooth); MASTER is sent and unused; fx copies and removal are the

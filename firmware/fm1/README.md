@@ -44,6 +44,10 @@ Without the studio the panel is a plain MIDI controller (fm1-ctrl's map: notes
 
 ## Use it
 
+**Alpha: the studio's `fm-1 alpha` button only connects to the emulator for
+now** (see "The emulator" below; `REAL_DEVICE` in `public/js/fm1.js`). The
+steps here are for when the USB path is switched on.
+
 1. Flash the firmware (below).
 2. Plug the FM-1 in over USB and open the studio in Chrome or Edge.
 3. Press `fm-1` on the studio's note row and allow MIDI with SysEx. It
@@ -93,8 +97,8 @@ tools put stock firmware back.
 `public/fm1/`, so it is served at `/fm1/index.html`. Run it after changing
 `app/` and commit the result: deploys do not build it.
 
-Open it, press `Switch on`, and the studio's `fm-1` button connects to it as
-it would to an FM-1 on USB (a right-click on the button opens the emulator in
-a window of its own). The two pages talk over a BroadcastChannel (fm1-base's
+Press `fm-1 alpha` in the studio: it opens the emulator in a window of its
+own (or takes one already open). Press `Switch on` there and the two connect. The two pages talk over a BroadcastChannel (fm1-base's
 `port` part), so they must be on the same site and in the same browser; no
-MIDI permission is asked. A real FM-1 on USB wins when both are there.
+MIDI permission is asked. With `REAL_DEVICE` on, a real FM-1 on USB wins when
+both are there.

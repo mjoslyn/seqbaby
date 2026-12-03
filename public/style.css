@@ -4689,6 +4689,7 @@ body.has-code-drawer { padding-bottom: min(46vh, 420px); }
 #code-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 #fm1-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 #fm1-btn.is-waiting { border-style: dashed; }
+.sq-alpha { font-size: 0.7em; opacity: 0.7; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: super; line-height: 0; }
 .sq-code__bar {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   padding: 6px 10px;
