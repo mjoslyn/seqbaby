@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>seqbaby in the browser</title>
+<title>seqbaby: the FM-1 controller, emulated</title>
 <meta name="description" content="seqbaby for the M-VAVE FM-1, in the browser: the same code the FM-1 runs.">
 <style>
 /* light: --muted, --accent and --teal darkened just enough for 4.5:1 on the cream */
@@ -123,6 +123,175 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
 <!-- what the screen says, for the computer's screen reader -->
 <div id="live-p" class="sr" aria-live="polite" aria-atomic="true"></div>
 <div id="live-a" class="sr" aria-live="assertive" aria-atomic="true"></div>
+<!-- seqbaby's own part of the emulator page: what each control does in the
+     studio, drawn over the panel, and how to use the page. firmware/fm1/emu.sh
+     puts this in front of </main>. The map is public/js/fm1.js's: change both. -->
+<style>
+.sqmap { position: absolute; inset: 0; pointer-events: none; container-type: inline-size;
+         font-family: "Barlow Semi Condensed", "Arial Narrow", Arial, sans-serif; }
+.sqmap[hidden] { display: none; }
+.sqmap div { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center;
+             text-align: center; line-height: 1.12; color: #f1f1f3; font-size: 1.02cqw; font-weight: 500; white-space: nowrap; }
+.sqmap b { font-size: 1.1cqw; font-weight: 700; letter-spacing: .05em; }
+.sqmap i { font-style: normal; color: #8fd0ff; }
+.sqmap .k { flex-direction: row; gap: .5em; font-size: 1.08cqw; }
+.sqmap .w { color: #2a2c30; font-weight: 700; font-size: 1.5cqw; justify-content: flex-end; padding-bottom: 1.1cqw; box-sizing: border-box; }
+.sqmap .t { color: #2a2c30; font-weight: 700; font-size: 1.25cqw; justify-content: flex-end; padding-bottom: .9cqw; box-sizing: border-box; }
+.sqmap .note { color: #b9bbc0; font-size: 1.05cqw; }
+#panel.mapped g.ctl:not(.knob) text.btn { opacity: 0; }
+.sqhelp { margin: 1.6rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1.2rem 2.2rem; }
+.sqhelp section { min-width: 0; }
+.sqhelp h2 { font: 600 1.1rem "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .4rem; }
+.sqhelp p, .sqhelp ol, .sqhelp ul { margin: 0 0 .5rem; padding-left: 1.2rem; max-width: 62ch; }
+.sqhelp p { padding-left: 0; }
+.sqhelp table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+.sqhelp th, .sqhelp td { text-align: left; vertical-align: top; padding: .22rem .6rem .22rem 0; border-top: 1px solid var(--rule); }
+.sqhelp thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: .85rem; }
+.sqhelp td:first-child, .sqhelp tbody th { font-weight: 600; white-space: nowrap; }
+.sqhelp .sel { color: var(--teal); }
+.sqhelp .wide { grid-column: 1 / -1; }
+.sqalpha { font-size: .8rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: .05em .6em; }
+</style>
+
+<div class="sqhelp" id="sqhelp">
+  <section class="wide">
+    <h2>An FM-1 for the seqbaby studio <span class="sqalpha">alpha</span></h2>
+    <p>This is the firmware seqbaby puts on an M-VAVE FM-1, running in the browser. It is a controller: it makes no sound
+      of its own. Its keys, buttons and knobs play and edit the song open in the studio, and its screen and lights show
+      that song. The labels drawn on the panel say what each control does there
+      (<span class="sel">in this colour: with SEL held</span>).</p>
+  </section>
+  <section>
+    <h2>Connect it</h2>
+    <ol>
+      <li>Open <a href="/studio" target="seqbaby-studio">the studio</a> in this same browser.</li>
+      <li>Press <b>fm-1 alpha</b> on the studio's note row. It opens this page when it is not open yet.</li>
+      <li>Press <b>Switch on</b> here. The screen shows the track, its instrument, the pattern and the tempo once the two
+        have found each other.</li>
+    </ol>
+    <p>Keep both windows open, side by side. Nothing is installed and no MIDI permission is asked: the two pages talk
+      inside the browser, so they must be on the same site. Until the studio connects, the screen says so.</p>
+  </section>
+  <section>
+    <h2>Work the panel with a mouse</h2>
+    <ul>
+      <li><b>Keys and buttons</b>: press and hold, as on the device.</li>
+      <li><b>Hold one down</b>: shift-click or right-click latches a button or a key until it is clicked again. That is
+        how to hold <b>SEL</b> (shift) or <b>EDIT</b> (fill) while the mouse does something else.</li>
+      <li><b>Knobs</b>: drag up and down, or scroll over one. They are endless: the screen shows the value.</li>
+      <li><b>Computer keys</b> (panel focused): <kbd>q</kbd>..<kbd>i</kbd> and <kbd>a</kbd>..<kbd>k</kbd> the white keys,
+        <kbd>1</kbd>..<kbd>0</kbd> <kbd>-</kbd> the black keys, <kbd>p</kbd> play, <kbd>o</kbd> record,
+        <kbd>z</kbd> <kbd>x</kbd> octave, <kbd>esc</kbd> HOME.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Keys</h2>
+    <table>
+      <tbody>
+        <tr><th scope="row">Keys mode</th><td>All 27 keys play the track's instrument, F3 to G5. OCT- / OCT+ move the octave.
+          With REC lit, what is played is recorded (or written a step at a time while stopped).</td></tr>
+        <tr><th scope="row">Steps mode (SEQ)</th><td>The 16 white keys are 16 steps of the track's pattern: press one to put a note
+          there or take it away. Their lights show the pattern and the playhead. OCT- / OCT+ page through a longer
+          pattern. The black keys pick tracks 1 to 11.</td></tr>
+        <tr><th scope="row" class="sel">SEL held</th><td>The white keys pick patterns 1 to 16, the black keys tracks 1 to 11.</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Buttons</h2>
+    <table>
+      <thead><tr><th scope="col">Button</th><th scope="col">Alone</th><th scope="col" class="sel">With SEL</th></tr></thead>
+      <tbody>
+        <tr><td>PLAY STOP</td><td>play / stop</td><td></td></tr>
+        <tr><td>REC</td><td>record on / off</td><td></td></tr>
+        <tr><td>SEQ</td><td>steps mode on / off</td><td></td></tr>
+        <tr><td>SEL</td><td>shift, while held</td><td></td></tr>
+        <tr><td>FX</td><td>the next page of knobs</td><td class="sel">the page before</td></tr>
+        <tr><td>LFO</td><td>the MOD page of the knob turned last</td><td></td></tr>
+        <tr><td>EDIT</td><td>fill, while held</td><td></td></tr>
+        <tr><td>ENV, GLO</td><td>mute scene 1, 2 (again: back)</td><td class="sel">store the mutes there</td></tr>
+        <tr><td>HOME, SAVE</td><td>the track before, after</td><td class="sel">undo, redo</td></tr>
+        <tr><td>ARP</td><td>mute the track</td><td class="sel">solo it</td></tr>
+        <tr><td>OCT-, OCT+</td><td>octave (keys mode), step page (steps mode)</td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="wide">
+    <h2>Knobs: a page of seven</h2>
+    <p>The seven encoders are always one page of the track's knobs, named on the screen. FX turns the page. MASTER is not used.</p>
+    <table>
+      <thead><tr><th scope="col">Page</th><th scope="col">SELECT</th><th scope="col">ALGORITHM</th><th scope="col">PRESETS</th>
+        <th scope="col">KNOB1</th><th scope="col">KNOB2</th><th scope="col">KNOB3</th><th scope="col">KNOB4</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">SOUND</th><td>volume</td><td>cutoff</td><td>resonance</td><td colspan="4">the instrument's four sliders, by their own names</td></tr>
+        <tr><th scope="row">an fx stage</th><td colspan="7">one page per effect on the track, in chain order: that effect's knobs as its row draws them</td></tr>
+        <tr><th scope="row">ADD FX</th><td>pick an effect</td><td>turn right: add it</td><td colspan="5"></td></tr>
+        <tr><th scope="row">MOD (LFO button)</th><td>lfo on / off</td><td>shape</td><td>amount</td><td>length or rate</td><td>phase</td><td>sync</td><td>polarity</td></tr>
+        <tr><th scope="row" class="sel">SEL held</th><td class="sel">track</td><td class="sel">pattern</td><td class="sel">tempo</td><td colspan="4" class="sel">the page's knobs, fine</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:.5rem">MOD is the lfo of the knob that was turned last: turn a knob, press LFO, and the seven encoders are that
+      knob's lfo. LFO again, or FX, goes back. A knob's name starts <b>~</b> with an lfo on it and <b>*</b> with an
+      automation lane; on a knob with a lane, MOD shows the lane instead (SELECT on / off, ALGORITHM to the left removes it).
+      To write a lane: REC, PLAY, and turn the knob.</p>
+  </section>
+</div>
+
+<script>
+// The mapping, drawn over the panel in its own units (1000 x 640).
+(() => {
+  const device = document.getElementById("device"), panel = document.getElementById("panel"), bar = document.querySelector(".bar");
+  if (!device || !panel || !bar) return;
+  const map = document.createElement("div");
+  map.className = "sqmap";
+  map.setAttribute("aria-hidden", "true");
+  const put = (x, y, w, h, html, cls) => {
+    const d = document.createElement("div");
+    Object.assign(d.style, { left: x / 10 + "%", top: y / 6.4 + "%", width: w / 10 + "%", height: h / 6.4 + "%" });
+    if (cls) d.className = cls;
+    d.innerHTML = html;
+    map.appendChild(d);
+  };
+  // knobs: one line under each
+  const KNOBS = [[105, 100, "not used", ""], [215, 100, "vol", "track"], [105, 205, "reson", "tempo"], [215, 205, "cutoff", "pattern"],
+                 [610, 100, "slider 1", "fine"], [714, 100, "slider 2", "fine"], [818, 100, "slider 3", "fine"], [922, 100, "slider 4", "fine"]];
+  for (const [x, y, a, s] of KNOBS) put(x - 55, y + 30, 110, 18, `<span>${a}</span>${s ? `<i>${s}</i>` : ""}`, a === "not used" ? "k note" : "k");
+  // buttons: the name, what it does, what it does with SEL
+  const ROWS = [[["FX", "next page", "prev page"], ["SEL", "shift", "(hold)"], ["ENV", "mutes 1", "store"], ["LFO", "mod page", ""],
+                 ["EDIT", "fill", "(hold)"], ["GLO", "mutes 2", "store"]],
+                [["HOME", "track −", "undo"], ["SAVE", "track +", "redo"], ["ARP", "mute", "solo"], ["SEQ", "steps", "mode"],
+                 ["PLAY", "play / stop", ""], ["REC", "record", ""]]];
+  const plain = { SEL: 1, EDIT: 1, SEQ: 1 };      // their third line is not a SEL function
+  ROWS.forEach((row, r) => row.forEach(([n, a, s], i) =>
+    put(582 + i * 63 - 4, 174 + r * 62, 62, 48, `<b>${n}</b><span>${a}</span>${s ? (plain[n] ? `<span>${s}</span>` : `<i>${s}</i>`) : ""}`)));
+  put(72, 268, 82, 38, "<b>OCT-</b><span>octave / step page</span>");
+  put(170, 268, 82, 38, "<b>OCT+</b><span>octave / step page</span>");
+  // keys: steps or patterns on the white ones, tracks on the black ones
+  const x0 = 36, y0 = 340, w = 928, h = 270, pitch = (w - 24) / 16, kw = pitch * 0.78;
+  for (let i = 0; i < 16; i++) put(x0 + 12 + i * pitch + (pitch - kw) / 2, y0 + h * 0.43, kw, h * 0.52, String(i + 1), "w");
+  [0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14].forEach((a, k) => put(x0 + 12 + (a + 1) * pitch - kw / 2, y0 + h * 0.06, kw, h * 0.33, "T" + (k + 1), "t"));
+  put(x0, y0 + h - 1, w, 22, "white keys: notes · steps 1-16 in steps mode · <i>&nbsp;patterns 1-16 with SEL</i>&nbsp;&nbsp;|&nbsp;&nbsp;black keys: notes · tracks T1-T11 in steps mode and with SEL", "k note");
+  device.insertBefore(map, document.getElementById("controls"));
+
+  const KEY = "seqbaby-emu-map";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "sqmap-btn";
+  btn.textContent = "Mapping";
+  btn.title = "Show what each control does in the seqbaby studio";
+  const set = (on) => {
+    map.hidden = !on;
+    panel.classList.toggle("mapped", on);
+    btn.setAttribute("aria-pressed", String(on));
+    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* private window */ }
+  };
+  btn.addEventListener("click", () => set(map.hidden));
+  bar.insertBefore(btn, document.getElementById("mute"));
+  let on = true;
+  try { on = localStorage.getItem(KEY) !== "0"; } catch { /* private window */ }
+  set(on);
+})();
+</script>
 </main>
 
 

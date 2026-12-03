@@ -14,5 +14,15 @@ cp app/build/emu/index.html app/build/emu/app.js app/build/emu/app.wasm app/buil
 cp app/build/emu/parts/*.js "$out/parts/"
 # the page's fonts are fm1-base's site's: without them it uses the system's
 sed -i '/fonts\/fonts.css/d' "$out/index.html"
+# seqbaby's own part of the page: the mapping drawn on the panel, and how to use it
+python3 - "$out/index.html" emu-help.html <<'PY'
+import sys
+page, add = sys.argv[1], sys.argv[2]
+s = open(page, encoding="utf-8").read()
+assert s.count("</main>") == 1, "the emulator page has changed: no single </main>"
+s = s.replace("<title>seqbaby in the browser</title>", "<title>seqbaby: the FM-1 controller, emulated</title>")
+s = s.replace("</main>", open(add, encoding="utf-8").read() + "</main>")
+open(page, "w", encoding="utf-8").write(s)
+PY
 chmod 644 "$out"/* "$out"/parts/* 2>/dev/null || true
 echo "emulator: public/fm1 ($(du -sk "$out" | cut -f1) KB)"

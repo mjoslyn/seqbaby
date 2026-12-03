@@ -4734,6 +4734,15 @@ connects it.
   `{ask: false}` (at load) never prompts or opens anything. A right-click on
   the `fm-1` button opens the emulator in a window. Its files are fm1-base's
   (MPL-2.0, their headers kept).
+- **The emulator's page explains itself** (`firmware/fm1/emu-help.html`,
+  put in front of the page's `</main>` by `emu.sh`, so a rebuild keeps it):
+  what each control does in the studio drawn over the panel (`.sqmap`, laid
+  out in the panel's own 1000 x 640 units; the bar's `Mapping` button shows
+  and hides it, remembered per browser), then how to connect, how to work
+  the panel with a mouse (shift-click or right-click latches SEL), and the
+  keys, buttons and knob pages as tables. It is a second copy of the map in
+  fm1.js: change both. `firmware/fm1/mapping.png` (the README's diagram) is
+  a screenshot of that panel connected to the studio.
 - Known limits: USB only (the firmware's SysEx hook is USB's, so no
   Bluetooth); MASTER is sent and unused; fx copies and removal are the
   studio's; mix decks are not reachable; not yet run on a real FM-1.

@@ -42,6 +42,14 @@ names and values, and the track's steps with the playhead. MASTER is sent
 Without the studio the panel is a plain MIDI controller (fm1-ctrl's map: notes
 53..79, encoders CC 20..26 relative, buttons CC 40..53).
 
+## The mapping
+
+![what each control does in the studio, drawn on the emulator's panel](mapping.png)
+
+White: the control alone. Blue: with SEL held. The picture is the emulator
+with its `Mapping` switch on (`emu-help.html`); the emulator's page has the
+same map as tables, and how to connect it.
+
 ## Use it
 
 **Alpha: the studio's `fm-1 alpha` button only connects to the emulator for
