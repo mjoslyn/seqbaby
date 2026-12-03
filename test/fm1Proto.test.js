@@ -107,7 +107,7 @@ test("what the panel sends is read back", () => {
   assert.deepEqual(P.parseMessage([0xB0, 53, 0]), { type: "btn", btn: P.B["OCT+"], down: false });
   assert.deepEqual(P.parseMessage([0xB0, 27, 127]), { type: "master", unit: 1 });
   assert.equal(P.parseMessage([0xB0, 7, 100]), null);           // fm1-ctrl's 14-bit pair is not ours
-  assert.deepEqual(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 0x01, 1, 0, 1, 0xF7]), { type: "hello", proto: 1, major: 0, minor: 1 });
+  assert.deepEqual(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 0x01, 1, 0, 1, 0xF7]), { type: "hello", proto: 1, major: 0, minor: 1, voice: null });
   assert.equal(P.parseMessage([0xF0, 0x7D, 0x4C, 0x53, 0x01, 1, 0, 1, 0xF7]), null);
   assert.equal(P.parseMessage([0xF8]), null);
   assert.equal(P.parseMessage(new Uint8Array(0)), null);
@@ -116,4 +116,49 @@ test("what the panel sends is read back", () => {
 test("an FM-1's port by name", () => {
   for (const n of ["FM-1 seqbaby", "FM-1 Midi", "FM-1 CTRL", "fm1 something"]) assert.ok(P.isFm1Port(n), n);
   for (const n of ["USB-Midi", "IAC Driver Bus 1", "", null]) assert.ok(!P.isFm1Port(n), String(n));
+});
+
+// ---- the voice in the FM-1 ---------------------------------------------------
+import { hexopPreset, HEXOP_PRESET_NAMES, HEXOP_DEFAULTS, HEXOP_MOD_RANGE } from "../public/js/engineData.js";
+import { hexopTables } from "../firmware/fm1/gen-hexop.mjs";
+
+test("a patch is the firmware's size, 7-bit, and reads back", () => {
+  assert.equal(P.PATCH_BYTES, def("SQ_PATCH_BYTES"));
+  assert.equal(P.NOTE_ALL_OFF_CC, def("SQ_ALL_OFF_CC"));
+  const engine = readFileSync(new URL("../firmware/fm1/app/dsp/hexop.h", import.meta.url), "utf8");
+  assert.equal(Number(engine.match(/#define\s+HX_PATCH_BYTES\s+(\d+)u/)[1]), P.PATCH_BYTES);
+  for (const name of HEXOP_PRESET_NAMES) {
+    const p = hexopPreset(name), f = P.patchFrame(p);
+    assert.ok(framed(f) && sevenBit(f), name);
+    assert.equal(f[4], P.CMD.PATCH);
+    const b = f.slice(5, -1);
+    assert.equal(b.length, P.PATCH_BYTES);
+    assert.equal(b[0], Number(p.dalg) - 1);
+    // every number comes back within a 14-bit step of its range
+    const at = (i, lo, hi) => lo + (b[4 + 2 * i] | b[5 + 2 * i] << 7) / 16383 * (hi - lo);
+    P.PATCH_GLOBALS.forEach(([k, lo, hi], i) => assert.ok(Math.abs(at(i, lo, hi) - Number(p[k])) <= (hi - lo) / 16383, `${name} ${k}`));
+    for (let o = 1; o <= P.PATCH_NOPS; o++) P.PATCH_OPS.forEach(([k, lo, hi], i) =>
+      assert.ok(Math.abs(at(P.PATCH_GLOBALS.length + (o - 1) * P.PATCH_OPS.length + i, lo, hi) - Number(p[`d${o}${k}`])) <= (hi - lo) / 16383, `${name} d${o}${k}`));
+  }
+  // the fixed-ratio switches and the lfo's settings
+  const b = P.patchBody({ ...HEXOP_DEFAULTS, d2fix: "fixed", d6fix: "fixed", dlfow: "sine", dlfok: "off" });
+  assert.deepEqual(b.slice(1, 4), [4, 0, 0b100010]);
+  // nothing set at all is still a whole patch
+  assert.equal(P.patchBody({}).length, P.PATCH_BYTES);
+});
+
+test("the patch's ranges are the hexop panel's", () => {
+  for (const [k, lo, hi] of P.PATCH_GLOBALS.slice(4)) assert.deepEqual(HEXOP_MOD_RANGE[k.slice(1)], [lo, hi], k);
+  for (const [k, lo, hi] of P.PATCH_OPS) assert.deepEqual(HEXOP_MOD_RANGE[`1${k}`], [lo, hi], k);
+});
+
+test("the firmware's hexop tables are the studio's (run firmware/fm1/gen-hexop.mjs)", () => {
+  assert.equal(readFileSync(new URL("../firmware/fm1/app/dsp/hexop_tables.h", import.meta.url), "utf8"), hexopTables());
+});
+
+test("the hello's answer says how the voice is doing, from firmware 0.2", () => {
+  const old = P.parseMessage([0xF0, 0x7D, 0x53, 0x51, P.CMD.HELLO_ACK, 1, 0, 1, 0xF7]);
+  assert.equal(old.voice, null);
+  const now = P.parseMessage([0xF0, 0x7D, 0x53, 0x51, P.CMD.HELLO_ACK, 1, 0, 2, 12, 0, 3, 0xF7]);
+  assert.deepEqual(now.voice, { cpu: 12, xruns: 0, voices: 3 });
 });

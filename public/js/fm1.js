@@ -22,6 +22,9 @@
 //             LFO (the MOD page of the knob turned last; again, or FX, leaves it),
 //             HOME / SAVE (track before / after; with SEL: undo / redo),
 //             ARP (mute the track; with SEL: solo), OCT- / OCT+ (octave, or step page)
+//   voice     the FM-1 carries a hexop of its own (firmware/fm1/app/dsp/hexop.c).
+//             SEL + REC: the keyboard's track is played by it instead of by
+//             the studio (its notes sent as MIDI; a hexop track's patch too)
 //
 // Nothing here is the song's: the mode, the page and the octave are this
 // screen's. Every edit goes through the control or routine a hand would use
@@ -72,6 +75,7 @@ const ctl = {
   last: null,                // the knob an encoder turned last
   mod: null,                 // the MOD page: the knob it is about
   modTimer: null,
+  voice: false,              // the FM-1's own voice plays the keyboard's track
   heldKeys: new Set(),       // keys down on the panel
   sounding: new Map(),       // key -> the kbdNoteDown id it started
   fw: null,                  // the firmware's hello: {proto, major, minor}
@@ -494,7 +498,10 @@ function onButton(btn, down) {
   const t = activeTrack();
   switch (name) {
     case "PLAY": document.getElementById("play")?.click(); break;
-    case "REC": document.getElementById("kbd-record")?.click(); break;
+    case "REC":
+      if (ctl.shift) setDeviceVoice(!ctl.voice);
+      else document.getElementById("kbd-record")?.click();
+      break;
     case "SEQ":
       ctl.mode = ctl.mode === "steps" ? "keys" : "steps";
       say(ctl.mode === "steps" ? "steps: white keys" : "keys");
@@ -540,6 +547,7 @@ function onMessage(e) {
     else if (m.type === "hello") {
       const first = !ctl.fw;
       ctl.fw = m;
+      if (!m.voice && ctl.voice) setDeviceVoice(false);
       if (first) {
         setStatus(m.proto === P.PROTO
           ? `fm-1 connected (firmware ${m.major}.${m.minor})`
@@ -628,7 +636,7 @@ function paintScreen(t) {
   const { SLOT, COL } = P;
   const bpm = Math.round(Number(/** @type {HTMLInputElement|null} */ (document.getElementById("bpm"))?.value) || 0);
   text(SLOT.TITLE, COL.WHITE, t ? (t.name || "track") : "no track");
-  text(SLOT.ENGINE, COL.AMB, t ? (engineByKey(t.engineKey)?.label || t.engineKey || "") : "");
+  text(SLOT.ENGINE, COL.AMB, ctl.voice ? "> fm-1 hexop" : t ? (engineByKey(t.engineKey)?.label || t.engineKey || "") : "");
   text(SLOT.INFO, COL.GRAY, `P${(t ? trackSlot(t) : state.activePattern) + 1}  ${bpm}`);
 
   let mode;
@@ -699,7 +707,87 @@ function paint() {
     try { ctl.output.send(P.helloFrame()); } catch (err) { console.warn("fm1 hello", err); }
   }
   const t = activeTrack();
-  try { paintLeds(t); paintScreen(t); } catch (err) { console.warn("fm1 paint", err); }
+  try { syncDeviceVoice(t); paintLeds(t); paintScreen(t); } catch (err) { console.warn("fm1 paint", err); }
+}
+
+// ---- the voice in the FM-1 ---------------------------------------------------
+// The firmware carries a hexop (a port of hexop.js) and plays the notes it is
+// sent. With `ctl.voice` on, the keyboard's track is played there: its voice's
+// own hit / noteOn / noteOff are stood in for by ones that send MIDI, so the
+// transport, the computer keys, the piano roll and the FM-1's keys all reach
+// it with no code of their own, and the studio's voice for that track makes no
+// sound. A hexop track's panel goes with it as a patch, again whenever it
+// changes; any other track is played on whatever patch the FM-1 has. A
+// prototype: notes leave on a timer, so they are a few ms loose against the
+// studio's own tracks, and the track's filter, rack and mods are not in the
+// FM-1's sound.
+
+const dev = { voice: null, own: null, timers: new Set() };
+const VOICE_METHODS = ["hit", "noteOn", "noteOff", "silence"];
+
+function midiOut(bytes) { try { ctl.output?.send(bytes); } catch (err) { console.warn("fm1 midi", err); } }
+
+/** Run `fn` when audio time `time` comes round. */
+function atAudioTime(time, fn) {
+  const ms = ((Number(time) || 0) - (state.audioCtx?.currentTime ?? 0)) * 1000;
+  if (ms <= 2) { fn(); return; }
+  const id = setTimeout(() => { dev.timers.delete(id); fn(); }, ms);
+  dev.timers.add(id);
+}
+
+const midiNote = (n) => clamp(Math.round(n), 0, 127);
+const noteOn = (n, time, vel) => atAudioTime(time, () => midiOut([0x90, midiNote(n), clamp(Math.round((vel ?? 1) * 127), 1, 127)]));
+const noteOff = (n, time) => atAudioTime(time, () => midiOut([0x80, midiNote(n), 0]));
+
+function allNotesOff() {
+  for (const id of dev.timers) clearTimeout(id);
+  dev.timers.clear();
+  midiOut([0xB0, P.NOTE_ALL_OFF_CC, 0]);
+}
+
+function unhookVoice() {
+  const v = dev.voice;
+  if (!v) return;
+  for (const k of VOICE_METHODS) {
+    if (dev.own[k]) v[k] = dev.own[k]; else delete v[k];
+  }
+  dev.voice = dev.own = null;
+  allNotesOff();
+}
+
+function hookVoice(v) {
+  dev.voice = v;
+  dev.own = Object.fromEntries(VOICE_METHODS.map(k => [k, Object.prototype.hasOwnProperty.call(v, k) ? v[k] : null]));
+  const silence = v.silence;
+  v.hit = (n, time, dur, vel) => { noteOn(n, time, vel); noteOff(n, (Number(time) || 0) + Math.max(0.01, Number(dur) || 0.1)); };
+  v.noteOn = (n, time, vel) => noteOn(n, time, vel);
+  v.noteOff = (n, time) => noteOff(n, time);
+  v.silence = function (...a) { allNotesOff(); return silence?.apply(this, a); };
+}
+
+/** Each paint: the keyboard's track's voice is the hooked one, and the FM-1 has its patch. */
+function syncDeviceVoice(t) {
+  const v = ctl.voice && ctl.output ? (t?.voice ?? null) : null;
+  if (v !== dev.voice) {
+    unhookVoice();
+    if (v) hookVoice(v);
+  }
+  if (v && t.engineKey === "dm:hexop") send("patch", P.patchFrame(t.params));
+}
+
+/** Switch the FM-1's own voice on or off for the keyboard's track. */
+export function setDeviceVoice(on) {
+  on = !!on;
+  if (on && !ctl.fw?.voice) {
+    setStatus(ctl.output ? "this fm-1's firmware has no voice in it: update the firmware" : "connect the fm-1 first", true);
+    return false;
+  }
+  ctl.voice = on;
+  ctl.sent.delete("patch");
+  syncDeviceVoice(activeTrack());
+  say(on ? "fm-1 plays this track" : "studio plays this track");
+  setStatus(on ? "the fm-1's own hexop plays the keyboard's track" : "the studio plays the keyboard's track again");
+  return true;
 }
 
 // ---- the connection ----------------------------------------------------------
@@ -776,6 +864,8 @@ function findPorts() {
   if (input === ctl.input && output === ctl.output) return;
   if (ctl.input) ctl.input.onmidimessage = null;
   releaseAll();
+  ctl.voice = false;
+  unhookVoice();
   ctl.input = input;
   ctl.output = output;
   ctl.fw = null;
@@ -856,7 +946,10 @@ export function disconnectFm1() {
 
 /** What the controller is doing, for window.seqbaby.fm1 and the tests. */
 export function fm1State() {
-  return { on: ctl.on, connected: !!ctl.input, twoWay: !!ctl.output, firmware: ctl.fw, mode: ctl.mode, shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
+  return { on: ctl.on, connected: !!ctl.input, twoWay: !!ctl.output, firmware: ctl.fw, mode: ctl.mode,
+    // The FM-1's own voice: whether it plays the keyboard's track, and what it
+    // last said it costs ({cpu %, xruns, voices}, once a second).
+    voice: ctl.voice, load: ctl.fw?.voice ?? null, shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
     // The knob pages of the keyboard's track, each encoder's control by name.
     pages: knobPages(activeTrack()).map(pg => ({ title: pg.title, knobs: pg.els.map(el => el ? knobLabel(el) : null) })) };
 }

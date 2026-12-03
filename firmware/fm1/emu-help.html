@@ -31,8 +31,10 @@
 <div class="sqhelp" id="sqhelp">
   <section class="wide">
     <h2>An FM-1 for the seqbaby studio <span class="sqalpha">alpha</span></h2>
-    <p>This is the firmware seqbaby puts on an M-VAVE FM-1, running in the browser. It is a controller: it makes no sound
-      of its own. Its keys, buttons and knobs play and edit the song open in the studio, and its screen and lights show
+    <p>This is the firmware seqbaby puts on an M-VAVE FM-1, running in the browser. It is a controller, with one instrument of its own
+      as a prototype: seqbaby's hexop (six-operator FM). Alone, the keys play it, PRESETS picks its voice and the screen
+      says what it costs. With the studio, SEL + REC hands the keyboard's track to it: the studio sends the notes, and a
+      hexop track's patch. Its keys, buttons and knobs play and edit the song open in the studio, and its screen and lights show
       that song. The labels drawn on the panel say what each control does there
       (<span class="sel">in this colour: with SEL held</span>). The names under the knobs follow the screen: they change
       with the track and with the page of knobs.</p>
@@ -79,7 +81,7 @@
       <thead><tr><th scope="col">Button</th><th scope="col">Alone</th><th scope="col" class="sel">With SEL</th></tr></thead>
       <tbody>
         <tr><td>PLAY STOP</td><td>play / stop</td><td></td></tr>
-        <tr><td>REC</td><td>record on / off</td><td></td></tr>
+        <tr><td>REC</td><td>record on / off</td><td>the FM-1's own voice plays the track, on / off</td></tr>
         <tr><td>SEQ</td><td>steps mode on / off</td><td></td></tr>
         <tr><td>SEL</td><td>shift, while held</td><td></td></tr>
         <tr><td>FX</td><td>the next page of knobs</td><td class="sel">the page before</td></tr>
@@ -94,7 +96,7 @@
   </section>
   <section class="wide">
     <h2>Knobs: a page of seven</h2>
-    <p>The seven encoders are always one page of the track's knobs, named on the screen. FX turns the page. MASTER is not used.</p>
+    <p>The seven encoders are always one page of the track's knobs, named on the screen. FX turns the page. MASTER is the level of the FM-1's own voice.</p>
     <table>
       <thead><tr><th scope="col">Page</th><th scope="col">SELECT</th><th scope="col">ALGORITHM</th><th scope="col">PRESETS</th>
         <th scope="col">KNOB1</th><th scope="col">KNOB2</th><th scope="col">KNOB3</th><th scope="col">KNOB4</th></tr></thead>
@@ -130,12 +132,12 @@
     map.appendChild(d);
   };
   // knobs: one line under each
-  const KNOBS = [[105, 100, "not used", ""], [215, 100, "vol", "track"], [105, 205, "reson", "tempo"], [215, 205, "cutoff", "pattern"],
+  const KNOBS = [[105, 100, "voice level", ""], [215, 100, "vol", "track"], [105, 205, "reson", "tempo"], [215, 205, "cutoff", "pattern"],
                  [610, 100, "slider 1", "fine"], [714, 100, "slider 2", "fine"], [818, 100, "slider 3", "fine"], [922, 100, "slider 4", "fine"]];
   // by encoder (SELECT, ALGORITHM, PRESETS, KNOB1..4): which caption is its
   const ENC_OF = [-1, 0, 2, 1, 3, 4, 5, 6], caps = [];
   KNOBS.forEach(([x, y, a, s], i) => {
-    put(x - 55, y + 30, 110, 18, `<span>${a}</span>${s ? `<i>${s}</i>` : ""}`, a === "not used" ? "k note" : "k");
+    put(x - 55, y + 30, 110, 18, `<span>${a}</span>${s ? `<i>${s}</i>` : ""}`, "k");
     if (ENC_OF[i] >= 0) caps[ENC_OF[i]] = { el: map.lastChild.firstChild, own: a };
   });
   // While the studio is connected the captions are the knobs' names as it
@@ -160,7 +162,7 @@
   const ROWS = [[["FX", "next page", "prev page"], ["SEL", "shift", "(hold)"], ["ENV", "mutes 1", "store"], ["LFO", "mod page", ""],
                  ["EDIT", "fill", "(hold)"], ["GLO", "mutes 2", "store"]],
                 [["HOME", "track −", "undo"], ["SAVE", "track +", "redo"], ["ARP", "mute", "solo"], ["SEQ", "steps", "mode"],
-                 ["PLAY", "play / stop", ""], ["REC", "record", ""]]];
+                 ["PLAY", "play / stop", ""], ["REC", "record", "fm-1 voice"]]];
   const plain = { SEL: 1, EDIT: 1, SEQ: 1 };      // their third line is not a SEL function
   ROWS.forEach((row, r) => row.forEach(([n, a, s], i) =>
     put(582 + i * 63 - 4, 174 + r * 62, 62, 48, `<b>${n}</b><span>${a}</span>${s ? (plain[n] ? `<span>${s}</span>` : `<i>${s}</i>`) : ""}`)));

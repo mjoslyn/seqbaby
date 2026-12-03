@@ -13,4 +13,9 @@ for t in app/tests/*.txt; do
     echo "$out" | grep -v '^  ok' || true
     if echo "$out" | grep -q '^FAIL'; then fails=1; fi
 done
+if command -v node >/dev/null 2>&1; then    # the voice against the studio's own (voice-check.mjs)
+    echo "== voice-check"
+    out=$(node voice-check.mjs) || fails=1
+    echo "$out" | grep -v '^  ok' || true
+fi
 [ "$fails" = 0 ] && echo "firmware host tests: ok" || { echo "firmware host tests: FAILED"; exit 1; }
