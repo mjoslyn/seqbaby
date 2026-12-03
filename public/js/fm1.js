@@ -436,7 +436,7 @@ function paintScreen(t) {
 
   let foot = ctl.toast && performance.now() < ctl.toastUntil ? ctl.toast : "";
   if (!foot) {
-    foot = ctl.shift ? "WHITE: PATTERN  BLACK: TRACK" : `FX: ${pg.title} ${pg.at + 1}/${pg.count}`;
+    foot = ctl.shift ? "KEYS: PATTERN/TRACK" : `FX: ${pg.title} ${pg.at + 1}/${pg.count}`;
   }
   text(SLOT.FOOT, ctl.toast && foot === ctl.toast ? COL.WHITE : COL.DIM, foot);
 }
