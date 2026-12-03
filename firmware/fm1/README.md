@@ -37,39 +37,10 @@ records its lane.
 
 The screen shows the track, its engine, pattern and tempo, the seven knobs with their
 names and values, and the track's steps with the playhead. MASTER is sent
-(CC 27) and is the level of the FM-1's own voice.
+(CC 27) and not used yet.
 
 Without the studio the panel is a plain MIDI controller (fm1-ctrl's map: notes
 53..79, encoders CC 20..26 relative, buttons CC 40..53).
-
-## The voice in the FM-1 (prototype)
-
-The firmware carries one of the studio's instruments: the hexop, six-operator
-FM, ported to C (`app/dsp/hexop.c`, from `public/js/hexop.js`). Eight voices,
-mono, to the jack and the speaker.
-
-- **Alone**, the keys play it, PRESETS picks one of the studio's eight hexop
-  voices, MASTER is its level, and the screen shows `CPU n%  VOICES n  LATE n`:
-  the audio load, voices sounding, and blocks that came late since power-on.
-- **With the studio**, SEL + REC (or `window.seqbaby.fm1.voice(true)`) hands
-  the keyboard's track to it: every note that track plays (the sequencer, the
-  computer keys, the piano roll, the FM-1's own keys) is sent as MIDI and the
-  studio's voice for it is silent. A hexop track's panel is sent as a patch and
-  again whenever it changes; any other track plays on the patch the FM-1 has.
-  The load comes back once a second (`fm1.state().load`).
-- It is the same sound: `./test.sh` plays a note of every preset in the host
-  simulator and in the studio's own processor, and the waveforms must agree
-  (`voice-check.mjs`, correlation over 0.999).
-- `app/dsp/hexop_tables.h` (the 32 algorithms, the presets) is generated from
-  the studio's tables by `node gen-hexop.mjs`; `npm test` fails while it is
-  stale.
-
-Not there: glide, the track's filter, fx rack, LFOs and lanes (those are the
-studio's graph), and sample-accurate timing (notes leave the studio on a
-timer, a few ms loose). **What it costs on the chip is not known yet**: the
-simulator and the emulator do not measure the device's CPU (they report 0), so
-the voice budget is whatever a real FM-1's screen says. On a desktop core eight
-voices take about 1% of real time.
 
 ## The mapping
 
@@ -125,9 +96,7 @@ tools put stock firmware back.
 ## The wire
 
 `app/proto.h` is the protocol and `public/js/fm1Proto.js` its other end;
-`test/fm1Proto.test.js` holds the two together. Besides the panel's frames:
-`PATCH` (a hexop's panel, 124 bytes), plain note on / off into the FM-1 for
-its voice, CC 123 for all notes off, and `HELLO_ACK` carrying the voice's load.
+`test/fm1Proto.test.js` holds the two together.
 
 ## The emulator
 

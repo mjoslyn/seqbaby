@@ -19,21 +19,14 @@
  *   STEPS  count, head, page, count x state   the step picture: count 0..64, head the playing
  *                               step (SQ_NONE: none), page the first of the 16 steps on the keys
  *                               (SQ_NONE: not shown), state SQ_STEP_*
- *   PATCH  SQ_PATCH_BYTES       the voice in the FM-1 (dsp/hexop.c): a hexop's panel. Algorithm
- *                               (0..31), lfo wave, lfo key sync, fixed-ratio bits, then every
- *                               number as 14 bits across its range, low 7 first (fm1Proto.js's
- *                               PATCH_GLOBALS, then PATCH_OPS for each of the six operators)
- * and plain MIDI, any channel: a note on / off plays the voice; CC 123 lets every note go.
  * FM-1 -> seqbaby, SysEx:
- *   HELLO_ACK  proto, major, minor, cpu, xruns, voices   what this firmware speaks, and how the
- *                               voice is doing: the audio load in percent, late blocks since
- *                               power-on (127 at most), voices sounding
+ *   HELLO_ACK  proto, major, minor   what this firmware speaks
  */
 #pragma once
 
 #define SQ_PROTO      1u
 #define SQ_FW_MAJOR   0u
-#define SQ_FW_MINOR   2u
+#define SQ_FW_MINOR   1u
 
 #define SQ_ID0        0x7Du
 #define SQ_ID1        0x53u
@@ -45,11 +38,8 @@
 #define SQ_CMD_TEXT       0x03u
 #define SQ_CMD_KNOBS      0x04u
 #define SQ_CMD_STEPS      0x05u
-#define SQ_CMD_PATCH      0x06u
 
 #define SQ_LEDS_BYTES 13u
-#define SQ_PATCH_BYTES 124u
-#define SQ_ALL_OFF_CC  123u
 
 #define SQ_KEY_NOTE0  53u
 #define SQ_ENC_CC0    20u

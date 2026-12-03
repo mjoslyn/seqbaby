@@ -47,7 +47,7 @@ sysex_out
 sysex F0 7D 53 51 00 F7
 wait 30
 expect host 1
-expect_sysex F0 7D 53 51 01 01 00 02 00 00 00 F7
+expect_sysex F0 7D 53 51 01 01 00 01 F7
 
 # the lights are seqbaby's now: SEQ (bit 9) and PLAY's green (bit 14) lit,
 # white keys 0 and 4 lit, key 2 dim; a held key lights nothing by itself

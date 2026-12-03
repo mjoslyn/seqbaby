@@ -34,7 +34,7 @@ import { measureSet } from "./measure.js";
 import { captureStart, closeReplay, forkPoint, loadReplay, openFork, pauseReplay, playReplay, replayState, seekReplay, setRecordState, toggleSetRecord } from "./setRecorder.js";
 import { clearCues, cueConfig, setCue, toggleCue } from "./cue.js";
 import { setFill, setMuteScene } from "./perform.js";
-import { connectFm1, disconnectFm1, fm1State, setDeviceVoice } from "./fm1.js";
+import { connectFm1, disconnectFm1, fm1State } from "./fm1.js";
 import { restoreLookAhead, stretchLookAhead } from "./lookahead.js";
 
 export function installAppApi() {
@@ -50,7 +50,7 @@ export function installAppApi() {
     // output device's id, for "device")}; `toggle` cues a track.
     cue: { set: setCue, toggle: toggleCue, clear: clearCues, state: () => ({ ...cueConfig() }) },
     // The FM-1 controller (fm1.js): `connect` asks for MIDI with SysEx.
-    fm1: { connect: connectFm1, disconnect: disconnectFm1, state: fm1State, voice: setDeviceVoice },
+    fm1: { connect: connectFm1, disconnect: disconnectFm1, state: fm1State },
     sets: {
       toggle: toggleSetRecord,
       state: setRecordState,

@@ -11,20 +11,13 @@
  * held key or button lights, and the screen says how to connect. The controls
  * keep sending, so it is still a plain MIDI controller to anything else.
  *
- * It also carries one instrument, a prototype: the studio's hexop (dsp/hexop.c).
- * Alone, the keys play it and PRESETS picks its voice. With seqbaby, it plays
- * the notes seqbaby sends, on the patch seqbaby sends. The screen (alone) and
- * HELLO_ACK (to seqbaby) say what it costs: the audio load, late blocks.
- *
  * On fm1-base (felucca-bsp): the platform owns the panel scan, the screen, USB
  * MIDI and the update path. The panel's half is after fm1-ctrl's app.c
  * (johnskiller, MPL-2.0).
  */
 #include "fastmath.h"
-#include "dsp/hexop.h"
 
 #define KEY_VEL_DEF 100u
-#define VOICE_LEVEL 0.5f               /* a full chord sits under the output's ceiling */
 #define MASTER_WIN      8
 #define MASTER_DEADBAND 24               /* raw counts of 4096: a still hand sends nothing */
 
@@ -35,8 +28,6 @@ static struct {
     int32_t  master_hist[MASTER_WIN];
     int32_t  master_n;
     uint32_t master_i;
-    uint32_t preset;                     /* alone: the voice PRESETS is on */
-    uint32_t stat, stat_at;              /* alone: the load last drawn, and when */
 } ctl;
 
 /* what seqbaby said */
@@ -72,15 +63,9 @@ static void scan_keys(void)
         if (changed >> i & 1u) {
             if (now >> i & 1u) {
                 uint32_t vel = touch_vel(i);
-                vel = vel ? vel : KEY_VEL_DEF;
-                out3(0x90u, SQ_KEY_NOTE0 + i, vel);
-                if (!host.on)            /* alone, the keys play the voice */
-                    hx_post(SQ_KEY_NOTE0 + i, vel);
-            } else {
+                out3(0x90u, SQ_KEY_NOTE0 + i, vel ? vel : KEY_VEL_DEF);
+            } else
                 out3(0x80u, SQ_KEY_NOTE0 + i, 0u);
-                if (!host.on)
-                    hx_post(SQ_KEY_NOTE0 + i, 0u);
-            }
         }
     ctl.keys = now;
 }
@@ -101,12 +86,6 @@ static void scan_encoders(void)
     uint32_t i;
     for (i = 0; i < NE; i++) {
         int32_t d = plat_enc((int)i), left = d < 0 ? -d : d, sign = d < 0 ? -1 : 1;
-        if (d && i == 2u && !host.on) {  /* alone, PRESETS picks the voice */
-            uint32_t n = hx_npreset();
-            ctl.preset = (uint32_t)(((int32_t)ctl.preset + d) % (int32_t)n + (int32_t)n) % n;
-            hx_preset(ctl.preset);
-            dirty = R_ALL;
-        }
         while (left > 0) {               /* one CC carries +-63 */
             int32_t n = left > 63 ? 63 : left;
             out3(0xB0u, SQ_ENC_CC0 + i, (uint32_t)(64 + sign * n));
@@ -149,8 +128,6 @@ static void scan_master(void)
 }
 
 /* --------------------------------------------------------------- host -> in --- */
-static uint32_t clamp7(uint32_t v) { return v > 127u ? 127u : v; }
-
 static uint32_t bits7(const uint8_t *p, uint32_t n)      /* n bytes of 7 bits, low first */
 {
     uint32_t v = 0, i;
@@ -187,8 +164,8 @@ static void host_reset(void)
 /* A frame from the computer, the bytes between F0 and F7. 1: ours. Main loop. */
 int app_sysex(const uint8_t *p, uint32_t n)
 {
-    uint8_t ack[] = {0xF0u, SQ_ID0, SQ_ID1, SQ_ID2, SQ_CMD_HELLO_ACK,
-                     SQ_PROTO, SQ_FW_MAJOR, SQ_FW_MINOR, 0u, 0u, 0u, 0xF7u};
+    static const uint8_t ack[] = {0xF0u, SQ_ID0, SQ_ID1, SQ_ID2, SQ_CMD_HELLO_ACK,
+                                  SQ_PROTO, SQ_FW_MAJOR, SQ_FW_MINOR, 0xF7u};
     const uint8_t *b;
     uint32_t i;
     if (n < 4u || p[0] != SQ_ID0 || p[1] != SQ_ID1 || p[2] != SQ_ID2)
@@ -199,20 +176,12 @@ int app_sysex(const uint8_t *p, uint32_t n)
         host_reset();                    /* a new seqbaby: nothing of the last one's stays */
         host.on = 1;
         host.session = plat_usb_session();
-        hx_post(HX_ALL_OFF, 0u);         /* the keys' notes are seqbaby's to play now */
         dirty = R_ALL;
     }
     host.at = plat_ms();
     switch (p[3]) {
     case SQ_CMD_HELLO:
-        ack[8] = (uint8_t)clamp7(plat_cpu_pct());
-        ack[9] = (uint8_t)clamp7(plat_xruns());
-        ack[10] = (uint8_t)hx_voices();
         plat_sysex_send(ack, sizeof ack);
-        break;
-    case SQ_CMD_PATCH:
-        if (n >= SQ_PATCH_BYTES)
-            hx_patch(b);
         break;
     case SQ_CMD_LEDS:
         if (n < SQ_LEDS_BYTES)
@@ -269,28 +238,20 @@ int app_sysex(const uint8_t *p, uint32_t n)
     return 1;
 }
 
-/* Notes from the computer play the voice. In the render. */
+/* Notes and CCs from the computer mean nothing here; the ring is still drained
+ * (a full one stops the link's own bookkeeping). */
 static void midi_in(void)
 {
     uint32_t pkt;
     int port;
-    while (plat_midi_in(&pkt, &port)) {
-        uint32_t st = pkt >> 8 & 0xF0u, d1 = pkt >> 16 & 0x7Fu, d2 = pkt >> 24 & 0x7Fu;
-        if (st == 0x90u && d2)
-            hx_note_on(d1, d2);
-        else if (st == 0x90u || st == 0x80u)
-            hx_note_off(d1);
-        else if (st == 0xB0u && d1 == SQ_ALL_OFF_CC)
-            hx_all_off();
-    }
+    while (plat_midi_in(&pkt, &port))
+        (void)pkt;
 }
 
 static void host_watch(void)
 {
     if (host.on && (plat_ms() - host.at > SQ_HOST_TIMEOUT_MS || host.session != plat_usb_session())) {
         host.on = 0;
-        hx_post(HX_ALL_OFF, 0u);         /* nobody is left to send the note offs */
-        hx_preset(ctl.preset);           /* and the voice is the panel's own again */
         dirty = R_ALL;
     }
 }
@@ -383,54 +344,6 @@ static void draw_steps(void)
     cv_blit(0, 150);
 }
 
-static char *put(char *p, const char *s)
-{
-    while (*s)
-        *p++ = *s++;
-    return p;
-}
-
-static char *put_n(char *p, uint32_t v)
-{
-    char t[10];
-    int n = 0;
-    do {
-        t[n++] = (char)('0' + v % 10u);
-        v /= 10u;
-    } while (v);
-    while (n)
-        *p++ = t[--n];
-    return p;
-}
-
-/* what the voice is doing, packed for "did it change" */
-static uint32_t voice_stat(void)
-{
-    return clamp7(plat_cpu_pct()) | clamp7(plat_xruns()) << 7 | hx_voices() << 14 | ctl.preset << 20;
-}
-
-/* alone: the voice the keys play, and what it costs */
-static void draw_voice(void)
-{
-    char line[40], *p = line;
-    ctl.stat = voice_stat();
-    ctl.stat_at = plat_ms();
-    cv_begin(240, 36, C_BLACK);
-    p = put(p, "KEYS PLAY: ");
-    p = put(p, hx_preset_name(ctl.preset));
-    *p = 0;
-    cv_text((240 - text_w(&FONT_XS, line)) / 2, 2, &FONT_XS, line, C_AMB);
-    p = put(line, "CPU ");
-    p = put_n(p, plat_cpu_pct());
-    p = put(p, "%  VOICES ");
-    p = put_n(p, hx_voices());
-    p = put(p, "  LATE ");
-    p = put_n(p, plat_xruns());
-    *p = 0;
-    cv_text((240 - text_w(&FONT_XS, line)) / 2, 19, &FONT_XS, line, C_GRAY);
-    cv_blit(0, 152);
-}
-
 static void draw_idle(void)
 {
     lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -438,7 +351,6 @@ static void draw_idle(void)
     draw_text_box(0, 110, 240, &FONT_XS, "OPEN THE STUDIO IN CHROME", C_GRAY, 1);
     draw_text_box(0, 128, 240, &FONT_XS, "AND PRESS FM-1", C_GRAY, 1);
     draw_text_box(0, 200, 240, &FONT_XS, plat_usb_session() ? "USB CONNECTED" : "NO USB", C_DIM, 1);
-    draw_voice();
 }
 
 static void draw(void)
@@ -452,8 +364,7 @@ static void draw(void)
             was_usb = plat_usb_session();
             dirty = 0;
             draw_idle();
-        } else if (plat_ms() - ctl.stat_at > 500u && ctl.stat != voice_stat())
-            draw_voice();
+        }
         return;
     }
     if (was_on != 1) {
@@ -520,30 +431,18 @@ void app_init(void)
     ctl.keys = plat_keys();
     ctl.btn = plat_buttons();
     ctl.led[0] = 0xFFFFFFFFu;
-    ctl.preset = 1u;                     /* the electric piano: a voice worth switching on to */
-    hx_init();
-    hx_preset(ctl.preset);
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    static float buf[APP_BLOCK], gain_now;
-    float gain = (float)master_q12 / 4096.0f * 8300000.0f * VOICE_LEVEL;   /* MASTER, once a block */
     uint32_t i;
-    if (n > APP_BLOCK)
-        n = APP_BLOCK;
+    (void)master_q12;
     midi_in();
-    hx_render(buf, n);
-    for (i = 0; i < n; i++) {
-        int32_t s;
-        gain_now += (gain - gain_now) * 0.004f;       /* ~5 ms: turning MASTER does not click */
-        s = (int32_t)(buf[i] * gain_now);
-        lr[2u * i] = s;
-        lr[2u * i + 1u] = s;
-    }
+    for (i = 0; i < 2u * n; i++)
+        lr[i] = 0;                       /* a controller makes no sound */
 }
 
-void app_panic(void) { hx_post(HX_ALL_OFF, 0u); }
+void app_panic(void) { }
 
 void app_ui_init(void)
 {
@@ -589,8 +488,6 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "led_btn")) *got = (int)ctl.led[0];
     else if (!strcmp(what, "led_keys")) *got = (int)ctl.led[1];
     else if (!strcmp(what, "led_dkeys")) *got = (int)ctl.led[3];
-    else if (!strcmp(what, "voices")) *got = (int)hx_voices();
-    else if (!strcmp(what, "preset")) *got = (int)ctl.preset;
     else return 0;
     return 1;
 }

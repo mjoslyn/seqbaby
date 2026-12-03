@@ -11,7 +11,7 @@
 export const PROTO = 1;
 export const SYSEX_ID = [0x7D, 0x53, 0x51];          // non-commercial, "SQ"
 
-export const CMD = { HELLO: 0x00, HELLO_ACK: 0x01, LEDS: 0x02, TEXT: 0x03, KNOBS: 0x04, STEPS: 0x05, PATCH: 0x06 };
+export const CMD = { HELLO: 0x00, HELLO_ACK: 0x01, LEDS: 0x02, TEXT: 0x03, KNOBS: 0x04, STEPS: 0x05 };
 
 export const NKEYS = 27;                             // F3 .. G5
 export const KEY_NOTE0 = 53;
@@ -96,52 +96,6 @@ export function stepsFrame(states, head = null, page = null) {
   return frame(CMD.STEPS, [s.length, idx(head), idx(page), ...s]);
 }
 
-// ---- the voice in the FM-1: a hexop patch ------------------------------------
-// The firmware carries a port of the hexop (firmware/fm1/app/dsp/hexop.c) and
-// plays the notes it is sent. A patch is the hexop's panel as bytes: four
-// settings, then every number as 14 bits across its own range, low 7 first.
-// [track param key, min, max, default]: the four sliders and the globals, then
-// each operator's eight (the key is "d" + operator + name).
-
-export const PATCH_GLOBALS = [
-  ["harm", 0, 1, 0.5], ["timb", 0, 1, 0.25], ["morph", 0, 1, 0.5], ["decay", 0, 1, 0.4],
-  ["dks", 0, 1, 0.35], ["dvs", 0, 1, 0.5], ["dpeg", -1, 1, 0], ["dpegr", 0, 1, 0.3],
-  ["dlfor", 0, 1, 0.35], ["dlfod", 0, 1, 0], ["dpmd", 0, 1, 0], ["damd", 0, 1, 0],
-];
-export const PATCH_OPS = [
-  ["lvl", 0, 1, 0], ["rat", 0, 31, 1], ["fin", 0, 0.99, 0], ["det", -7, 7, 0],
-  ["atk", 0, 1, 0.01], ["dec", 0, 1, 0.4], ["sus", 0, 1, 0.7], ["rel", 0, 1, 0.3],
-];
-export const PATCH_LFO_WAVES = ["tri", "sawdn", "sawup", "square", "sine", "sh"];
-export const PATCH_NOPS = 6;
-export const PATCH_BYTES = 4 + 2 * (PATCH_GLOBALS.length + PATCH_NOPS * PATCH_OPS.length);
-export const NOTE_ALL_OFF_CC = 123;
-
-/** A hexop track's params (t.params) as the patch's bytes. */
-export function patchBody(params) {
-  const p = params || {};
-  const num = (key, lo, hi, def) => {
-    let v = Number(p[key]);
-    if (p[key] == null || p[key] === "" || !Number.isFinite(v)) v = def;
-    const u = Math.round((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * 16383);
-    return [u & 0x7F, u >> 7];
-  };
-  const wave = PATCH_LFO_WAVES.indexOf(p.dlfow);
-  let fixed = 0;
-  for (let i = 1; i <= PATCH_NOPS; i++) if (p[`d${i}fix`] === "fixed") fixed |= 1 << (i - 1);
-  const body = [
-    Math.max(0, Math.min(31, (Math.round(Number(p.dalg)) || 1) - 1)),
-    wave < 0 ? 0 : wave,
-    p.dlfok === "off" ? 0 : 1,
-    fixed,
-  ];
-  for (const [k, lo, hi, def] of PATCH_GLOBALS) body.push(...num(k, lo, hi, def));
-  for (let i = 1; i <= PATCH_NOPS; i++) for (const [k, lo, hi, def] of PATCH_OPS) body.push(...num(`d${i}${k}`, lo, hi, def));
-  return body;
-}
-
-export function patchFrame(params) { return frame(CMD.PATCH, patchBody(params)); }
-
 /**
  * One MIDI message from the FM-1, read.
  * @param {ArrayLike<number>} d
@@ -149,7 +103,7 @@ export function patchFrame(params) { return frame(CMD.PATCH, patchBody(params));
  *   | {type: "enc", enc: number, delta: number}
  *   | {type: "btn", btn: number, down: boolean}
  *   | {type: "master", unit: number}
- *   | {type: "hello", proto: number, major: number, minor: number, voice: {cpu: number, xruns: number, voices: number}|null}
+ *   | {type: "hello", proto: number, major: number, minor: number}
  *   | null}
  */
 export function parseMessage(d) {
@@ -158,10 +112,7 @@ export function parseMessage(d) {
   if (st === 0xF0) {
     if (d.length < 9 || d[1] !== SYSEX_ID[0] || d[2] !== SYSEX_ID[1] || d[3] !== SYSEX_ID[2]) return null;
     if (d[4] !== CMD.HELLO_ACK) return null;
-    // From firmware 0.2 the answer also says how the voice is doing: the audio
-    // load in percent, late blocks since power-on (capped), voices sounding.
-    const voice = d.length >= 12 ? { cpu: d[8], xruns: d[9], voices: d[10] } : null;
-    return { type: "hello", proto: d[5], major: d[6], minor: d[7], voice };
+    return { type: "hello", proto: d[5], major: d[6], minor: d[7] };
   }
   if (d.length < 3) return null;
   const kind = st & 0xF0, d1 = d[1] & 0x7F, d2 = d[2] & 0x7F;
