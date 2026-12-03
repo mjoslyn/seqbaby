@@ -10,3 +10,4 @@ tagline = "the FM-1 as seqbaby's controller"
 repo = "https://github.com/mjoslyn/seqbaby"
 licence = "MPL-2.0"
 credits = "built on fm1-base and felucca-bsp, after fm1-ctrl"
+emu = ["midi", "port"]         # the browser emulator (--web): its USB MIDI, and as a port for the studio

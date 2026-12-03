@@ -85,3 +85,16 @@ tools put stock firmware back.
 
 `app/proto.h` is the protocol and `public/js/fm1Proto.js` its other end;
 `test/fm1Proto.test.js` holds the two together.
+
+## The emulator
+
+`./emu.sh` builds the same `app.c` as a browser emulator (fm1-base's
+`build.py --web`, which needs Emscripten) and publishes it into the site at
+`public/fm1/`, so it is served at `/fm1/index.html`. Run it after changing
+`app/` and commit the result: deploys do not build it.
+
+Open it, press `Switch on`, and the studio's `fm-1` button connects to it as
+it would to an FM-1 on USB (a right-click on the button opens the emulator in
+a window of its own). The two pages talk over a BroadcastChannel (fm1-base's
+`port` part), so they must be on the same site and in the same browser; no
+MIDI permission is asked. A real FM-1 on USB wins when both are there.

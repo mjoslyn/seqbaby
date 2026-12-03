@@ -4714,6 +4714,18 @@ where there is no Web MIDI) connects it.
   this repository). `firmware/fm1/test.sh` runs the real `app.c` in fm1-base's
   host simulator; the device build needs JieLi's toolchain and runs in the
   `fm-1 firmware` GitHub Action. Not in `npm test`.
+- **The emulator** (`public/fm1/`, served at `/fm1/index.html`): the same
+  `app.c` in WebAssembly on fm1-base's emulator page, built and copied there
+  by `firmware/fm1/emu.sh` (needs Emscripten; committed, since a deploy does
+  not build it; rebuild it after changing `firmware/fm1/app`). `fm1.toml`'s
+  `emu = ["midi", "port"]` gives it fm1-base's `port` part: its USB MIDI on a
+  BroadcastChannel (`fm1-emu`: `here` / `who` / `gone` / `from` / `to`), same
+  origin, no permission. `emuAccess` in fm1.js is the other end, and
+  `findPorts` takes an emulated FM-1 when no real one is on USB.
+  `connectFm1` looks for one first (350ms) and asks for MIDI only when there
+  is none; `{ask: false}` (at load) never prompts. A right-click on the
+  `fm-1` button opens the emulator in a window. Its files are fm1-base's
+  (MPL-2.0, their headers kept).
 - Known limits: USB only (the firmware's SysEx hook is USB's, so no
   Bluetooth); MASTER is sent and unused; fx copies and removal are the
   studio's; mix decks are not reachable; not yet run on a real FM-1.

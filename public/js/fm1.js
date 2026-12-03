@@ -61,7 +61,7 @@ const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", 
 const noteName = (m) => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
 
 const ctl = {
-  access: null, input: null, output: null,
+  access: null, emu: null, input: null, output: null,
   on: false,                 // the user asked for the controller
   mode: "keys",              // "keys" | "steps"
   shift: false,              // SEL held
@@ -618,9 +618,58 @@ function releaseAll() {
   if (ctl.shift) ctl.shift = false;
 }
 
+/** Where the emulated FM-1 is served (firmware/fm1/emu.sh publishes it there). */
+export const EMU_URL = "/fm1/index.html";
+const EMU_CHANNEL = "fm1-emu";
+const EMU_LAPSE_MS = 15000;
+
+/**
+ * The emulated FM-1s open in this browser (the firmware in WebAssembly,
+ * public/fm1), as MIDI ports: fm1-base's "port" part, the other end of
+ * its BroadcastChannel. { t: "here", emu, name } announces one (every 2s, and
+ * when asked with "who"), "gone" takes it away, "from" is a message it sent
+ * and "to" one into it. Same origin, so no permission is asked.
+ */
+function emuAccess(onChange) {
+  if (typeof BroadcastChannel === "undefined") return null;
+  const ch = new BroadcastChannel(EMU_CHANNEL);
+  const access = { inputs: new Map(), outputs: new Map() };
+  const seen = new Map();
+  const gone = (emu) => {
+    if (!seen.delete(emu)) return;
+    access.inputs.delete(emu); access.outputs.delete(emu);
+    onChange();
+  };
+  ch.onmessage = (ev) => {
+    const m = ev.data || {};
+    if (m.t === "here") {
+      const fresh = !seen.has(m.emu);
+      seen.set(m.emu, Date.now());
+      if (!fresh) return;
+      access.inputs.set(m.emu, { name: m.name, emulator: true, onmidimessage: null });
+      access.outputs.set(m.emu, { name: m.name, emulator: true, send: (data) => ch.postMessage({ t: "to", emu: m.emu, data: Uint8Array.from(data) }) });
+      onChange();
+    } else if (m.t === "gone") gone(m.emu);
+    else if (m.t === "from" && seen.has(m.emu)) {
+      seen.set(m.emu, Date.now());
+      access.inputs.get(m.emu)?.onmidimessage?.({ data: Uint8Array.from(m.data) });
+    }
+  };
+  setInterval(() => { for (const [emu, at] of seen) if (Date.now() - at > EMU_LAPSE_MS) gone(emu); }, 1000);
+  access.ask = () => ch.postMessage({ t: "who" });
+  access.ask();
+  return access;
+}
+
 function findPorts() {
-  const pick = (ports) => { for (const p of ports.values()) if (P.isFm1Port(p.name) && p.state !== "disconnected") return p; return null; };
-  const input = pick(ctl.access.inputs), output = pick(ctl.access.outputs);
+  const pick = (ports) => { for (const p of ports?.values() || []) if (P.isFm1Port(p.name) && p.state !== "disconnected") return p; return null; };
+  // A real FM-1 on USB first, else an emulated one.
+  let input = pick(ctl.access?.inputs), output = pick(ctl.access?.outputs);
+  if (!input && ctl.emu?.inputs.size) {
+    const emu = ctl.emu.inputs.keys().next().value;
+    input = ctl.emu.inputs.get(emu);
+    output = ctl.emu.outputs.get(emu);
+  }
   if (input === ctl.input && output === ctl.output) return;
   if (ctl.input) ctl.input.onmidimessage = null;
   releaseAll();
@@ -629,8 +678,8 @@ function findPorts() {
   ctl.fw = null;
   ctl.sent.clear();
   if (input) input.onmidimessage = onMessage;
-  if (input) setStatus(output ? "fm-1 found, waiting for its firmware to answer" : "fm-1 found (input only: its lights and screen stay its own)");
-  else setStatus("fm-1: no FM-1 on USB. Plug it in, it connects by itself");
+  if (input) setStatus(input.emulator ? "fm-1: the emulator is connected" : output ? "fm-1 found, waiting for its firmware to answer" : "fm-1 found (input only: its lights and screen stay its own)");
+  else setStatus(`fm-1: no FM-1 on USB. Plug it in, or open the emulator at ${EMU_URL}. It connects by itself`);
   syncButton();
   paint();
 }
@@ -640,27 +689,42 @@ function syncButton() {
   if (!btn) return;
   btn.setAttribute("aria-pressed", String(ctl.on && !!ctl.input));
   btn.classList.toggle("is-waiting", ctl.on && !ctl.input);
-  btn.title = !ctl.on ? "use an M-VAVE FM-1 running seqbaby's firmware as the controller (USB, Chrome or Edge)"
-    : !ctl.input ? "fm-1: waiting for an FM-1 on USB. click to stop looking"
+  btn.title = !ctl.on ? `use an M-VAVE FM-1 running seqbaby's firmware as the controller (USB, Chrome or Edge), or an emulated one (right-click opens it)`
+    : !ctl.input ? "fm-1: waiting for an FM-1 on USB or the emulator. click to stop looking"
+    : ctl.input.emulator ? "fm-1 emulator connected. click to disconnect"
     : ctl.fw ? `fm-1 connected (firmware ${ctl.fw.major}.${ctl.fw.minor}). click to disconnect`
     : "fm-1 connected. click to disconnect";
 }
 
-/** Start using an FM-1: asks for MIDI (with SysEx, for the lights and screen) the first time. */
-export async function connectFm1() {
+/**
+ * Start using an FM-1. An emulated one open in this browser is taken as it
+ * is; otherwise MIDI is asked for (with SysEx, for the lights and screen),
+ * unless `ask` is false (at load, where a prompt would be out of place).
+ */
+export async function connectFm1({ ask = true } = {}) {
   if (ctl.on) return true;
-  if (!navigator.requestMIDIAccess) { setStatus("fm-1: this browser has no Web MIDI. Use Chrome or Edge", true); return false; }
-  try {
-    ctl.access = await navigator.requestMIDIAccess({ sysex: true });
-  } catch {
-    setStatus("fm-1: MIDI with SysEx was not allowed, so the controller is off", true);
-    return false;
+  if (!ctl.emu) ctl.emu = emuAccess(() => { if (ctl.on) findPorts(); });
+  if (ctl.emu) {
+    ctl.emu.ask();
+    await new Promise(r => setTimeout(r, 350));      // one in another tab answers
+    if (ctl.on) return true;
+  }
+  const emulated = !!ctl.emu?.inputs.size;
+  if (!emulated && !ctl.access) {
+    if (!ask) return false;
+    if (navigator.requestMIDIAccess) {
+      try { ctl.access = await navigator.requestMIDIAccess({ sysex: true }); }
+      catch { ctl.access = null; }
+    }
+    if (!ctl.access && !ctl.emu) { setStatus("fm-1: this browser has no Web MIDI. Use Chrome or Edge", true); return false; }
+    if (ctl.on) return true;
   }
   ctl.on = true;
-  ctl.access.onstatechange = () => { if (ctl.on) findPorts(); };
+  if (ctl.access) ctl.access.onstatechange = () => { if (ctl.on) findPorts(); };
   try { localStorage.setItem(PREF_KEY, "on"); } catch {}
   ctl.timer = setInterval(paint, PAINT_MS);
   findPorts();
+  if (!ctl.access && !ctl.input) setStatus(`fm-1: MIDI with SysEx is not available here, so only the emulator at ${EMU_URL} can connect`, true);
   syncButton();
   return true;
 }
@@ -689,15 +753,24 @@ export function fm1State() {
 export function initFm1() {
   const btn = document.getElementById("fm1-btn");
   if (!btn) return;
-  if (typeof navigator === "undefined" || !navigator.requestMIDIAccess) { btn.hidden = true; return; }
+  if (typeof navigator === "undefined" || (!navigator.requestMIDIAccess && typeof BroadcastChannel === "undefined")) { btn.hidden = true; return; }
   btn.addEventListener("click", () => { if (ctl.on) disconnectFm1(); else connectFm1(); });
+  // A right-click opens the emulated FM-1 in a window of its own and connects to it.
+  btn.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    window.open(EMU_URL, "seqbaby-fm1", "width=920,height=860");
+    if (!ctl.on) connectFm1({ ask: false }).then(ok => { if (!ok) setTimeout(() => connectFm1({ ask: false }), 3000); });
+  });
   syncButton();
   let want = false;
   try { want = localStorage.getItem(PREF_KEY) === "on"; } catch {}
-  if (!want || !navigator.permissions?.query) return;
-  // Only when the permission is already granted: asking at load would put a
-  // prompt up before the first click, which is the play button's to spend.
+  if (!want) return;
+  // MIDI only when the permission is already granted: asking at load would
+  // put a prompt up before the first click, which is the play button's to
+  // spend. An emulator needs none.
+  const quiet = () => connectFm1({ ask: false });
+  if (!navigator.permissions?.query || !navigator.requestMIDIAccess) { quiet(); return; }
   navigator.permissions.query(/** @type {any} */ ({ name: "midi", sysex: true }))
-    .then(p => { if (p.state === "granted") connectFm1(); })
-    .catch(() => {});
+    .then(p => connectFm1({ ask: p.state === "granted" }))
+    .catch(quiet);
 }
