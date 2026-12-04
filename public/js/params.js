@@ -8,7 +8,8 @@ import { trackControl } from "./paramTargets.js";
 import { state } from "./state.js";
 import { requestMidiIfNeeded } from "./transport.js";
 import { buildVoiceForEngine, GRAN_DEFAULTS } from "./voices.js";
-import { voxPhrase, voxSungText } from "./vox.js";
+import { voxPhrase, voxSungText, voxBankList, voxBankText, VOX_BANK_MAX, VOX_BANK_SEP } from "./vox.js";
+import { setStatus } from "./dom.js";
 import { loadVoxDict, voxDictReady } from "./voxPhonetic.js";
 
 
@@ -53,6 +54,7 @@ export function refreshVoxLyric(t) {
     : words ? "off while the words are on: each syllable carries its own consonant. Set the words to off to use this"
     : el.dataset.title;
 
+  refreshVoxBank(t);
   const said = trackControl(t, ".sq-vox__said");
   if (!said) return;
   said.hidden = !phon || !text.trim();
@@ -64,6 +66,68 @@ export function refreshVoxLyric(t) {
   }
   said.textContent = `sung as: ${voxSungText(text, true)}`;
 }
+/** The lyric as a saved one is kept: trimmed, single spaces, no separator. */
+const bankLyric = (text) => String(text ?? "").split(VOX_BANK_SEP).join(" ").trim().replace(/\s+/g, " ");
+
+/** The `saved` select follows the track's saved lyrics and which of them is in the box. */
+function refreshVoxBank(t) {
+  const sel = /** @type {HTMLSelectElement|null} */ (trackControl(t, ".p-snglyric"));
+  if (!sel) return;
+  const bank = t.params.sngbank ?? "", list = voxBankList(bank);
+  if (sel.dataset.bank !== bank) {
+    sel.dataset.bank = bank;
+    sel.textContent = "";
+    const head = document.createElement("option");
+    head.value = "";
+    head.textContent = list.length ? "saved lyrics…" : "no saved lyrics";
+    sel.appendChild(head);
+    list.forEach((s, i) => {
+      const o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = s.length > 40 ? `${s.slice(0, 39)}…` : s;
+      o.title = s;
+      sel.appendChild(o);
+    });
+  }
+  const at = list.indexOf(bankLyric(t.params.sngtext));
+  sel.value = at < 0 ? "" : String(at);
+  sel.disabled = !list.length;
+  const drop = trackControl(t, ".sq-vox__drop"), keep = trackControl(t, ".sq-vox__save");
+  if (drop) drop.disabled = at < 0;
+  if (keep) keep.disabled = at >= 0 || !bankLyric(t.params.sngtext);
+}
+
+/**
+ * The saved lyrics' three moves: `pick` (an index) sings that one, `save`
+ * keeps the lyric in the box, `drop` takes it out. Each writes through
+ * setParam, so the song, undo, p-lock, a patch and a jam carry it.
+ * @param {Track} t @param {"pick"|"save"|"drop"} what @param {number} [index]
+ */
+export function voxBankEdit(t, what, index) {
+  const list = voxBankList(t.params.sngbank), cur = bankLyric(t.params.sngtext);
+  if (what === "pick") {
+    const s = list[index];
+    if (s == null) return;
+    setParam(t, "sngtext", s);
+    const box = trackControl(t, ".p-sngtext");
+    if (box) box.value = s;
+  } else if (what === "save") {
+    if (!cur || list.includes(cur)) return;
+    if (list.length >= VOX_BANK_MAX) { setStatus(`a track keeps ${VOX_BANK_MAX} lyrics: remove one first`, true); return; }
+    const next = voxBankText([...list, cur]);
+    if (voxBankList(next).length !== list.length + 1) { setStatus("no room left for another saved lyric: remove one first", true); return; }
+    setParam(t, "sngbank", next);
+    setStatus(`lyric saved (${list.length + 1} on this track)`);
+  } else if (what === "drop") {
+    if (!list.includes(cur)) return;
+    setParam(t, "sngbank", voxBankText(list.filter(s => s !== cur)));
+    setStatus("lyric removed from this track's saved lyrics");
+  }
+  const hid = trackControl(t, ".p-sngbank");
+  if (hid) hid.value = t.params.sngbank ?? "";
+  refreshVoxLyric(t);
+}
+
 /**
  * Redraw the hexop panel's algorithm readout: the chain diagram beside the
  * dropdown, which operators are carriers (the ones you actually hear), and

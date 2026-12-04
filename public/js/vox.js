@@ -877,6 +877,7 @@ export function voxReady(ctx) { return !!ctx && _ready.has(ctx); }
 // ranges, the defaults and the voices are data in engineData.js; re-exported.
 export {
   VOX_NUM_CTLS, VOX_SEL_CTLS, VOX_TEXT_CTLS, VOX_MOD_KEYS, VOX_NUM_KEYS, VOX_SEL_KEYS, VOX_TEXT_KEYS,
+  VOX_BANK_MAX, VOX_BANK_CHARS, VOX_BANK_SEP, voxBankList, voxBankText,
   VOX_MOD_RANGE, VOX_MOD_LABELS, VOX_DEFAULTS, voxFromUnit,
   VOX_VOWELS, VOX_CONSONANT_NAMES, VOX_WORD_NAMES, VOX_WORDS, voxSyllables,
   VOX_TONE_NAMES, voxToneDescription, voxTone,
@@ -968,6 +969,7 @@ export function buildVoxVoice(output) {
         return;
       }
       if (key === "sngmode")  { post({ type: "set", mono: val === "mono" }); return; }
+      if (key === "sngbank")  return;      // the saved lyrics are the panel's: nothing to sing
       const p = paramFor(key);
       if (!p) return;
       const v = Number(val);

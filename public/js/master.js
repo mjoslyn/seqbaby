@@ -28,6 +28,7 @@ import {
   driveCurve, driveSettings, glueSettings, masterIsNeutral, normalizeMaster,
 } from "./soundDefaults.js";
 import { state } from "./state.js";
+import { outputVolume, setOutputVolume } from "./cue.js";
 
 /** @type {null | {low: BiquadFilterNode, mid: BiquadFilterNode, high: BiquadFilterNode, glue: DynamicsCompressorNode, trim: GainNode, pre: GainNode, shaper: WaveShaperNode, post: GainNode, links: [AudioNode, AudioNode][], sig: string}} */
 let chain = null;
@@ -147,6 +148,8 @@ export function syncMasterUI() {
   const btn = document.getElementById("master-btn");
   if (btn) btn.classList.toggle("is-on", !masterIsNeutral(state.master));
   if (!open) return;
+  if (open.volume && !open.volume.matches(":active")) open.volume.value = String(outputVolume());
+  if (open.volumeRead) open.volumeRead.textContent = `${Math.round(outputVolume() * 100)}%`;
   const m = masterConfig();
   for (const [k, input] of Object.entries(open.inputs)) {
     if (!input.matches(":active")) input.value = String(m[k]);
@@ -201,6 +204,26 @@ export function openMasterPanel() {
     row.appendChild(field);
     inputs[k] = input;
   }
+  // The output volume: this screen's, not the song's (cue.js), so it sits apart
+  // from the chain's knobs and `reset` leaves it alone.
+  const volField = document.createElement("div");
+  volField.className = "sq-field sq-master__field sq-master__volume";
+  const volLabel = document.createElement("label");
+  volLabel.textContent = "volume";
+  const volume = document.createElement("input");
+  volume.type = "range"; volume.min = "0"; volume.max = "1"; volume.step = "0.01";
+  volume.setAttribute("value", "1");
+  volume.value = String(outputVolume());
+  volume.className = "p-output-volume";
+  volume.title = "how loud the studio is on this screen. Yours, not the song's: not saved with it, not in a bounce, not shared in a jam";
+  volume.setAttribute("aria-label", "output volume");
+  const volumeRead = document.createElement("span");
+  volumeRead.className = "sq-master__val";
+  volume.addEventListener("input", () => { setOutputVolume(Number(volume.value)); syncMasterUI(); });
+  volField.append(volLabel, volume, volumeRead);
+  row.appendChild(volField);
+  const onVolume = () => syncMasterUI();
+  document.addEventListener("seqbaby:outvolume", onVolume);
   const gr = document.createElement("div");
   gr.className = "sq-master__gr";
   gr.title = "how much the glue compressor is taking off right now";
@@ -226,6 +249,7 @@ export function openMasterPanel() {
     if (!open) return;
     cancelAnimationFrame(open.raf);
     document.removeEventListener("keydown", esc);
+    document.removeEventListener("seqbaby:outvolume", onVolume);
     overlay.remove();
     open = null;
     document.getElementById("master-btn")?.setAttribute("aria-pressed", "false");
@@ -235,7 +259,7 @@ export function openMasterPanel() {
   overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
   document.addEventListener("keydown", esc);
 
-  open = { overlay, inputs, gr, raf: 0 };
+  open = { overlay, inputs, gr, raf: 0, volume, volumeRead };
   const tick = () => {
     if (!open) return;
     const r = glueReduction();

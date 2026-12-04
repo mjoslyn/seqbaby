@@ -37,7 +37,7 @@ import {
   repeatPercentLabel, repeatPitchLabel,
 } from "./repeat.js";
 import { patternMeter, redetectDrumKit, stepsPerBarForMeter, stepsPerBeatForMeter } from "./meter.js";
-import { refreshHexopAlgorithm, setEngineKey, setParam, updateGranularSpeedEnabled, updatePlaitsControlsVisibility, refreshVoxLyric } from "./params.js";
+import { refreshHexopAlgorithm, setEngineKey, setParam, updateGranularSpeedEnabled, updatePlaitsControlsVisibility, refreshVoxLyric, voxBankEdit } from "./params.js";
 import { setTrackMasterFeed, applyCompressorConfig, eqAnalyser, EQ_BANDS, refreshCompSourceDropdowns, refreshNoiseBeds, refreshOutputSelects, releaseSilencedTracks, setEQ, setFilter, setTrackOutput } from "./signal.js";
 import { ANALOG_FILTER_INFO, ANALOG_FILTER_TYPES, EQ_KEYS, eqValue } from "./soundDefaults.js";
 import { mountEqDraw } from "./eqDraw.js";
@@ -1122,6 +1122,11 @@ export function renderTrack(t) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.addEventListener("input", e => { setParam(t, k, e.target.value); refreshVoxLyric(t); });
   }
+  // The saved lyrics (params.js voxBankEdit): the select sings one, the two
+  // buttons keep and remove the lyric in the box.
+  node.querySelector(".p-snglyric")?.addEventListener("change", e => { if (e.target.value !== "") voxBankEdit(t, "pick", Number(e.target.value)); else refreshVoxLyric(t); });
+  node.querySelector(".sq-vox__save")?.addEventListener("click", () => voxBankEdit(t, "save"));
+  node.querySelector(".sq-vox__drop")?.addEventListener("click", () => voxBankEdit(t, "drop"));
   if (voxToneSel) {
     voxToneSel.addEventListener("change", e => {
       const name = e.target.value;

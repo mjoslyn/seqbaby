@@ -10,7 +10,13 @@
 //   encoders  a page of seven knobs. SOUND: vol, cutoff, reson and the four
 //             sliders. Then a page per fx stage on the track, in chain order
 //             (the stage's own knobs, as its row draws them), and ADD FX
-//             (SELECT picks a stage, a turn of ALGO to the right adds it)
+//             (SELECT picks a stage, a turn of ALGO to the right adds it), then
+//             ROUTE once the song has an fx bus (the track's output, and a send
+//             to each bus), and ADD TRACK (SELECT picks an fx bus or an
+//             instrument, a turn of ALGO to the right adds it and goes to it)
+//   MASTER    the keyboard track's volume; with SEL held, the studio's output
+//             volume (this screen's, cue.js). A pot is absolute, so it takes
+//             hold only once it passes the value it is about to move
 //             SEL held: SELECT track, ALGO pattern, PRESET tempo; the rest fine
 //             MOD (the LFO button, on the knob turned last): that knob's lfo,
 //             SELECT on / off, ALGO shape, PRESET amount, K1 length (or rate),
@@ -43,7 +49,10 @@ import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
 import { setStatus } from "./dom.js";
 import { fxStageAdd, renderModPanel, renderAutomationPanel } from "./render.js";
 import { FX_STAGE_KEYS, LFO_DIVS, lfoDivIndex, rateToSlider, sliderToRate } from "./constants.js";
-import { engineByKey } from "./catalog.js";
+import { engineByKey, ENGINES } from "./catalog.js";
+import { createTrack } from "./track.js";
+import { activeMeter, stepsPerBarForMeter } from "./meter.js";
+import { outputVolume, setOutputVolume } from "./cue.js";
 
 const PREF_KEY = "seqbaby.fm1.v1";
 const PAINT_MS = 33;
@@ -69,6 +78,9 @@ const ctl = {
   page: 0,                   // steps mode: which sixteen
   knobPage: 0,               // which page of knobs the encoders are on
   addIdx: 0,                 // the ADD FX page: which stage SELECT is on
+  addTrackIdx: 0,            // the ADD TRACK page: which kind SELECT is on
+  busId: null,               // an fx bus the panel is on (the keyboard has no bus to be on)
+  pot: { last: null, key: null, wrote: null },   // MASTER: where it was, what it has hold of
   last: null,                // the knob an encoder turned last
   mod: null,                 // the MOD page: the knob it is about
   modTimer: null,
@@ -85,11 +97,19 @@ const ctl = {
 // ---- the song, as the panel sees it ----------------------------------------
 
 /** The tracks a key can select: the song's own, buses left out. */
-function tracks() { return state.tracks.filter(t => inSong(t) && t.engineKey !== "bus"); }
+/** The song's tracks, its fx buses after them (as the studio lists them). */
+function tracks() { return state.tracks.filter(t => inSong(t)); }
+const isBus = (t) => t?.engineKey === "bus";
 
+/** The track the panel is on: the keyboard's, or an fx bus picked from the panel. */
 function activeTrack() {
   const list = tracks();
-  return list.find(t => t.id === state.activeTrackId) || list[0] || null;
+  if (ctl.busId != null) {
+    const b = list.find(t => t.id === ctl.busId && isBus(t));
+    if (b) return b;
+    ctl.busId = null;
+  }
+  return list.find(t => t.id === state.activeTrackId && !isBus(t)) || list.find(t => !isBus(t)) || list[0] || null;
 }
 
 function trackLen(t) { return t ? (t.length || t.steps?.length || 0) : 0; }
@@ -189,8 +209,44 @@ function knobPages(t) {
     const els = [...row.querySelectorAll('input[type="range"]')].filter(el => !el.closest("[hidden]") || el.closest("[hidden]").contains(row));
     if (els.length) out.push({ title: rowTitle(row), els: onEncoders(els), row });
   }
-  if (t) out.push({ title: "ADD FX", els: [], add: true });
+  if (t) out.push({ title: "ADD FX", els: [], add: "fx" });
+  const route = routeControls(t);
+  if (route.length) out.push({ title: "ROUTE", els: onEncoders(route) });
+  out.push({ title: "ADD TRACK", els: [], add: "track" });
   return out;
+}
+
+/** Where a track goes: its output select and a send knob per bus, once the song has a bus. */
+function routeControls(t) {
+  const row = t ? trackControl(t, ".sq-track__volrow") : null;
+  if (!row) return [];
+  const shown = (el) => el && !el.hidden && !el.closest("[hidden]");
+  const out = row.querySelector(".sq-track__out");
+  return [shown(out) && out.options.length > 1 ? out : null, ...row.querySelectorAll(".p-send")].filter(shown).slice(0, NKNOB);
+}
+
+/** What ADD TRACK offers: an fx bus, then every instrument that plays as soon as it is made. */
+function addKinds() {
+  const skip = new Set(["bus", "sampler", "granular", "midi", "custom", "saved", "upload", "sample"]);
+  return [{ key: "bus", label: "fx bus" }, ...ENGINES.filter(e => !skip.has(e.type)).map(e => ({ key: e.key, label: e.label || e.key }))];
+}
+
+/** Make the track SELECT is on, and go to it. */
+function addTrack() {
+  const kinds = addKinds(), kind = kinds[Math.min(ctl.addTrackIdx, kinds.length - 1)];
+  if (!kind) return;
+  flushHistory();
+  let t;
+  if (kind.key === "bus") {
+    const n = state.tracks.filter(x => isBus(x)).length + 1;
+    t = createTrack({ name: n === 1 ? "bus" : `bus ${n}`, engineKey: "bus" });
+  } else {
+    t = createTrack({ name: kind.label, engineKey: kind.key, length: stepsPerBarForMeter(activeMeter()) });
+  }
+  markExternalEdit(`fm-1 add ${kind.label}`);
+  if (t) selectTrack(tracks().indexOf(t));
+  ctl.knobPage = 0;
+  say(`${kind.label} added`);
 }
 
 function knobPage(t) {
@@ -372,6 +428,7 @@ function knobMark(t, el) {
 function selectTrack(i) {
   const t = tracks()[i];
   if (!t) return;
+  ctl.busId = isBus(t) ? t.id : null;      // focusTrack leaves the keys where they were for a bus
   focusTrack(t);
   say(t.name || `track ${i + 1}`);
 }
@@ -413,8 +470,9 @@ function onKey(key, down, vel) {
     return;
   }
   if (ctl.mode === "steps") {
-    if (white >= 0) toggleStep(white);
-    else selectTrack(black);
+    if (white < 0) selectTrack(black);
+    else if (isBus(activeTrack())) say("a bus has no steps");
+    else toggleStep(white);
     return;
   }
   const midi = P.KEY_NOTE0 + key + 12 * ctl.oct;
@@ -475,13 +533,48 @@ function onEncoder(enc, delta) {
     return;
   }
   const t = activeTrack(), pg = knobPage(t);
-  if (pg.add) {
+  if (pg.add === "fx") {
     if (enc === 0) ctl.addIdx = Math.max(0, Math.min(ADD_STAGES.length - 1, ctl.addIdx + Math.sign(delta)));
     else if (enc === 1 && delta > 0) addStage(t);
     return;
   }
+  if (pg.add === "track") {
+    if (enc === 0) ctl.addTrackIdx = Math.max(0, Math.min(addKinds().length - 1, ctl.addTrackIdx + Math.sign(delta)));
+    else if (enc === 1 && delta > 0) addTrack();
+    return;
+  }
   const el = pg.els[enc];
   if (el) { if (!isPick(el)) ctl.last = el; turnKnob(el, delta, ctl.shift); }
+}
+
+/**
+ * MASTER, 0..1: the track's volume, or with SEL the studio's output volume. A
+ * pot says where it IS, so moving it must not snap a value to wherever the pot
+ * was left: it takes hold only when it reaches (or passes) the value, and lets
+ * go when the target changes or the value is moved from somewhere else.
+ */
+function onMaster(u) {
+  const t = activeTrack(), pot = ctl.pot;
+  const vol = !ctl.shift && t ? trackControl(t, ".p-vol") : null;
+  if (!ctl.shift && !vol) return;
+  const lo = vol ? Number(vol.min) || 0 : 0, hi = vol ? Number(vol.max) || 1 : 1;
+  const cur = vol ? (Number(vol.value) - lo) / (hi - lo) : outputVolume();
+  const key = vol ? `t${t.id}` : "out", name = vol ? "vol" : "output";
+  const last = pot.last;
+  pot.last = u;
+  if (pot.key !== key || pot.wrote == null || Math.abs(cur - pot.wrote) > 0.02) {
+    const reached = Math.abs(u - cur) <= 0.03 || (last != null && (last - cur) * (u - cur) <= 0);
+    if (!reached) {
+      pot.key = null;
+      say(`${name} ${Math.round(cur * 100)}%: turn ${u < cur ? "up" : "down"} to it`);
+      return;
+    }
+    pot.key = key;
+  }
+  if (vol) writeKnobValue(vol, lo + u * (hi - lo));
+  else setOutputVolume(u);
+  pot.wrote = vol ? (Number(vol.value) - lo) / (hi - lo) : outputVolume();
+  say(`${name} ${Math.round(pot.wrote * 100)}%`);
 }
 
 function clickOn(t, sel) { trackControl(t, sel)?.click(); }
@@ -537,6 +630,7 @@ function onMessage(e) {
     if (m.type === "key") onKey(m.key, m.down, m.vel);
     else if (m.type === "enc") onEncoder(m.enc, m.delta);
     else if (m.type === "btn") onButton(m.btn, m.down);
+    else if (m.type === "master") onMaster(m.unit);
     else if (m.type === "hello") {
       const first = !ctl.fw;
       ctl.fw = m;
@@ -659,8 +753,9 @@ function paintScreen(t) {
       continue;
     }
     if (pg.add && i < 2) {
-      text(SLOT.NAME0 + i, COL.GRAY, i ? "ADD" : "STAGE");
-      text(SLOT.VALUE0 + i, COL.HI, i ? "TURN >" : ADD_STAGES[ctl.addIdx]);
+      const kinds = pg.add === "track" ? addKinds() : null;
+      text(SLOT.NAME0 + i, COL.GRAY, i ? "ADD" : kinds ? "KIND" : "STAGE");
+      text(SLOT.VALUE0 + i, COL.HI, i ? "TURN >" : kinds ? kinds[Math.min(ctl.addTrackIdx, kinds.length - 1)].label : ADD_STAGES[ctl.addIdx]);
       units.push(null);
       continue;
     }
@@ -867,6 +962,8 @@ export function initFm1() {
   if (!btn) return;
   if (typeof navigator === "undefined" || typeof BroadcastChannel === "undefined") { btn.hidden = true; return; }
   btn.addEventListener("click", () => { if (ctl.on) disconnectFm1(); else connectFm1(); });
+  // The keyboard's track picked anywhere else takes the panel off a bus.
+  window.addEventListener("seqbaby:activetrack", () => { ctl.busId = null; });
   // A right-click opens the emulated FM-1 in a window of its own and connects to it.
   btn.addEventListener("contextmenu", (e) => {
     e.preventDefault();

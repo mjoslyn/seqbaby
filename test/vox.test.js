@@ -477,3 +477,21 @@ test("vox: a consonant's formant glide never rings louder than the vowel it land
     }
   }
 });
+
+test("saved lyrics: a list in one param, distinct, capped, and left alone by a voice preset", async () => {
+  const { voxBankList, voxBankText, VOX_BANK_MAX, VOX_BANK_CHARS, VOX_BANK_SEP } = await import("../public/js/engineData.js");
+  assert.deepEqual(voxBankList(""), []);
+  assert.deepEqual(voxBankList(`la di da${VOX_BANK_SEP}  shoo   bee ${VOX_BANK_SEP}la di da${VOX_BANK_SEP}`), ["la di da", "shoo bee"]);
+  assert.equal(voxBankText(["la di da", "shoo bee"]), `la di da${VOX_BANK_SEP}shoo bee`);
+  const many = Array.from({ length: VOX_BANK_MAX + 5 }, (_, i) => `la ${i}`);
+  assert.equal(voxBankList(voxBankText(many)).length, VOX_BANK_MAX);
+  assert.ok(voxBankText(Array.from({ length: VOX_BANK_MAX }, (_, i) => `${"na ".repeat(60)}${i}`)).length <= VOX_BANK_CHARS);
+  assert.ok(VOX_TEXT_KEYS.includes("sngbank"));
+  for (const name of VOX_TONE_NAMES) assert.ok(!("sngbank" in voxTone(name)), name);
+  // the song builder takes it like the lyric
+  const B = await import("../public/js/songBuilder.js");
+  const song = B.newSong();
+  B.addTrack(song, { engine: "dm:vox" });
+  B.setParams(song, 0, { sngbank: `la di da${VOX_BANK_SEP}shoo bee` });
+  assert.equal(song.tracks[0].params.sngbank, `la di da${VOX_BANK_SEP}shoo bee`);
+});

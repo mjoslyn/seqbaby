@@ -1606,6 +1606,10 @@ const VOX_CONS_ALIASES = { ch: "sh", th: "d", ph: "f", wh: "w", c: "k", q: "k", 
 export const VOX_MAX_SYLLABLES = 128;
 // How long a typed lyric may be, in characters.
 export const VOX_TEXT_MAX = 400;
+/** Saved lyrics: how many a track keeps, in how many characters, and what parts them. */
+export const VOX_BANK_MAX = 16;
+export const VOX_BANK_CHARS = 2000;
+export const VOX_BANK_SEP = "|";
 
 /** How many numbers a syllable takes in the list the processor is sent. */
 export const VOX_SYL_STRIDE = 4;
@@ -1691,7 +1695,23 @@ export const VOX_NUM_CTLS = [
  *  syllables that, when there are any, are sung instead of the words select. */
 export const VOX_TEXT_CTLS = [
   ["text", "", VOX_TEXT_MAX, "lyric"],
+  // the track's saved lyrics, VOX_BANK_SEP between them: what the panel's
+  // `saved` select (and a controller's knob on it) steps through
+  ["bank", "", VOX_BANK_CHARS, "saved lyrics"],
 ];
+
+/** A track's saved lyrics as a list, and a list as the param. Pure. */
+export function voxBankList(bank) {
+  const seen = new Set(), out = [];
+  for (const raw of String(bank ?? "").split(VOX_BANK_SEP)) {
+    const s = raw.trim().replace(/\s+/g, " ");
+    if (s && !seen.has(s) && out.length < VOX_BANK_MAX) { seen.add(s); out.push(s); }
+  }
+  return out;
+}
+export function voxBankText(list) {
+  return voxBankList((list || []).join(VOX_BANK_SEP)).join(VOX_BANK_SEP).slice(0, VOX_BANK_CHARS);
+}
 
 /** Select controls: [short key, default, [values]]. */
 export const VOX_SEL_CTLS = [

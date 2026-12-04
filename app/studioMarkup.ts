@@ -489,6 +489,13 @@ const VOX_PANEL = `
             <select class="p-sngcons" title="the consonant every note starts with, when the words are off. It starts before the step so the vowel lands on it"><option value="none" selected>no consonant</option><option value="h">h-</option><option value="s">s-</option><option value="sh">sh-</option><option value="f">f-</option><option value="z">z-</option><option value="v">v-</option><option value="p">p-</option><option value="t">t-</option><option value="k">k-</option><option value="b">b-</option><option value="d">d-</option><option value="g">g-</option><option value="m">m-</option><option value="n">n-</option><option value="l">l-</option><option value="w">w-</option><option value="y">y-</option><option value="r">r-</option></select>
             <label class="sq-vox__f"><span>bite</span><input class="p-sngbite" type="range" min="0" max="1" step="0.01" value="0.6" title="how loud the consonants are: the hiss of an s, the click of a t, the breath of an h" /></label>
           </div>
+          <div class="sq-vox__row sq-vox__bank">
+            <span class="sq-vox__lbl">saved</span>
+            <select class="p-snglyric sq-vox__saved" title="this track's saved lyrics: pick one to sing it. They are kept with the song (and in a saved patch), and a controller's knob on this steps through them"><option value="">no saved lyrics</option></select>
+            <button type="button" class="sq-btn--ghost sq-vox__save" title="keep the lyric in the box among this track's saved lyrics">save lyric</button>
+            <button type="button" class="sq-btn--ghost sq-vox__drop" title="take the lyric in the box out of this track's saved lyrics">remove</button>
+            <input class="p-sngbank" type="text" maxlength="2000" hidden />
+          </div>
           <div class="sq-vox__said" hidden title="what the phonetic box makes of the lyric: one syllable a note, the way the voice will sing it"></div>
         </div>`;
 
