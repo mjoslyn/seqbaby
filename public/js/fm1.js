@@ -13,7 +13,10 @@
 //             (SELECT picks a stage, a turn of ALGO to the right adds it), then
 //             ROUTE once the song has an fx bus (the track's output, and a send
 //             to each bus), and ADD TRACK (SELECT picks an fx bus or an
-//             instrument, a turn of ALGO to the right adds it and goes to it)
+//             instrument, a turn of ALGO to the right adds it and goes to it).
+//             A sampler or granular track has a SAMPLE page after SOUND:
+//             SELECT steps through the bundled samples (or textures), ALGO
+//             jumps a kit at a time
 //   MASTER    the keyboard track's volume; with SEL held, the studio's output
 //             volume (this screen's, cue.js). A pot is absolute, so it takes
 //             hold only once it passes the value it is about to move
@@ -49,7 +52,9 @@ import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
 import { setStatus } from "./dom.js";
 import { fxStageAdd, renderModPanel, renderAutomationPanel } from "./render.js";
 import { FX_STAGE_KEYS, LFO_DIVS, lfoDivIndex, rateToSlider, sliderToRate } from "./constants.js";
-import { engineByKey, ENGINES } from "./catalog.js";
+import { engineByKey, ENGINES, BUNDLED_SAMPLES, SAMPLE_KIT_LABELS } from "./catalog.js";
+import { GRANULAR_SAMPLES } from "./engineData.js";
+import { loadBundledSample, loadGranularTexture } from "./main.js";
 import { createTrack } from "./track.js";
 import { activeMeter, stepsPerBarForMeter } from "./meter.js";
 import { outputVolume, setOutputVolume } from "./cue.js";
@@ -79,6 +84,7 @@ const ctl = {
   knobPage: 0,               // which page of knobs the encoders are on
   addIdx: 0,                 // the ADD FX page: which stage SELECT is on
   addTrackIdx: 0,            // the ADD TRACK page: which kind SELECT is on
+  samplePick: null,          // the SAMPLE page: {id, at, timer}, a pick not loaded yet
   busId: null,               // an fx bus the panel is on (the keyboard has no bus to be on)
   pot: { last: null, key: null, wrote: null },   // MASTER: where it was, what it has hold of
   last: null,                // the knob an encoder turned last
@@ -204,6 +210,7 @@ function instrumentPages(t) {
  */
 function knobPages(t) {
   const out = [{ title: "SOUND", els: KNOB_SEL.map((_, i) => soundKnob(t, i)) }];
+  if (sampleList(t)) out.push({ title: "SAMPLE", els: [], sample: true });
   out.push(...instrumentPages(t));
   for (const row of fxRows(t)) {
     const els = [...row.querySelectorAll('input[type="range"]')].filter(el => !el.closest("[hidden]") || el.closest("[hidden]").contains(row));
@@ -225,9 +232,55 @@ function routeControls(t) {
   return [shown(out) && out.options.length > 1 ? out : null, ...row.querySelectorAll(".p-send")].filter(shown).slice(0, NKNOB);
 }
 
+// ---- the SAMPLE page: which sample a sampler plays, which texture a granular ----
+
+/** The samples a track can be given from the panel (null: it takes none). */
+function sampleList(t) {
+  if (t?.engineKey === "sampler") return BUNDLED_SAMPLES;
+  if (t?.engineKey === "dm:granular") return GRANULAR_SAMPLES;
+  return null;
+}
+
+/** Where the track is in its list: the pick still on its way, else what it holds (-1: a file of its own). */
+function sampleAt(t) {
+  const list = sampleList(t);
+  if (!list) return -1;
+  if (ctl.samplePick?.id === t.id) return ctl.samplePick.at;
+  const id = t.engineKey === "sampler" ? (t.sampleSource?.kind === "bundled" ? t.sampleSource.id : null) : t.granularSample?.id;
+  return list.findIndex(x => x.id === id);
+}
+
+const kitName = (x) => (x?.kit ? (SAMPLE_KIT_LABELS?.[x.kit] || x.kit) : "");
+
+function loadSample(t, x) {
+  flushHistory();
+  const done = () => markExternalEdit(`fm-1 sample ${x.label}`);
+  (t.engineKey === "sampler" ? loadBundledSample(t, x.id, x.label) : loadGranularTexture(t, x.id, x.label)).then(done, done);
+}
+
+/** Step the track's sample: `d` samples on, or `kits` kits on (to that kit's first). Loaded once the turning stops. */
+function stepSample(t, d, kits) {
+  const list = sampleList(t);
+  if (!list?.length) return;
+  let at = sampleAt(t);
+  if (kits && list[0].kit != null) {
+    const firsts = list.map((x, i) => (i === 0 || x.kit !== list[i - 1].kit ? i : -1)).filter(i => i >= 0);
+    let k = 0;
+    firsts.forEach((f, i) => { if (f <= at) k = i; });
+    at = firsts[clamp(k + kits, 0, firsts.length - 1)];
+  } else at = clamp(at + d, 0, list.length - 1);
+  clearTimeout(ctl.samplePick?.timer);
+  const id = t.id;
+  ctl.samplePick = { id, at, timer: setTimeout(() => {
+    ctl.samplePick = null;
+    const now = tracks().find(x => x.id === id);
+    if (now && sampleList(now) === list) loadSample(now, list[at]);
+  }, 300) };
+}
+
 /** What ADD TRACK offers: an fx bus, then every instrument that plays as soon as it is made. */
 function addKinds() {
-  const skip = new Set(["bus", "sampler", "granular", "midi", "custom", "saved", "upload", "sample"]);
+  const skip = new Set(["bus", "midi", "custom", "saved", "upload", "sample"]);
   return [{ key: "bus", label: "fx bus" }, ...ENGINES.filter(e => !skip.has(e.type)).map(e => ({ key: e.key, label: e.label || e.key }))];
 }
 
@@ -242,10 +295,14 @@ function addTrack() {
     t = createTrack({ name: n === 1 ? "bus" : `bus ${n}`, engineKey: "bus" });
   } else {
     t = createTrack({ name: kind.label, engineKey: kind.key, length: stepsPerBarForMeter(activeMeter()) });
+    // a sampler or a granular track is silent until it holds a sample: the first
+    // of the list, and the SAMPLE page (the one after SOUND) picks another
+    const list = sampleList(t);
+    if (list?.length) loadSample(t, list[0]);
   }
   markExternalEdit(`fm-1 add ${kind.label}`);
   if (t) selectTrack(tracks().indexOf(t));
-  ctl.knobPage = 0;
+  ctl.knobPage = sampleList(t) ? 1 : 0;
   say(`${kind.label} added`);
 }
 
@@ -538,6 +595,11 @@ function onEncoder(enc, delta) {
     else if (enc === 1 && delta > 0) addStage(t);
     return;
   }
+  if (pg.sample) {
+    if (enc === 0) stepSample(t, Math.sign(delta), 0);
+    else if (enc === 1) stepSample(t, 0, Math.sign(delta));
+    return;
+  }
   if (pg.add === "track") {
     if (enc === 0) ctl.addTrackIdx = Math.max(0, Math.min(addKinds().length - 1, ctl.addTrackIdx + Math.sign(delta)));
     else if (enc === 1 && delta > 0) addTrack();
@@ -752,6 +814,13 @@ function paintScreen(t) {
       units.push(null);
       continue;
     }
+    if (pg.sample && i < 2) {
+      const list = sampleList(t), x = list[sampleAt(t)], kits = list[0]?.kit != null;
+      text(SLOT.NAME0 + i, COL.GRAY, i ? (kits ? "KIT" : "") : "SAMPLE");
+      text(SLOT.VALUE0 + i, COL.HI, i ? kitName(x) : x ? x.label : "own file");
+      units.push(null);
+      continue;
+    }
     if (pg.add && i < 2) {
       const kinds = pg.add === "track" ? addKinds() : null;
       text(SLOT.NAME0 + i, COL.GRAY, i ? "ADD" : kinds ? "KIND" : "STAGE");
@@ -760,7 +829,7 @@ function paintScreen(t) {
       continue;
     }
     const el = pg.els[i];
-    if (!el) { text(SLOT.NAME0 + i, COL.DIM, pg.add ? "" : "-"); text(SLOT.VALUE0 + i, COL.DIM, ""); units.push(null); continue; }
+    if (!el) { text(SLOT.NAME0 + i, COL.DIM, pg.add || pg.sample ? "" : "-"); text(SLOT.VALUE0 + i, COL.DIM, ""); units.push(null); continue; }
     const mark = knobMark(t, el);
     text(SLOT.NAME0 + i, mark ? COL.WHITE : COL.GRAY, mark + knobLabel(el));
     text(SLOT.VALUE0 + i, COL.HI, knobText(el));
@@ -951,7 +1020,10 @@ export function disconnectFm1() {
 
 /** What the controller is doing, for window.seqbaby.fm1 and the tests. */
 export function fm1State() {
-  return { on: ctl.on, connected: !!ctl.input, twoWay: !!ctl.output, firmware: ctl.fw, mode: ctl.mode, shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
+  return { on: ctl.on, connected: !!ctl.input, twoWay: !!ctl.output, firmware: ctl.fw, mode: ctl.mode,
+    // What the ADD TRACK page's SELECT is on, and the sample the SAMPLE page shows.
+    adding: addKinds()[Math.min(ctl.addTrackIdx, addKinds().length - 1)]?.label ?? null,
+    sample: (() => { const t = activeTrack(), list = sampleList(t); return list ? (list[sampleAt(t)]?.label ?? "own file") : null; })(), shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
     // The knob pages of the keyboard's track, each encoder's control by name.
     pages: knobPages(activeTrack()).map(pg => ({ title: pg.title, knobs: pg.els.map(el => el ? knobLabel(el) : null) })) };
 }

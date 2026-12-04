@@ -4705,9 +4705,18 @@ connects it.
   the top row: `FX_ENC`), then ADD FX (`fxStageAdd`), then ROUTE once the
   song has a bus (`routeControls`: the track's `.sq-track__out` select and
   its `.p-send` knobs), then ADD TRACK (`addKinds`, `addTrack`: SELECT picks
-  an fx bus or any engine that plays as made, so no sampler, granular or
-  midi; a turn of ALGO to the right is `createTrack`, one undo step, and the
-  panel goes to the new track).
+  an fx bus or any engine but midi and the saved patches; a turn of ALGO to
+  the right is `createTrack`, one undo step, and the panel goes to the new
+  track. A sampler or granular track is given the first sample of its list,
+  with no source modal, and the panel lands on its SAMPLE page).
+- **A sampler or granular track has a SAMPLE page after SOUND**
+  (`sampleList`, `sampleAt`, `stepSample`): SELECT steps through
+  `BUNDLED_SAMPLES` (or `GRANULAR_SAMPLES`), ALGO jumps to the next kit's
+  first sample. The pick is shown at once and loaded 300ms after the turning
+  stops (`ctl.samplePick`), through `loadBundledSample` /
+  `loadGranularTexture`, the routines the studio's pickers use, as one undo
+  step. A track playing a file of its own shows `own file`; the panel
+  cannot upload one. `fm1.state()` has `adding` and `sample` for tests.
 - **The panel can be on a bus** (`ctl.busId`): `tracks()` lists the song's
   buses after its tracks, and `activeTrack()` is that bus while one is
   picked from the panel, else the keyboard's track (`setActiveTrack` leaves
