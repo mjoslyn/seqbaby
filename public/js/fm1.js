@@ -8,8 +8,9 @@
 //             steps mode (SEQ): the 16 white keys are 16 steps, the black keys tracks
 //             SEL held: the white keys are patterns 1..16, the black keys tracks
 //   encoders  SELECT is the pager (two detents a page), and the other six
-//             are a page of knobs. SOUND: ALGORITHM a hexop's algorithm
-//             (else the cutoff), PRESETS the engine's presets (else the
+//             are a page of knobs. SOUND: ALGORITHM is which instrument
+//             the track plays (loaded once the turning stops; the cutoff
+//             on a bus), PRESETS that instrument's presets (else the
 //             resonance), and the four sliders. Then the instrument's panel, FILTER, FILTER ENV and
 //             the eq (EQ, EQ FREQ, EQ Q), a page per fx stage on the track,
 //             in chain order (the stage's own knobs, as its row draws them),
@@ -108,6 +109,7 @@ const ctl = {
   pageAcc: 0,                // SELECT's detents towards the next page
   addIdx: 0,                 // the ADD FX page: which stage ALGO is on
   addTrackIdx: 0,            // the ADD TRACK page: which kind ALGO is on
+  enginePick: null,          // the instrument ALGORITHM is on, until it is loaded: {id, at, timer}
   samplePick: null,          // the SAMPLE page: {id, at, timer}, a pick not loaded yet
   busId: null,               // an fx bus the panel is on (the keyboard has no bus to be on)
   pot: { last: null, key: null, wrote: null },   // MASTER: where it was, what it has hold of
@@ -150,6 +152,62 @@ function trackLen(t) { return t ? (t.length || t.steps?.length || 0) : 0; }
 function pages(t) { return Math.max(1, Math.ceil(Math.min(trackLen(t), P.STEPS_MAX) / 16)); }
 function page(t) { return Math.min(ctl.page, pages(t) - 1); }
 
+/** The instruments ALGORITHM steps through: every one ADD TRACK offers but the bus. */
+const instrumentKinds = () => addKinds().filter(k => k.key !== "bus");
+
+/** Which instrument the track is on: the pick still on its way, else its engine (-1: not in the list). */
+function instrumentAt(t) {
+  if (ctl.enginePick?.id === t.id) return ctl.enginePick.at;
+  return instrumentKinds().findIndex(k => k.key === t.engineKey);
+}
+
+/**
+ * Give the track another instrument, as the studio's picker does: the engine
+ * select's own change event, or for a sampler or a granular track the first
+ * sample of its list (which switches the engine, with no source modal).
+ */
+function setInstrument(t, kind) {
+  if (t.engineKey === kind.key) return;
+  flushHistory();
+  const done = () => { markExternalEdit(`fm-1 instrument ${kind.label}`); say(kind.label); };
+  const list = kind.key === "sampler" ? BUNDLED_SAMPLES : kind.key === "dm:granular" ? GRANULAR_SAMPLES : null;
+  if (list?.length) {
+    (kind.key === "sampler" ? loadBundledSample(t, list[0].id, list[0].label) : loadGranularTexture(t, list[0].id, list[0].label)).then(done, done);
+    return;
+  }
+  const sel = /** @type {HTMLSelectElement|null} */ (trackControl(t, ".sq-track__engine"));
+  if (!sel) return;
+  sel.value = kind.key;
+  sel.dispatchEvent(new Event("change", { bubbles: true }));
+  done();
+}
+
+/** The SOUND page's ALGORITHM cell: the track's instrument, loaded once the turning stops. */
+function instrumentCell(t) {
+  let cell = t._fm1Instrument;
+  if (!cell) {
+    cell = t._fm1Instrument = {
+      virt: true, name: "instr",
+      unit: () => { const n = instrumentKinds().length, at = instrumentAt(t); return n > 1 && at >= 0 ? at / (n - 1) : 0; },
+      text: () => { const at = instrumentAt(t); return at >= 0 ? instrumentKinds()[at].label : (engineByKey(t.engineKey)?.label || t.engineKey); },
+      turn: (delta) => {
+        const kinds = instrumentKinds(), cur = instrumentAt(t);
+        const at = clamp((cur < 0 ? 0 : cur) + Math.sign(delta), 0, kinds.length - 1);
+        if (at === cur) return;
+        clearTimeout(ctl.enginePick?.timer);
+        const id = t.id;
+        // Every instrument passed would be a voice built and thrown away.
+        ctl.enginePick = { id, at, timer: setTimeout(() => {
+          ctl.enginePick = null;
+          const now = tracks().find(x => x.id === id);
+          if (now) setInstrument(now, kinds[at]);
+        }, 350) };
+      },
+    };
+  }
+  return cell;
+}
+
 /** The engine's own preset dropdown (voices, tones, kicks ...), if it has one on show. */
 function presetSelect(t) {
   const row = t ? trackControl(t, ".sq-track__synth-row") : null;
@@ -159,13 +217,10 @@ function presetSelect(t) {
 }
 
 function soundKnob(t, i) {
-  // The two encoders with a name of their own play it where the engine has
-  // one: ALGORITHM a hexop's algorithm, PRESETS the engine's presets. The
-  // cutoff and the resonance they push out are on the FILTER page (ENV).
-  if (i === 1 && t?.engineKey === "dm:hexop") {
-    const alg = trackControl(t, ".p-dalg");
-    if (alg) { CELL_NAMES.set(alg, "algorithm"); return alg; }
-  }
+  // The two encoders with a name of their own: ALGORITHM is which
+  // instrument the track plays, PRESETS that instrument's presets where it
+  // has them. The cutoff and the resonance are on the FILTER page (ENV).
+  if (i === 1 && t && !isBus(t)) return instrumentCell(t);
   if (i === 2) {
     const pre = presetSelect(t);
     if (pre) { CELL_NAMES.set(pre, "preset"); return pre; }

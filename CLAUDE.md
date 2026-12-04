@@ -4781,8 +4781,13 @@ connects it.
   straight to ADD FX), HOME the SOUND page, SAVE the studio's own save
   (`saveSong`, the `[data-sq-save]` button vim's `:w` presses), ENV the
   envelope, LFO the lfo, GLO the song's scale, ARP the arp, and on SOUND
-  ALGORITHM is a hexop's algorithm and PRESETS the engine's preset
-  dropdown (`presetSelect`), else the cutoff and resonance. Track before /
+  ALGORITHM is which instrument the track plays (`instrumentCell`,
+  `setInstrument`: every kind ADD TRACK offers but the bus, shown at once
+  and loaded 350ms after the turning stops through the engine select's own
+  change event, a sampler or granular track taking the first sample of its
+  list with no source modal; one undo step) and PRESETS that engine's
+  preset dropdown (`presetSelect`), else the resonance; a bus keeps the
+  cutoff there. Track before /
   after is SEL + OCT- / OCT+ (and SEL + a black key). SEL + SELECT's pan
   moves a twentieth a detent. The other
   six encoders (`NCELL`) are a page of knobs: SOUND (those two, the four
