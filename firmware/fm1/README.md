@@ -25,11 +25,12 @@ are MPL-2.0.
 | ADD FX page | ALGO picks a stage, a turn of PRESET to the right puts it on the track |
 | DICE, EUCLID, CHANCE pages | after ADD FX. DICE: density on KNOB 1, a turn of KNOB 2 to the right rolls. EUCLID: pulses, steps, rotate, live on KNOB 1 to 4, gate on ALGO, then accent and write on EUCLID b. CHANCE: note value, variation, legato, rest, then live and the two rolls; CHANCE b: range, window, how long each throw is held, write. A button is pressed by a turn to the right |
 | ROUTE page | once the song has an fx bus: the track's output, and a send to each bus |
+| CUE page | while a cue output is on (the studio's cue panel picks it): KNOB 1 cue level, KNOB 2 cue / mix, KNOB 3 this track in or out of the cue, KNOB 4 to the right clears every cue |
 | SAMPLE page | on a sampler or granular track, after SOUND: ALGO steps through the bundled samples (or textures), PRESET jumps a kit at a time |
 | ADD TRACK page | ALGO picks an fx bus or an instrument (a sampler and a granular track come with the first sample of their list), a turn of PRESET to the right adds it and goes to it. A bus is a track on the panel like any other (its fader, filter and fx pages) |
 | MASTER | the track's volume; with SEL, the studio's output volume. It takes hold once it passes the value, so nothing jumps |
 | SEL + SELECT / ALGO / PRESET | pan, pattern, tempo. SEL + another encoder: fine |
-| PLAY, REC | play / stop, record |
+| PLAY, REC | play / stop (with SEL: cue the track, heard in the cue output alone; its name on the screen starts `(c)`), record |
 | EDIT | jump to the generators: DICE, again EUCLID, again CHANCE (not on a bus). SEL + EDIT, held: fill |
 | ENV | jump to FILTER ENV (the envelope), again FILTER, again EQ. SEL + ENV: mute scene 1 (again: back) |
 | GLO | the SCALE page (the studio's scale on / off on KNOB 1, root on KNOB 2, mode on KNOB 3, fits song on KNOB 4); GLO again, or FX, closes it. With the scale on, the white keys play its degrees in order, the root on middle C's key, the keys that play the root lit dim, and the black keys are silent; the screen names the scale. SEL + GLO: mute scene 2. Scenes are stored in the studio |

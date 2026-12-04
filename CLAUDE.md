@@ -4809,7 +4809,8 @@ connects it.
   the track's own button, one undo step, a disabled one reads `-`) or a
   value with no input behind it (`virt`: the dice's density, `densityCell`);
   `CELL_NAMES` names a cell its markup does not. A knob of a few whole steps
-  moves a step every two detents. Then ROUTE once the
+  moves a step every two detents. (A CUE page sits after ROUTE while a cue
+  output is on, below.) Then ROUTE once the
   song has a bus (`routeControls`: the track's `.sq-track__out` select and
   its `.p-send` knobs), then ADD TRACK (`addKinds`, `addTrack`: ALGO picks
   an fx bus or any engine but midi and the saved patches; a turn of PRESET to
@@ -4848,6 +4849,14 @@ connects it.
   2, whose state their lights show while SEL is down (scenes are stored in
   the studio); SEL + HOME / SAVE (undo / redo), SEL + ARP (mute), SEL +
   SEQ (solo); a muted track's name on the screen starts `(m)`.
+- **SEL + PLAY cues the track** (`cueTrack`, cue.js's `toggleCue`): heard in
+  the cue output alone, its name on the screen starting `(c)`, PLAY lit
+  while SEL is held and it is cued. The cue's output is picked in the
+  studio's cue panel (device pickers and permissions are the browser's);
+  with none on the panel says `cue is off`. While one is on, a CUE page
+  (`cueCells`, virt cells over `cueConfig` / `setCue`) follows ROUTE: level,
+  cue / mix, this track in or out, and clear (a turn to the right,
+  `clearCues`). This browser's, so never an edit. `fm1.state().cued`.
 - **ARP opens the ARP page, again the CHORD page, again closes; GLO opens
   and closes the SCALE page** (`ctl.arp`: false / "arp" / "chord" /
   "scale"; FX closes any). SCALE is the scale row's own controls by id (`#scale-on`,

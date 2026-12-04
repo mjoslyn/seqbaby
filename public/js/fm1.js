@@ -33,7 +33,10 @@
 //             leaves it. On a knob with an automation lane: ALGO the lane
 //             on / off, a turn of PRESET to the left removes it
 //   buttons   named for what is printed on them where that is possible:
-//             PLAY, REC, SEQ (steps mode), SEL (shift),
+//             PLAY (with SEL: cue the track, heard in the cue output alone;
+//             the cue's output is switched on in the studio's cue panel, and
+//             a CUE page is there while it is: level, cue / mix, this
+//             track, clear), REC, SEQ (steps mode), SEL (shift),
 //             FX (the effects: each stage's pages in turn, then ADD FX; with
 //             SEL: ADD FX),
 //             ENV (to FILTER ENV, again FILTER, again EQ; with SEL: mute scene 1),
@@ -77,7 +80,7 @@ import { GRANULAR_SAMPLES } from "./engineData.js";
 import { loadBundledSample, loadGranularTexture } from "./main.js";
 import { createTrack } from "./track.js";
 import { activeMeter, stepsPerBarForMeter } from "./meter.js";
-import { outputVolume, setOutputVolume } from "./cue.js";
+import { outputVolume, setOutputVolume, cueActive, cueConfig, setCue, toggleCue, clearCues } from "./cue.js";
 
 const PREF_KEY = "seqbaby.fm1.v1";
 const PAINT_MS = 33;
@@ -336,6 +339,7 @@ function knobPages(t) {
   out.push(...generatorPages(t));
   const route = routeControls(t);
   if (route.length) out.push({ title: "ROUTE", els: onEncoders(route) });
+  if (cueActive()) out.push({ title: "CUE", els: onEncoders(cueCells) });
   out.push({ title: "ADD TRACK", els: [], add: "track" });
   return out;
 }
@@ -389,6 +393,42 @@ function densityCell(t) {
   }
   return cell;
 }
+
+// ---- the cue --------------------------------------------------------------------
+// The headphone cue (cue.js) is this browser's, not the song's: nothing here
+// is an edit. Which output it goes to is chosen in the studio's cue panel.
+
+/** SEL + PLAY: cue the track, or take it out of the cue. */
+function cueTrack(t) {
+  if (!t) return;
+  if (!cueActive()) { say("cue is off"); setStatus("fm-1: the cue has no output yet. Open cue in the transport and pick one", true); return; }
+  toggleCue(t);
+  say(t._cue ? "cue" : "cue off");
+}
+
+const cueKnob = (name, key) => ({
+  virt: true, name,
+  unit: () => cueConfig()[key],
+  text: () => `${Math.round(cueConfig()[key] * 100)}%`,
+  turn: (delta, fine) => setCue({ [key]: Math.max(0, Math.min(1, cueConfig()[key] + delta / (fine ? 400 : 100))) }),
+});
+/** The CUE page: level, cue / mix, the track in or out of the cue, clear. */
+const cueCells = [
+  cueKnob("level", "level"),
+  cueKnob("cue/mix", "blend"),
+  {
+    virt: true, name: "this trk",
+    unit: () => (activeTrack()?._cue ? 1 : 0),
+    text: () => (activeTrack()?._cue ? "cued" : "off"),
+    turn: (delta) => { const t = activeTrack(); if (t && delta && !!t._cue !== delta > 0) toggleCue(t, delta > 0); },
+  },
+  {
+    virt: true, name: "clear",
+    unit: () => (state.tracks.some(t => t._cue) ? 1 : 0),
+    text: () => { const n = state.tracks.filter(t => t._cue).length; return n ? `${n} cued` : "-"; },
+    turn: (delta) => { if (delta > 0 && state.tracks.some(t => t._cue)) { clearCues(); say("cues cleared"); } },
+  },
+];
 
 /** The dice, the euclid ring and the chance generator. A bus plays no notes and has none. */
 function generatorPages(t) {
@@ -1023,7 +1063,9 @@ function onButton(btn, down) {
   if (!down) return;
   const t = activeTrack();
   switch (name) {
-    case "PLAY": document.getElementById("play")?.click(); break;
+    case "PLAY":
+      if (ctl.shift) cueTrack(t); else document.getElementById("play")?.click();
+      break;
     case "REC": document.getElementById("kbd-record")?.click(); break;
     case "SEQ":
       if (ctl.shift) {
@@ -1131,7 +1173,9 @@ function paintLeds(t) {
   const { B } = P;
   let btn = 0, dimBtn = 0, keys = 0, dimKeys = 0;
   const lit = (b) => { btn += 2 ** b; };
-  if (state.playing) lit(state.kbdRecord ? B.PLAY : P.LED_PLAY_GREEN);
+  // With SEL held PLAY shows whether the track is cued.
+  if (ctl.shift && cueActive()) { if (t?._cue) lit(B.PLAY); }
+  else if (state.playing) lit(state.kbdRecord ? B.PLAY : P.LED_PLAY_GREEN);
   else dimBtn += 2 ** B.PLAY;
   if (state.kbdRecord) lit(B.REC);
   if (ctl.mode === "steps") lit(B.SEQ); else dimBtn += 2 ** B.SEQ;
@@ -1206,7 +1250,7 @@ function paintLeds(t) {
 function paintScreen(t) {
   const { SLOT, COL } = P;
   const bpm = Math.round(Number(/** @type {HTMLInputElement|null} */ (document.getElementById("bpm"))?.value) || 0);
-  text(SLOT.TITLE, t?.muted ? COL.GRAY : COL.WHITE, t ? (t.muted ? "(m) " : "") + (t.name || "track") : "no track");
+  text(SLOT.TITLE, t?.muted ? COL.GRAY : COL.WHITE, t ? (t.muted ? "(m) " : "") + (t._cue && cueActive() ? "(c) " : "") + (t.name || "track") : "no track");
   text(SLOT.ENGINE, COL.AMB, t ? (engineByKey(t.engineKey)?.label || t.engineKey || "") : "");
   text(SLOT.INFO, COL.GRAY, `P${(t ? trackSlot(t) : state.activePattern) + 1}  ${bpm}`);
 
@@ -1477,6 +1521,7 @@ export function fm1State() {
     adding: addKinds()[Math.min(ctl.addTrackIdx, addKinds().length - 1)]?.label ?? null,
     sample: (() => { const t = activeTrack(), list = sampleList(t); return list ? (list[sampleAt(t)]?.label ?? "own file") : null; })(), shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
     mirrors: ctl.mirrors.length,
+    cued: state.tracks.filter(t => t._cue).map(t => t.name),
     arpPage: ctl.arp || null,
     keyNotes: Array.from({ length: P.NKEYS }, (_, k) => noteForPanelKey(k)),
     arp: ctl.arp ? arpPage().els.map(el => el ? knobLabel(el) : null) : null,
