@@ -13,4 +13,5 @@ for t in app/tests/*.txt; do
     echo "$out" | grep -v '^  ok' || true
     if echo "$out" | grep -q '^FAIL'; then fails=1; fi
 done
+python3 app/tests/usb_cue.py app/build/host/seqbaby_host app/build/host/cue || fails=1
 [ "$fails" = 0 ] && echo "firmware host tests: ok" || { echo "firmware host tests: FAILED"; exit 1; }

@@ -4944,6 +4944,16 @@ connects it.
   emulator window follows the first today; with `REAL_DEVICE` on, an
   emulator beside a device on USB is a second screen whose mapping overlay
   names the knobs. `fm1.state().mirrors` is the count.
+- **The FM-1 is a sound card too, for the cue** (`fm1.toml`'s
+  `usb_audio_in` / `usb_audio_out`, the input being the platform's condition
+  for the output; `APP_USB_ROUTE`). The computer's audio comes to
+  `app_render` (`plat_usb_audio_route(1)`, `plat_usb_audio_in`) and goes to
+  the headphones as sent, not at MASTER, since the pot is the studio's
+  track volume. Picked in the cue panel as the `device` output, it is where
+  SEL + PLAY is heard. `firmware/fm1/app/tests/usb_cue.py` (from `test.sh`)
+  holds that in the host simulator at three MASTER positions. A real FM-1
+  only: the emulator has no audio device. Its USB input carries the same
+  audio back to the computer, unused.
 - Known limits: USB only (the firmware's SysEx hook is USB's, so no
   Bluetooth); the vox's lyric is switched from its saved lyrics, not typed; fx copies and removal are the
   studio's; mix decks are not reachable; not yet run on a real FM-1.

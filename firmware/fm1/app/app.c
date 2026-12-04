@@ -427,6 +427,7 @@ static void draw(void)
 void app_init(void)
 {
     host_reset();
+    plat_usb_audio_route(1);             /* the computer's audio comes to app_render, not mixed in at MASTER */
     ctl.master_last = -1;
     ctl.keys = plat_keys();
     ctl.btn = plat_buttons();
@@ -435,11 +436,14 @@ void app_init(void)
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
+    const int32_t *in = plat_usb_audio_in();
     uint32_t i;
-    (void)master_q12;
+    (void)master_q12;                    /* MASTER is the studio's, sent as MIDI: it is no gain here */
     midi_in();
+    /* A controller makes no sound of its own. What the computer plays to it (the studio's cue, with the FM-1
+     * picked as the cue's output device) goes to the headphones as sent. */
     for (i = 0; i < 2u * n; i++)
-        lr[i] = 0;                       /* a controller makes no sound */
+        lr[i] = in ? in[i] : 0;
 }
 
 void app_panic(void) { }
