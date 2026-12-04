@@ -23,7 +23,8 @@ are MPL-2.0.
 | FX | the next knob page (SEL + FX: the one before): the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then one page per fx stage on the track (its knobs on KNOB 1 to 4 first, then the top row), then ADD FX |
 | ADD FX page | SELECT picks a stage, a turn of ALGO to the right puts it on the track |
 | ROUTE page | once the song has an fx bus: the track's output, and a send to each bus |
-| ADD TRACK page | SELECT picks an fx bus or an instrument, a turn of ALGO to the right adds it and goes to it. A bus is a track on the panel like any other (its fader, filter and fx pages) |
+| SAMPLE page | on a sampler or granular track, after SOUND: SELECT steps through the bundled samples (or textures), ALGO jumps a kit at a time |
+| ADD TRACK page | SELECT picks an fx bus or an instrument (a sampler and a granular track come with the first sample of their list), a turn of ALGO to the right adds it and goes to it. A bus is a track on the panel like any other (its fader, filter and fx pages) |
 | MASTER | the track's volume; with SEL, the studio's output volume. It takes hold once it passes the value, so nothing jumps |
 | SEL + SELECT / ALGO / PRESET | track, pattern, tempo. SEL + another encoder: fine |
 | PLAY, REC | play / stop, record |
