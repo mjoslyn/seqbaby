@@ -316,7 +316,11 @@ function instrumentPages(t) {
 function knobPages(t) {
   const out = [{ title: "SOUND", els: KNOB_SEL.map((_, i) => soundKnob(t, i)) }];
   if (sampleList(t)) out.push({ title: "SAMPLE", els: [], sample: true });
-  out.push(...instrumentPages(t));
+  // ALGORITHM stays the instrument on a panel page that leaves it free.
+  for (const pg of instrumentPages(t)) {
+    if (!pg.els[1] && t && !isBus(t)) pg.els[1] = instrumentCell(t);
+    out.push(pg);
+  }
   out.push(...shapePages(t));
   for (const row of fxRows(t)) {
     // The stage's knobs first, seven a page, then its selects and switches

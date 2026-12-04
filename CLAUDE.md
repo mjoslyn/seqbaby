@@ -4786,7 +4786,8 @@ connects it.
   and loaded 350ms after the turning stops through the engine select's own
   change event, a sampler or granular track taking the first sample of its
   list with no source modal; one undo step) and PRESETS that engine's
-  preset dropdown (`presetSelect`), else the resonance; a bus keeps the
+  preset dropdown (`presetSelect`), else the resonance (ALGORITHM is the
+  instrument on an instrument panel page that leaves it free, too); a bus keeps the
   cutoff there. Track before /
   after is SEL + OCT- / OCT+ (and SEL + a black key). SEL + SELECT's pan
   moves a twentieth a detent. The other
