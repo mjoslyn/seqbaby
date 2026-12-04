@@ -22,6 +22,7 @@ import { loadBreathWorklet } from "./breath.js";
 import { loadCrusherWorklet } from "./crusher.js";
 import { loadPrismWorklet } from "./prism.js";
 import { loadRepeatWorklet } from "./repeat.js";
+import { loadVocoderWorklet } from "./vocoder.js";
 import { loadNamWorklet } from "./nam.js";
 import { loadReverbWorklet } from "./reverb.js";
 import { loadFilterModelsWorklet } from "./filterModels.js";
@@ -302,9 +303,11 @@ export function loadWorklet() {
   const prism = loadPrismWorklet(state.audioCtx).catch(e => { console.warn("prism worklet load failed", e); });
   // The beat repeat / slicer: a buffer and a read head on the transport's clock.
   const repeat = loadRepeatWorklet(state.audioCtx).catch(e => { console.warn("repeat worklet load failed", e); });
+  // The vocoder: a filter bank and a carrier, the rack's.
+  const vocoder = loadVocoderWorklet(state.audioCtx).catch(e => { console.warn("vocoder worklet load failed", e); });
   // A Neural Amp Modeler capture: a network run per sample, the rack's.
   const nam = loadNamWorklet(state.audioCtx).catch(e => { console.warn("nam worklet load failed", e); });
-  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, breath, crusher, reverb, analogFilter, prism, repeat, nam]);
+  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, breath, crusher, reverb, analogFilter, prism, repeat, nam, vocoder]);
 }
 
 /**
@@ -704,6 +707,7 @@ export async function startPlayback(opts = {}) {
             const remain = arpSpan - k * rateSec;
             const noteDur = Math.max(0.01, Math.min(rateSec, remain) * 0.92);
             try { t.voice.hit(n, hitTime + k * rateSec, noteDur, vel); } catch (e) { console.warn(e); }
+            t.fxRack?.notes([n], hitTime + k * rateSec);
           }
         } else {
           const sd = t.sampleDefaults || {};
@@ -731,6 +735,8 @@ export async function startPlayback(opts = {}) {
           // A strum spreads the stack in time, each note starting later and
           // all of them ending where the block chord would have.
           const strum = strumOffsets(list, t.strums?.[idx], ratchet > 1 && !chord ? duration / ratchet : duration);
+          // the vocoder's carrier takes the step's notes (FXRack.notes)
+          t.fxRack?.notes(list, hitTime);
           if (ratchet > 1 && !chord) {
             // retrigger the single note N times evenly across the step
             const sub = duration / ratchet;

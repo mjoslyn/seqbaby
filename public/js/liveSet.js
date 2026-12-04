@@ -54,7 +54,7 @@ import { applyPatternSound, recallLoadedPatternSound, refreshAllPatternLockUI, r
 import { refreshAutIfOpen, refreshRollIfOpen } from "./pianoRoll.js";
 import { applyBusMute, paintDiceDensity, placeBusesLast, refreshMuteSoloUI } from "./render.js";
 import { syncScaleUI } from "./scaleUI.js";
-import { loadTrackFromData, migrateTrackData, serializeSet, trackShellFor } from "./session.js";
+import { loadTrackFromData, migrateTrackData, serializeSet, trackShellFor, resolveVocoderRefs } from "./session.js";
 import { migrateLegacyNames, validateSet } from "./sessionFormat.js";
 import { applyCompressorConfig, refreshAllTrackOutputs, refreshCompSourceDropdowns, refreshNoiseBeds, refreshOutputSelects, releaseSilencedTracks, wouldFeedback, dropFeedbackSends, resolveSends } from "./signal.js";
 import { aliasPattern, clonePattern, emptyPattern, inSong, state, syncMeterUI, syncRepeatsUI, trackSlot } from "./state.js";
@@ -487,6 +487,7 @@ export function mergeSet(s, scope = null) {
     const bus = j >= 0 ? made[j] : null;
     t.out = bus && bus !== t && bus.engineKey === "bus" ? String(bus.id) : "master";
     t.sends = resolveSends(td.sends, made, t);
+    resolveVocoderRefs(t, td, made);
     // The p-lock sounds' sidechain sources carry indices into the incoming
     // session too, on every track (a kept track's were copied in whole).
     resolveSoundSources(t, made);

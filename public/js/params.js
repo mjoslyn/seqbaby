@@ -480,6 +480,7 @@ export function resetFxDry(t) {
   cfg.crush.wet = 0;
   if (cfg.prism) cfg.prism.wet = 0;
   if (cfg.repeat) cfg.repeat.wet = 0;
+  if (cfg.vocoder) cfg.vocoder.wet = 0;
   if (t.fxRack) {
     t.fxRack.applyVinyl(cfg.vinyl);
     t.fxRack.applyCassette(cfg.cassette);
@@ -495,6 +496,7 @@ export function resetFxDry(t) {
     t.fxRack.applyReverb(cfg.reverb);
     t.fxRack.applyCrush(cfg.crush);
     if (cfg.repeat) t.fxRack.applyRepeat(cfg.repeat);
+    if (cfg.vocoder) t.fxRack.applyVocoder(cfg.vocoder);
     if (cfg.prism) t.fxRack.applyPrism(cfg.prism);
   }
   refreshFxPanelUI(t);

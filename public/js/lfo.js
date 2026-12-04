@@ -280,6 +280,8 @@ export function getModTarget(t, key) {
   // AudioParam on the node (null on the pass-through fallback).
   if (key === "prism") return rack.prismWetBus?.gain ?? null;
   // The repeat stage likewise: the mix around the node, the knobs on it.
+  if (key === "vocoder") return rack.vocoderWetBus?.gain ?? null;
+  if (key.startsWith("vocoder_")) return rack.vocoderParams?.[after(key, "vocoder_")] ?? null;
   if (key === "repeat") return rack.repeatWetBus?.gain ?? null;
   if (key.startsWith("repeat_")) return rack.repeatParams?.[after(key, "repeat_")] ?? null;
   if (key.startsWith("prism_")) return rack.prismParams?.[after(key, "prism_")] ?? null;

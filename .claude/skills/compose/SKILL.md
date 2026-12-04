@@ -357,7 +357,7 @@ one.
 - Filter: cutoff 1 is open. A bass closes to 0.3..0.5 with `env` 0.3..0.6 and
   a short decay for a plucked shape; a pad opens slowly with `attack`.
 - Fx go in chain order: vinyl, cassette, fuzz, ringmod, shaper, crush,
-  autowah, chorus, phaser, flanger, pitchshift, repeat, prism, nam, delay, reverb. A stage is on
+  autowah, chorus, phaser, flanger, pitchshift, vocoder, repeat, prism, nam, delay, reverb. A stage is on
   when its wet (or amount) is above 0. Delay: `sync: true` with `div` 0.75
   for a dotted eighth, 0.5 an eighth, 0.333 a triplet; `fbk` 0.3..0.5.
   Reverb: `decay` 1..2 s tight, 4..8 s a wash. Crush: `bits` 6..8 and
@@ -376,6 +376,17 @@ one.
   them (delay_time#2, fx.delay.time#2). gain (drive 0.5 = unity, up to +18dB)
   placed before a fuzz or shaper drives it; pan (pos 0.5 = centre) takes an
   LFO for an auto-pan.
+- `vocoder` makes the track speak through a synth: the track is the voice,
+  the stage makes the carrier (`carrier` saw, pulse or noise) on the notes
+  the track itself plays (`notes: "follow"`, chords included), so it belongs
+  on a vox track with a lyric, or with `notes: "fixed"` (C3 moved by
+  `pitch`, 0.5 no change, two octaves either way) on a drum loop or a bus.
+  `wet` 1 is the robot alone. `formant` 0.5 is neutral (lower is a bigger
+  mouth), `sharp` narrows the bands, `release` smears, `hiss` keeps the
+  consonants. A lane on `fx.vocoder.pitch` is a melody for a fixed carrier.
+  For the classic synth under a voice, `carrier: "track"` with `source` the
+  index of a track playing chords (a pad, a poly saw) and `hide: true` so
+  that track is heard through the vocoder only.
 - Repeat is a beat repeat and a slicer, on the sequencer's grid. `mode:
   "repeat"` captures `grid` of the track at `offset` into every `interval`
   and repeats it for `gate`, with `chance`: the defaults are a sixteenth

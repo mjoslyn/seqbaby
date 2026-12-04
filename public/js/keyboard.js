@@ -233,6 +233,7 @@ function startLiveArp(rec, t, tones, startAt, opts) {
       const n = random ? seq[Math.floor(Math.random() * seq.length)] : seq[arp.i % seq.length];
       const at = Math.max(arp.next, ctx.currentTime + 0.002);
       try { t.voice.hit(n, at, rateSec * 0.92, 0.85, opts); } catch (e) { console.warn("kbd arp hit", e); }
+      t.fxRack?.notes([n], at);
       arp.i++;
       arp.next += rateSec;
     }
@@ -276,6 +277,7 @@ async function pressNote(k, midi) {
   // Strum: each tone of a chord a few ms after the one before (theoryData.js).
   const strum = strumOffsets(tones, state.kbdChordType ? state.kbdStrum : 0, Infinity);
   rec.toneAt = strum.map(s => now + s);
+  t.fxRack?.notes(tones, now);
   if (typeof t.voice.noteOn === "function") {
     rec.usedNoteOn = true;
     tones.forEach((n, i) => { try { t.voice.noteOn(n, rec.toneAt[i], vel, opts); } catch (e) { console.warn("kbd noteOn", e); } });

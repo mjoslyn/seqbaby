@@ -14,7 +14,7 @@ import { ORACLE_MOD_KEYS, ORACLE_MOD_LABELS } from "./oracle.js";
 import { BREATH_MOD_KEYS, BREATH_MOD_LABELS } from "./engineData.js";
 import { GUITAR_MOD_KEYS, GUITAR_MOD_LABELS } from "./guitar.js";
 import { CHANCE_MOD_KEYS, CHANCE_MOD_LABELS } from "./chanceGen.js";
-import { NAM_KNOBS, NAM_KNOB_LABELS, PRISM_KNOBS, PRISM_KNOB_LABELS, REPEAT_KNOBS, REPEAT_KNOB_LABELS } from "./soundDefaults.js";
+import { NAM_KNOBS, NAM_KNOB_LABELS, PRISM_KNOBS, PRISM_KNOB_LABELS, REPEAT_KNOBS, REPEAT_KNOB_LABELS, VOCODER_KNOBS, VOCODER_KNOB_LABELS } from "./soundDefaults.js";
 import { state } from "./state.js";
 import { syncNamRig } from "./namRig.js";
 
@@ -153,6 +153,8 @@ for (const [cls, lfo, auto] of [
   ["fx-delay-fbk",        "delay_fbk",        "fx.delay.fbk"],
   ["fx-reverb-wet",       "verb",             "fx.reverb"],
   ["fx-reverb-decay",     "reverb_decay",     "fx.reverb.decay"],
+  ["fx-vocoder-wet",      "vocoder",          "fx.vocoder"],
+  ...VOCODER_KNOBS.map(k => [`fx-vocoder-${k}`, `vocoder_${k}`, `fx.vocoder.${k}`]),
   ["fx-repeat-wet",       "repeat",           "fx.repeat"],
   ...REPEAT_KNOBS.map(k => [`fx-repeat-${k}`, `repeat_${k}`, `fx.repeat.${k}`]),
   ["fx-prism-wet",        "prism",            "fx.prism"],
@@ -330,6 +332,8 @@ export const CONTROL_LABELS = {
   "fx-prism-wet": "prism wet",
   ...Object.fromEntries(REPEAT_KNOBS.map(k => [`fx-repeat-${k}`, REPEAT_KNOB_LABELS[k]])),
   "fx-repeat-wet": "repeat wet", "fx-repeat-mode": "repeat mode",
+  ...Object.fromEntries(VOCODER_KNOBS.map(k => [`fx-vocoder-${k}`, VOCODER_KNOB_LABELS[k]])),
+  "fx-vocoder-wet": "vocoder wet", "fx-vocoder-carrier": "vocoder carrier", "fx-vocoder-notes": "vocoder notes",
   ...Object.fromEntries(NAM_KNOBS.map(k => [`fx-nam-${k}`, NAM_KNOB_LABELS[k]])),
   "fx-nam-wet": "nam wet", "fx-nam-norm": "nam normalize",
   "fx-prism-charmode": "prism character", "fx-prism-movemode": "prism movement",
@@ -451,6 +455,13 @@ export const PARAM_DESCRIPTIONS = {
   "fx.reverb.decay":     "reverb tail length",
   "fx.gain":             "a clean gain at this point in the chain: centre is unity",
   "fx.pan":              "where in the stereo field, at this point in the chain: centre is the middle",
+  "fx.vocoder":          "how much of the vocoder is in the signal: the track's sound is the voice, the stage makes the carrier it speaks through",
+  "fx.vocoder.pitch":    "the carrier moved up or down, two octaves either way; the middle is the track's own notes (or C3 when fixed)",
+  "fx.vocoder.formant":  "the carrier's bands against the voice's, an octave either way: a bigger or a smaller mouth",
+  "fx.vocoder.sharp":    "how narrow the sixteen bands are: low is smooth, high rings on single harmonics",
+  "fx.vocoder.release":  "how long each band holds after the voice lets go: short is crisp speech, long smears into a pad",
+  "fx.vocoder.hiss":     "how much of the voice's own top passes straight through, for the consonants a pitched carrier cannot say",
+  "fx.vocoder.detune":   "a second oscillator a note, this far out of tune; zero is one",
   "fx.repeat":           "dry/wet around the repeat: all the way is an insert (a repeat replaces the beat), less mixes it over",
   "fx.repeat.chance":    "how often a repeat fires on its step, or (slice) how often a slice is swapped",
   "fx.repeat.interval":  "how often a repeat may fire, or (slice) how far back the swapped slices come from",

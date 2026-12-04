@@ -89,6 +89,20 @@ function serializeSongNow() {
   };
 }
 
+/** A track's vocoder carrier, as the format holds it: the source by track
+ *  INDEX (ids are handed out afresh on every load), nothing when unset. */
+export function vocoderRefs(t) {
+  const k = t.vocSrc ? state.tracks.findIndex(x => String(x.id) === String(t.vocSrc)) : -1;
+  return k >= 0 ? { vocSourceIndex: k, ...(t.vocHide ? { vocHide: true } : {}) } : {};
+}
+/** ...and read back, against the tracks made from the session, in its order. */
+export function resolveVocoderRefs(t, td, made) {
+  const k = Number.isInteger(td?.vocSourceIndex) ? td.vocSourceIndex : -1;
+  const src = k >= 0 ? made[k] : null;
+  t.vocSrc = src && src !== t ? String(src.id) : "";
+  t.vocHide = !!(t.vocSrc && td?.vocHide);
+}
+
 /**
  * One track in the session format: what serializeSet writes per track, and
  * what duplicateTrack copies through so a copy is loaded exactly as a song's
@@ -173,6 +187,9 @@ function serializeTrackFields(t) {
     // Sends (signal.js): a share of the track into a bus beside its output,
     // by index too. Written only when the track has one.
     sends: serializeSends(t),
+    // The vocoder's carrier track (signal.js), by index too, and whether it
+    // is hidden from the mix. Written only when set.
+    ...vocoderRefs(t),
     isDrumKit: !!t.isDrumKit,
     glide: t.glide, speed: t.speed ?? 1, sampleSpeedMode: t.sampleSpeedMode ?? "native",
     pitchLock: t.pitchLock ?? true,
@@ -789,6 +806,7 @@ export function applySet(s) {
     const k = Number.isInteger(td.compSourceIndex) ? td.compSourceIndex : -1;
     const src = k >= 0 ? made[k] : null;
     t.comp.source = src && src !== t ? String(src.id) : "self";
+    resolveVocoderRefs(t, td, made);
     // ...and the same for each p-lock sound's own, which a locked pattern
     // would otherwise recall as an id from the session that wrote it.
     resolveSoundSources(t, made, true);

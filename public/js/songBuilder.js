@@ -54,7 +54,7 @@ import {
   ORACLE_NUM_CTLS, ORACLE_SEL_CTLS, ORACLE_TONE_NAMES, oracleTone, oracleToneDescription,
   BREATH_NUM_CTLS, BREATH_SEL_CTLS, BREATH_TONE_NAMES, breathTone, breathToneDescription,
 } from "./engineData.js";
-import { EQ_KEYS, EUCLID_DEFAULTS, FILTER_TYPES, NAM_CABS, NAM_NORMS, PRISM_SELECTS, REPEAT_MODES, defaultCompConfig, defaultEq, eqRange, defaultFilter, defaultFxConfig, defaultTrackParams, MASTER_KEYS, MASTER_RANGE, masterIsNeutral, normalizeMaster } from "./soundDefaults.js";
+import { EQ_KEYS, EUCLID_DEFAULTS, FILTER_TYPES, NAM_CABS, NAM_NORMS, PRISM_SELECTS, REPEAT_MODES, VOCODER_SELECTS, defaultCompConfig, defaultEq, eqRange, defaultFilter, defaultFxConfig, defaultTrackParams, MASTER_KEYS, MASTER_RANGE, masterIsNeutral, normalizeMaster } from "./soundDefaults.js";
 import {
   AUTOMATION_TARGETS, FX_STAGE_LEVEL_KEY, LFO_DIVS, LFO_KEYS, LFO_LABELS, PATTERN_COUNT, PATTERN_MODES, STEPS_PER_BAR, fxStageLevel,
   canAutomateKey, canModulateKey, lfoDivLabel, voiceAutoKeysForEngineKey,
@@ -498,6 +498,7 @@ export function removeTrack(song, index) {
   const fix = (j) => j === i ? -1 : j > i ? j - 1 : j;
   for (const t of song.tracks) {
     t.outIndex = fix(t.outIndex ?? -1); t.compSourceIndex = fix(t.compSourceIndex ?? -1);
+    if (t.vocSourceIndex != null) { t.vocSourceIndex = fix(t.vocSourceIndex); if (t.vocSourceIndex < 0) { delete t.vocSourceIndex; delete t.vocHide; } }
     if (t.sends) {
       t.sends = t.sends.filter(s => s.busIndex !== i).map(s => ({ ...s, busIndex: fix(s.busIndex) }));
       if (!t.sends.length) delete t.sends;
@@ -910,12 +911,13 @@ const FX_SELECT = {
   "shaper.mode": ["saturate", "softclip", "clip", "serge", "fold", "wrap"],
   ...Object.fromEntries(Object.entries(PRISM_SELECTS).map(([k, v]) => [`prism.${k}`, v])),
   "repeat.mode": REPEAT_MODES,
+  ...Object.fromEntries(Object.entries(VOCODER_SELECTS).map(([k, v]) => [`vocoder.${k}`, v])),
   "nam.norm": NAM_NORMS,
   "nam.cab": NAM_CABS.filter(c => c !== "file"),
 };
 /**
  * An fx rack stage. `stage` is one of FX_STAGES (gain, vinyl, cassette, fuzz,
- * ringmod, shaper, crush, autowah, chorus, phaser, flanger, pitchshift, repeat, prism, nam, pan, delay,
+ * ringmod, shaper, crush, autowah, chorus, phaser, flanger, pitchshift, vocoder, repeat, prism, nam, pan, delay,
  * reverb, or amp), or a COPY of one, "<stage>#<n>" with n from 2 ("delay#2"),
  * which is made if it is not there; `settings` its controls, or null to take a
  * copy off (with its LFOs and lanes). A stage is on when its level is off its
@@ -936,6 +938,20 @@ export function setFx(song, index, stage, settings = {}) {
     return null;
   }
   const cur = { ...d[s], ...(t.fxConfig[id] || {}) };
+  if (s === "vocoder" && (settings.source !== undefined || settings.hide !== undefined)) {
+    // the carrier track is the TRACK's (one for the stage and its copies), not the stage's
+    const { source, hide, ...rest } = settings;
+    settings = rest;
+    if (source !== undefined) {
+      if (source === null || source === -1 || source === "") { delete t.vocSourceIndex; delete t.vocHide; }
+      else {
+        const j = int(source, "vocoder.source", 0, song.tracks.length - 1);
+        if (song.tracks[j] === t) fail("a vocoder cannot take its own track as the carrier; pick another track, or a carrier of saw, pulse or noise");
+        t.vocSourceIndex = j;
+      }
+    }
+    if (hide !== undefined) { if (hide && t.vocSourceIndex >= 0) t.vocHide = true; else delete t.vocHide; }
+  }
   for (const [k, v] of Object.entries(settings)) {
     const full = `${s}.${k}`;
     const alias = k === "amount" && !("amount" in d[s]) ? "wet" : k === "wet" && !("wet" in d[s]) ? "amount" : k;
@@ -947,6 +963,7 @@ export function setFx(song, index, stage, settings = {}) {
     else { const [lo, hi] = FX_RANGE[`${s}.${alias}`] || [0, 1]; cur[alias] = num(v, full, lo, hi); }
   }
   t.fxConfig[id] = cur;
+  if (s === "vocoder" && t.vocSourceIndex >= 0) return { ...cur, source: t.vocSourceIndex, ...(t.vocHide ? { hide: true } : {}) };
   return cur;
 }
 
@@ -1299,6 +1316,7 @@ export function summarizeTrack(song, index) {
     ...(t.muted ? { muted: true } : {}), ...(t.soloed ? { soloed: true } : {}),
     ...(t.glide ? { glide: t.glide } : {}), ...(t.speed !== 1 ? { speed: t.speed } : {}),
     out: (t.outIndex ?? -1) >= 0 ? t.outIndex : "master",
+    ...(t.vocSourceIndex >= 0 ? { vocoderSource: t.vocSourceIndex, ...(t.vocHide ? { vocoderHide: true } : {}) } : {}),
     ...(t.sends?.length ? { sends: t.sends.map(s => ({ bus: s.busIndex, amount: s.amt })) } : {}),
     patterns,
   };

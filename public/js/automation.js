@@ -239,6 +239,12 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
   // The prism: every knob is a 0..1 AudioParam, so a lane ramps it as it is.
   // The repeat stage the same: the discrete knobs pick from lists inside the
   // node, so a ramp on one only moves the pick when it crosses an entry.
+  if (key.startsWith("fx.vocoder.")) {
+    const which = after(key, "fx.vocoder.");
+    if (rack.config.vocoder) rack.config.vocoder[which] = vv;
+    ramp(rack.vocoderParams?.[which], vv, vn);
+    return;
+  }
   if (key.startsWith("fx.repeat.")) {
     const which = after(key, "fx.repeat.");
     if (rack.config.repeat) rack.config.repeat[which] = vv;
@@ -314,6 +320,11 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
       rack.config.crush.wet = vv;
       ramp(rack.crushWetBus?.gain, vv, vn);
       ramp(rack.crushDryBus?.gain, 1 - vv, 1 - vn);
+      return;
+    case "fx.vocoder":
+      if (rack.config.vocoder) rack.config.vocoder.wet = vv;
+      ramp(rack.vocoderWetBus?.gain, vv, vn);
+      ramp(rack.vocoderDryBus?.gain, 1 - vv, 1 - vn);
       return;
     case "fx.repeat":
       if (rack.config.repeat) rack.config.repeat.wet = vv;

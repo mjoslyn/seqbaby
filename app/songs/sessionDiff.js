@@ -106,7 +106,7 @@ function trackParts(a, b) {
   if (!same(enabledLfos(a.lfoConfig), enabledLfos(b.lfoConfig))) parts.push("modulation");
   if (lanes.length) parts.push(`automation in pattern ${slotList(lanes)}`);
   if (!same(a.euclid, b.euclid) || !same(a.chance, b.chance)) parts.push("generator");
-  if ((a.outIndex ?? -1) !== (b.outIndex ?? -1) || (a.compSourceIndex ?? -1) !== (b.compSourceIndex ?? -1)) parts.push("routing");
+  if ((a.outIndex ?? -1) !== (b.outIndex ?? -1) || (a.compSourceIndex ?? -1) !== (b.compSourceIndex ?? -1) || (a.vocSourceIndex ?? -1) !== (b.vocSourceIndex ?? -1) || !!a.vocHide !== !!b.vocHide) parts.push("routing");
   if (!!a.muted !== !!b.muted) parts.push(b.muted ? "muted" : "unmuted");
   if (!same(a.arrangement ?? [], b.arrangement ?? [])) parts.push("timeline");
   return parts;

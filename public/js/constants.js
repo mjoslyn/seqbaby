@@ -17,7 +17,7 @@ import {
 } from "./engineData.js";
 import { CHANCE_MOD_KEYS, CHANCE_MOD_LABELS } from "./chanceGen.js";
 import { staticEngineByKey } from "./engineData.js";
-import { EQ_KEYS, EUCLID_MOD_KEYS, EUCLID_MOD_LABELS, NAM_KNOBS, NAM_KNOB_LABELS, PRISM_KNOBS, PRISM_KNOB_LABELS, REPEAT_KNOBS, REPEAT_KNOB_LABELS, eqFromUnit, eqKeyLabel, eqRange, eqToUnit, splitEqKey } from "./soundDefaults.js";
+import { EQ_KEYS, EUCLID_MOD_KEYS, EUCLID_MOD_LABELS, NAM_KNOBS, NAM_KNOB_LABELS, PRISM_KNOBS, PRISM_KNOB_LABELS, REPEAT_KNOBS, REPEAT_KNOB_LABELS, VOCODER_KNOBS, VOCODER_KNOB_LABELS, eqFromUnit, eqKeyLabel, eqRange, eqToUnit, splitEqKey } from "./soundDefaults.js";
 import { shaperPreampGain } from "./curves.js";
 
 export const STEPS_PER_BAR = 16;
@@ -65,7 +65,7 @@ export const LFO_KEYS = [
   // FX wets/amts (short keys preserved for backward compat).
   "fuzz", "delay", "verb",
   "vinyl", "cassette", "ringmod", "shaper", "crush", "autowah", "chorus", "phaser", "flanger", "pitch",
-  "repeat", "prism", "nam", "pan",
+  "vocoder", "repeat", "prism", "nam", "pan",
   // FX sub-params with AudioParam / Signal targets (audio-rate modable).
   "fuzz_drive", "fuzz_tone", "fuzz_level",
   "vinyl_warmth",
@@ -76,6 +76,7 @@ export const LFO_KEYS = [
   "phaser_rate",
   "flanger_rate", "flanger_fbk",
   "delay_time", "delay_fbk",
+  ...VOCODER_KNOBS.map(k => `vocoder_${k}`),
   ...REPEAT_KNOBS.map(k => `repeat_${k}`),
   ...PRISM_KNOBS.map(k => `prism_${k}`),
   ...NAM_KNOBS.map(k => `nam_${k}`),
@@ -160,6 +161,8 @@ export const LFO_LABELS = {
   shaper: "shaper wet", shaper_amt: "shaper amt",
   crush: "crush wet", autowah: "auto-wah wet", chorus: "chorus wet",
   phaser: "phaser wet", flanger: "flanger wet", pitch: "pitch shift wet",
+  vocoder: "vocoder wet",
+  ...Object.fromEntries(VOCODER_KNOBS.map(k => [`vocoder_${k}`, VOCODER_KNOB_LABELS[k]])),
   repeat: "repeat wet",
   ...Object.fromEntries(REPEAT_KNOBS.map(k => [`repeat_${k}`, REPEAT_KNOB_LABELS[k]])),
   prism: "prism wet",
@@ -237,6 +240,7 @@ export const LFO_AMP_SCALE = {
   prism: 1, ...Object.fromEntries(PRISM_KNOBS.map(k => [`prism_${k}`, 1])),
   // So are the repeat stage's, the discrete ones included (they pick from lists).
   repeat: 1, ...Object.fromEntries(REPEAT_KNOBS.map(k => [`repeat_${k}`, 1])),
+  vocoder: 1, ...Object.fromEntries(VOCODER_KNOBS.map(k => [`vocoder_${k}`, 1])),
   // And the NAM stage's (nam.js): the mix around it, every knob 0..1.
   nam: 1, ...Object.fromEntries(NAM_KNOBS.map(k => [`nam_${k}`, 1])),
   // fx sub-params (audio-rate AudioParam targets). Each is the control's own
@@ -461,13 +465,13 @@ export const FX_STAGE_LEVEL_KEY = {
   gain: "drive",
   vinyl: "amount", cassette: "amount", fuzz: "amount",
   ringmod: "wet", shaper: "wet", crush: "wet", autowah: "wet", chorus: "wet",
-  phaser: "wet", flanger: "wet", pitchshift: "wet", repeat: "wet", prism: "wet", nam: "wet", pan: "pos", delay: "wet", reverb: "wet",
+  phaser: "wet", flanger: "wet", pitchshift: "wet", vocoder: "wet", repeat: "wet", prism: "wet", nam: "wet", pan: "pos", delay: "wet", reverb: "wet",
 };
 export const FX_STAGE_LABELS = {
   gain: "gain",
   vinyl: "vinyl", cassette: "cassette", fuzz: "fuzz", ringmod: "ring mod",
   shaper: "shaper", crush: "crush", autowah: "auto-wah", chorus: "chorus",
-  phaser: "phaser", flanger: "flanger", pitchshift: "pitch shift", repeat: "beat repeat", prism: "prism", nam: "nam amp", pan: "pan",
+  phaser: "phaser", flanger: "flanger", pitchshift: "pitch shift", vocoder: "vocoder", repeat: "beat repeat", prism: "prism", nam: "nam amp", pan: "pan",
   delay: "delay", reverb: "reverb",
 };
 export const FX_STAGE_KEYS = Object.keys(FX_STAGE_LEVEL_KEY);
@@ -539,6 +543,7 @@ export const FX_LFO_STAGE = {
   phaser: "phaser", phaser_rate: "phaser", phaser_depth: "phaser",
   flanger: "flanger", flanger_rate: "flanger", flanger_fbk: "flanger",
   pitch: "pitchshift", pitch_semi: "pitchshift",
+  vocoder: "vocoder", ...Object.fromEntries(VOCODER_KNOBS.map(k => [`vocoder_${k}`, "vocoder"])),
   repeat: "repeat", ...Object.fromEntries(REPEAT_KNOBS.map(k => [`repeat_${k}`, "repeat"])),
   prism: "prism", ...Object.fromEntries(PRISM_KNOBS.map(k => [`prism_${k}`, "prism"])),
   nam: "nam", ...Object.fromEntries(NAM_KNOBS.map(k => [`nam_${k}`, "nam"])),
@@ -755,6 +760,8 @@ export const AUTOMATION_TARGETS = {
   "fx.flanger.fbk":     { label: "flanger fbk" },
   "fx.pitchshift":      { label: "pitch shift wet" },
   "fx.pitchshift.semi": { label: "pitch shift semi" },
+  "fx.vocoder":         { label: "vocoder wet" },
+  ...Object.fromEntries(VOCODER_KNOBS.map(k => [`fx.vocoder.${k}`, { label: VOCODER_KNOB_LABELS[k] }])),
   "fx.repeat":          { label: "repeat wet" },
   ...Object.fromEntries(REPEAT_KNOBS.map(k => [`fx.repeat.${k}`, { label: REPEAT_KNOB_LABELS[k] }])),
   "fx.prism":           { label: "prism wet" },
@@ -789,6 +796,7 @@ export const TRACK_FX_LFO_KEYS = new Set([
   "phaser_depth","pitch_semi","reverb_decay",
   "prism", ...PRISM_KNOBS.map(k => `prism_${k}`),
   "repeat", ...REPEAT_KNOBS.map(k => `repeat_${k}`),
+  "vocoder", ...VOCODER_KNOBS.map(k => `vocoder_${k}`),
   "nam", ...NAM_KNOBS.map(k => `nam_${k}`),
 ]);
 

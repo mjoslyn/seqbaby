@@ -1377,6 +1377,7 @@ export function writeTracks(song, realized, { previous = [], pattern, touched: p
         const old = song.tracks[i];
         fresh.outIndex = old.outIndex ?? -1;
         fresh.compSourceIndex = old.compSourceIndex ?? -1;
+        if (old.vocSourceIndex >= 0) { fresh.vocSourceIndex = old.vocSourceIndex; if (old.vocHide) fresh.vocHide = true; }
         fresh.patterns = old.patterns || [];
         song.tracks[i] = fresh;
         changed.push(name);

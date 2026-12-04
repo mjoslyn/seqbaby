@@ -1691,6 +1691,12 @@ main {
 .sq-fx__row[data-fx="flanger"] .sq-fx__title { color: #7adfc8; }
 .sq-fx__row[data-fx="pitchshift"] .sq-fx__title { color: #ffaad5; }
 .sq-fx__row[data-fx="repeat"] .sq-fx__title { color: #ff9f6b; }
+.sq-fx__row[data-fx="vocoder"] .sq-fx__title { color: #7fe0c8; }
+/* the carrier track's picker only with a track as the carrier; the note source only without */
+.sq-fx__row[data-fx="vocoder"] .sq-voc__from { display: none; }
+.sq-fx__row[data-fx="vocoder"]:has(select[class*="-vocoder-carrier"] option[value="track"]:checked) .sq-voc__from { display: flex; }
+.sq-fx__row[data-fx="vocoder"]:has(select[class*="-vocoder-carrier"] option[value="track"]:checked) .sq-voc__notes { display: none; }
+.sq-voc__source { max-width: 110px; }
 .sq-fx__row[data-fx="nam"] .sq-fx__title { color: #f2c14e; }
 .sq-nam__file { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; flex: 1 1 100%; }
 .sq-nam__name { color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

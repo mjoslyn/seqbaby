@@ -213,8 +213,21 @@ function knobPages(t) {
   if (sampleList(t)) out.push({ title: "SAMPLE", els: [], sample: true });
   out.push(...instrumentPages(t));
   for (const row of fxRows(t)) {
-    const els = [...row.querySelectorAll('input[type="range"]')].filter(el => !el.closest("[hidden]") || el.closest("[hidden]").contains(row));
-    if (els.length) out.push({ title: rowTitle(row), els: onEncoders(els), row });
+    // The stage's knobs first, seven a page, then its selects and switches
+    // (a prism's characters, a vocoder's carrier and the track it comes
+    // from) on pages after them.
+    const shown = (el) => (!el.closest("[hidden]") || el.closest("[hidden]").contains(row)) && !el.disabled
+      && getComputedStyle(el.closest("label") || el).display !== "none";
+    const knobs = [...row.querySelectorAll('input[type="range"]')].filter(shown);
+    const picks = [...row.querySelectorAll('select, input[type="checkbox"]')].filter(shown);
+    const title = rowTitle(row);
+    let n = 0;
+    for (const list of [knobs, picks]) {
+      for (let i = 0; i < list.length; i += NKNOB) {
+        out.push({ title: n ? `${title} ${"abcdefgh"[n]}` : title, els: onEncoders(list.slice(i, i + NKNOB)), row });
+        n++;
+      }
+    }
   }
   if (t) out.push({ title: "ADD FX", els: [], add: "fx" });
   const route = routeControls(t);
@@ -319,8 +332,11 @@ function addStage(t) {
   flushHistory();
   fxStageAdd(t, stage);
   markExternalEdit(`fm-1 add ${stage}`);
-  let at = -1;
-  knobPages(t).forEach((pg, i) => { if (pg.row?.dataset.fx === stage) at = i; });
+  // the newest row of that stage, on the first of its pages
+  const pages = knobPages(t);
+  let row = null;
+  for (const pg of pages) if (pg.row?.dataset.fx === stage) row = pg.row;
+  const at = row ? pages.findIndex(pg => pg.row === row) : -1;
   if (at >= 0) ctl.knobPage = at;
   say(`${stage} added`);
 }

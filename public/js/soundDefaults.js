@@ -40,6 +40,11 @@ export function defaultFxConfig() {
     // sixteenth for a beat.
     repeat:     { wet: 0, mode: "repeat", chance: 0.5, interval: 0.5, offset: 0.75,
                   gate: 0.33, grid: 0.33, vary: 0, pitch: 0.5, decay: 0, pitchV: 2 },
+    // A channel vocoder (vocoder.js): the track is the voice, the stage makes
+    // the carrier (a wave playing the track's own notes, or one fixed note).
+    // pitch is ±24 semitones and formant ±12 with the middle 0.
+    vocoder:    { wet: 0, carrier: "saw", notes: "follow", pitch: 0.5, formant: 0.5, sharp: 0.4,
+                  release: 0.3, hiss: 0.3, detune: 0.25 },
     // A four-module console in one stage (prism.js): character, movement,
     // diffusion, texture, each a choice of five and an amount, then a tilt eq.
     // `wet` is the mix around the whole of it, and what switches it on.
@@ -57,6 +62,28 @@ export function defaultFxConfig() {
     reverb:     { decay: 2, wet: 0 },
   };
 }
+
+/** The vocoder's carriers, in the order the processor indexes them, and where
+ *  the carrier's pitch comes from: the track's own notes, or one fixed note. */
+export const VOCODER_CARRIERS = ["saw", "pulse", "noise", "track"];
+export const VOCODER_NOTES = ["follow", "fixed"];
+export const VOCODER_SELECTS = { carrier: VOCODER_CARRIERS, notes: VOCODER_NOTES };
+/** Does this fx config have a vocoder (or a copy of one) whose carrier is
+ *  another track? What makes a track's `vocSrc` mean anything. */
+export function vocoderUsesTrack(fx) {
+  if (!fx) return false;
+  for (const k of Object.keys(fx)) {
+    if ((k === "vocoder" || /^vocoder#[0-9]+$/.test(k)) && fx[k]?.carrier === "track") return true;
+  }
+  return false;
+}
+/** Its knobs, every one 0..1 and an AudioParam: `fx-vocoder-<k>` the control,
+ *  `vocoder_<k>` the LFO, `fx.vocoder.<k>` the lane. */
+export const VOCODER_KNOBS = ["pitch", "formant", "sharp", "release", "hiss", "detune"];
+export const VOCODER_KNOB_LABELS = {
+  pitch: "vocoder pitch", formant: "vocoder formant", sharp: "vocoder sharp",
+  release: "vocoder release", hiss: "vocoder hiss", detune: "vocoder detune",
+};
 
 /** The repeat stage's two characters, in the order the processor indexes them:
  *  `repeat` captures a slice where it triggers and repeats it, `slice` swaps
