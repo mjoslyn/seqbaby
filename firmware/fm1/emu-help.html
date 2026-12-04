@@ -85,36 +85,37 @@
         <tr><td>FX</td><td>the next page of knobs</td><td class="sel">the page before</td></tr>
         <tr><td>LFO</td><td>the MOD page of the knob turned last</td><td></td></tr>
         <tr><td>EDIT</td><td>jump to the generators: DICE, again EUCLID, again CHANCE</td><td class="sel">fill, while held</td></tr>
-        <tr><td>ENV</td><td>jump to FILTER, again FILTER ENV, again EQ</td><td class="sel">mute scene 1 (again: back)</td></tr>
+        <tr><td>ENV</td><td>jump to FILTER ENV (the envelope), again FILTER, again EQ</td><td class="sel">mute scene 1 (again: back)</td></tr>
         <tr><td>GLO</td><td>the SCALE page (scale on / off, root, mode, fits song on KNOB 1 to 4); again, or FX, closes it. With the scale on the white keys play its degrees, the root on middle C's key, and the black keys are silent</td><td class="sel">mute scene 2 (again: back)</td></tr>
         <tr><td>HOME, SAVE</td><td>the track before, after</td><td class="sel">undo, redo</td></tr>
-        <tr><td>ARP</td><td>the ARP page: chord, arp on, rate, range on KNOB 1 to 4, direction, voicing, strum on the top row. Pick a chord first. ARP again: the CHORD page (chord mode on / off, type, voicing, strum on KNOB 1 to 4; the keys play chords while it is on). ARP again, or FX, closes it</td><td class="sel">mute the track</td></tr>
+        <tr><td>ARP</td><td>the ARP page: chord, arp on, rate, range on KNOB 1 to 4, direction and voicing on ALGORITHM and PRESETS. Pick a chord first. ARP again: the CHORD page (chord mode on / off, type, voicing, strum on KNOB 1 to 4; the keys play chords while it is on). ARP again, or FX, closes it</td><td class="sel">mute the track</td></tr>
         <tr><td>OCT-, OCT+</td><td>octave (keys mode), step page (steps mode)</td><td></td></tr>
       </tbody>
     </table>
   </section>
   <section class="wide">
-    <h2>Knobs: a page of seven</h2>
-    <p>The seven encoders are always one page of the track's knobs, named on the screen. FX turns the page. MASTER is the track's volume, and with SEL held the studio's output volume; it takes hold once it passes the value it is about to move, so nothing jumps.</p>
+    <h2>Knobs: SELECT turns the page, six knobs a page</h2>
+    <p>SELECT is the pager: two clicks a page, and the screen's first cell says which. The other six encoders are that page of the track's knobs, named on the screen. FX also steps to the next page. With SEL held, SELECT is the track's pan. MASTER is the track's volume, and with SEL held the studio's output volume; it takes hold once it passes the value it is about to move, so nothing jumps.</p>
     <table>
       <thead><tr><th scope="col">Page</th><th scope="col">SELECT</th><th scope="col">ALGORITHM</th><th scope="col">PRESETS</th>
         <th scope="col">KNOB1</th><th scope="col">KNOB2</th><th scope="col">KNOB3</th><th scope="col">KNOB4</th></tr></thead>
       <tbody>
-        <tr><th scope="row">SOUND</th><td>volume</td><td>cutoff</td><td>resonance</td><td colspan="4">the instrument's four sliders, by their own names</td></tr>
-        <tr><th scope="row">the instrument</th><td colspan="7">every control of the track's own panel, a page per row of it (a hexop: the algorithm and voice, the globals, the lfo, two pages per operator; a guitar: tone, string, hands, amp, cab). On KNOB 1 to 4 first, then SELECT, ALGORITHM, PRESETS. A dropdown or a switch turns one choice a click, a preset dropdown loading each one it passes</td></tr>
+        <tr><th scope="row">SOUND</th><td>page</td><td>cutoff</td><td>resonance</td><td colspan="4">the instrument's four sliders, by their own names</td></tr>
+        <tr><th scope="row">the instrument</th><td colspan="7">every control of the track's own panel, a page per row of it (a hexop: the algorithm and voice, the globals, the lfo, two pages per operator; a guitar: tone, string, hands, amp, cab). On KNOB 1 to 4 first, then ALGORITHM, PRESETS. A dropdown or a switch turns one choice a click, a preset dropdown loading each one it passes</td></tr>
         <tr><th scope="row">FILTER, FILTER ENV</th><td colspan="7">the track's filter: cutoff, resonance and type; then its envelope: amount, attack, decay, sustain, release</td></tr>
-        <tr><th scope="row">EQ, EQ FREQ, EQ Q</th><td colspan="7">the five bands' gains (low, lo mid, mid, hi mid on KNOB 1 to 4, high on SELECT), then their frequencies, then the three bells' Q</td></tr>
-        <tr><th scope="row">an fx stage</th><td colspan="7">the effects on the track, in chain order: an effect's knobs in its row's order, seven a page, on KNOB 1 to 4 first, then SELECT, ALGORITHM, PRESETS; its dropdowns and switches are on a page after them (a vocoder's carrier and the track it speaks through, a prism's characters)</td></tr>
-        <tr><th scope="row">SAMPLE</th><td>the next / last sample</td><td>the next / last kit</td><td colspan="5">on a sampler or granular track, after SOUND: the bundled samples, or the textures. It loads when the turning stops</td></tr>
-        <tr><th scope="row">ADD FX</th><td>pick an effect</td><td>turn right: add it</td><td colspan="5"></td></tr>
+        <tr><th scope="row">EQ, EQ FREQ, EQ Q</th><td colspan="7">the five bands' gains (low, lo mid, mid, hi mid on KNOB 1 to 4, high on ALGORITHM), then their frequencies, then the three bells' Q</td></tr>
+        <tr><th scope="row">an fx stage</th><td colspan="7">the effects on the track, in chain order: an effect's knobs in its row's order, six a page, on KNOB 1 to 4 first, then ALGORITHM, PRESETS; its dropdowns and switches are on a page after them (a vocoder's carrier and the track it speaks through, a prism's characters)</td></tr>
+        <tr><th scope="row">SAMPLE</th><td>page</td><td>the next / last sample</td><td>the next / last kit</td><td colspan="4">on a sampler or granular track, after SOUND: the bundled samples, or the textures. It loads when the turning stops</td></tr>
+        <tr><th scope="row">ADD FX</th><td>page</td><td>pick an effect</td><td>turn right: add it</td><td colspan="4"></td></tr>
         <tr><th scope="row">DICE</th><td colspan="3"></td><td>density: how full a roll comes out</td><td>turn right: roll a new pattern</td><td colspan="2"></td></tr>
-        <tr><th scope="row">EUCLID</th><td>gate</td><td>accent the beat</td><td>turn right: write to the pattern (off while live)</td><td>pulses</td><td>steps</td><td>rotate</td><td>live</td></tr>
-        <tr><th scope="row">CHANCE</th><td>live</td><td>turn right: roll the rhythm</td><td>turn right: roll the melody</td><td>note value</td><td>variation</td><td>legato</td><td>rest</td></tr>
-        <tr><th scope="row">CHANCE b</th><td>how long a rhythm throw is held</td><td>how long a melody throw is held</td><td>turn right: write to the pattern</td><td>lowest note</td><td>highest note</td><td>window: first step</td><td>last step</td></tr>
+        <tr><th scope="row">EUCLID</th><td>page</td><td>gate</td><td>turn right: write to the pattern (off while live)</td><td>pulses</td><td>steps</td><td>rotate</td><td>live</td></tr>
+        <tr><th scope="row">CHANCE</th><td>page</td><td>live</td><td>turn right: roll the rhythm</td><td>note value</td><td>variation</td><td>legato</td><td>rest</td></tr>
+        <tr><th scope="row">CHANCE b</th><td>page</td><td>turn right: roll the melody</td><td>how long a melody throw is held</td><td>lowest note</td><td>highest note</td><td>window: first step</td><td>last step</td></tr>
+        <tr><th scope="row">EUCLID b, CHANCE c</th><td colspan="7">the rest: euclid's accent; chance's rhythm hold on KNOB 1 and write to the pattern on KNOB 2</td></tr>
         <tr><th scope="row">ROUTE</th><td colspan="7">once the song has an fx bus: the track's output on KNOB 1, then a send to each bus</td></tr>
-        <tr><th scope="row">ADD TRACK</th><td>pick an fx bus or an instrument</td><td>turn right: add it, and go to it</td><td colspan="5"></td></tr>
+        <tr><th scope="row">ADD TRACK</th><td>page</td><td>pick an fx bus or an instrument</td><td>turn right: add it, and go to it</td><td colspan="4"></td></tr>
         <tr><th scope="row">MOD (LFO button)</th><td>lfo on / off</td><td>shape</td><td>amount</td><td>length or rate</td><td>phase</td><td>sync</td><td>polarity</td></tr>
-        <tr><th scope="row" class="sel">SEL held</th><td class="sel">track</td><td class="sel">pattern</td><td class="sel">tempo</td><td colspan="4" class="sel">the page's knobs, fine</td></tr>
+        <tr><th scope="row" class="sel">SEL held</th><td class="sel">pan</td><td class="sel">pattern</td><td class="sel">tempo</td><td colspan="4" class="sel">the page's knobs, fine</td></tr>
       </tbody>
     </table>
     <p style="margin-top:.5rem">MOD is the lfo of the knob that was turned last: turn a knob, press LFO, and the seven encoders are that
@@ -140,7 +141,7 @@
     map.appendChild(d);
   };
   // knobs: one line under each
-  const KNOBS = [[105, 100, "track vol", "output vol"], [215, 100, "vol", "track"], [105, 205, "reson", "tempo"], [215, 205, "cutoff", "pattern"],
+  const KNOBS = [[105, 100, "track vol", "output vol"], [215, 100, "page", "pan"], [105, 205, "reson", "tempo"], [215, 205, "cutoff", "pattern"],
                  [610, 100, "slider 1", "fine"], [714, 100, "slider 2", "fine"], [818, 100, "slider 3", "fine"], [922, 100, "slider 4", "fine"]];
   // by encoder (SELECT, ALGORITHM, PRESETS, KNOB1..4): which caption is its
   const ENC_OF = [-1, 0, 2, 1, 3, 4, 5, 6], caps = [];

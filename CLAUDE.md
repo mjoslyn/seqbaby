@@ -4772,35 +4772,40 @@ connects it.
 - **The map** (the comment at the top of fm1.js is the list): keys play the
   keyboard's track; SEQ makes the 16 white keys the track's steps (OCT pages
   them) and the black keys tracks; SEL is shift (white keys patterns, black
-  keys tracks, the first three encoders track / pattern / tempo, the others
-  fine). The encoders are a page of seven knobs: SOUND (vol, cutoff, reson,
-  the four sliders), then the instrument's own panel (`instrumentPages`:
+  keys tracks, the first three encoders pan / pattern / tempo, the others
+  fine; pan is the rack's `.fx-pan-pos`, `panOf`). SELECT is the pager
+  (`turnPage`: two detents a page, clamped; FX also steps, round; a turn
+  leaves the ARP / CHORD / SCALE page) and the screen's first cell says
+  which page; the MOD page alone keeps SELECT, as its on / off. The other
+  six encoders (`NCELL`) are a page of knobs: SOUND (cutoff, reson, the four
+  sliders; the volume is MASTER's), then the instrument's own panel (`instrumentPages`:
   every visible `.sq-param-group` of the synth row but the timbre one, a
-  page per row of it, a row over seven controls dealt out evenly; range
+  page per row of it, a row over six controls dealt out evenly; range
   inputs, selects and checkboxes, a select or checkbox turned one choice a
   detent through its own `change` event, `turnPick`, so a preset select
   loads each preset it passes; read off the DOM, so a new engine's panel
   needs nothing here), then the filter and the eq (`shapePages`: FILTER,
   FILTER ENV, EQ, EQ FREQ, EQ Q, picked by class with `pickedPage`; a
   `data-scale="log"` input is turned in octaves through `controlUnit` /
-  `unitToControl`), then the fx stages on the track, each stage's range inputs seven a page and its visible selects and checkboxes on a page after them (the live rows
+  `unitToControl`), then the fx stages on the track, each stage's range inputs six a page and its visible selects and checkboxes on a page after them (the live rows
   of `t._fxPanelEl`, their range inputs in order on KNOB 1..4 first, then
   the top row: `FX_ENC`), then ADD FX (`fxStageAdd`), then the generators
-  (`generatorPages`, not on a bus: DICE, EUCLID, CHANCE, CHANCE b). A cell
+  (`generatorPages`, not on a bus: DICE, EUCLID, EUCLID b, CHANCE, CHANCE
+  b, CHANCE c). A cell
   there can be a BUTTON (`isAct`: roll, write; a turn to the right clicks
   the track's own button, one undo step, a disabled one reads `-`) or a
   value with no input behind it (`virt`: the dice's density, `densityCell`);
   `CELL_NAMES` names a cell its markup does not. A knob of a few whole steps
   moves a step every two detents. Then ROUTE once the
   song has a bus (`routeControls`: the track's `.sq-track__out` select and
-  its `.p-send` knobs), then ADD TRACK (`addKinds`, `addTrack`: SELECT picks
-  an fx bus or any engine but midi and the saved patches; a turn of ALGO to
+  its `.p-send` knobs), then ADD TRACK (`addKinds`, `addTrack`: ALGO picks
+  an fx bus or any engine but midi and the saved patches; a turn of PRESET to
   the right is `createTrack`, one undo step, and the panel goes to the new
   track. A sampler or granular track is given the first sample of its list,
   with no source modal, and the panel lands on its SAMPLE page).
 - **A sampler or granular track has a SAMPLE page after SOUND**
-  (`sampleList`, `sampleAt`, `stepSample`): SELECT steps through
-  `BUNDLED_SAMPLES` (or `GRANULAR_SAMPLES`), ALGO jumps to the next kit's
+  (`sampleList`, `sampleAt`, `stepSample`): ALGO steps through
+  `BUNDLED_SAMPLES` (or `GRANULAR_SAMPLES`), PRESET jumps to the next kit's
   first sample. The pick is shown at once and loaded 300ms after the turning
   stops (`ctl.samplePick`), through `loadBundledSample` /
   `loadGranularTexture`, the routines the studio's pickers use, as one undo
@@ -4823,7 +4828,7 @@ connects it.
   limiter. Its knob on screen is `volume` in the master panel
   (`.p-output-volume`), which `reset` leaves alone.
   FX turns the page. PLAY, REC; ENV, EDIT and GLO are page shortcuts
-  (`JUMPS`, `jumpPage`: ENV to FILTER, again FILTER ENV, again EQ; EDIT to
+  (`JUMPS`, `jumpPage`: ENV to FILTER ENV, again FILTER, again EQ; EDIT to
   DICE, EUCLID, CHANCE; GLO the SCALE page), lit on their pages, and with
   SEL they are mute scene 1, the fill (held, `ctl.fillHeld`) and mute scene
   2, whose state their lights show while SEL is down (scenes are stored in
@@ -4843,7 +4848,7 @@ connects it.
   keys line of the screen names the chord while it is on. The ARP page
   (`arpPage`):
   chord mode's own controls by id (`#kbd-chord-type`, `#kbd-arp-on`, rate,
-  range, direction, voicing, strum), turned through `turnPick`, so it is
+  range, direction, voicing; strum is on CHORD), turned through `turnPick`, so it is
   the arp the computer keyboard and a tapped step use. A control chord mode
   is hiding (no chord picked, arp off) reads `-`. Not the song's, like
   chord mode.

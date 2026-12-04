@@ -7,30 +7,31 @@
 //   keys      keys mode: notes on the keyboard's track (velocity, record)
 //             steps mode (SEQ): the 16 white keys are 16 steps, the black keys tracks
 //             SEL held: the white keys are patterns 1..16, the black keys tracks
-//   encoders  a page of seven knobs. SOUND: vol, cutoff, reson and the four
-//             sliders. Then the instrument's panel, FILTER, FILTER ENV and
+//   encoders  SELECT is the pager (two detents a page; FX also steps), and
+//             the other six are a page of knobs. SOUND: cutoff, reson and
+//             the four sliders. Then the instrument's panel, FILTER, FILTER ENV and
 //             the eq (EQ, EQ FREQ, EQ Q), a page per fx stage on the track,
 //             in chain order (the stage's own knobs, as its row draws them),
-//             ADD FX (SELECT picks a stage, a turn of ALGO to the right adds
+//             ADD FX (ALGO picks a stage, a turn of PRESET to the right adds
 //             it), DICE, EUCLID and CHANCE (a button there, roll or write, is
 //             pressed by a turn to the right), then
 //             ROUTE once the song has an fx bus (the track's output, and a send
-//             to each bus), and ADD TRACK (SELECT picks an fx bus or an
-//             instrument, a turn of ALGO to the right adds it and goes to it).
+//             to each bus), and ADD TRACK (ALGO picks an fx bus or an
+//             instrument, a turn of PRESET to the right adds it and goes to it).
 //             A sampler or granular track has a SAMPLE page after SOUND:
-//             SELECT steps through the bundled samples (or textures), ALGO
+//             ALGO steps through the bundled samples (or textures), PRESET
 //             jumps a kit at a time
 //   MASTER    the keyboard track's volume; with SEL held, the studio's output
 //             volume (this screen's, cue.js). A pot is absolute, so it takes
 //             hold only once it passes the value it is about to move
-//             SEL held: SELECT track, ALGO pattern, PRESET tempo; the rest fine
+//             SEL held: SELECT pan, ALGO pattern, PRESET tempo; the rest fine
 //             MOD (the LFO button, on the knob turned last): that knob's lfo,
 //             SELECT on / off, ALGO shape, PRESET amount, K1 length (or rate),
 //             K2 phase, K3 sync, K4 polarity. On a knob with an automation
 //             lane: SELECT the lane on / off, a turn of ALGO to the left removes it
 //   buttons   PLAY, REC, SEQ (steps mode), SEL (shift), FX (the next knob page;
 //             with SEL: the one before),
-//             ENV (to FILTER, again FILTER ENV, again EQ; with SEL: mute scene 1),
+//             ENV (to FILTER ENV, again FILTER, again EQ; with SEL: mute scene 1),
 //             GLO (the SCALE page: scale on / off, root, mode, fits song;
 //             again, or FX, closed; with SEL: mute scene 2),
 //             EDIT (to DICE, again EUCLID, again CHANCE; with SEL: fill, held),
@@ -76,14 +77,18 @@ const PREF_KEY = "seqbaby.fm1.v1";
 const PAINT_MS = 33;
 const HELLO_MS = 1000;
 
-/** The SOUND page: the seven encoders' controls on the active track, by class. */
-const KNOB_SEL = [".p-vol", ".p-cutoff", ".p-reson", ".p-harm", ".p-timb", ".p-morph", ".p-decay"];
+/**
+ * The SOUND page, by encoder. SELECT (the first) is the pager on every knob
+ * page, so a page holds six controls; the track's volume is MASTER's.
+ */
+const KNOB_SEL = [null, ".p-cutoff", ".p-reson", ".p-harm", ".p-timb", ".p-morph", ".p-decay"];
 const NKNOB = KNOB_SEL.length;
+const NCELL = NKNOB - 1;
 const ADD_STAGES = FX_STAGE_KEYS.slice().sort();
 const SCENE_BTNS = ["ENV", "GLO"];
 const MOD_SHAPES = [["sine", "SINE"], ["triangle", "TRI"], ["sawtooth", "SAW"], ["square", "SQUARE"], ["randsq", "RND SQ"], ["euclid", "EUCLID"]];
 const MOD_NAMES = ["LFO", "SHAPE", "AMOUNT", "LENGTH", "PHASE", "SYNC", "POLAR"];
-const SHIFT_NAMES = ["TRACK", "PATTERN", "BPM"];
+const SHIFT_NAMES = ["PAN", "PATTERN", "BPM"];
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const noteName = (m) => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
 
@@ -95,8 +100,9 @@ const ctl = {
   oct: 0,                    // keys mode: octaves up or down
   page: 0,                   // steps mode: which sixteen
   knobPage: 0,               // which page of knobs the encoders are on
-  addIdx: 0,                 // the ADD FX page: which stage SELECT is on
-  addTrackIdx: 0,            // the ADD TRACK page: which kind SELECT is on
+  pageAcc: 0,                // SELECT's detents towards the next page
+  addIdx: 0,                 // the ADD FX page: which stage ALGO is on
+  addTrackIdx: 0,            // the ADD TRACK page: which kind ALGO is on
   samplePick: null,          // the SAMPLE page: {id, at, timer}, a pick not loaded yet
   busId: null,               // an fx bus the panel is on (the keyboard has no bus to be on)
   pot: { last: null, key: null, wrote: null },   // MASTER: where it was, what it has hold of
@@ -140,7 +146,7 @@ function pages(t) { return Math.max(1, Math.ceil(Math.min(trackLen(t), P.STEPS_M
 function page(t) { return Math.min(ctl.page, pages(t) - 1); }
 
 function soundKnob(t, i) {
-  const el = t ? trackControl(t, KNOB_SEL[i]) : null;
+  const el = t && KNOB_SEL[i] ? trackControl(t, KNOB_SEL[i]) : null;
   if (!el) return null;
   // A slider its engine does not use sits in the track hidden.
   const field = el.closest(".sq-field");
@@ -160,12 +166,12 @@ function rowTitle(row) {
 }
 
 /** Which encoder a page's n-th control is on: KNOB 1..4, then the top row. */
-const FX_ENC = [3, 4, 5, 6, 0, 1, 2];
+const FX_ENC = [3, 4, 5, 6, 1, 2];
 
 /** n controls laid out on the encoders, KNOB 1..4 first. */
 function onEncoders(els) {
   const at = new Array(NKNOB).fill(null);
-  els.slice(0, NKNOB).forEach((el, i) => { at[FX_ENC[i]] = el; });
+  els.slice(0, NCELL).forEach((el, i) => { at[FX_ENC[i]] = el; });
   return at;
 }
 
@@ -197,13 +203,13 @@ function panelPages(node, top, name, out) {
   const els = liveControls(node, top);
   if (!els.length) return;
   const title = rowName(node) || name;
-  if (els.length <= NKNOB) { out.push({ title, els: onEncoders(els) }); return; }
+  if (els.length <= NCELL) { out.push({ title, els: onEncoders(els) }); return; }
   const kids = [...node.children].filter(c => liveControls(c, top).length);
   if (kids.length > 1 && kids.some(c => liveControls(c, top).length > 1)) {
     for (const c of kids) panelPages(c, top, title, out);
     return;
   }
-  const n = Math.ceil(els.length / NKNOB), per = Math.ceil(els.length / n);
+  const n = Math.ceil(els.length / NCELL), per = Math.ceil(els.length / n);
   for (let i = 0; i < n; i++) out.push({ title: i ? `${title} ${"abcdefgh"[i]}` : title, els: onEncoders(els.slice(i * per, (i + 1) * per)) });
 }
 
@@ -241,8 +247,8 @@ function knobPages(t) {
     const title = rowTitle(row);
     let n = 0;
     for (const list of [knobs, picks]) {
-      for (let i = 0; i < list.length; i += NKNOB) {
-        out.push({ title: n ? `${title} ${"abcdefgh"[n]}` : title, els: onEncoders(list.slice(i, i + NKNOB)), row });
+      for (let i = 0; i < list.length; i += NCELL) {
+        out.push({ title: n ? `${title} ${"abcdefgh"[n]}` : title, els: onEncoders(list.slice(i, i + NCELL)), row });
         n++;
       }
     }
@@ -312,13 +318,16 @@ function generatorPages(t) {
     pickedPage(t, "DICE", [[densityCell(t)], [".track-dice", "roll"]]),
     pickedPage(t, "EUCLID", [
       [".p-eucpulses"], [".p-eucsteps"], [".p-eucrotate"], [".sq-euclid__on", "live"],
-      [".sq-euclid__gate", "gate"], [".sq-euclid__accent", "accent"], [".sq-euclid__write", "write"]]),
+      [".sq-euclid__gate", "gate"], [".sq-euclid__write", "write"]]),
+    pickedPage(t, "EUCLID b", [[".sq-euclid__accent", "accent"]]),
+    // CHANCE is the rhythm and the switch, b the melody, c the rest.
     pickedPage(t, "CHANCE", [
       [".p-chnnote"], [".p-chnvar"], [".p-chnleg"], [".p-chnrest"],
-      [".sq-chance__on", "live"], [".sq-chance__dice-r", "roll rhy"], [".sq-chance__dice-m", "roll mel"]]),
+      [".sq-chance__on", "live"], [".sq-chance__dice-r", "roll rhy"]]),
     pickedPage(t, "CHANCE b", [
       [".p-chnlo"], [".p-chnhi"], [".p-chnfirst"], [".p-chnlast"],
-      [".sq-chance__rrep", "rhy hold"], [".sq-chance__mrep", "mel hold"], [".sq-chance__write", "write"]]),
+      [".sq-chance__dice-m", "roll mel"], [".sq-chance__mrep", "mel hold"]]),
+    pickedPage(t, "CHANCE c", [[".sq-chance__rrep", "rhy hold"], [".sq-chance__write", "write"]]),
   ].filter(Boolean);
 }
 
@@ -328,7 +337,7 @@ function routeControls(t) {
   if (!row) return [];
   const shown = (el) => el && !el.hidden && !el.closest("[hidden]");
   const out = row.querySelector(".sq-track__out");
-  return [shown(out) && out.options.length > 1 ? out : null, ...row.querySelectorAll(".p-send")].filter(shown).slice(0, NKNOB);
+  return [shown(out) && out.options.length > 1 ? out : null, ...row.querySelectorAll(".p-send")].filter(shown).slice(0, NCELL);
 }
 
 // ---- the SAMPLE page: which sample a sampler plays, which texture a granular ----
@@ -383,7 +392,7 @@ function addKinds() {
   return [{ key: "bus", label: "fx bus" }, ...ENGINES.filter(e => !skip.has(e.type)).map(e => ({ key: e.key, label: e.label || e.key }))];
 }
 
-/** Make the track SELECT is on, and go to it. */
+/** Make the track ALGO is on, and go to it. */
 function addTrack() {
   const kinds = addKinds(), kind = kinds[Math.min(ctl.addTrackIdx, kinds.length - 1)];
   if (!kind) return;
@@ -447,7 +456,7 @@ function arpPage() {
   }
   return { title: "ARP", at: 0, count: 1, arp: true, els: onEncoders([
     cell("kbd-chord-type", "chord"), cell("kbd-arp-on", "arp"), cell("kbd-arp-rate", "rate"), cell("kbd-arp-range", "range"),
-    cell("kbd-arp-dir", "dir"), cell("kbd-chord-cpx", "voicing"), cell("kbd-strum-ms", "strum")]) };
+    cell("kbd-arp-dir", "dir"), cell("kbd-chord-cpx", "voicing")]) };
 }
 
 function knobPage(t) {
@@ -457,7 +466,7 @@ function knobPage(t) {
   return { ...list[at], at, count: list.length };
 }
 
-/** Put the stage SELECT is on onto the track, and go to its page. */
+/** Put the stage ALGO is on onto the track, and go to its page. */
 function addStage(t) {
   const stage = ADD_STAGES[ctl.addIdx];
   if (!t || !stage) return;
@@ -789,12 +798,32 @@ function turnKnob(el, delta, fine) {
   else { el.value = String(acc); el.dispatchEvent(new Event("input", { bubbles: true })); }
 }
 
+/**
+ * SELECT is the pager: two detents a page, stopping at the first and the
+ * last (FX still steps round). It leaves the ARP, CHORD or SCALE page for
+ * the knob page that was under it.
+ */
+function turnPage(t, delta) {
+  if (ctl.arp) { ctl.arp = false; ctl.pageAcc = 0; return; }
+  ctl.pageAcc = Math.sign(ctl.pageAcc) === -Math.sign(delta) ? delta : ctl.pageAcc + delta;
+  const steps = Math.trunc(ctl.pageAcc / 2);
+  if (!steps) return;
+  ctl.pageAcc -= steps * 2;
+  const n = knobPages(t).length;
+  ctl.knobPage = Math.max(0, Math.min(n - 1, Math.min(ctl.knobPage, n - 1) + steps));
+}
+
+/** The track's pan: the position of its rack's pan stage. */
+const panOf = (t) => (t ? trackControl(t, ".fx-pan-pos") : null);
+
 function onEncoder(enc, delta) {
   const mod = modInfo(activeTrack());
   if (mod) { modTurn(activeTrack(), mod, enc, delta, ctl.shift); return; }
   if (ctl.shift && enc < 3) {
-    if (enc === 0) stepTrack(Math.sign(delta));
-    else if (enc === 1) {
+    if (enc === 0) {                          // the track's pan (its rack's pan stage)
+      const pan = panOf(activeTrack());
+      if (pan) turnKnob(pan, delta, false); else say("no pan here");
+    } else if (enc === 1) {
       const to = Math.max(0, Math.min(31, state.activePattern + Math.sign(delta)));
       if (to !== state.activePattern) requestPatternSwitch(to);
     } else {
@@ -806,20 +835,23 @@ function onEncoder(enc, delta) {
     }
     return;
   }
-  const t = activeTrack(), pg = knobPage(t);
+  const t = activeTrack();
+  if (enc === 0) { turnPage(t, delta); return; }
+  const pg = knobPage(t);
+  // The pages with no inputs behind them: ALGO picks, PRESET acts.
   if (pg.add === "fx") {
-    if (enc === 0) ctl.addIdx = Math.max(0, Math.min(ADD_STAGES.length - 1, ctl.addIdx + Math.sign(delta)));
-    else if (enc === 1 && delta > 0) addStage(t);
+    if (enc === 1) ctl.addIdx = Math.max(0, Math.min(ADD_STAGES.length - 1, ctl.addIdx + Math.sign(delta)));
+    else if (enc === 2 && delta > 0) addStage(t);
     return;
   }
   if (pg.sample) {
-    if (enc === 0) stepSample(t, Math.sign(delta), 0);
-    else if (enc === 1) stepSample(t, 0, Math.sign(delta));
+    if (enc === 1) stepSample(t, Math.sign(delta), 0);
+    else if (enc === 2) stepSample(t, 0, Math.sign(delta));
     return;
   }
   if (pg.add === "track") {
-    if (enc === 0) ctl.addTrackIdx = Math.max(0, Math.min(addKinds().length - 1, ctl.addTrackIdx + Math.sign(delta)));
-    else if (enc === 1 && delta > 0) addTrack();
+    if (enc === 1) ctl.addTrackIdx = Math.max(0, Math.min(addKinds().length - 1, ctl.addTrackIdx + Math.sign(delta)));
+    else if (enc === 2 && delta > 0) addTrack();
     return;
   }
   const el = pg.els[enc];
@@ -859,7 +891,7 @@ function onMaster(u) {
 function clickOn(t, sel) { trackControl(t, sel)?.click(); }
 
 /** The pages a shortcut button steps through, by title. */
-const JUMPS = { ENV: ["FILTER", "FILTER ENV", "EQ"], EDIT: ["DICE", "EUCLID", "CHANCE"] };
+const JUMPS = { ENV: ["FILTER ENV", "FILTER", "EQ"], EDIT: ["DICE", "EUCLID", "CHANCE"] };
 
 /** Go to the first of these pages, or from one of them to the next. */
 function jumpPage(t, titles) {
@@ -1092,22 +1124,28 @@ function paintScreen(t) {
     }
     if (ctl.shift && i < 3) {
       text(SLOT.NAME0 + i, COL.WHITE, SHIFT_NAMES[i]);
-      const list = tracks();
-      text(SLOT.VALUE0 + i, COL.HI, i === 0 ? `${list.indexOf(t) + 1}/${list.length}` : i === 1 ? String(state.activePattern + 1) : String(bpm));
+      const pan = i === 0 ? panOf(t) : null;
+      text(SLOT.VALUE0 + i, COL.HI, i === 0 ? (pan ? knobText(pan) : "-") : i === 1 ? String(state.activePattern + 1) : String(bpm));
+      units.push(pan ? knobUnit(pan) : null);
+      continue;
+    }
+    if (i === 0) {                            // SELECT: where the pager is
+      text(SLOT.NAME0, COL.GRAY, "PAGE");
+      text(SLOT.VALUE0, COL.HI, pg.arp ? pg.title : `${pg.at + 1}/${pg.count}`);
+      units.push(pg.arp || pg.count < 2 ? null : pg.at / (pg.count - 1));
+      continue;
+    }
+    if (pg.sample && i < 3) {
+      const list = sampleList(t), x = list[sampleAt(t)], kits = list[0]?.kit != null, k = i - 1;
+      text(SLOT.NAME0 + i, COL.GRAY, k ? (kits ? "KIT" : "") : "SAMPLE");
+      text(SLOT.VALUE0 + i, COL.HI, k ? kitName(x) : x ? x.label : "own file");
       units.push(null);
       continue;
     }
-    if (pg.sample && i < 2) {
-      const list = sampleList(t), x = list[sampleAt(t)], kits = list[0]?.kit != null;
-      text(SLOT.NAME0 + i, COL.GRAY, i ? (kits ? "KIT" : "") : "SAMPLE");
-      text(SLOT.VALUE0 + i, COL.HI, i ? kitName(x) : x ? x.label : "own file");
-      units.push(null);
-      continue;
-    }
-    if (pg.add && i < 2) {
-      const kinds = pg.add === "track" ? addKinds() : null;
-      text(SLOT.NAME0 + i, COL.GRAY, i ? "ADD" : kinds ? "KIND" : "STAGE");
-      text(SLOT.VALUE0 + i, COL.HI, i ? "TURN >" : kinds ? kinds[Math.min(ctl.addTrackIdx, kinds.length - 1)].label : ADD_STAGES[ctl.addIdx]);
+    if (pg.add && i < 3) {
+      const kinds = pg.add === "track" ? addKinds() : null, k = i - 1;
+      text(SLOT.NAME0 + i, COL.GRAY, k ? "ADD" : kinds ? "KIND" : "STAGE");
+      text(SLOT.VALUE0 + i, COL.HI, k ? "TURN >" : kinds ? kinds[Math.min(ctl.addTrackIdx, kinds.length - 1)].label : ADD_STAGES[ctl.addIdx]);
       units.push(null);
       continue;
     }
@@ -1320,7 +1358,7 @@ export function disconnectFm1() {
 /** What the controller is doing, for window.seqbaby.fm1 and the tests. */
 export function fm1State() {
   return { on: ctl.on, connected: !!ctl.input, twoWay: !!ctl.output, firmware: ctl.fw, mode: ctl.mode,
-    // What the ADD TRACK page's SELECT is on, and the sample the SAMPLE page shows.
+    // What the ADD TRACK page's ALGO is on, and the sample the SAMPLE page shows.
     adding: addKinds()[Math.min(ctl.addTrackIdx, addKinds().length - 1)]?.label ?? null,
     sample: (() => { const t = activeTrack(), list = sampleList(t); return list ? (list[sampleAt(t)]?.label ?? "own file") : null; })(), shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
     mirrors: ctl.mirrors.length,
