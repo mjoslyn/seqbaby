@@ -10,8 +10,8 @@
 //   encoders  SELECT is the pager (two detents a page), and the other six
 //             are a page of knobs. SOUND: ALGORITHM is which instrument
 //             the track plays (loaded once the turning stops; the cutoff
-//             on a bus), PRESETS that instrument's presets (else the
-//             resonance), and the four sliders. Then the instrument's panel, FILTER, FILTER ENV and
+//             on a bus), PRESETS which track the panel is on (two
+//             detents a track), and the four sliders. Then the instrument's panel, FILTER, FILTER ENV and
 //             the eq (EQ, EQ FREQ, EQ Q), a page per fx stage on the track,
 //             in chain order (the stage's own knobs, as its row draws them),
 //             ADD FX (ALGO picks a stage, a turn of PRESET to the right adds
@@ -26,7 +26,7 @@
 //   MASTER    the keyboard track's volume; with SEL held, the studio's output
 //             volume (this screen's, cue.js). A pot is absolute, so it takes
 //             hold only once it passes the value it is about to move
-//             SEL held: SELECT pan, ALGO pattern, PRESET tempo; the rest fine
+//             SEL held: SELECT pan, ALGO pattern, PRESET the instrument's presets; the rest fine
 //             MOD (the LFO button, on the knob turned last): that knob's lfo,
 //             ALGO shape (off is the stop before the first), PRESET amount,
 //             K1 length (or rate), K2 phase, K3 sync, K4 polarity; SELECT
@@ -52,7 +52,7 @@
 //             with the scale on, the white keys play its degrees (the root
 //             on the C keys' first) and the black keys are silent
 //             SEL + SEQ (solo),
-//             OCT- / OCT+ (octave, or step page; with SEL: the track before / after)
+//             OCT- / OCT+ (octave, or step page; with SEL: the tempo down / up a bpm)
 //
 // Nothing here is the song's: the mode, the page and the octave are this
 // screen's. Every edit goes through the control or routine a hand would use
@@ -97,7 +97,7 @@ const ADD_STAGES = FX_STAGE_KEYS.slice().sort();
 const SCENE_BTNS = ["ENV", "GLO"];
 const MOD_SHAPES = [["sine", "SINE"], ["triangle", "TRI"], ["sawtooth", "SAW"], ["square", "SQUARE"], ["randsq", "RND SQ"], ["euclid", "EUCLID"]];
 const MOD_NAMES = ["LFO", "SHAPE", "AMOUNT", "LENGTH", "PHASE", "SYNC", "POLAR"];
-const SHIFT_NAMES = ["PAN", "PATTERN", "BPM"];
+const SHIFT_NAMES = ["PAN", "PATTERN", "PRESET"];
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const noteName = (m) => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
 
@@ -109,6 +109,7 @@ const ctl = {
   oct: 0,                    // keys mode: octaves up or down
   page: 0,                   // steps mode: which sixteen
   knobPage: 0,               // which page of knobs the encoders are on
+  trackAcc: 0,               // PRESETS' detents towards the next track
   pageAcc: 0,                // SELECT's detents towards the next page
   addIdx: 0,                 // the ADD FX page: which stage ALGO is on
   addTrackIdx: 0,            // the ADD TRACK page: which kind ALGO is on
@@ -219,15 +220,36 @@ function presetSelect(t) {
     && el.options.length > 1 && liveControls(el.parentNode, row).includes(el)) || null;
 }
 
+/** PRESETS, where a page leaves it free: which track the panel is on, a track every two detents. */
+const trackCell = {
+  virt: true, name: "track",
+  unit: () => { const list = tracks(), at = list.indexOf(activeTrack()); return list.length > 1 && at >= 0 ? at / (list.length - 1) : 0; },
+  text: () => { const list = tracks(), at = list.indexOf(activeTrack()); return at < 0 ? "-" : `${at + 1}/${list.length}`; },
+  turn: (delta) => {
+    ctl.trackAcc = Math.sign(ctl.trackAcc) === -Math.sign(delta) ? delta : ctl.trackAcc + delta;
+    const steps = Math.trunc(ctl.trackAcc / 2);
+    if (!steps) return;
+    ctl.trackAcc -= steps * 2;
+    stepTrack(Math.sign(steps));
+  },
+};
+
+/** One bpm up or down, through the tempo field's own input event. */
+function nudgeTempo(d) {
+  const bpm = /** @type {HTMLInputElement|null} */ (document.getElementById("bpm"));
+  if (!bpm) return;
+  const v = Math.max(Number(bpm.min) || 40, Math.min(Number(bpm.max) || 240, Math.round(Number(bpm.value) || 120) + d));
+  bpm.value = String(v);
+  bpm.dispatchEvent(new Event("input", { bubbles: true }));
+  say(`${v} bpm`);
+}
+
 function soundKnob(t, i) {
   // The two encoders with a name of their own: ALGORITHM is which
   // instrument the track plays, PRESETS that instrument's presets where it
   // has them. The cutoff and the resonance are on the FILTER page (ENV).
   if (i === 1 && t && !isBus(t)) return instrumentCell(t);
-  if (i === 2) {
-    const pre = presetSelect(t);
-    if (pre) { CELL_NAMES.set(pre, "preset"); return pre; }
-  }
+  if (i === 2) return trackCell;             // PRESETS: which track; its presets are SEL + PRESETS
   const el = t && KNOB_SEL[i] ? trackControl(t, KNOB_SEL[i]) : null;
   if (!el) return null;
   // A slider its engine does not use sits in the track hidden.
@@ -319,6 +341,7 @@ function knobPages(t) {
   // ALGORITHM stays the instrument on a panel page that leaves it free.
   for (const pg of instrumentPages(t)) {
     if (!pg.els[1] && t && !isBus(t)) pg.els[1] = instrumentCell(t);
+    if (!pg.els[2]) pg.els[2] = trackCell;
     out.push(pg);
   }
   out.push(...shapePages(t));
@@ -962,12 +985,9 @@ function onEncoder(enc, delta) {
     } else if (enc === 1) {
       const to = Math.max(0, Math.min(31, state.activePattern + Math.sign(delta)));
       if (to !== state.activePattern) requestPatternSwitch(to);
-    } else {
-      const bpm = /** @type {HTMLInputElement|null} */ (document.getElementById("bpm"));
-      if (!bpm) return;
-      const v = Math.max(Number(bpm.min) || 40, Math.min(Number(bpm.max) || 240, Math.round(Number(bpm.value) || 120) + delta));
-      bpm.value = String(v);
-      bpm.dispatchEvent(new Event("input", { bubbles: true }));
+    } else {                                  // the instrument's own presets
+      const pre = presetSelect(activeTrack());
+      if (pre) turnPick(pre, delta); else say("no presets here");
     }
     return;
   }
@@ -1120,7 +1140,7 @@ function onButton(btn, down) {
       break;
     case "OCT-": case "OCT+": {
       const d = name === "OCT+" ? 1 : -1;
-      if (ctl.shift) stepTrack(d);
+      if (ctl.shift) nudgeTempo(d);
       else if (ctl.mode === "steps") ctl.page = Math.max(0, Math.min(pages(t) - 1, page(t) + d));
       else ctl.oct = Math.max(-4, Math.min(4, ctl.oct + d));
       break;
@@ -1287,14 +1307,16 @@ function paintScreen(t) {
     if (ctl.shift && i < 3) {
       text(SLOT.NAME0 + i, COL.WHITE, SHIFT_NAMES[i]);
       const pan = i === 0 ? panOf(t) : null;
-      text(SLOT.VALUE0 + i, COL.HI, i === 0 ? (pan ? knobText(pan) : "-") : i === 1 ? String(state.activePattern + 1) : String(bpm));
+      const pre = i === 2 ? presetSelect(t) : null;
+      text(SLOT.VALUE0 + i, COL.HI, i === 0 ? (pan ? knobText(pan) : "-") : i === 1 ? String(state.activePattern + 1) : pre ? knobText(pre) : "-");
       units.push(pan ? knobUnit(pan) : null);
       continue;
     }
     if (i === 0) {                            // SELECT: where the pager is
-      text(SLOT.NAME0, COL.GRAY, "PAGE");
+      // The cell is named for the page it is on: the fx stage on an fx page.
       const over = mp ? "MOD" : pg.arp ? pg.title : "";
-      text(SLOT.VALUE0, COL.HI, over || `${pg.at + 1}/${pg.count}`);
+      text(SLOT.NAME0, COL.WHITE, (over || pg.title || "PAGE").toUpperCase().slice(0, 10));
+      text(SLOT.VALUE0, COL.HI, over ? "" : `${pg.at + 1}/${pg.count}`);
       units.push(over || pg.count < 2 ? null : pg.at / (pg.count - 1));
       continue;
     }

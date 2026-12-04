@@ -4772,10 +4772,11 @@ connects it.
 - **The map** (the comment at the top of fm1.js is the list): keys play the
   keyboard's track; SEQ makes the 16 white keys the track's steps (OCT pages
   them) and the black keys tracks; SEL is shift (white keys patterns, black
-  keys tracks, the first three encoders pan / pattern / tempo, the others
+  keys tracks, the first three encoders pan / pattern / presets, the others
   fine; pan is the rack's `.fx-pan-pos`, `panOf`). SELECT is the pager
   (`turnPage`: two detents a page, clamped; a turn leaves the MOD, ARP,
-  CHORD or SCALE page) and the screen's first cell says which page. **The
+  CHORD or SCALE page) and the screen's first cell is named for the page
+  (the fx stage on a stage's page) over which page it is (`3/19`). **The
   controls do what is printed on them where that is possible**: FX is the
   effects (`IS_FX`: each stage's pages in turn, then ADD FX; SEL + FX
   straight to ADD FX), HOME the SOUND page, SAVE the studio's own save
@@ -4785,11 +4786,12 @@ connects it.
   `setInstrument`: every kind ADD TRACK offers but the bus, shown at once
   and loaded 350ms after the turning stops through the engine select's own
   change event, a sampler or granular track taking the first sample of its
-  list with no source modal; one undo step) and PRESETS that engine's
-  preset dropdown (`presetSelect`), else the resonance (ALGORITHM is the
-  instrument on an instrument panel page that leaves it free, too); a bus keeps the
-  cutoff there. Track before /
-  after is SEL + OCT- / OCT+ (and SEL + a black key). SEL + SELECT's pan
+  list with no source modal; one undo step) and PRESETS which track the panel is on
+  (`trackCell`, two detents a track; SEL + a black key too). Both hold on an
+  instrument panel page that leaves them free; a bus keeps the cutoff on
+  ALGORITHM. SEL + PRESETS is that engine's preset dropdown
+  (`presetSelect`), and SEL + OCT- / OCT+ the tempo, a bpm a press
+  (`nudgeTempo`). SEL + SELECT's pan
   moves a twentieth a detent. The other
   six encoders (`NCELL`) are a page of knobs: SOUND (those two, the four
   sliders; the volume is MASTER's), then the instrument's own panel (`instrumentPages`:

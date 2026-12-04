@@ -20,7 +20,7 @@ are MPL-2.0.
 | SEQ | steps mode: the 16 white keys are 16 steps of the track, the black keys pick a track |
 | SEL (held) | shift: white keys pick pattern 1..16, black keys a track |
 | SELECT | the pager: two clicks a page, stopping at the first and the last. The screen's first cell says which page. On the ARP, CHORD or SCALE page a turn closes it |
-| the other 6 encoders | a page of knobs. SOUND: ALGO switches the track's instrument (it loads when the turning stops; a sampler or granular track comes with the first sample of its list; one undo step), PRESETS steps through that instrument's own presets where it has them (voices, tones, kicks; else the resonance), and the engine's four sliders are on KNOB 1 to 4. ALGO is the instrument on the instrument's own pages too, wherever a page leaves it free. The track's volume is MASTER, and the cutoff and resonance are always on the FILTER page |
+| the other 6 encoders | a page of knobs. SOUND: ALGO switches the track's instrument (it loads when the turning stops; a sampler or granular track comes with the first sample of its list; one undo step), PRESETS steps through the tracks (two detents a track; the instrument's own presets, voices, tones, kicks, are SEL + PRESETS), and the engine's four sliders are on KNOB 1 to 4. ALGO is the instrument, and PRESETS the track, on the instrument's own pages too, wherever a page leaves them free. The track's volume is MASTER, and the cutoff and resonance are always on the FILTER page |
 | FX | the effects: the first stage on the track, again the next of its pages or the next stage, then ADD FX (SEL + FX: straight to ADD FX). SELECT turns through every page in this order: SOUND, the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then FILTER (cutoff, resonance, type), FILTER ENV and the eq (EQ the five gains, EQ FREQ, EQ Q); then the fx stages on the track, each stage's knobs six a page (KNOB 1 to 4 first, then the top row) and its dropdowns and switches on a page after them (a vocoder's carrier and the track it comes from, a prism's characters), then ADD FX |
 | ADD FX page | ALGO picks a stage, a turn of PRESET to the right puts it on the track |
 | DICE, EUCLID, CHANCE pages | after ADD FX. DICE: density on KNOB 1, a turn of KNOB 2 to the right rolls. EUCLID: pulses, steps, rotate, live on KNOB 1 to 4, gate on ALGO, then accent and write on EUCLID b. CHANCE: note value, variation, legato, rest, then live and the two rolls; CHANCE b: range, window, how long each throw is held, write. A button is pressed by a turn to the right |
@@ -29,7 +29,7 @@ are MPL-2.0.
 | SAMPLE page | on a sampler or granular track, after SOUND: ALGO steps through the bundled samples (or textures), PRESET jumps a kit at a time |
 | ADD TRACK page | ALGO picks an fx bus or an instrument (a sampler and a granular track come with the first sample of their list), a turn of PRESET to the right adds it and goes to it. A bus is a track on the panel like any other (its fader, filter and fx pages) |
 | MASTER | the track's volume; with SEL, the studio's output volume. It takes hold once it passes the value, so nothing jumps |
-| SEL + SELECT / ALGO / PRESET | pan, pattern, tempo. SEL + another encoder: fine |
+| SEL + SELECT / ALGO / PRESET | pan, pattern, the instrument's presets. SEL + another encoder: fine |
 | PLAY, REC | play / stop (with SEL: cue the track, heard in the cue output alone; its name on the screen starts `(c)`), record |
 | EDIT | jump to the generators: DICE, again EUCLID, again CHANCE (not on a bus). SEL + EDIT, held: fill |
 | ENV | jump to FILTER ENV (the envelope), again FILTER, again EQ. SEL + ENV: mute scene 1 (again: back) |
@@ -38,7 +38,7 @@ are MPL-2.0.
 | HOME | back to the SOUND page (SEL + HOME: undo) |
 | SAVE | saves the song, as the studio's save button does: the next version of the open song, or its name box when there is none yet (SEL + SAVE: redo) |
 | ARP | the ARP page: chord on KNOB 1, arp on / off, rate, range on KNOB 2 to 4, direction and voicing on ALGO and PRESET (strum is on the CHORD page). It plays chord mode, so pick a chord first. ARP again: the CHORD page (chord mode on / off on KNOB 1, which remembers the chord, then type, voicing, strum; the keys play chords while it is on, and the screen names the chord). ARP again, or FX, closes it. SEL + ARP: mute the track. SEL + SEQ: solo it |
-| OCT-, OCT+ | the keys' octave; in steps mode, which sixteen steps. SEL + one: the track before / after |
+| OCT-, OCT+ | the keys' octave; in steps mode, which sixteen steps. SEL + one: the tempo down / up a bpm |
 
 A knob's name starts with `~` while an lfo is on it and `*` while an
 automation lane is. With REC on and the transport playing, turning a knob
