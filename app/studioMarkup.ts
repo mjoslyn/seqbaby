@@ -767,7 +767,6 @@ export const STUDIO_BODY = String.raw`
     <!-- The code drawer (codePanel.js): Strudel live coding, run into
          the song without stopping the transport. -->
     <button id="code-btn" class="sq-btn--ghost" type="button" aria-pressed="false" title="live code: write Strudel patterns, ctrl/⌘ enter runs them into the song"><span class="sq-btn__label">code</span></button>
-    <button id="vim-toggle" class="sq-btn--ghost" type="button" aria-pressed="false" title="vim mode (\`): hjkl move, i insert, a play, v select, : commands">vim</button>
     <button id="fm1-btn" class="sq-btn--ghost" type="button" aria-pressed="false" title="alpha: an emulated M-VAVE FM-1 as the studio's controller. click opens it in a window and connects">fm-1 <sup class="sq-alpha">alpha</sup></button>
     <div id="status" class="sq-status sq-status--bar">click play to unlock audio</div>
     <!-- Undo / redo. Wired and painted by history.js, which also owns the

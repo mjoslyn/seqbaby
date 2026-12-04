@@ -1,5 +1,5 @@
-// Vim mode: the studio as a modal editor. Off by default; ` (backquote) or the
-// transport's `vim` button switches it on, and the choice is remembered per
+// Vim mode: the studio as a modal editor. Off by default; shift + esc
+// switches it on and off (no button), and the choice is remembered per
 // browser, like the metronome's level.
 //
 //   NORMAL   the letters are commands. The cursor is the step-input cursor
@@ -344,7 +344,6 @@ function paintBar() {
   modeEl.textContent = label ? `-- ${label} --` : ":";
   keysEl.textContent = count + pending;
   cmdEl.hidden = state.vimMode !== "command";
-  document.getElementById("vim-toggle")?.setAttribute("aria-pressed", String(!!state.vimMode));
 }
 
 export function setVim(on) {
@@ -600,7 +599,7 @@ function closeCommand() {
 // ---- help ----------------------------------------------------------------------
 
 const HELP_ROWS = [
-  ["`", "vim mode on / off"],
+  ["shift esc", "vim mode on / off"],
   ["esc", "back to normal (in normal: let go of a knob)"],
   ["h l / j k", "cursor along the steps / between tracks (a count first: 4l)"],
   ["w b 0 ^ $ N|", "next / previous note, first step / first note, last step, step N"],
@@ -816,8 +815,9 @@ function onKeyDown(e) {
   if (e.target === cmdEl) return;                          // the command line has its own listener
   if (isTypingTarget(e.target)) return;
   const bare = !e.metaKey && !e.ctrlKey && !e.altKey;
-  if (e.code === "Backquote" && bare && !e.shiftKey) {
-    e.preventDefault();
+  // shift + esc is the one way in and out: there is no button.
+  if (e.key === "Escape" && e.shiftKey && bare) {
+    e.preventDefault(); e.stopPropagation();
     if (!e.repeat) setVim(!state.vimMode);
     return;
   }
@@ -900,8 +900,6 @@ export function initVim() {
   buildBar();
   initKnobNav(() => !!state.vimMode);
   window.addEventListener("keydown", onKeyDown, true);
-  const btn = document.getElementById("vim-toggle");
-  btn?.addEventListener("click", () => { setVim(!state.vimMode); btn.blur(); });
   let saved = null;
   try { saved = localStorage.getItem(STORE_KEY); } catch {}
   if (saved === "1") setVim(true);

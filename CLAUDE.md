@@ -196,7 +196,7 @@ env / fx / eq / comp / mod / automation per track.
 - `render.js` / `stepGrid.js` / `stepEditor.js` /
   `patternBar.js` / `scaleUI.js` / `meters.js` / `beat.js` — UI.
 - `keyboard.js` — computer-keyboard performance mode + capture.
-- `vim.js` — vim mode, a toggle (`` ` `` or the transport's `vim`): normal /
+- `vim.js` — vim mode, a toggle (shift + esc; there is no button): normal /
   insert / play / visual / command over the step-input cursor. The studio's
   only keyboard layer besides the piano keys. See the keyboard section.
 - `knobNav.js` — vim's knob navigator: the picked knob (a panel's, or one
@@ -4348,7 +4348,7 @@ first     only the first pass                       !first  every pass but it
 
 The performance cluster (`#perf`: fill and `mutes 1 2 3 4`), on every device.
 On desktop it sits on the note row (`.sq-transport__kbd-row`, the scale bar)
-between havoc and code / vim, which moved there with it: the transport's
+between havoc and code, which moved there with it: the transport's
 first line is play, record, tempo, `master` and the view switch. On a phone
 the rows dissolve (`display: contents`), so havoc keeps its place in the icon
 row by `order`; `master`, `cue`, the track switcher, fill and the mutes are
@@ -4358,7 +4358,7 @@ MOVED into and back out of, as `openChordMenu` moves the scale row, so
 master.js, cue.js and trackSwitch.js find their elements by id as ever. A
 tap on master or cue, or a track picked, closes it first (panels drill
 down, they do not stack). The button is lit while any of them is on
-(`syncPerformMenuBtn`). Code and vim are hidden there as before.
+(`syncPerformMenuBtn`). Code is hidden there as before.
 
 - **Fill is `state.fill`**, which only trig conditions read. Hold the button
   for as long as the fill lasts; a press shorter than 260ms latches it until
@@ -4657,7 +4657,7 @@ carried between events, or a trackpad's small deltas each round back to where
 they began. The wheel over a knob is left to that knob, and outside vim mode
 the wheel is never taken.
 
-**Vim mode** (`vim.js`) is a toggle, off by default and remembered per
+**Vim mode** (`vim.js`) is a toggle (shift + esc), off by default and remembered per
 browser (`seqbaby.vim.v1`). NORMAL makes the letters commands: `hjkl` (count
 first, `4l`), `w b 0 $ ^ gg G`, `x o r > < + - dd yy p .`, `H L` (shift the
 whole pattern a step, `shiftPattern`; lowercase h / l stay the cursor), `u U ctrl-r`,
@@ -4743,8 +4743,8 @@ different transport clusters on desktop, so rather than a wrapper that would
 drag the metronome along, `.sq-transport::before` is a line break ordered in
 front of them, the `.sq-track__head::before` trick. The session button lives in
 the transport's right cluster for that reason (`sq-mobile-only`, invisible on
-desktop); macro (havoc) is on the note row with fill, the mutes, code and
-vim, text on desktop and icon over its
+desktop); macro (havoc) is on the note row with fill, the mutes and
+code, text on desktop and icon over its
 `.sq-btn__label` caption on a phone, as clear and roll are, and the pattern bar it opens as a modal is hidden outright below
 768px, since everything in it was already only reachable through that modal.
 

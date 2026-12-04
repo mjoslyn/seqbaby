@@ -118,7 +118,6 @@ export default function ManualPage() {
                 <tr><td>swing</td><td>Pushes every second step later, from dead straight to a heavy shuffle.</td></tr>
                 <tr><td>macro</td><td>Opens the XY <a href="#macro">macro pads</a>.</td></tr>
                 <tr><td>undo / redo</td><td>Steps back and forward through your edits. See <a href="#undo">undo</a>.</td></tr>
-                <tr><td>vim</td><td>Switches <a href="#vim">vim mode</a> on and off, for driving the studio from the keyboard. Desktop only.</td></tr>
                 <tr><td>metronome</td><td>A click on every beat, with the downbeat accented, to play along with. Drag it up or down to set its volume. It never ends up in an export.</td></tr>
                 <tr><td>meter</td><td>Output level, over on the right. If it sits pinned at the top, turn some tracks down.</td></tr>
               </tbody>
@@ -684,9 +683,8 @@ export default function ManualPage() {
           <h2>Vim mode</h2>
           <p>
             Vim mode turns the whole studio into something you can drive without
-            the mouse, in the manner of the vim text editor. Press <span className={styles.key}>`</span> (the
-            backquote key, top left) or <span className={styles.ui}>vim</span> in the
-            transport to switch it on, and the same again to switch it off. Your
+            the mouse, in the manner of the vim text editor. Press <span className={styles.key}>shift</span> + <span className={styles.key}>esc</span> to
+            switch it on, and the same again to switch it off. Your
             browser remembers the choice. With it off, the keyboard is just the
             piano described above.
           </p>
