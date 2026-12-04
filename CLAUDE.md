@@ -4774,10 +4774,18 @@ connects it.
   them) and the black keys tracks; SEL is shift (white keys patterns, black
   keys tracks, the first three encoders pan / pattern / tempo, the others
   fine; pan is the rack's `.fx-pan-pos`, `panOf`). SELECT is the pager
-  (`turnPage`: two detents a page, clamped; FX also steps, round; a turn
-  leaves the ARP / CHORD / SCALE page) and the screen's first cell says
-  which page; the MOD page alone keeps SELECT, as its on / off. The other
-  six encoders (`NCELL`) are a page of knobs: SOUND (cutoff, reson, the four
+  (`turnPage`: two detents a page, clamped; a turn leaves the MOD, ARP,
+  CHORD or SCALE page) and the screen's first cell says which page. **The
+  controls do what is printed on them where that is possible**: FX is the
+  effects (`IS_FX`: each stage's pages in turn, then ADD FX; SEL + FX
+  straight to ADD FX), HOME the SOUND page, SAVE the studio's own save
+  (`saveSong`, the `[data-sq-save]` button vim's `:w` presses), ENV the
+  envelope, LFO the lfo, GLO the song's scale, ARP the arp, and on SOUND
+  ALGORITHM is a hexop's algorithm and PRESETS the engine's preset
+  dropdown (`presetSelect`), else the cutoff and resonance. Track before /
+  after is SEL + OCT- / OCT+ (and SEL + a black key). SEL + SELECT's pan
+  moves a twentieth a detent. The other
+  six encoders (`NCELL`) are a page of knobs: SOUND (those two, the four
   sliders; the volume is MASTER's), then the instrument's own panel (`instrumentPages`:
   every visible `.sq-param-group` of the synth row but the timbre one, a
   page per row of it, a row over six controls dealt out evenly; range
@@ -4827,12 +4835,13 @@ connects it.
   undone or shared, and not in a bounce or a compose listen, which tap the
   limiter. Its knob on screen is `volume` in the master panel
   (`.p-output-volume`), which `reset` leaves alone.
-  FX turns the page. PLAY, REC; ENV, EDIT and GLO are page shortcuts
+  PLAY, REC; ENV, EDIT and GLO are page shortcuts
   (`JUMPS`, `jumpPage`: ENV to FILTER ENV, again FILTER, again EQ; EDIT to
-  DICE, EUCLID, CHANCE; GLO the SCALE page), lit on their pages, and with
+  DICE, EUCLID, CHANCE; GLO the SCALE page), lit on their pages (FX and
+  HOME too), and with
   SEL they are mute scene 1, the fill (held, `ctl.fillHeld`) and mute scene
   2, whose state their lights show while SEL is down (scenes are stored in
-  the studio); HOME / SAVE (track; with SEL undo / redo), SEL + ARP (mute), SEL +
+  the studio); SEL + HOME / SAVE (undo / redo), SEL + ARP (mute), SEL +
   SEQ (solo); a muted track's name on the screen starts `(m)`.
 - **ARP opens the ARP page, again the CHORD page, again closes; GLO opens
   and closes the SCALE page** (`ctl.arp`: false / "arp" / "chord" /
@@ -4853,7 +4862,8 @@ connects it.
   is hiding (no chord picked, arp off) reads `-`. Not the song's, like
   chord mode.
 - **LFO opens the MOD page of the knob turned last** (`ctl.mod`, `modInfo`,
-  `modTurn`, `modCells`): that knob's lfo on the seven encoders (on, shape,
+  `modTurn`, `modCells`): that knob's lfo on six encoders, SELECT leaving it (shape on ALGO with
+  off as the stop before the first shape, then
   amount, length or rate, phase, sync, polarity), written to `t.lfoConfig`
   as the mod row writes it, then `syncLFO`; the mod panel is redrawn and the
   edit marked once the turning stops (`modSettle`). A knob an automation

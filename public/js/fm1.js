@@ -7,9 +7,10 @@
 //   keys      keys mode: notes on the keyboard's track (velocity, record)
 //             steps mode (SEQ): the 16 white keys are 16 steps, the black keys tracks
 //             SEL held: the white keys are patterns 1..16, the black keys tracks
-//   encoders  SELECT is the pager (two detents a page; FX also steps), and
-//             the other six are a page of knobs. SOUND: cutoff, reson and
-//             the four sliders. Then the instrument's panel, FILTER, FILTER ENV and
+//   encoders  SELECT is the pager (two detents a page), and the other six
+//             are a page of knobs. SOUND: ALGORITHM a hexop's algorithm
+//             (else the cutoff), PRESETS the engine's presets (else the
+//             resonance), and the four sliders. Then the instrument's panel, FILTER, FILTER ENV and
 //             the eq (EQ, EQ FREQ, EQ Q), a page per fx stage on the track,
 //             in chain order (the stage's own knobs, as its row draws them),
 //             ADD FX (ALGO picks a stage, a turn of PRESET to the right adds
@@ -26,24 +27,28 @@
 //             hold only once it passes the value it is about to move
 //             SEL held: SELECT pan, ALGO pattern, PRESET tempo; the rest fine
 //             MOD (the LFO button, on the knob turned last): that knob's lfo,
-//             SELECT on / off, ALGO shape, PRESET amount, K1 length (or rate),
-//             K2 phase, K3 sync, K4 polarity. On a knob with an automation
-//             lane: SELECT the lane on / off, a turn of ALGO to the left removes it
-//   buttons   PLAY, REC, SEQ (steps mode), SEL (shift), FX (the next knob page;
-//             with SEL: the one before),
+//             ALGO shape (off is the stop before the first), PRESET amount,
+//             K1 length (or rate), K2 phase, K3 sync, K4 polarity; SELECT
+//             leaves it. On a knob with an automation lane: ALGO the lane
+//             on / off, a turn of PRESET to the left removes it
+//   buttons   named for what is printed on them where that is possible:
+//             PLAY, REC, SEQ (steps mode), SEL (shift),
+//             FX (the effects: each stage's pages in turn, then ADD FX; with
+//             SEL: ADD FX),
 //             ENV (to FILTER ENV, again FILTER, again EQ; with SEL: mute scene 1),
 //             GLO (the SCALE page: scale on / off, root, mode, fits song;
 //             again, or FX, closed; with SEL: mute scene 2),
 //             EDIT (to DICE, again EUCLID, again CHANCE; with SEL: fill, held),
 //             LFO (the MOD page of the knob turned last; again, or FX, leaves it),
-//             HOME / SAVE (track before / after; with SEL: undo / redo),
+//             HOME (the SOUND page; with SEL: undo),
+//             SAVE (the studio's own save; with SEL: redo),
 //             ARP (the ARP page: chord, arp on, rate, range, direction, voicing,
 //             strum; again, the CHORD page: chord mode on / off, type,
 //             voicing, strum; again, closed; with SEL: mute the track),
 //             with the scale on, the white keys play its degrees (the root
 //             on the C keys' first) and the black keys are silent
 //             SEL + SEQ (solo),
-//             OCT- / OCT+ (octave, or step page)
+//             OCT- / OCT+ (octave, or step page; with SEL: the track before / after)
 //
 // Nothing here is the song's: the mode, the page and the octave are this
 // screen's. Every edit goes through the control or routine a hand would use
@@ -145,7 +150,26 @@ function trackLen(t) { return t ? (t.length || t.steps?.length || 0) : 0; }
 function pages(t) { return Math.max(1, Math.ceil(Math.min(trackLen(t), P.STEPS_MAX) / 16)); }
 function page(t) { return Math.min(ctl.page, pages(t) - 1); }
 
+/** The engine's own preset dropdown (voices, tones, kicks ...), if it has one on show. */
+function presetSelect(t) {
+  const row = t ? trackControl(t, ".sq-track__synth-row") : null;
+  if (!row) return null;
+  return [...row.querySelectorAll("select")].find(el => /__(tone|preset)\b/.test(el.className)
+    && el.options.length > 1 && liveControls(el.parentNode, row).includes(el)) || null;
+}
+
 function soundKnob(t, i) {
+  // The two encoders with a name of their own play it where the engine has
+  // one: ALGORITHM a hexop's algorithm, PRESETS the engine's presets. The
+  // cutoff and the resonance they push out are on the FILTER page (ENV).
+  if (i === 1 && t?.engineKey === "dm:hexop") {
+    const alg = trackControl(t, ".p-dalg");
+    if (alg) { CELL_NAMES.set(alg, "algorithm"); return alg; }
+  }
+  if (i === 2) {
+    const pre = presetSelect(t);
+    if (pre) { CELL_NAMES.set(pre, "preset"); return pre; }
+  }
   const el = t && KNOB_SEL[i] ? trackControl(t, KNOB_SEL[i]) : null;
   if (!el) return null;
   // A slider its engine does not use sits in the track hidden.
@@ -318,8 +342,8 @@ function generatorPages(t) {
     pickedPage(t, "DICE", [[densityCell(t)], [".track-dice", "roll"]]),
     pickedPage(t, "EUCLID", [
       [".p-eucpulses"], [".p-eucsteps"], [".p-eucrotate"], [".sq-euclid__on", "live"],
-      [".sq-euclid__gate", "gate"], [".sq-euclid__write", "write"]]),
-    pickedPage(t, "EUCLID b", [[".sq-euclid__accent", "accent"]]),
+      [".sq-euclid__gate", "gate"]]),
+    pickedPage(t, "EUCLID b", [[".sq-euclid__accent", "accent"], [".sq-euclid__write", "write"]]),
     // CHANCE is the rhythm and the switch, b the melody, c the rest.
     pickedPage(t, "CHANCE", [
       [".p-chnnote"], [".p-chnvar"], [".p-chnleg"], [".p-chnrest"],
@@ -516,7 +540,11 @@ function knobText(el) {
   const shown = el.closest("label")?.querySelector("output")?.textContent?.trim();
   if (shown) return shown;
   if (el.type === "checkbox") return el.checked ? "on" : "off";
-  if (el.tagName === "SELECT") return (el.selectedOptions[0]?.textContent || el.value || "").trim().replace(/\u2190/g, "<");
+  if (el.tagName === "SELECT") {
+    // A preset dropdown rests on a placeholder the screen's font cannot draw.
+    const txt = (el.selectedOptions[0]?.textContent || el.value || "").trim().replace(/\u2190/g, "<").replace(/[^\x20-\x7e]/g, "").trim();
+    return txt || "turn";
+  }
   try { return el._knob ? String(readoutText(el)) : String(el.value); } catch { return String(el.value); }
 }
 
@@ -571,8 +599,8 @@ function modSettle(t, label) {
 function modTurn(t, m, enc, delta, fine) {
   const up = delta > 0;
   if (m.kind === "lane") {
-    if (enc === 0) m.lane.enabled = up;
-    else if (enc === 1 && !up) { delete t.automation[m.key]; say("lane removed"); }
+    if (enc === 1) m.lane.enabled = up;
+    else if (enc === 2 && !up) { delete t.automation[m.key]; say("lane removed"); }
     else return;
     refreshParamIndicators(t);
     modSettle(t, "fm-1 lane");
@@ -583,9 +611,12 @@ function modTurn(t, m, enc, delta, fine) {
   const cfg = t.lfoConfig[m.key] || (t.lfoConfig[m.key] = freshLfoEntry());
   const s = Math.sign(delta);
   switch (enc) {
-    case 0: if (cfg.enabled === up) return; cfg.enabled = up; break;
     case 1: {
+      // ALGORITHM is the shape, and off is the stop before the first shape:
+      // SELECT is the pager here as everywhere, so there is no switch.
+      if (!cfg.enabled) { if (!up) return; cfg.enabled = true; break; }
       const at = Math.max(0, MOD_SHAPES.findIndex(([v]) => v === cfg.type));
+      if (at === 0 && s < 0) { cfg.enabled = false; break; }
       const to = clamp(at + s, 0, MOD_SHAPES.length - 1);
       if (to === at) return;
       cfg.type = MOD_SHAPES[to][0];
@@ -615,21 +646,21 @@ function modTurn(t, m, enc, delta, fine) {
 function modCells(m) {
   const cells = MOD_NAMES.map(() => ["", "", null]);
   if (m.kind === "lane") {
-    cells[0] = ["LANE", m.lane.enabled ? "ON" : "OFF", null];
-    cells[1] = ["REMOVE", "< TURN", null];
+    cells[1] = ["LANE", m.lane.enabled ? "ON" : "OFF", null];
+    cells[2] = ["REMOVE", "< TURN", null];
     return { cells, foot: `AUT: ${m.label}` };
   }
-  if (m.kind === "pad") { cells[0] = ["PAD", "OWNS IT", null]; return { cells, foot: `MOD: ${m.label}` }; }
+  if (m.kind === "pad") { cells[1] = ["PAD", "OWNS IT", null]; return { cells, foot: `MOD: ${m.label}` }; }
   if (m.kind === "none") {
-    cells[0] = ["LFO", "NONE", null];
+    cells[1] = ["LFO", "NONE", null];
     return { cells, foot: m.auto ? "REC + TURN: AUTOMATE" : `MOD: ${m.label}` };
   }
   const cfg = m.cfg;
   const shape = MOD_SHAPES.find(([v]) => v === cfg.type)?.[1] || String(cfg.type || "");
   return {
     cells: [
-      ["LFO", cfg.enabled ? "ON" : "OFF", null],
-      ["SHAPE", shape, null],
+      ["", "", null],
+      ["LFO", cfg.enabled ? shape : "OFF", null],
       ["AMOUNT", (Number(cfg.depth) || 0).toFixed(2), Number(cfg.depth) || 0],
       [cfg.sync ? "LENGTH" : "RATE", String(lfoRateLabel(cfg)).split("·")[0].trim(),
         cfg.sync ? lfoDivIndex(cfg.div) / (LFO_DIVS.length - 1) : rateToSlider(cfg.rate)],
@@ -818,11 +849,17 @@ const panOf = (t) => (t ? trackControl(t, ".fx-pan-pos") : null);
 
 function onEncoder(enc, delta) {
   const mod = modInfo(activeTrack());
-  if (mod) { modTurn(activeTrack(), mod, enc, delta, ctl.shift); return; }
+  if (mod && enc === 0 && !ctl.shift) { ctl.mod = null; ctl.pageAcc = 0; return; }   // the pager leaves MOD
+  if (mod && !(ctl.shift && enc === 0)) { modTurn(activeTrack(), mod, enc, delta, ctl.shift); return; }
   if (ctl.shift && enc < 3) {
     if (enc === 0) {                          // the track's pan (its rack's pan stage)
       const pan = panOf(activeTrack());
-      if (pan) turnKnob(pan, delta, false); else say("no pan here");
+      if (!pan) { say("no pan here"); return; }
+      // A twentieth a detent, so the centre is always a stop on the way.
+      const lo = Number(pan.min) || 0, hi = Number(pan.max) || 1;
+      const u = (Number(pan.value) - lo) / (hi - lo);
+      const to = Math.max(0, Math.min(1, Math.round((u + Math.sign(delta) * 0.05) * 20) / 20));
+      writeKnobValue(pan, lo + to * (hi - lo));
     } else if (enc === 1) {
       const to = Math.max(0, Math.min(31, state.activePattern + Math.sign(delta)));
       if (to !== state.activePattern) requestPatternSwitch(to);
@@ -896,12 +933,28 @@ const JUMPS = { ENV: ["FILTER ENV", "FILTER", "EQ"], EDIT: ["DICE", "EUCLID", "C
 /** Go to the first of these pages, or from one of them to the next. */
 function jumpPage(t, titles) {
   const list = knobPages(t);
-  const at = titles.map(n => list.findIndex(pg => pg.title === n)).filter(i => i >= 0);
-  if (!at.length) { say(isBus(t) ? "a bus has no generators" : "no such page here"); return; }
+  const at = typeof titles === "function" ? list.map((pg, i) => (titles(pg) ? i : -1)).filter(i => i >= 0)
+    : titles.map(n => list.findIndex(pg => pg.title === n)).filter(i => i >= 0);
+  if (!at.length) { say(isBus(t) && titles === JUMPS.EDIT ? "a bus has no generators" : "no such page here"); return; }
   const open = !ctl.mod && !ctl.arp;
   const here = open ? at.indexOf(Math.min(ctl.knobPage, list.length - 1)) : -1;
   ctl.mod = null; ctl.arp = false;
   ctl.knobPage = at[(here + 1) % at.length];
+}
+
+/** FX's pages: every stage on the track, then ADD FX. */
+const IS_FX = (pg) => !!pg.row || pg.add === "fx";
+
+/**
+ * SAVE presses the studio's own save button (as vim's :w does): the next
+ * version of the open song, or its name box when the session has no song yet.
+ */
+function saveSong() {
+  const btn = /** @type {HTMLButtonElement|null} */ (document.querySelector("[data-sq-save]"));
+  if (!btn || btn.disabled) { say(btn ? "saving" : "sign in to save"); return; }
+  const quick = btn.dataset.sqSave === "quick";
+  btn.click();
+  say(quick ? "saved" : "name it in the studio");
 }
 
 /** Whether the page showing is one of a shortcut button's. */
@@ -930,12 +983,9 @@ function onButton(btn, down) {
       say(ctl.mode === "steps" ? "steps: white keys" : "keys");
       break;
     case "LFO": ctl.arp = false; toggleMod(t); break;
-    case "FX": {
-      if (ctl.mod || ctl.arp) { ctl.mod = null; ctl.arp = false; break; }
-      const n = knobPages(t).length;
-      ctl.knobPage = (Math.min(ctl.knobPage, n - 1) + (ctl.shift ? n - 1 : 1)) % n;
+    case "FX":                                  // the effects: each stage's pages, then ADD FX
+      jumpPage(t, ctl.shift ? (pg) => pg.add === "fx" : IS_FX);
       break;
-    }
     case "ENV": case "GLO": case "EDIT": {
       if (ctl.shift) {                         // SEL + ENV / GLO: mute scenes 1 and 2
         const i = SCENE_BTNS.indexOf(name);
@@ -947,8 +997,14 @@ function onButton(btn, down) {
       } else jumpPage(t, JUMPS[name]);
       break;
     }
-    case "HOME": if (ctl.shift) { undo(); say("undo"); } else stepTrack(-1); break;
-    case "SAVE": if (ctl.shift) { redo(); say("redo"); } else stepTrack(1); break;
+    case "HOME":
+      if (ctl.shift) { undo(); say("undo"); }
+      else { ctl.mod = null; ctl.arp = false; ctl.knobPage = 0; }
+      break;
+    case "SAVE":
+      if (ctl.shift) { redo(); say("redo"); break; }
+      saveSong();
+      break;
     case "ARP":
       if (ctl.shift) {
         if (!t) break;
@@ -963,7 +1019,8 @@ function onButton(btn, down) {
       break;
     case "OCT-": case "OCT+": {
       const d = name === "OCT+" ? 1 : -1;
-      if (ctl.mode === "steps") ctl.page = Math.max(0, Math.min(pages(t) - 1, page(t) + d));
+      if (ctl.shift) stepTrack(d);
+      else if (ctl.mode === "steps") ctl.page = Math.max(0, Math.min(pages(t) - 1, page(t) + d));
       else ctl.oct = Math.max(-4, Math.min(4, ctl.oct + d));
       break;
     }
@@ -1027,7 +1084,9 @@ function paintLeds(t) {
   // ENV and EDIT are lit on their pages; with SEL held they and GLO show
   // what SEL makes them: the fill, and mute scenes 1 and 2.
   if (ctl.shift ? state.fill : state.fill || onJump(t, "EDIT")) lit(B.EDIT);
-  if (knobPage(t).at > 0) lit(B.FX); else dimBtn += 2 ** B.FX;
+  const here = !ctl.mod && !ctl.arp ? knobPage(t) : null;
+  if (here && IS_FX(here)) lit(B.FX); else if (fxRows(t).length) dimBtn += 2 ** B.FX;
+  if (here && here.at === 0) lit(B.HOME);
   if (modInfo(t)) lit(B.LFO);
   else if (t && Object.values(t.lfoConfig || {}).some(c => c?.enabled)) dimBtn += 2 ** B.LFO;
   if (ctl.shift) SCENE_BTNS.forEach((n, i) => {
@@ -1115,9 +1174,9 @@ function paintScreen(t) {
   const units = [], pg = knobPage(t);
   const m = modInfo(t), mp = m ? modCells(m) : null;
   for (let i = 0; i < NKNOB; i++) {
-    if (mp) {
+    if (mp && i > 0) {
       const [name, value, unit] = mp.cells[i];
-      text(SLOT.NAME0 + i, i === 0 && m.kind !== "none" ? COL.WHITE : COL.GRAY, name);
+      text(SLOT.NAME0 + i, i === 1 && m.kind !== "none" ? COL.WHITE : COL.GRAY, name);
       text(SLOT.VALUE0 + i, COL.HI, value);
       units.push(unit);
       continue;
@@ -1131,8 +1190,9 @@ function paintScreen(t) {
     }
     if (i === 0) {                            // SELECT: where the pager is
       text(SLOT.NAME0, COL.GRAY, "PAGE");
-      text(SLOT.VALUE0, COL.HI, pg.arp ? pg.title : `${pg.at + 1}/${pg.count}`);
-      units.push(pg.arp || pg.count < 2 ? null : pg.at / (pg.count - 1));
+      const over = mp ? "MOD" : pg.arp ? pg.title : "";
+      text(SLOT.VALUE0, COL.HI, over || `${pg.at + 1}/${pg.count}`);
+      units.push(over || pg.count < 2 ? null : pg.at / (pg.count - 1));
       continue;
     }
     if (pg.sample && i < 3) {
