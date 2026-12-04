@@ -1042,6 +1042,7 @@ main {
 .sq-param-group--vox[hidden] { display: none !important; }
 .sq-param-group--vox .sq-vox__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
 .sq-param-group--vox .sq-vox__lbl { color: var(--fg-dim); min-width: 44px; }
+.sq-param-group--vox .sq-vox__saved { flex: 1 1 160px; min-width: 120px; max-width: 320px; }
 .sq-param-group--vox .sq-vox__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
 .sq-param-group--vox .sq-vox__f .sq-knob { --knob-size: 34px; }
 .sq-param-group--vox select { padding: 2px 6px; font-size: 11px; }

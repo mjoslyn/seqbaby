@@ -2088,6 +2088,16 @@ CONSONANT (hiss, burst, murmur, formant glide) ───┘
   locus is pulling, so it costs nothing on a held vowel. Tested: a coda s hisses at the end and the
   voicing stops under it, a t's closure is silent, an m hums duller than the
   vowel, an `ai` moves F2 from a's to i's, `mmm` has no vowel.
+- **Saved lyrics** (`sngbank`, the second TEXT control: the track's lyrics
+  joined by `VOX_BANK_SEP`, at most `VOX_BANK_MAX` 16 in `VOX_BANK_CHARS`;
+  `voxBankList` / `voxBankText`, engineData.js, pure). The panel's `saved`
+  row: a select (`.p-snglyric`, not a param: picking one writes `sngtext`),
+  `save lyric` and `remove` for the lyric in the box (`voxBankEdit`,
+  `refreshVoxBank`, params.js), and the param itself in a hidden input so
+  the generic text wiring carries it. It is in `t.params`, so the song,
+  undo, p-lock, a patch and a jam carry it; a voice preset leaves it alone,
+  as it does the lyric. The select is what a controller's knob steps
+  through (the FM-1's instrument page has it as `saved`).
 - **Breath** is noise pulsed by the folds (0.35 + 0.65 x flow), through the
   same formants; above 0.75 the voicing fades out and it whispers.
 - **Vibrato after a delay**, faded in over 0.4s; **drift** is a per-copy
@@ -4692,7 +4702,28 @@ connects it.
   loads each preset it passes; read off the DOM, so a new engine's panel
   needs nothing here), then one page per fx stage on the track (the live rows
   of `t._fxPanelEl`, their range inputs in order on KNOB 1..4 first, then
-  the top row: `FX_ENC`), then ADD FX (`fxStageAdd`).
+  the top row: `FX_ENC`), then ADD FX (`fxStageAdd`), then ROUTE once the
+  song has a bus (`routeControls`: the track's `.sq-track__out` select and
+  its `.p-send` knobs), then ADD TRACK (`addKinds`, `addTrack`: SELECT picks
+  an fx bus or any engine that plays as made, so no sampler, granular or
+  midi; a turn of ALGO to the right is `createTrack`, one undo step, and the
+  panel goes to the new track).
+- **The panel can be on a bus** (`ctl.busId`): `tracks()` lists the song's
+  buses after its tracks, and `activeTrack()` is that bus while one is
+  picked from the panel, else the keyboard's track (`setActiveTrack` leaves
+  the keys where they were for a bus, so the panel keeps its own). Picking
+  the keyboard's track anywhere clears it. A bus has no steps.
+- **MASTER is the track's volume, SEL + MASTER the output volume**
+  (`onMaster`). A pot is absolute, so it takes hold only once it reaches or
+  passes the value it is about to move (`ctl.pot`), and lets go when the
+  target changes or the value moved from elsewhere; until then the screen
+  says which way to turn. The track's is its `.p-vol` through
+  `writeKnobValue`. The output volume is `setOutputVolume` (cue.js): one
+  gain after the limiter (`volumeOut`, what `wireOutput` now wires from),
+  squared, this browser's (`cue.vol` in `seqbaby.cue.v1`), never saved,
+  undone or shared, and not in a bounce or a compose listen, which tap the
+  limiter. Its knob on screen is `volume` in the master panel
+  (`.p-output-volume`), which `reset` leaves alone.
   FX turns the page. PLAY, REC, EDIT (fill), ENV / GLO (mute scenes 1 and
   2), HOME / SAVE (track; with SEL undo / redo), ARP (mute; with SEL solo).
 - **LFO opens the MOD page of the knob turned last** (`ctl.mod`, `modInfo`,
@@ -4754,7 +4785,7 @@ connects it.
   fm1.js: change both. `firmware/fm1/mapping.png` (the README's diagram) is
   a screenshot of that panel connected to the studio.
 - Known limits: USB only (the firmware's SysEx hook is USB's, so no
-  Bluetooth); a text control (the vox's lyric) has no knob; MASTER is sent and unused; fx copies and removal are the
+  Bluetooth); the vox's lyric is switched from its saved lyrics, not typed; fx copies and removal are the
   studio's; mix decks are not reachable; not yet run on a real FM-1.
 
 ## Server / data surface

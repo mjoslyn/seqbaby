@@ -37,7 +37,7 @@ const KEY = "seqbaby.cue.v1";
 export const CUE_MODES = ["off", "split", "multi", "device"];
 
 function load() {
-  const d = { mode: "off", pair: 1, level: 0.8, blend: 0, sink: "", sinkLabel: "" };
+  const d = { mode: "off", pair: 1, level: 0.8, blend: 0, sink: "", sinkLabel: "", vol: 1 };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (s && typeof s === "object") {
@@ -45,6 +45,7 @@ function load() {
       if (Number.isInteger(s.pair) && s.pair >= 1 && s.pair <= 15) d.pair = s.pair;
       if (Number.isFinite(s.level)) d.level = Math.max(0, Math.min(1, s.level));
       if (Number.isFinite(s.blend)) d.blend = Math.max(0, Math.min(1, s.blend));
+      if (Number.isFinite(s.vol)) d.vol = Math.max(0, Math.min(1, s.vol));
       if (typeof s.sink === "string") d.sink = s.sink.slice(0, 200);
       if (typeof s.sinkLabel === "string") d.sinkLabel = s.sinkLabel.slice(0, 120);
     }
@@ -80,6 +81,41 @@ let outTo = [];            // what the master's last node is connected to, by us
 let speakers = true;       // false while a bounce or a listen renders in silence
 
 function masterOut() { return state.masterLimiter || state.masterGain || null; }
+
+// ---- the output volume -----------------------------------------------------------
+// How loud the studio is on THIS screen: one gain after the limiter, in front
+// of whatever the output is wired as. It is the listener's, not the song's
+// (remembered per browser with the cue's settings, never saved, undone or
+// shared), and a bounce and the compose panel's listen tap the limiter, before
+// it, so neither is turned down by it. The knob's 0..1 is squared, as a send's
+// is: the top is unity.
+let vol = null;
+
+function volumeOut() {
+  const ctx = state.audioCtx, src = masterOut();
+  if (!ctx || !src) return null;
+  if (!vol || vol.node.context !== ctx || vol.src !== src) {
+    if (vol) { try { vol.src.disconnect(vol.node); } catch {} }
+    const node = ctx.createGain();
+    node.gain.value = cue.vol * cue.vol;
+    src.connect(node);
+    vol = { node, src };
+  }
+  return vol.node;
+}
+
+/** The output volume's knob, 0..1. */
+export function outputVolume() { return cue.vol; }
+
+export function setOutputVolume(u) {
+  u = Math.max(0, Math.min(1, Number(u)));
+  if (!Number.isFinite(u) || u === cue.vol) return;
+  cue.vol = u;
+  save();
+  const ctx = state.audioCtx;
+  if (vol && ctx) { try { vol.node.gain.setTargetAtTime(u * u, ctx.currentTime, 0.015); } catch { vol.node.gain.value = u * u; } }
+  try { document.dispatchEvent(new CustomEvent("seqbaby:outvolume")); } catch {}
+}
 
 function ensureNodes() {
   const ctx = state.audioCtx;
@@ -202,7 +238,7 @@ function fold(ctx, ch) {
  * place the master's last node meets `ctx.destination`.
  */
 export function wireOutput() {
-  const ctx = state.audioCtx, out = masterOut();
+  const ctx = state.audioCtx, out = volumeOut();
   if (!ctx || !out) return;
   const dest = ctx.destination;
   for (const n of outTo) { try { out.disconnect(n); } catch {} }

@@ -22,6 +22,9 @@ are MPL-2.0.
 | 7 encoders | a page of knobs. SOUND: vol, cutoff, reson and the engine's four sliders |
 | FX | the next knob page (SEL + FX: the one before): the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then one page per fx stage on the track (its knobs on KNOB 1 to 4 first, then the top row), then ADD FX |
 | ADD FX page | SELECT picks a stage, a turn of ALGO to the right puts it on the track |
+| ROUTE page | once the song has an fx bus: the track's output, and a send to each bus |
+| ADD TRACK page | SELECT picks an fx bus or an instrument, a turn of ALGO to the right adds it and goes to it. A bus is a track on the panel like any other (its fader, filter and fx pages) |
+| MASTER | the track's volume; with SEL, the studio's output volume. It takes hold once it passes the value, so nothing jumps |
 | SEL + SELECT / ALGO / PRESET | track, pattern, tempo. SEL + another encoder: fine |
 | PLAY, REC | play / stop, record |
 | EDIT (held) | fill |
@@ -37,7 +40,7 @@ records its lane.
 
 The screen shows the track, its engine, pattern and tempo, the seven knobs with their
 names and values, and the track's steps with the playhead. MASTER is sent
-(CC 27) and not used yet.
+as CC 27.
 
 Without the studio the panel is a plain MIDI controller (fm1-ctrl's map: notes
 53..79, encoders CC 20..26 relative, buttons CC 40..53).

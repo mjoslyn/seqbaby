@@ -356,7 +356,7 @@ export const CONTROL_LABELS = {
   "p-drneq": "drone equation", "p-drnhold": "hold mode", "p-drnlshape": "drone lfo shape",
   "p-drndir": "delay direction", "p-drnfreeze": "cloud freeze", "sq-drone__tone": "drone patch",
   ...Object.fromEntries(VOX_MOD_KEYS.map(k => [`p-sng${k}`, VOX_MOD_LABELS[k]])),
-  "p-sngcons": "consonant", "p-sngwords": "words", "p-sngmode": "poly or mono", "p-sngtext": "lyric", "sq-vox__tone": "vox voice",
+  "p-sngcons": "consonant", "p-sngwords": "words", "p-sngmode": "poly or mono", "p-sngtext": "lyric", "p-snglyric": "saved lyric", "sq-vox__tone": "vox voice",
   ...Object.fromEntries(LANCET_MOD_KEYS.map(k => [`p-lnc${k}`, LANCET_MOD_LABELS[k]])),
   "p-lncmodel": "lancet model", "sq-lancet__tone": "lancet strike",
   ...Object.fromEntries(HALO_MOD_KEYS.map(k => [`p-hlo${k}`, HALO_MOD_LABELS[k]])),
