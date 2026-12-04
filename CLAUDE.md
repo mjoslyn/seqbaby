@@ -4823,7 +4823,14 @@ connects it.
   limiter. Its knob on screen is `volume` in the master panel
   (`.p-output-volume`), which `reset` leaves alone.
   FX turns the page. PLAY, REC, EDIT (fill), ENV / GLO (mute scenes 1 and
-  2), HOME / SAVE (track; with SEL undo / redo), ARP (mute; with SEL solo).
+  2), HOME / SAVE (track; with SEL undo / redo), SEL + ARP (mute), SEL +
+  SEQ (solo); a muted track's name on the screen starts `(m)`.
+- **ARP opens the ARP page** (`ctl.arp`, `arpPage`, closed by ARP or FX):
+  chord mode's own controls by id (`#kbd-chord-type`, `#kbd-arp-on`, rate,
+  range, direction, voicing, strum), turned through `turnPick`, so it is
+  the arp the computer keyboard and a tapped step use. A control chord mode
+  is hiding (no chord picked, arp off) reads `-`. Not the song's, like
+  chord mode.
 - **LFO opens the MOD page of the knob turned last** (`ctl.mod`, `modInfo`,
   `modTurn`, `modCells`): that knob's lfo on the seven encoders (on, shape,
   amount, length or rate, phase, sync, polarity), written to `t.lfoConfig`

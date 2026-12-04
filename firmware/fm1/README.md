@@ -33,7 +33,7 @@ are MPL-2.0.
 | ENV, GLO | mute scenes 1 and 2 (SEL + one: store) |
 | LFO | the MOD page of the knob turned last (LFO again, or FX, leaves it): SELECT lfo on / off, ALGO shape, PRESET amount, K1 length (rate when free), K2 phase, K3 sync, K4 polarity; SEL: fine. On a knob with an automation lane: SELECT the lane on / off, ALGO to the left removes it |
 | HOME, SAVE | the track before / after (SEL: undo / redo) |
-| ARP | mute the track (SEL: solo) |
+| ARP | the ARP page: chord on KNOB 1, arp on / off, rate, range on KNOB 2 to 4, direction, voicing, strum on the top row. It plays chord mode, so pick a chord first; FX or ARP again closes it. SEL + ARP: mute the track. SEL + SEQ: solo it |
 | OCT-, OCT+ | the keys' octave; in steps mode, which sixteen steps |
 
 A knob's name starts with `~` while an lfo is on it and `*` while an

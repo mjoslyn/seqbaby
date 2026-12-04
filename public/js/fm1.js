@@ -33,7 +33,9 @@
 //             ENV GLO (mute scenes 1 and 2; with SEL: store),
 //             LFO (the MOD page of the knob turned last; again, or FX, leaves it),
 //             HOME / SAVE (track before / after; with SEL: undo / redo),
-//             ARP (mute the track; with SEL: solo), OCT- / OCT+ (octave, or step page)
+//             ARP (the ARP page: chord, arp on, rate, range, direction, voicing,
+//             strum; with SEL: mute the track), SEL + SEQ (solo),
+//             OCT- / OCT+ (octave, or step page)
 //
 // Nothing here is the song's: the mode, the page and the octave are this
 // screen's. Every edit goes through the control or routine a hand would use
@@ -92,6 +94,7 @@ const ctl = {
   pot: { last: null, key: null, wrote: null },   // MASTER: where it was, what it has hold of
   last: null,                // the knob an encoder turned last
   mod: null,                 // the MOD page: the knob it is about
+  arp: false,                // the ARP page is up
   modTimer: null,
   heldKeys: new Set(),       // keys down on the panel
   sounding: new Map(),       // key -> the kbdNoteDown id it started
@@ -391,7 +394,26 @@ function addTrack() {
   say(`${kind.label} added`);
 }
 
+/**
+ * The ARP page (the ARP button): chord mode's own controls, the ones the
+ * computer keyboard and a tapped step use. The arp plays a chord, so the
+ * chord's type comes first; a control chord mode is not showing reads "-".
+ */
+function arpPage() {
+  const shown = (el) => !!el && !el.closest("[hidden]");
+  const cell = (id, name) => {
+    const el = document.getElementById(id);
+    if (!shown(el)) return null;
+    CELL_NAMES.set(el, name);
+    return el;
+  };
+  return { title: "ARP", at: 0, count: 1, arp: true, els: onEncoders([
+    cell("kbd-chord-type", "chord"), cell("kbd-arp-on", "arp"), cell("kbd-arp-rate", "rate"), cell("kbd-arp-range", "range"),
+    cell("kbd-arp-dir", "dir"), cell("kbd-chord-cpx", "voicing"), cell("kbd-strum-ms", "strum")]) };
+}
+
 function knobPage(t) {
+  if (ctl.arp) return arpPage();
   const list = knobPages(t);
   const at = Math.min(ctl.knobPage, list.length - 1);
   return { ...list[at], at, count: list.length };
@@ -776,12 +798,20 @@ function onButton(btn, down) {
     case "PLAY": document.getElementById("play")?.click(); break;
     case "REC": document.getElementById("kbd-record")?.click(); break;
     case "SEQ":
+      if (ctl.shift) {
+        if (!t) break;
+        flushHistory();
+        clickOn(t, ".sq-track__solo");
+        markExternalEdit("fm-1 solo");
+        say(t.soloed ? "solo" : "solo off");
+        break;
+      }
       ctl.mode = ctl.mode === "steps" ? "keys" : "steps";
       say(ctl.mode === "steps" ? "steps: white keys" : "keys");
       break;
-    case "LFO": toggleMod(t); break;
+    case "LFO": ctl.arp = false; toggleMod(t); break;
     case "FX": {
-      if (ctl.mod) { ctl.mod = null; break; }
+      if (ctl.mod || ctl.arp) { ctl.mod = null; ctl.arp = false; break; }
       const n = knobPages(t).length;
       ctl.knobPage = (Math.min(ctl.knobPage, n - 1) + (ctl.shift ? n - 1 : 1)) % n;
       break;
@@ -796,10 +826,16 @@ function onButton(btn, down) {
     case "HOME": if (ctl.shift) { undo(); say("undo"); } else stepTrack(-1); break;
     case "SAVE": if (ctl.shift) { redo(); say("redo"); } else stepTrack(1); break;
     case "ARP":
-      if (!t) break;
-      flushHistory();
-      clickOn(t, ctl.shift ? ".sq-track__solo" : ".sq-track__mute");
-      markExternalEdit(ctl.shift ? "fm-1 solo" : "fm-1 mute");
+      if (ctl.shift) {
+        if (!t) break;
+        flushHistory();
+        clickOn(t, ".sq-track__mute");
+        markExternalEdit("fm-1 mute");
+        say(t.muted ? "muted" : "unmuted");
+        break;
+      }
+      ctl.mod = null;
+      ctl.arp = !ctl.arp;
       break;
     case "OCT-": case "OCT+": {
       const d = name === "OCT+" ? 1 : -1;
@@ -860,7 +896,8 @@ function paintLeds(t) {
     if (state._muteScene === i) lit(B[n]);
     else if (state.muteScenes?.[i]) dimBtn += 2 ** B[n];
   });
-  if (t?.muted) lit(B.ARP);
+  if (ctl.arp) lit(B.ARP);
+  else if (document.getElementById("kbd-arp-on")?.checked && state.kbdChordType) dimBtn += 2 ** B.ARP;
   if (ctl.mode === "steps") {
     if (page(t) > 0) lit(B["OCT-"]);
     if (page(t) < pages(t) - 1) lit(B["OCT+"]);
@@ -908,7 +945,7 @@ function paintLeds(t) {
 function paintScreen(t) {
   const { SLOT, COL } = P;
   const bpm = Math.round(Number(/** @type {HTMLInputElement|null} */ (document.getElementById("bpm"))?.value) || 0);
-  text(SLOT.TITLE, COL.WHITE, t ? (t.name || "track") : "no track");
+  text(SLOT.TITLE, t?.muted ? COL.GRAY : COL.WHITE, t ? (t.muted ? "(m) " : "") + (t.name || "track") : "no track");
   text(SLOT.ENGINE, COL.AMB, t ? (engineByKey(t.engineKey)?.label || t.engineKey || "") : "");
   text(SLOT.INFO, COL.GRAY, `P${(t ? trackSlot(t) : state.activePattern) + 1}  ${bpm}`);
 
@@ -1149,6 +1186,7 @@ export function fm1State() {
     // What the ADD TRACK page's SELECT is on, and the sample the SAMPLE page shows.
     adding: addKinds()[Math.min(ctl.addTrackIdx, addKinds().length - 1)]?.label ?? null,
     sample: (() => { const t = activeTrack(), list = sampleList(t); return list ? (list[sampleAt(t)]?.label ?? "own file") : null; })(), shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
+    arp: ctl.arp ? arpPage().els.map(el => el ? knobLabel(el) : null) : null,
     // The knob pages of the keyboard's track, each encoder's control by name.
     pages: knobPages(activeTrack()).map(pg => ({ title: pg.title, knobs: pg.els.map(el => el ? knobLabel(el) : null) })) };
 }
