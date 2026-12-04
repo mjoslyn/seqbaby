@@ -29,14 +29,16 @@
 //             K2 phase, K3 sync, K4 polarity. On a knob with an automation
 //             lane: SELECT the lane on / off, a turn of ALGO to the left removes it
 //   buttons   PLAY, REC, SEQ (steps mode), SEL (shift), FX (the next knob page;
-//             with SEL: the one before), EDIT (fill, held),
-//             ENV GLO (mute scenes 1 and 2; with SEL: store),
+//             with SEL: the one before),
+//             ENV (to FILTER, again FILTER ENV, again EQ; with SEL: mute scene 1),
+//             GLO (the SCALE page: scale on / off, root, mode, fits song;
+//             again, or FX, closed; with SEL: mute scene 2),
+//             EDIT (to DICE, again EUCLID, again CHANCE; with SEL: fill, held),
 //             LFO (the MOD page of the knob turned last; again, or FX, leaves it),
 //             HOME / SAVE (track before / after; with SEL: undo / redo),
 //             ARP (the ARP page: chord, arp on, rate, range, direction, voicing,
 //             strum; again, the CHORD page: chord mode on / off, type,
-//             voicing, strum; again, the SCALE page: scale on / off, root,
-//             mode, fits song; again, closed; with SEL: mute the track),
+//             voicing, strum; again, closed; with SEL: mute the track),
 //             with the scale on, the white keys play its degrees (the root
 //             on the C keys' first) and the black keys are silent
 //             SEL + SEQ (solo),
@@ -57,7 +59,7 @@ import { canModulate, syncLFO, freshLfoEntry, lfoBipolar, lfoPhase, lfoEuclid, l
 import { anchorCovering, removeNote, startNote } from "./track.js";
 import { renderStepGrid } from "./stepGrid.js";
 import { liveGeneratorOf } from "./stepSource.js";
-import { setFill, tapMuteScene, storeMuteScene } from "./perform.js";
+import { setFill, tapMuteScene } from "./perform.js";
 import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
 import { setStatus } from "./dom.js";
 import { SCALES, midiToScaleIndex, scaleIndexToMidi } from "./theory.js";
@@ -101,6 +103,7 @@ const ctl = {
   last: null,                // the knob an encoder turned last
   mod: null,                 // the MOD page: the knob it is about
   arp: false,                // the ARP button's page: false | "arp" | "chord"
+  fillHeld: false,           // SEL + EDIT is holding the fill
   mirrors: [],               // emulator windows shown what the panel is shown: [{input, output}]
   lastChord: "",             // the chord the CHORD page's switch puts back
   modTimer: null,
@@ -855,10 +858,28 @@ function onMaster(u) {
 
 function clickOn(t, sel) { trackControl(t, sel)?.click(); }
 
+/** The pages a shortcut button steps through, by title. */
+const JUMPS = { ENV: ["FILTER", "FILTER ENV", "EQ"], EDIT: ["DICE", "EUCLID", "CHANCE"] };
+
+/** Go to the first of these pages, or from one of them to the next. */
+function jumpPage(t, titles) {
+  const list = knobPages(t);
+  const at = titles.map(n => list.findIndex(pg => pg.title === n)).filter(i => i >= 0);
+  if (!at.length) { say(isBus(t) ? "a bus has no generators" : "no such page here"); return; }
+  const open = !ctl.mod && !ctl.arp;
+  const here = open ? at.indexOf(Math.min(ctl.knobPage, list.length - 1)) : -1;
+  ctl.mod = null; ctl.arp = false;
+  ctl.knobPage = at[(here + 1) % at.length];
+}
+
+/** Whether the page showing is one of a shortcut button's. */
+const onJump = (t, name) => !ctl.mod && !ctl.arp && JUMPS[name].includes(knobPage(t).title);
+
 function onButton(btn, down) {
   const name = P.BUTTONS[btn];
   if (name === "SEL") { ctl.shift = down; return; }
-  if (name === "EDIT") { setFill(down); return; }
+  // Fill is SEL + EDIT, held: it ends when EDIT is let go, SEL down or not.
+  if (name === "EDIT" && (ctl.fillHeld || (down && ctl.shift))) { ctl.fillHeld = down; setFill(down); return; }
   if (!down) return;
   const t = activeTrack();
   switch (name) {
@@ -883,11 +904,15 @@ function onButton(btn, down) {
       ctl.knobPage = (Math.min(ctl.knobPage, n - 1) + (ctl.shift ? n - 1 : 1)) % n;
       break;
     }
-    case "ENV": case "GLO": {
-      const i = SCENE_BTNS.indexOf(name);
-      if (ctl.shift) { storeMuteScene(i); say(`scene ${i + 1} stored`); }
-      else { tapMuteScene(i); say(`mute scene ${i + 1}`); }
-      markExternalEdit("fm-1 mutes");
+    case "ENV": case "GLO": case "EDIT": {
+      if (ctl.shift) {                         // SEL + ENV / GLO: mute scenes 1 and 2
+        const i = SCENE_BTNS.indexOf(name);
+        tapMuteScene(i); say(`mute scene ${i + 1}`);
+        markExternalEdit("fm-1 mutes");
+      } else if (name === "GLO") {             // the song's scale
+        ctl.mod = null;
+        ctl.arp = ctl.arp === "scale" ? false : "scale";
+      } else jumpPage(t, JUMPS[name]);
       break;
     }
     case "HOME": if (ctl.shift) { undo(); say("undo"); } else stepTrack(-1); break;
@@ -902,7 +927,7 @@ function onButton(btn, down) {
         break;
       }
       ctl.mod = null;
-      ctl.arp = !ctl.arp ? "arp" : ctl.arp === "arp" ? "chord" : ctl.arp === "chord" ? "scale" : false;
+      ctl.arp = ctl.arp === "arp" ? "chord" : ctl.arp === "chord" ? false : "arp";
       break;
     case "OCT-": case "OCT+": {
       const d = name === "OCT+" ? 1 : -1;
@@ -967,16 +992,23 @@ function paintLeds(t) {
   if (state.kbdRecord) lit(B.REC);
   if (ctl.mode === "steps") lit(B.SEQ); else dimBtn += 2 ** B.SEQ;
   if (ctl.shift) lit(B.SEL);
-  if (state.fill) lit(B.EDIT);
+  // ENV and EDIT are lit on their pages; with SEL held they and GLO show
+  // what SEL makes them: the fill, and mute scenes 1 and 2.
+  if (ctl.shift ? state.fill : state.fill || onJump(t, "EDIT")) lit(B.EDIT);
   if (knobPage(t).at > 0) lit(B.FX); else dimBtn += 2 ** B.FX;
   if (modInfo(t)) lit(B.LFO);
   else if (t && Object.values(t.lfoConfig || {}).some(c => c?.enabled)) dimBtn += 2 ** B.LFO;
-  SCENE_BTNS.forEach((n, i) => {
+  if (ctl.shift) SCENE_BTNS.forEach((n, i) => {
     if (state._muteScene === i) lit(B[n]);
     else if (state.muteScenes?.[i]) dimBtn += 2 ** B[n];
   });
-  if (ctl.arp) lit(B.ARP);
-  else if (state.kbdChordType || state.scale?.active) dimBtn += 2 ** B.ARP;
+  else {
+    if (onJump(t, "ENV")) lit(B.ENV);
+    if (ctl.arp === "scale") lit(B.GLO);
+    else if (state.scale?.active) dimBtn += 2 ** B.GLO;
+  }
+  if (ctl.arp && ctl.arp !== "scale") lit(B.ARP);
+  else if (state.kbdChordType) dimBtn += 2 ** B.ARP;
   if (ctl.mode === "steps") {
     if (page(t) > 0) lit(B["OCT-"]);
     if (page(t) < pages(t) - 1) lit(B["OCT+"]);
@@ -1124,6 +1156,7 @@ function releaseAll() {
   ctl.sounding.clear();
   ctl.heldKeys.clear();
   if (ctl.shift) ctl.shift = false;
+  if (ctl.fillHeld) { ctl.fillHeld = false; setFill(false); }
 }
 
 /** Where the emulated FM-1 is served (firmware/fm1/emu.sh publishes it there). */

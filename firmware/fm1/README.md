@@ -29,11 +29,12 @@ are MPL-2.0.
 | MASTER | the track's volume; with SEL, the studio's output volume. It takes hold once it passes the value, so nothing jumps |
 | SEL + SELECT / ALGO / PRESET | track, pattern, tempo. SEL + another encoder: fine |
 | PLAY, REC | play / stop, record |
-| EDIT (held) | fill |
-| ENV, GLO | mute scenes 1 and 2 (SEL + one: store) |
+| EDIT | jump to the generators: DICE, again EUCLID, again CHANCE (not on a bus). SEL + EDIT, held: fill |
+| ENV | jump to FILTER, again FILTER ENV, again EQ. SEL + ENV: mute scene 1 (again: back) |
+| GLO | the SCALE page (the studio's scale on / off on KNOB 1, root on KNOB 2, mode on KNOB 3, fits song on KNOB 4); GLO again, or FX, closes it. With the scale on, the white keys play its degrees in order, the root on middle C's key, the keys that play the root lit dim, and the black keys are silent; the screen names the scale. SEL + GLO: mute scene 2. Scenes are stored in the studio |
 | LFO | the MOD page of the knob turned last (LFO again, or FX, leaves it): SELECT lfo on / off, ALGO shape, PRESET amount, K1 length (rate when free), K2 phase, K3 sync, K4 polarity; SEL: fine. On a knob with an automation lane: SELECT the lane on / off, ALGO to the left removes it |
 | HOME, SAVE | the track before / after (SEL: undo / redo) |
-| ARP | the ARP page: chord on KNOB 1, arp on / off, rate, range on KNOB 2 to 4, direction, voicing, strum on the top row. It plays chord mode, so pick a chord first. ARP again: the CHORD page (chord mode on / off on KNOB 1, which remembers the chord, then type, voicing, strum; the keys play chords while it is on, and the screen names the chord). ARP a third time: the SCALE page (the studio's scale on / off on KNOB 1, root on KNOB 2, mode on KNOB 3, fits song on KNOB 4). With the scale on, the white keys play its degrees in order, the root on middle C's key, the keys that play the root lit dim, and the black keys are silent; the screen names the scale. ARP once more, or FX, closes it. SEL + ARP: mute the track. SEL + SEQ: solo it |
+| ARP | the ARP page: chord on KNOB 1, arp on / off, rate, range on KNOB 2 to 4, direction, voicing, strum on the top row. It plays chord mode, so pick a chord first. ARP again: the CHORD page (chord mode on / off on KNOB 1, which remembers the chord, then type, voicing, strum; the keys play chords while it is on, and the screen names the chord). ARP again, or FX, closes it. SEL + ARP: mute the track. SEL + SEQ: solo it |
 | OCT-, OCT+ | the keys' octave; in steps mode, which sixteen steps |
 
 A knob's name starts with `~` while an lfo is on it and `*` while an

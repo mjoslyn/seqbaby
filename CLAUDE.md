@@ -4822,12 +4822,16 @@ connects it.
   undone or shared, and not in a bounce or a compose listen, which tap the
   limiter. Its knob on screen is `volume` in the master panel
   (`.p-output-volume`), which `reset` leaves alone.
-  FX turns the page. PLAY, REC, EDIT (fill), ENV / GLO (mute scenes 1 and
-  2), HOME / SAVE (track; with SEL undo / redo), SEL + ARP (mute), SEL +
+  FX turns the page. PLAY, REC; ENV, EDIT and GLO are page shortcuts
+  (`JUMPS`, `jumpPage`: ENV to FILTER, again FILTER ENV, again EQ; EDIT to
+  DICE, EUCLID, CHANCE; GLO the SCALE page), lit on their pages, and with
+  SEL they are mute scene 1, the fill (held, `ctl.fillHeld`) and mute scene
+  2, whose state their lights show while SEL is down (scenes are stored in
+  the studio); HOME / SAVE (track; with SEL undo / redo), SEL + ARP (mute), SEL +
   SEQ (solo); a muted track's name on the screen starts `(m)`.
-- **ARP opens the ARP page, again the CHORD page, again the SCALE page,
-  again closes** (`ctl.arp`: false / "arp" / "chord" / "scale"; FX closes
-  any). SCALE is the scale row's own controls by id (`#scale-on`,
+- **ARP opens the ARP page, again the CHORD page, again closes; GLO opens
+  and closes the SCALE page** (`ctl.arp`: false / "arp" / "chord" /
+  "scale"; FX closes any). SCALE is the scale row's own controls by id (`#scale-on`,
   `#scale-root`, `#scale-mode`, `#scale-fit`), so it is the song's scale.
   With the scale on, the panel's white keys play its degrees in order
   (`noteForPanelKey`, `scaleDegreeOf`: the root nearest C4 on middle C's
