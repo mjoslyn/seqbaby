@@ -196,7 +196,7 @@ env / fx / eq / comp / mod / automation per track.
 - `render.js` / `stepGrid.js` / `stepEditor.js` /
   `patternBar.js` / `scaleUI.js` / `meters.js` / `beat.js` — UI.
 - `keyboard.js` — computer-keyboard performance mode + capture.
-- `vim.js` — vim mode, a toggle (shift + esc; there is no button): normal /
+- `vim.js` — vim mode, a toggle (`` ` ``; there is no button): normal /
   insert / play / visual / command over the step-input cursor. The studio's
   only keyboard layer besides the piano keys. See the keyboard section.
 - `knobNav.js` — vim's knob navigator: the picked knob (a panel's, or one
@@ -4657,7 +4657,7 @@ carried between events, or a trackpad's small deltas each round back to where
 they began. The wheel over a knob is left to that knob, and outside vim mode
 the wheel is never taken.
 
-**Vim mode** (`vim.js`) is a toggle (shift + esc), off by default and remembered per
+**Vim mode** (`vim.js`) is a toggle (`` ` ``, the backquote; no button), off by default and remembered per
 browser (`seqbaby.vim.v1`). NORMAL makes the letters commands: `hjkl` (count
 first, `4l`), `w b 0 $ ^ gg G`, `x o r > < + - dd yy p .`, `H L` (shift the
 whole pattern a step, `shiftPattern`; lowercase h / l stay the cursor), `u U ctrl-r`,

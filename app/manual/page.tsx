@@ -683,8 +683,8 @@ export default function ManualPage() {
           <h2>Vim mode</h2>
           <p>
             Vim mode turns the whole studio into something you can drive without
-            the mouse, in the manner of the vim text editor. Press <span className={styles.key}>shift</span> + <span className={styles.key}>esc</span> to
-            switch it on, and the same again to switch it off. Your
+            the mouse, in the manner of the vim text editor. Press <span className={styles.key}>`</span> (the
+            backquote key, top left) to switch it on, and the same again to switch it off. Your
             browser remembers the choice. With it off, the keyboard is just the
             piano described above.
           </p>

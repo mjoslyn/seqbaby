@@ -1,4 +1,4 @@
-// Vim mode: the studio as a modal editor. Off by default; shift + esc
+// Vim mode: the studio as a modal editor. Off by default; ` (backquote)
 // switches it on and off (no button), and the choice is remembered per
 // browser, like the metronome's level.
 //
@@ -599,7 +599,7 @@ function closeCommand() {
 // ---- help ----------------------------------------------------------------------
 
 const HELP_ROWS = [
-  ["shift esc", "vim mode on / off"],
+  ["`", "vim mode on / off"],
   ["esc", "back to normal (in normal: let go of a knob)"],
   ["h l / j k", "cursor along the steps / between tracks (a count first: 4l)"],
   ["w b 0 ^ $ N|", "next / previous note, first step / first note, last step, step N"],
@@ -815,9 +815,9 @@ function onKeyDown(e) {
   if (e.target === cmdEl) return;                          // the command line has its own listener
   if (isTypingTarget(e.target)) return;
   const bare = !e.metaKey && !e.ctrlKey && !e.altKey;
-  // shift + esc is the one way in and out: there is no button.
-  if (e.key === "Escape" && e.shiftKey && bare) {
-    e.preventDefault(); e.stopPropagation();
+  // The backquote is the one way in and out: there is no button.
+  if (e.code === "Backquote" && bare && !e.shiftKey) {
+    e.preventDefault();
     if (!e.repeat) setVim(!state.vimMode);
     return;
   }
