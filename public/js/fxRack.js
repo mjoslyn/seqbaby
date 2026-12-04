@@ -352,12 +352,16 @@ export class FXRack {
     this.vocoderWetBus = ctx.createGain();
     this.vocoderSum    = ctx.createGain();
     this.vocoderIn     = ctx.createGain();
+    // another track as the carrier (signal.js's syncVocoderCarriers connects
+    // that track's rack here): the node's second input
+    this.vocoderCarrierIn = ctx.createGain();
     this.vocoderNode   = buildVocoderNode(ctx, config.vocoder);
     this.vocoderParams = {};
     this._vocoderSet = JSON.stringify(vocoderNodeSet(config.vocoder));
     if (this.vocoderNode) {
       for (const k of VOCODER_KNOBS) this.vocoderParams[k] = this.vocoderNode.parameters.get(k);
       this.vocoderIn.connect(this.vocoderNode);
+      this.vocoderCarrierIn.connect(this.vocoderNode, 0, 1);
       this.vocoderNode.connect(this.vocoderWetBus);
     } else {
       this.vocoderIn.connect(this.vocoderWetBus);
@@ -658,6 +662,7 @@ export class FXRack {
       // two are one object, so the panel's writes and the rack's agree.
       this.config[id] = sub.config[stage];
       if (this._noiseBedOn) sub.setNoiseBedActive(true);
+      try { this.vocoderCarrierIn.connect(sub.vocoderCarrierIn); } catch {}
       this._extra[id] = sub;
       this._active[id] = this._stageLevel(id) > 0;
       changed = true;
@@ -1427,6 +1432,7 @@ export class FXRack {
     try { this.crushSum.disconnect(); } catch {}
     try { this.crusherFallback?.dispose(); } catch {}
     try { this.vocoderIn.disconnect(); } catch {}
+    try { this.vocoderCarrierIn.disconnect(); } catch {}
     try { this.vocoderNode?.port.postMessage({ type: "dispose" }); } catch {}
     try { this.vocoderNode?.disconnect(); } catch {}
     try { this.vocoderDryBus.disconnect(); } catch {}

@@ -39,7 +39,7 @@ import {
 import { VOCODER_KNOBS, VOCODER_SELECTS, vocoderFormantLabel, vocoderPitchLabel, vocoderReleaseLabel } from "./vocoder.js";
 import { patternMeter, redetectDrumKit, stepsPerBarForMeter, stepsPerBeatForMeter } from "./meter.js";
 import { refreshHexopAlgorithm, setEngineKey, setParam, updateGranularSpeedEnabled, updatePlaitsControlsVisibility, refreshVoxLyric, voxBankEdit } from "./params.js";
-import { setTrackMasterFeed, applyCompressorConfig, eqAnalyser, EQ_BANDS, refreshCompSourceDropdowns, refreshNoiseBeds, refreshOutputSelects, releaseSilencedTracks, setEQ, setFilter, setTrackOutput } from "./signal.js";
+import { setTrackMasterFeed, applyCompressorConfig, eqAnalyser, EQ_BANDS, refreshCompSourceDropdowns, refreshNoiseBeds, refreshVocoderSourceDropdowns, setVocoderSource, refreshOutputSelects, releaseSilencedTracks, setEQ, setFilter, setTrackOutput } from "./signal.js";
 import { ANALOG_FILTER_INFO, ANALOG_FILTER_TYPES, EQ_KEYS, eqValue } from "./soundDefaults.js";
 import { mountEqDraw } from "./eqDraw.js";
 import { state, trackSlot } from "./state.js";
@@ -1968,6 +1968,16 @@ export function refreshFxPanelUI(t) {
 
 export function wireFxPanel(t, panel) {
   const q = (sel) => panel.querySelector(sel);
+  // The vocoder's carrier track and its hide box: the track's, not a stage's,
+  // so one delegated listener covers the stage's row and every copy's.
+  panel.addEventListener("change", (e) => {
+    const el = e.target;
+    if (!el?.matches) return;
+    if (el.matches(".sq-voc__source")) setVocoderSource(t, el.value, undefined);
+    else if (el.matches(".sq-voc__hide")) setVocoderSource(t, undefined, el.checked);
+    else if (el.matches(".fx-vocoder-carrier, .fxi-vocoder-carrier")) setVocoderSource(t);
+  });
+  queueMicrotask(refreshVocoderSourceDropdowns);
   const fc = t.fxConfig;
   if (!fc.amp)        fc.amp        = { preamp: 0.5, level: 0.5 };
   if (!fc.crush)      fc.crush      = { bits: 8, rate: 1, wet: 0 };

@@ -498,6 +498,7 @@ export function removeTrack(song, index) {
   const fix = (j) => j === i ? -1 : j > i ? j - 1 : j;
   for (const t of song.tracks) {
     t.outIndex = fix(t.outIndex ?? -1); t.compSourceIndex = fix(t.compSourceIndex ?? -1);
+    if (t.vocSourceIndex != null) { t.vocSourceIndex = fix(t.vocSourceIndex); if (t.vocSourceIndex < 0) { delete t.vocSourceIndex; delete t.vocHide; } }
     if (t.sends) {
       t.sends = t.sends.filter(s => s.busIndex !== i).map(s => ({ ...s, busIndex: fix(s.busIndex) }));
       if (!t.sends.length) delete t.sends;
@@ -937,6 +938,20 @@ export function setFx(song, index, stage, settings = {}) {
     return null;
   }
   const cur = { ...d[s], ...(t.fxConfig[id] || {}) };
+  if (s === "vocoder" && (settings.source !== undefined || settings.hide !== undefined)) {
+    // the carrier track is the TRACK's (one for the stage and its copies), not the stage's
+    const { source, hide, ...rest } = settings;
+    settings = rest;
+    if (source !== undefined) {
+      if (source === null || source === -1 || source === "") { delete t.vocSourceIndex; delete t.vocHide; }
+      else {
+        const j = int(source, "vocoder.source", 0, song.tracks.length - 1);
+        if (song.tracks[j] === t) fail("a vocoder cannot take its own track as the carrier; pick another track, or a carrier of saw, pulse or noise");
+        t.vocSourceIndex = j;
+      }
+    }
+    if (hide !== undefined) { if (hide && t.vocSourceIndex >= 0) t.vocHide = true; else delete t.vocHide; }
+  }
   for (const [k, v] of Object.entries(settings)) {
     const full = `${s}.${k}`;
     const alias = k === "amount" && !("amount" in d[s]) ? "wet" : k === "wet" && !("wet" in d[s]) ? "amount" : k;
@@ -948,6 +963,7 @@ export function setFx(song, index, stage, settings = {}) {
     else { const [lo, hi] = FX_RANGE[`${s}.${alias}`] || [0, 1]; cur[alias] = num(v, full, lo, hi); }
   }
   t.fxConfig[id] = cur;
+  if (s === "vocoder" && t.vocSourceIndex >= 0) return { ...cur, source: t.vocSourceIndex, ...(t.vocHide ? { hide: true } : {}) };
   return cur;
 }
 
@@ -1300,6 +1316,7 @@ export function summarizeTrack(song, index) {
     ...(t.muted ? { muted: true } : {}), ...(t.soloed ? { soloed: true } : {}),
     ...(t.glide ? { glide: t.glide } : {}), ...(t.speed !== 1 ? { speed: t.speed } : {}),
     out: (t.outIndex ?? -1) >= 0 ? t.outIndex : "master",
+    ...(t.vocSourceIndex >= 0 ? { vocoderSource: t.vocSourceIndex, ...(t.vocHide ? { vocoderHide: true } : {}) } : {}),
     ...(t.sends?.length ? { sends: t.sends.map(s => ({ bus: s.busIndex, amount: s.amt })) } : {}),
     patterns,
   };

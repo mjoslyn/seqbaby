@@ -843,8 +843,31 @@ track ─┬─▶ 16 band-passes ─▶ 16 envelope followers ─┐
   `fx.vocoder.<k>`. Copies, p-lock, save, undo, a jam, the song builder
   (`setFx`) and code (`.fx('vocoder.carrier', 'noise')`) carry it with no
   code of their own.
-- Not there: a carrier from another track (the classic synth-under-a-voice
-  patch). Reasoned, not measured against any hardware.
+- **Another track as the carrier** (`carrier: "track"`, the classic synth
+  under a voice). Which track is the TRACK's, not the stage's: `t.vocSrc` (a
+  track id, "" for none) and `t.vocHide`, like `out` outside p-lock and
+  shared by the stage and its copies. Serialized as `vocSourceIndex` /
+  `vocHide`, a track INDEX for `outIndex`'s reason, only when set
+  (`vocoderRefs` / `resolveVocoderRefs`, session.js), and resolved wherever
+  `outIndex` is: `applySet`, `mergeSet`'s third pass, a mix deck's
+  `finishLoad`; `duplicateTrack` copies them. The tap is the source's
+  `fxRack.switchGain` (after its filter and fx, before its gate) into
+  `rack.vocoderCarrierIn`, the node's second input, fanned to each copy's
+  sub-rack; `syncVocoderCarriers` (signal.js, from `routeTrackOutput`, so
+  after any rebuild or merge) makes the connections agree and refuses a
+  source the track already feeds (`wouldFeedback`). The track's notes do not
+  move it; a silent carrier is silence; with no track picked the stage plays
+  its own saw. `hide it` shuts the source's `rack.gate` (cue.js's
+  `carrierHidden`, beside the cue's own use of that gate), so it is heard
+  through the vocoder only, its meter and sends included. The row's `from`
+  select and `hide it` box (`.sq-voc__source` / `.sq-voc__hide`, shown by CSS
+  only while the carrier is a track; one delegated listener in `wireFxPanel`,
+  `setVocoderSource`) are filled by `refreshVocoderSourceDropdowns`, which
+  `refreshCompSourceDropdowns` calls and which prunes a source that has gone.
+  The builder: `setFx(song, i, "vocoder", {carrier: "track", source: <track
+  index>, hide: true})`. Code keeps a source across a run but cannot name
+  one.
+- Reasoned, not measured against any hardware.
 - `test/vocoder.test.js` renders the processor in Node: the carrier on the
   posted note and not the voice's pitch, chords, a note landing at its own
   time, fixed and pitch, the level per carrier, release, the voice's vowels
@@ -4757,7 +4780,7 @@ connects it.
   inputs, selects and checkboxes, a select or checkbox turned one choice a
   detent through its own `change` event, `turnPick`, so a preset select
   loads each preset it passes; read off the DOM, so a new engine's panel
-  needs nothing here), then one page per fx stage on the track (the live rows
+  needs nothing here), then the fx stages on the track, each stage's range inputs seven a page and its visible selects and checkboxes on a page after them (the live rows
   of `t._fxPanelEl`, their range inputs in order on KNOB 1..4 first, then
   the top row: `FX_ENC`), then ADD FX (`fxStageAdd`), then ROUTE once the
   song has a bus (`routeControls`: the track's `.sq-track__out` select and

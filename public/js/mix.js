@@ -56,7 +56,7 @@ import { renderPatternGrid } from "./patternBar.js";
 import { flushPatternSound, recallPatternSound, refreshAllPatternLockUI, refreshPatternSoundUI, resolveSoundSources } from "./patternSound.js";
 import { applyBusMute, placeBusesLast, setActiveTrack } from "./render.js";
 import { syncScaleUI } from "./scaleUI.js";
-import { loadTrackFromData, migrateTrackData, serializeSet, trackShellFor } from "./session.js";
+import { loadTrackFromData, migrateTrackData, serializeSet, trackShellFor, resolveVocoderRefs } from "./session.js";
 import { migrateLegacyNames, validateSet } from "./sessionFormat.js";
 import { applyCompressorConfig, mixOutNode, refreshAllTrackOutputs, refreshCompSourceDropdowns, refreshNoiseBeds, refreshOutputSelects, releaseSilencedTracks, wouldFeedback, resolveSends } from "./signal.js";
 import { aliasPattern, inSong, masterBusTrack, nextChainPattern, onDeckA, paintTrackSlotBadge, queueTrackPaint, state, switchPattern, syncMeterUI, syncRepeatsUI, trackSlot } from "./state.js";
@@ -319,7 +319,7 @@ function loadDeckBInner(blob, info = {}) {
     bus: null,
     loading: true,
     pending: tds.slice(), made: [], _recBlob: blob,
-    refs: tds.map(td => ({ out: td.outIndex, comp: td.compSourceIndex, sends: td.sends })),
+    refs: tds.map(td => ({ out: td.outIndex, comp: td.compSourceIndex, sends: td.sends, vocSourceIndex: td.vocSourceIndex, vocHide: td.vocHide })),
   };
   // read by the transport for every note this deck plays (noteForStep)
   d.scale = d.globals.scale;
@@ -452,6 +452,7 @@ function finishLoad(d) {
     resolveSoundSources(t, made, true);
     const src = Number.isInteger(ref.comp) && ref.comp >= 0 ? made[ref.comp] : null;
     t.comp.source = src && src !== t ? String(src.id) : "self";
+    resolveVocoderRefs(t, ref, made);
   });
   for (const t of deckBTracks(d.id)) if (t.out !== "master" && wouldFeedback(t, t.out)) t.out = "master";
   placeBusesLast();

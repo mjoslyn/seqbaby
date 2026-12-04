@@ -1390,12 +1390,15 @@ ${BREATH_PANEL}
         <div class="sq-fx__row" data-fx="vocoder">
           <span class="sq-fx__title">vocoder</span>
           <label class="sq-fx__ctl" title="how much of the vocoder is in the signal. The track's sound is the voice; the stage makes the carrier it speaks through"><span>wet</span><input class="fx-vocoder-wet" type="range" min="0" max="1" step="0.01" value="0" /></label>
-          <label class="sq-fx__ctl" title="the carrier: a saw (the classic), a pulse (hollower, buzzier), or noise (a whisper, no pitch)"><span>carrier</span><select class="fx-vocoder-carrier">
+          <label class="sq-fx__ctl" title="the carrier: a saw (the classic), a pulse (hollower, buzzier), noise (a whisper, no pitch), or another track's sound (pick it in from)"><span>carrier</span><select class="fx-vocoder-carrier">
             <option value="saw" selected>saw</option>
             <option value="pulse">pulse</option>
             <option value="noise">noise</option>
+            <option value="track">track</option>
           </select></label>
-          <label class="sq-fx__ctl" title="where the carrier's pitch comes from. follow: the notes this track plays, chords included. fixed: one note, C3 moved by pitch, which is what a drum loop or a bus wants"><span>notes</span><select class="fx-vocoder-notes">
+          <label class="sq-fx__ctl sq-voc__from" title="the track this one speaks through: its sound, after its own filter and fx, is the carrier. Play chords on it"><span>from</span><select class="sq-voc__source"><option value="">pick a track</option></select></label>
+          <label class="sq-fx__ctl sq-voc__from" title="take the carrier track out of the mix, so it is heard through this vocoder only"><span>hide it</span><input class="sq-voc__hide" type="checkbox" /></label>
+          <label class="sq-fx__ctl sq-voc__notes" title="where the carrier's pitch comes from. follow: the notes this track plays, chords included. fixed: one note, C3 moved by pitch, which is what a drum loop or a bus wants"><span>notes</span><select class="fx-vocoder-notes">
             <option value="follow" selected>follow</option>
             <option value="fixed">fixed</option>
           </select></label>

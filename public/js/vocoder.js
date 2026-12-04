@@ -60,7 +60,7 @@ class VocoderProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
     const o = options && options.processorOptions ? options.processorOptions : {};
-    this.carrier = o.carrier | 0;   // 0 saw, 1 pulse, 2 noise
+    this.carrier = o.carrier | 0;   // 0 saw, 1 pulse, 2 noise, 3 the second input (another track)
     this.follow = o.follow !== false;
     this.alive = true;
     this.fc = new Float64Array(NB);
@@ -168,6 +168,10 @@ class VocoderProcessor extends AudioWorkletProcessor {
     const now = currentTime;
     this.due(now + n / sampleRate);
     const inL = inp && inp[0], inR = inp && (inp[1] || inp[0]);
+    // another track as the carrier, on the second input; with nothing
+    // connected there the stage falls back to its own saw
+    const ext = inputs[1];
+    const exL = ext && ext[0], exR = ext && (ext[1] || ext[0]);
     // is anything coming in
     let peak = 0;
     if (inL) for (let i = 0; i < n; i++) { const a = Math.abs(inL[i]) + Math.abs(inR[i]); if (a > peak) peak = a; }
@@ -191,9 +195,11 @@ class VocoderProcessor extends AudioWorkletProcessor {
       this.qComp = Math.pow(q / 4.8, 0.8);
       this.lastCarrier = -1;
     }
-    if (this.carrier !== this.lastCarrier) {
-      this.lastCarrier = this.carrier;
-      const ex = this.carrier === 2 ? -0.45 : 0.45;
+    const car = this.carrier === 3 ? (exL ? 3 : 0) : this.carrier;
+    if (car !== this.lastCarrier) {
+      this.lastCarrier = car;
+      // a track is taken as it comes: its own spectrum is the point
+      const ex = car === 3 ? 0 : car === 2 ? -0.45 : 0.45;
       for (let b = 0; b < NB; b++) this.tilt[b] = Math.pow(this.fc[b] / 800, ex);
     }
 
@@ -209,9 +215,8 @@ class VocoderProcessor extends AudioWorkletProcessor {
     const copies = det > 0.001 ? 2 : 1;
     const up = Math.pow(2, cents / 1200), dn = 1 / up;
     const nN = this.follow && this.nNotes > 0 ? this.nNotes : 1;
-    const car = this.carrier;
     // the level a carrier comes out of its bands at, taken back (measured)
-    const makeup = (car === 2 ? 55 : car === 1 ? 14 : 18) * this.qComp / Math.sqrt(nN * copies);
+    const makeup = car === 3 ? 60 * this.qComp : (car === 2 ? 55 : car === 1 ? 14 : 18) * this.qComp / Math.sqrt(nN * copies);
     const mc = this.mc, cc = this.cc, ms = this.ms, cs = this.cs, env = this.env, tilt = this.tilt;
     const ph = this.ph;
     const o0 = out[0], o1 = out[1];
@@ -222,7 +227,8 @@ class VocoderProcessor extends AudioWorkletProcessor {
 
       // the carrier
       let c = 0;
-      if (car === 2) {
+      if (car === 3) c = (exL[i] + exR[i]) * 0.5;
+      else if (car === 2) {
         this.seed = (this.seed * 1664525 + 1013904223) >>> 0;
         c = this.seed / 2147483648 - 1;
       } else {
@@ -345,7 +351,7 @@ export function buildVocoderNode(ctx, config) {
   if (!vocoderReady(ctx)) { loadVocoderWorklet(ctx).catch(() => {}); return null; }
   try {
     return new AudioWorkletNode(ctx, "sq-vocoder", {
-      numberOfInputs: 1,
+      numberOfInputs: 2,
       numberOfOutputs: 1,
       outputChannelCount: [2],
       processorOptions: vocoderNodeSet(config),

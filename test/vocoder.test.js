@@ -33,15 +33,15 @@ function make(o = {}) {
 }
 const send = (p, data) => p.port.onmessage({ data });
 
-function render(p, secs, feed, knobs = {}, from = 0) {
+function render(p, secs, feed, knobs = {}, from = 0, car = null) {
   const n = Math.floor(secs * SR / Q) * Q;
   const out = new Float32Array(n);
   const params = Object.fromEntries(VOCODER_KNOBS.map((k) => [k, Float32Array.of(knobs[k] ?? D[k])]));
-  const ins = [[new Float32Array(Q), new Float32Array(Q)]];
+  const ins = [[new Float32Array(Q), new Float32Array(Q)], car ? [new Float32Array(Q)] : []];
   const outs = [[new Float32Array(Q), new Float32Array(Q)]];
   for (let b = 0; b * Q < n; b++) {
     p.clock.t = from + b * Q / SR;
-    for (let i = 0; i < Q; i++) { const v = feed(b * Q + i); ins[0][0][i] = v; ins[0][1][i] = v; }
+    for (let i = 0; i < Q; i++) { const v = feed(b * Q + i); ins[0][0][i] = v; ins[0][1][i] = v; if (car) ins[1][0][i] = car(b * Q + i); }
     p.process(ins, outs, params);
     out.set(outs[0][0], b * Q);
     assert.deepEqual(outs[0][0], outs[0][1]);
@@ -113,7 +113,9 @@ test("the markup: a control per knob at its default, the selects' options the ta
     assert.deepEqual([...sel.matchAll(/value="([a-z]+)"/g)].map((m) => m[1]), list, k);
     assert.ok(new RegExp(`value="${D[k]}" selected`).test(sel), k);
   }
-  assert.deepEqual(VOCODER_CARRIERS, ["saw", "pulse", "noise"]);
+  assert.deepEqual(VOCODER_CARRIERS, ["saw", "pulse", "noise", "track"]);
+  assert.match(row, /<select class="sq-voc__source">/);
+  assert.match(row, /class="sq-voc__hide" type="checkbox"/);
   assert.deepEqual(VOCODER_NOTES, ["follow", "fixed"]);
 });
 
@@ -236,6 +238,47 @@ test("sharp narrows the bands: a voice in one band reaches its neighbours less",
   const s = (i) => 0.3 * Math.sin(2 * Math.PI * C3 * 8 * i / SR);
   const leak = (sharp) => { const a = render(make({ follow: false }), 1.5, s, { sharp, hiss: 0, detune: 0 }); return db(at(a, C3 * 12) / at(a, C3 * 8)); };
   assert.ok(leak(0) - leak(1) > 15, `wide ${leak(0)} narrow ${leak(1)}`);
+});
+
+test("another track as the carrier: its pitch and its level, and the stage's own saw with nothing connected", () => {
+  // the carrier track: a 196Hz saw (G3) at a synth's level
+  const saw = (i) => 0.3 * (2 * ((i * 196 / SR) % 1) - 1);
+  const v = voice(); const inp = [];
+  const out = render(make({ carrier: 3 }), 2, () => { const x = v(); inp.push(x); return x; }, { hiss: 0 }, 0, saw);
+  const own = at(out, 196 * 4) + at(out, 196 * 6);
+  const C3 = 130.8128;
+  assert.ok(db(own / (at(out, C3 * 5) + at(out, 140 * 5))) > 20, "the carrier track's harmonics, not C3's or the voice's");
+  const d = db(rms(out, SR)) - db(rms(inp, SR));
+  assert.ok(Math.abs(d) < 8, `level ${d.toFixed(1)}dB`);
+  assert.ok(peak(out) < 1.3);
+  // posted notes do not move it
+  const p = make({ carrier: 3 });
+  send(p, { type: "notes", time: 0, midis: [57] });
+  const b = render(p, 1.5, voice(), { hiss: 0 }, 0, saw);
+  assert.ok(db(at(b, 196 * 4) / at(b, 220 * 3)) > 20);
+  // a silent carrier track is silence
+  assert.ok(peak(render(make({ carrier: 3 }), 1, voice(), { hiss: 0 }, 0, () => 0)) < 1e-4);
+  // no track connected: its own saw, on C3
+  const c = render(make({ carrier: 3 }), 1.5, voice(), { hiss: 0, detune: 0 });
+  assert.ok(at(c, C3 * 5) > 0.002);
+  assert.deepEqual(vocoderNodeSet({ carrier: "track" }), { carrier: 3, follow: true });
+});
+
+test("the song builder: the carrier track by index, on the track and not the stage", () => {
+  const s = sb.newSong();
+  const a = sb.addTrack(s, { engine: "dm:vox" }).index;
+  const b = sb.addTrack(s, { engine: "poly saw" }).index;
+  const c = sb.addTrack(s, { engine: "808 kick" }).index;
+  const r = sb.setFx(s, a, "vocoder", { wet: 1, carrier: "track", source: c, hide: true });
+  assert.deepEqual([r.carrier, r.source, r.hide], ["track", c, true]);
+  assert.equal(s.tracks[a].vocSourceIndex, c);
+  assert.equal(s.tracks[a].fxConfig.vocoder.source, undefined);
+  assert.throws(() => sb.setFx(s, a, "vocoder", { source: a }), /its own track/);
+  sb.removeTrack(s, b);                       // the index follows the track
+  assert.equal(s.tracks[a].vocSourceIndex, c - 1);
+  sb.removeTrack(s, c - 1);                   // and goes with it
+  assert.equal(s.tracks[a].vocSourceIndex, undefined);
+  assert.equal(s.tracks[a].vocHide, undefined);
 });
 
 test("the song builder: carriers by name, knobs 0..1, every one a target", () => {

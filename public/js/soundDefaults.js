@@ -65,9 +65,18 @@ export function defaultFxConfig() {
 
 /** The vocoder's carriers, in the order the processor indexes them, and where
  *  the carrier's pitch comes from: the track's own notes, or one fixed note. */
-export const VOCODER_CARRIERS = ["saw", "pulse", "noise"];
+export const VOCODER_CARRIERS = ["saw", "pulse", "noise", "track"];
 export const VOCODER_NOTES = ["follow", "fixed"];
 export const VOCODER_SELECTS = { carrier: VOCODER_CARRIERS, notes: VOCODER_NOTES };
+/** Does this fx config have a vocoder (or a copy of one) whose carrier is
+ *  another track? What makes a track's `vocSrc` mean anything. */
+export function vocoderUsesTrack(fx) {
+  if (!fx) return false;
+  for (const k of Object.keys(fx)) {
+    if ((k === "vocoder" || /^vocoder#[0-9]+$/.test(k)) && fx[k]?.carrier === "track") return true;
+  }
+  return false;
+}
 /** Its knobs, every one 0..1 and an AudioParam: `fx-vocoder-<k>` the control,
  *  `vocoder_<k>` the LFO, `fx.vocoder.<k>` the lane. */
 export const VOCODER_KNOBS = ["pitch", "formant", "sharp", "release", "hiss", "detune"];

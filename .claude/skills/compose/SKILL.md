@@ -384,6 +384,9 @@ one.
   `wet` 1 is the robot alone. `formant` 0.5 is neutral (lower is a bigger
   mouth), `sharp` narrows the bands, `release` smears, `hiss` keeps the
   consonants. A lane on `fx.vocoder.pitch` is a melody for a fixed carrier.
+  For the classic synth under a voice, `carrier: "track"` with `source` the
+  index of a track playing chords (a pad, a poly saw) and `hide: true` so
+  that track is heard through the vocoder only.
 - Repeat is a beat repeat and a slicer, on the sequencer's grid. `mode:
   "repeat"` captures `grid` of the track at `offset` into every `interval`
   and repeats it for `gate`, with `chance`: the defaults are a sixteenth

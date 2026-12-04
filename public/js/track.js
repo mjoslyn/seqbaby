@@ -178,6 +178,8 @@ export function duplicateTrack(src) {
   dup.out = src.out || "master";
   dup.sends = (src.sends || []).map(s => ({ ...s }));
   dup.comp.source = src.comp?.source ?? "self";
+  dup.vocSrc = src.vocSrc || "";
+  dup.vocHide = !!src.vocHide;
 
   // On the pattern its source is on, which a launched clip may have put off
   // the scene (the loader put it on the scene); stopped if its source is.

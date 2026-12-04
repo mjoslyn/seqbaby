@@ -29,6 +29,7 @@
 // the song's: nothing here is saved with a song, undone or shared in a jam.
 // The mode, pair, level and blend are remembered per browser.
 
+import { vocoderUsesTrack } from "./soundDefaults.js";
 import { setStatus } from "./dom.js";
 import { upgradeKnobs } from "./knob.js";
 import { state } from "./state.js";
@@ -300,6 +301,15 @@ export function speakersOn() { speakers = true; wireOutput(); }
 
 // ---- the tracks ----------------------------------------------------------------
 
+/** Is this track another's vocoder carrier, taken out of the mix by it
+ *  (`vocHide` on the track with the vocoder)? Heard through the vocoder only. */
+function carrierHidden(t) {
+  for (const x of state.tracks) {
+    if (x !== t && x.vocHide && x.vocSrc && String(x.vocSrc) === String(t.id) && vocoderUsesTrack(x.fxConfig)) return true;
+  }
+  return false;
+}
+
 function syncTrack(t, audible) {
   const rack = t.fxRack, ctx = state.audioCtx;
   if (!rack || !ctx || !rack.switchGain) return;
@@ -318,7 +328,7 @@ function syncTrack(t, audible) {
     t._cueRec = { g, from: rack.switchGain };
   }
   // out of the mix while it is cued and would not otherwise be heard
-  const shut = want && !audible;
+  const shut = (want && !audible) || carrierHidden(t);
   if (rack.gate && rack._cueShut !== shut) {
     rack._cueShut = shut;
     try { rack.gate.gain.cancelScheduledValues(now); rack.gate.gain.setTargetAtTime(shut ? 0 : 1, now, 0.008); } catch {}

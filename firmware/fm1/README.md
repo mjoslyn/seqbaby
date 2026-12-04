@@ -20,7 +20,7 @@ are MPL-2.0.
 | SEQ | steps mode: the 16 white keys are 16 steps of the track, the black keys pick a track |
 | SEL (held) | shift: white keys pick pattern 1..16, black keys a track |
 | 7 encoders | a page of knobs. SOUND: vol, cutoff, reson and the engine's four sliders |
-| FX | the next knob page (SEL + FX: the one before): the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then one page per fx stage on the track (its knobs on KNOB 1 to 4 first, then the top row), then ADD FX |
+| FX | the next knob page (SEL + FX: the one before): the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then the fx stages on the track, each stage's knobs seven a page (KNOB 1 to 4 first, then the top row) and its dropdowns and switches on a page after them (a vocoder's carrier and the track it comes from, a prism's characters), then ADD FX |
 | ADD FX page | SELECT picks a stage, a turn of ALGO to the right puts it on the track |
 | ROUTE page | once the song has an fx bus: the track's output, and a send to each bus |
 | SAMPLE page | on a sampler or granular track, after SOUND: SELECT steps through the bundled samples (or textures), ALGO jumps a kit at a time |

@@ -7,7 +7,7 @@ import { syncNamRig } from "./namRig.js";
 import { fxStageOfModKey } from "./constants.js";
 import { ANALOG_FILTER_TYPES, buildAnalogFilterNode, disposeAnalogFilterNode, setAnalogFilterModel } from "./filterModels.js";
 import { deckOf, deckSilent, masterBusTrack, state } from "./state.js";
-import { EQ_BAND_DEFS, eqValue, splitEqKey } from "./soundDefaults.js";
+import { EQ_BAND_DEFS, eqValue, splitEqKey, vocoderUsesTrack } from "./soundDefaults.js";
 
 
 /** @typedef {import("./types.js").Track} Track */
@@ -545,6 +545,7 @@ export function routeTrackOutput(t, swap = false) {
   // every one of them. A bus rebuilt has a new summing node, so its feeders'
   // `dest` is a different object and they are still re-pointed.
   syncTrackSends(t);
+  syncVocoderCarriers();
   if (t._cue) syncCue(soloAudibleTracks());      // a rebuilt rack has a new tap point
   if (rack._routedTo === dest && rack._routedMeter === t.meterAnalyser) return;
   // `swap`: the new path carries the same signal at the same level as the
@@ -1109,7 +1110,78 @@ function refreshBusSourceLabels() {
 // Resize just one pattern's step arrays. Each pattern can have an independent
 // length. `t.length` mirrors the currently-aliased pattern's length so the rest
 // of the codebase stays aware of "current pattern's steps" via t.length.
+// ---- the vocoder's carrier from another track --------------------------------
+// `t.vocSrc` is the id of the track whose sound the vocoder on `t` speaks
+// through when its carrier is "track" ("" for none), track-level like `out`
+// and outside p-lock; `t.vocHide` takes that track out of the mix so it is
+// heard through the vocoder alone (cue.js's gate). The tap is the source's
+// rack before its gate (`switchGain`), so after its own filter and fx and
+// whether or not it is hidden, into the vocoder node's second input.
+
+/** The track `t`'s vocoder may take as a carrier, or null. Never itself, and
+ *  never one `t` already feeds (that would be a loop). */
+export function vocoderSourceOf(t) {
+  if (!t.vocSrc) return null;
+  const src = state.tracks.find(x => String(x.id) === String(t.vocSrc));
+  if (!src || src === t || src._leaving) return null;
+  if (wouldFeedback(src, t.id)) return null;
+  return src;
+}
+
+/** Make every vocoder's second input agree with its track's `vocSrc`. Cheap
+ *  when nothing moved; called after anything that rebuilds a rack. */
+export function syncVocoderCarriers() {
+  let hides = false;
+  for (const t of state.tracks) {
+    const rack = t.fxRack;
+    if (!rack?.vocoderCarrierIn) continue;
+    const src = vocoderSourceOf(t);
+    const from = src?.fxRack?.switchGain || null;
+    if (t.vocHide && src && vocoderUsesTrack(t.fxConfig)) hides = true;
+    if (rack._carFrom === from) continue;
+    if (rack._carFrom) { try { rack._carFrom.disconnect(rack.vocoderCarrierIn); } catch {} }
+    if (from) { try { from.connect(rack.vocoderCarrierIn); } catch {} }
+    rack._carFrom = from;
+  }
+  if (hides || _carHid) syncCue(soloAudibleTracks());
+  _carHid = hides;
+}
+let _carHid = false;
+
+/** A track's carrier source and whether it is hidden, from the panel. */
+export function setVocoderSource(t, id, hide) {
+  if (id !== undefined) t.vocSrc = id && state.tracks.some(x => x !== t && String(x.id) === String(id)) ? String(id) : "";
+  if (hide !== undefined) t.vocHide = !!hide;
+  syncVocoderCarriers();
+  syncCue(soloAudibleTracks());
+  refreshVocoderSourceDropdowns();
+}
+
+/** Every vocoder row's `from` select and `hide` box (a copy's row has them
+ *  too: one source a track). Prunes a source that has gone. */
+export function refreshVocoderSourceDropdowns() {
+  for (const t of state.tracks) {
+    if (t.vocSrc && !state.tracks.some(x => x !== t && String(x.id) === String(t.vocSrc))) t.vocSrc = "";
+    const roots = [t.el, t._fxPanelEl].filter(Boolean);
+    const seen = new Set();
+    for (const root of roots) for (const sel of root.querySelectorAll(".sq-voc__source")) {
+      if (seen.has(sel)) continue;
+      seen.add(sel);
+      const want = [["", "pick a track"], ...state.tracks.filter(x => x !== t && !x._deckBus && !x._masterBus && (x._deck || "") === (t._deck || "")).map(x => [String(x.id), x.name || `track ${x.id}`])];
+      const sig = JSON.stringify(want);
+      if (sel._sig !== sig) {
+        sel._sig = sig;
+        sel.replaceChildren(...want.map(([v, label]) => { const o = document.createElement("option"); o.value = v; o.textContent = label; return o; }));
+      }
+      sel.value = t.vocSrc || "";
+      const box = sel.closest(".sq-fx__row")?.querySelector(".sq-voc__hide");
+      if (box) box.checked = !!t.vocHide;
+    }
+  }
+}
+
 export function refreshCompSourceDropdowns() {
+  refreshVocoderSourceDropdowns();
   for (const t of state.tracks) {
     const sel = t.el?.querySelector(".sq-comp__source");
     if (!sel) continue;
