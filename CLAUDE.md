@@ -4901,6 +4901,13 @@ connects it.
   keys, buttons and knob pages as tables. It is a second copy of the map in
   fm1.js: change both. `firmware/fm1/mapping.png` (the README's diagram) is
   a screenshot of that panel connected to the studio.
+- **Emulator windows mirror the panel** (`ctl.mirrors`, `findPorts`, `out`):
+  every emulator open besides the one that is the panel is sent each frame
+  the panel is sent (and told everything when it arrives), and its controls
+  work as the panel's do (`onMirrorMessage`, its hello ignored). A second
+  emulator window follows the first today; with `REAL_DEVICE` on, an
+  emulator beside a device on USB is a second screen whose mapping overlay
+  names the knobs. `fm1.state().mirrors` is the count.
 - Known limits: USB only (the firmware's SysEx hook is USB's, so no
   Bluetooth); the vox's lyric is switched from its saved lyrics, not typed; fx copies and removal are the
   studio's; mix decks are not reachable; not yet run on a real FM-1.

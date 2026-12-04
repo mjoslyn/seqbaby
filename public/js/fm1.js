@@ -101,6 +101,7 @@ const ctl = {
   last: null,                // the knob an encoder turned last
   mod: null,                 // the MOD page: the knob it is about
   arp: false,                // the ARP button's page: false | "arp" | "chord"
+  mirrors: [],               // emulator windows shown what the panel is shown: [{input, output}]
   lastChord: "",             // the chord the CHORD page's switch puts back
   modTimer: null,
   heldKeys: new Set(),       // keys down on the panel
@@ -934,13 +935,25 @@ function onMessage(e) {
   paint();                                          // the panel answers at once
 }
 
+/** A mirror's controls work as the panel's do; its hello is not the panel's. */
+function onMirrorMessage(e) {
+  if (P.parseMessage(e.data)?.type === "hello") return;
+  onMessage(e);
+}
+
 // ---- studio -> panel ---------------------------------------------------------
 
 function send(key, frame) {
   const sig = frame.join(",");
   if (ctl.sent.get(key) === sig) return;
   ctl.sent.set(key, sig);
+  out(frame);
+}
+
+/** A frame to the panel, and to every emulator window mirroring it. */
+function out(frame) {
   try { ctl.output?.send(frame); } catch (err) { console.warn("fm1 send", err); }
+  for (const m of ctl.mirrors) { try { m.output.send(frame); } catch {} }
 }
 
 function text(slot, colour, s) { send(`t${slot}`, P.textFrame(slot, colour, s)); }
@@ -1098,7 +1111,7 @@ function paint() {
   ctl.lastPaint = now;
   if (now - ctl.lastHello >= HELLO_MS || !ctl.sent.size) {
     ctl.lastHello = now;
-    try { ctl.output.send(P.helloFrame()); } catch (err) { console.warn("fm1 hello", err); }
+    out(P.helloFrame());
   }
   const t = activeTrack();
   try { paintLeds(t); paintScreen(t); } catch (err) { console.warn("fm1 paint", err); }
@@ -1175,7 +1188,20 @@ function findPorts() {
     input = ctl.emu.inputs.get(emu);
     output = ctl.emu.outputs.get(emu);
   }
-  if (input === ctl.input && output === ctl.output) return;
+  // Mirrors: every emulator window that is not the panel itself is sent
+  // what the panel is sent, and its controls work too. So with a device on
+  // USB an emulator beside it is a second screen (its mapping overlay names
+  // the knobs), and a second emulator window follows the first.
+  const mirrors = [];
+  for (const [emu, inp] of ctl.emu?.inputs || []) if (inp !== input) mirrors.push({ input: inp, output: ctl.emu.outputs.get(emu) });
+  const same = mirrors.length === ctl.mirrors.length && mirrors.every((m, i) => m.input === ctl.mirrors[i].input);
+  if (!same) {
+    for (const m of ctl.mirrors) m.input.onmidimessage = null;
+    ctl.mirrors = input ? mirrors : [];
+    for (const m of ctl.mirrors) m.input.onmidimessage = onMirrorMessage;
+    ctl.sent.clear();                         // a new window is told everything
+  }
+  if (input === ctl.input && output === ctl.output) { if (!same) paint(); return; }
   if (ctl.input) ctl.input.onmidimessage = null;
   releaseAll();
   ctl.input = input;
@@ -1248,6 +1274,8 @@ export function disconnectFm1() {
   ctl.timer = null;
   if (ctl.access) ctl.access.onstatechange = null;
   if (ctl.input) ctl.input.onmidimessage = null;
+  for (const m of ctl.mirrors) m.input.onmidimessage = null;
+  ctl.mirrors = [];
   releaseAll();
   ctl.input = ctl.output = ctl.fw = null;     // with no more hellos the panel shows itself again
   ctl.sent.clear();
@@ -1262,6 +1290,7 @@ export function fm1State() {
     // What the ADD TRACK page's SELECT is on, and the sample the SAMPLE page shows.
     adding: addKinds()[Math.min(ctl.addTrackIdx, addKinds().length - 1)]?.label ?? null,
     sample: (() => { const t = activeTrack(), list = sampleList(t); return list ? (list[sampleAt(t)]?.label ?? "own file") : null; })(), shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
+    mirrors: ctl.mirrors.length,
     arpPage: ctl.arp || null,
     keyNotes: Array.from({ length: P.NKEYS }, (_, k) => noteForPanelKey(k)),
     arp: ctl.arp ? arpPage().els.map(el => el ? knobLabel(el) : null) : null,

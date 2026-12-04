@@ -114,4 +114,6 @@ Press `fm-1 alpha` in the studio: it opens the emulator in a window of its
 own (or takes one already open). Press `Switch on` there and the two connect. The two pages talk over a BroadcastChannel (fm1-base's
 `port` part), so they must be on the same site and in the same browser; no
 MIDI permission is asked. With `REAL_DEVICE` on, a real FM-1 on USB wins when
-both are there.
+both are there, and the emulator then mirrors it: the same screen, lights
+and knob names (switch `Mapping` on), with its own controls working too. A
+second emulator window mirrors the first in the same way.

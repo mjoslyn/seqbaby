@@ -293,7 +293,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   // buttons: the name, what it does, what it does with SEL
   const ROWS = [[["FX", "next page", "prev page"], ["SEL", "shift", "(hold)"], ["ENV", "mutes 1", "store"], ["LFO", "mod page", ""],
                  ["EDIT", "fill", "(hold)"], ["GLO", "mutes 2", "store"]],
-                [["HOME", "track −", "undo"], ["SAVE", "track +", "redo"], ["ARP", "arp chord scale", "mute"], ["SEQ", "steps", "solo"],
+                [["HOME", "track −", "undo"], ["SAVE", "track +", "redo"], ["ARP", "arp pages", "mute"], ["SEQ", "steps", "solo"],
                  ["PLAY", "play / stop", ""], ["REC", "record", ""]]];
   const plain = { SEL: 1, EDIT: 1 };      // their third line is not a SEL function
   ROWS.forEach((row, r) => row.forEach(([n, a, s], i) =>
