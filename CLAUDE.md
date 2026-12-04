@@ -4825,8 +4825,15 @@ connects it.
   FX turns the page. PLAY, REC, EDIT (fill), ENV / GLO (mute scenes 1 and
   2), HOME / SAVE (track; with SEL undo / redo), SEL + ARP (mute), SEL +
   SEQ (solo); a muted track's name on the screen starts `(m)`.
-- **ARP opens the ARP page, again the CHORD page, again closes**
-  (`ctl.arp`: false / "arp" / "chord"; FX closes either). CHORD is chord
+- **ARP opens the ARP page, again the CHORD page, again the SCALE page,
+  again closes** (`ctl.arp`: false / "arp" / "chord" / "scale"; FX closes
+  any). SCALE is the scale row's own controls by id (`#scale-on`,
+  `#scale-root`, `#scale-mode`, `#scale-fit`), so it is the song's scale.
+  With the scale on, the panel's white keys play its degrees in order
+  (`noteForPanelKey`, `scaleDegreeOf`: the root nearest C4 on middle C's
+  key, moved by OCT), the black keys play nothing, the keys that play the
+  root are lit dim and the screen's keys line names the scale; the
+  computer keyboard's rule. `fm1.state().keyNotes` is the note per key. CHORD is chord
   mode on / off as one switch (`chordSwitch`, a `virt` cell that remembers
   the chord it switched off, `ctl.lastChord`), type, voicing and strum; the
   keys line of the screen names the chord while it is on. The ARP page

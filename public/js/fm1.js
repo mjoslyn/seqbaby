@@ -35,7 +35,10 @@
 //             HOME / SAVE (track before / after; with SEL: undo / redo),
 //             ARP (the ARP page: chord, arp on, rate, range, direction, voicing,
 //             strum; again, the CHORD page: chord mode on / off, type,
-//             voicing, strum; again, closed; with SEL: mute the track),
+//             voicing, strum; again, the SCALE page: scale on / off, root,
+//             mode, fits song; again, closed; with SEL: mute the track),
+//             with the scale on, the white keys play its degrees (the root
+//             on the C keys' first) and the black keys are silent
 //             SEL + SEQ (solo),
 //             OCT- / OCT+ (octave, or step page)
 //
@@ -57,6 +60,7 @@ import { liveGeneratorOf } from "./stepSource.js";
 import { setFill, tapMuteScene, storeMuteScene } from "./perform.js";
 import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
 import { setStatus } from "./dom.js";
+import { SCALES, midiToScaleIndex, scaleIndexToMidi } from "./theory.js";
 import { fxStageAdd, paintDiceDensity, renderModPanel, renderAutomationPanel } from "./render.js";
 import { FX_STAGE_KEYS, LFO_DIVS, lfoDivIndex, rateToSlider, sliderToRate } from "./constants.js";
 import { engineByKey, ENGINES, BUNDLED_SAMPLES, SAMPLE_KIT_LABELS } from "./catalog.js";
@@ -427,6 +431,12 @@ function arpPage() {
     CELL_NAMES.set(el, name);
     return el;
   };
+  if (ctl.arp === "scale") {
+    // The scale row's own controls. The fold and fit boxes hide themselves
+    // (scale off / scale on), so one of them reads "-" at a time.
+    return { title: "SCALE", at: 0, count: 1, arp: true, els: onEncoders([
+      cell("scale-on", "scale"), cell("scale-root", "root"), cell("scale-mode", "mode"), cell("scale-fit", "fits song")]) };
+  }
   if (ctl.arp === "chord") {
     return { title: "CHORD", at: 0, count: 1, arp: true, els: onEncoders([
       chordSwitch, cell("kbd-chord-type", "type"), cell("kbd-chord-cpx", "voicing"), cell("kbd-strum-ms", "strum")]) };
@@ -659,6 +669,38 @@ function toggleStep(i) {
   markExternalEdit("fm-1 step");
 }
 
+/** The white key that is C4 with the octave at 0: the scale's root sits there. */
+const ROOT_WHITE = P.WHITE_KEYS.indexOf(60 - P.KEY_NOTE0);
+
+/** The scale's intervals while the scale is on, else null. */
+const scaleIntervals = () => (state.scale?.active && SCALES[state.scale.mode]) || null;
+
+/**
+ * Which degree of the scale a key plays while the scale is on: the white
+ * keys are its degrees in order, the root on the C keys' first, as the
+ * computer keyboard's white row is. A black key plays nothing (null).
+ */
+function scaleDegreeOf(key) {
+  const w = P.WHITE_KEYS.indexOf(key);
+  return w < 0 ? null : w - ROOT_WHITE;
+}
+
+/** The note a key plays: chromatic, or the scale's degrees on the white keys. */
+function noteForPanelKey(key) {
+  const iv = scaleIntervals();
+  let midi;
+  if (!iv) midi = P.KEY_NOTE0 + key + 12 * ctl.oct;
+  else {
+    const deg = scaleDegreeOf(key);
+    if (deg == null) return null;
+    const root = state.scale.root | 0;
+    // The root nearest C4 (F# and up sit below it), moved by the octave.
+    const base = midiToScaleIndex(60 + 12 * ctl.oct + (root > 6 ? root - 12 : root), root, iv) ?? 0;
+    midi = Math.round(scaleIndexToMidi(base + deg, root, iv));
+  }
+  return midi < 0 || midi > 127 ? null : midi;
+}
+
 function onKey(key, down, vel) {
   if (down) ctl.heldKeys.add(key); else ctl.heldKeys.delete(key);
   // A note this key started is let go whatever the keys mean by now.
@@ -680,8 +722,8 @@ function onKey(key, down, vel) {
     else toggleStep(white);
     return;
   }
-  const midi = P.KEY_NOTE0 + key + 12 * ctl.oct;
-  if (midi < 0 || midi > 127) return;
+  const midi = noteForPanelKey(key);
+  if (midi == null) return;
   const id = `fm1:${key}`;
   ctl.sounding.set(key, id);
   kbdNoteDown(id, midi, vel);
@@ -859,7 +901,7 @@ function onButton(btn, down) {
         break;
       }
       ctl.mod = null;
-      ctl.arp = !ctl.arp ? "arp" : ctl.arp === "arp" ? "chord" : false;
+      ctl.arp = !ctl.arp ? "arp" : ctl.arp === "arp" ? "chord" : ctl.arp === "chord" ? "scale" : false;
       break;
     case "OCT-": case "OCT+": {
       const d = name === "OCT+" ? 1 : -1;
@@ -921,7 +963,7 @@ function paintLeds(t) {
     else if (state.muteScenes?.[i]) dimBtn += 2 ** B[n];
   });
   if (ctl.arp) lit(B.ARP);
-  else if (state.kbdChordType) dimBtn += 2 ** B.ARP;
+  else if (state.kbdChordType || state.scale?.active) dimBtn += 2 ** B.ARP;
   if (ctl.mode === "steps") {
     if (page(t) > 0) lit(B["OCT-"]);
     if (page(t) < pages(t) - 1) lit(B["OCT+"]);
@@ -957,10 +999,14 @@ function paintLeds(t) {
     });
     trackKeys();
   } else {
-    const root = state.scale?.active ? (state.scale.root | 0) : 0;
+    // Dim: the Cs, or with the scale on the white keys that play its root.
+    const iv = scaleIntervals();
     for (let k = 0; k < P.NKEYS; k++) {
-      if (ctl.heldKeys.has(k)) keys += 2 ** k;
-      else if ((((P.KEY_NOTE0 + k) % 12) + 12) % 12 === root) dimKeys += 2 ** k;
+      const deg = iv ? scaleDegreeOf(k) : null;
+      const isRoot = iv ? deg != null && ((deg % iv.length) + iv.length) % iv.length === 0
+                        : (P.KEY_NOTE0 + k) % 12 === 0;
+      if (ctl.heldKeys.has(k) && !(iv && deg == null)) keys += 2 ** k;
+      else if (isRoot) dimKeys += 2 ** k;
     }
   }
   send("leds", P.ledsFrame({ btn, keys, dimBtn, dimKeys }));
@@ -979,7 +1025,10 @@ function paintScreen(t) {
     const a = page(t) * 16 + 1, len = trackLen(t);
     mode = `STEPS ${a}-${Math.min(a + 15, len)} OF ${len}`;
   } else {
-    mode = `KEYS ${noteName(P.KEY_NOTE0 + 12 * ctl.oct)}-${noteName(P.KEY_NOTE0 + 26 + 12 * ctl.oct)}`;
+    // With the scale on the keys are its degrees, so the line names the scale.
+    mode = scaleIntervals()
+      ? `KEYS ${NOTE_NAMES[state.scale.root | 0] ?? ""} ${state.scale.mode}`
+      : `KEYS ${noteName(P.KEY_NOTE0 + 12 * ctl.oct)}-${noteName(P.KEY_NOTE0 + 26 + 12 * ctl.oct)}`;
     if (state.kbdChordType) mode += ` ${state.kbdChordType}`;
   }
   text(SLOT.MODE, ctl.shift ? COL.WHITE : COL.HI, mode);
@@ -1214,6 +1263,7 @@ export function fm1State() {
     adding: addKinds()[Math.min(ctl.addTrackIdx, addKinds().length - 1)]?.label ?? null,
     sample: (() => { const t = activeTrack(), list = sampleList(t); return list ? (list[sampleAt(t)]?.label ?? "own file") : null; })(), shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
     arpPage: ctl.arp || null,
+    keyNotes: Array.from({ length: P.NKEYS }, (_, k) => noteForPanelKey(k)),
     arp: ctl.arp ? arpPage().els.map(el => el ? knobLabel(el) : null) : null,
     // The knob pages of the keyboard's track, each encoder's control by name.
     pages: knobPages(activeTrack()).map(pg => ({ title: pg.title, knobs: pg.els.map(el => el ? knobLabel(el) : null) })) };
