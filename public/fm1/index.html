@@ -226,9 +226,15 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
       <tbody>
         <tr><th scope="row">SOUND</th><td>volume</td><td>cutoff</td><td>resonance</td><td colspan="4">the instrument's four sliders, by their own names</td></tr>
         <tr><th scope="row">the instrument</th><td colspan="7">every control of the track's own panel, a page per row of it (a hexop: the algorithm and voice, the globals, the lfo, two pages per operator; a guitar: tone, string, hands, amp, cab). On KNOB 1 to 4 first, then SELECT, ALGORITHM, PRESETS. A dropdown or a switch turns one choice a click, a preset dropdown loading each one it passes</td></tr>
+        <tr><th scope="row">FILTER, FILTER ENV</th><td colspan="7">the track's filter: cutoff, resonance and type; then its envelope: amount, attack, decay, sustain, release</td></tr>
+        <tr><th scope="row">EQ, EQ FREQ, EQ Q</th><td colspan="7">the five bands' gains (low, lo mid, mid, hi mid on KNOB 1 to 4, high on SELECT), then their frequencies, then the three bells' Q</td></tr>
         <tr><th scope="row">an fx stage</th><td colspan="7">the effects on the track, in chain order: an effect's knobs in its row's order, seven a page, on KNOB 1 to 4 first, then SELECT, ALGORITHM, PRESETS; its dropdowns and switches are on a page after them (a vocoder's carrier and the track it speaks through, a prism's characters)</td></tr>
         <tr><th scope="row">SAMPLE</th><td>the next / last sample</td><td>the next / last kit</td><td colspan="5">on a sampler or granular track, after SOUND: the bundled samples, or the textures. It loads when the turning stops</td></tr>
         <tr><th scope="row">ADD FX</th><td>pick an effect</td><td>turn right: add it</td><td colspan="5"></td></tr>
+        <tr><th scope="row">DICE</th><td colspan="3"></td><td>density: how full a roll comes out</td><td>turn right: roll a new pattern</td><td colspan="2"></td></tr>
+        <tr><th scope="row">EUCLID</th><td>gate</td><td>accent the beat</td><td>turn right: write to the pattern (off while live)</td><td>pulses</td><td>steps</td><td>rotate</td><td>live</td></tr>
+        <tr><th scope="row">CHANCE</th><td>live</td><td>turn right: roll the rhythm</td><td>turn right: roll the melody</td><td>note value</td><td>variation</td><td>legato</td><td>rest</td></tr>
+        <tr><th scope="row">CHANCE b</th><td>how long a rhythm throw is held</td><td>how long a melody throw is held</td><td>turn right: write to the pattern</td><td>lowest note</td><td>highest note</td><td>window: first step</td><td>last step</td></tr>
         <tr><th scope="row">ROUTE</th><td colspan="7">once the song has an fx bus: the track's output on KNOB 1, then a send to each bus</td></tr>
         <tr><th scope="row">ADD TRACK</th><td>pick an fx bus or an instrument</td><td>turn right: add it, and go to it</td><td colspan="5"></td></tr>
         <tr><th scope="row">MOD (LFO button)</th><td>lfo on / off</td><td>shape</td><td>amount</td><td>length or rate</td><td>phase</td><td>sync</td><td>polarity</td></tr>

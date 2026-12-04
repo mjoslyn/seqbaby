@@ -4780,9 +4780,18 @@ connects it.
   inputs, selects and checkboxes, a select or checkbox turned one choice a
   detent through its own `change` event, `turnPick`, so a preset select
   loads each preset it passes; read off the DOM, so a new engine's panel
-  needs nothing here), then the fx stages on the track, each stage's range inputs seven a page and its visible selects and checkboxes on a page after them (the live rows
+  needs nothing here), then the filter and the eq (`shapePages`: FILTER,
+  FILTER ENV, EQ, EQ FREQ, EQ Q, picked by class with `pickedPage`; a
+  `data-scale="log"` input is turned in octaves through `controlUnit` /
+  `unitToControl`), then the fx stages on the track, each stage's range inputs seven a page and its visible selects and checkboxes on a page after them (the live rows
   of `t._fxPanelEl`, their range inputs in order on KNOB 1..4 first, then
-  the top row: `FX_ENC`), then ADD FX (`fxStageAdd`), then ROUTE once the
+  the top row: `FX_ENC`), then ADD FX (`fxStageAdd`), then the generators
+  (`generatorPages`, not on a bus: DICE, EUCLID, CHANCE, CHANCE b). A cell
+  there can be a BUTTON (`isAct`: roll, write; a turn to the right clicks
+  the track's own button, one undo step, a disabled one reads `-`) or a
+  value with no input behind it (`virt`: the dice's density, `densityCell`);
+  `CELL_NAMES` names a cell its markup does not. A knob of a few whole steps
+  moves a step every two detents. Then ROUTE once the
   song has a bus (`routeControls`: the track's `.sq-track__out` select and
   its `.p-send` knobs), then ADD TRACK (`addKinds`, `addTrack`: SELECT picks
   an fx bus or any engine but midi and the saved patches; a turn of ALGO to

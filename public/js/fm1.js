@@ -8,9 +8,12 @@
 //             steps mode (SEQ): the 16 white keys are 16 steps, the black keys tracks
 //             SEL held: the white keys are patterns 1..16, the black keys tracks
 //   encoders  a page of seven knobs. SOUND: vol, cutoff, reson and the four
-//             sliders. Then a page per fx stage on the track, in chain order
-//             (the stage's own knobs, as its row draws them), and ADD FX
-//             (SELECT picks a stage, a turn of ALGO to the right adds it), then
+//             sliders. Then the instrument's panel, FILTER, FILTER ENV and
+//             the eq (EQ, EQ FREQ, EQ Q), a page per fx stage on the track,
+//             in chain order (the stage's own knobs, as its row draws them),
+//             ADD FX (SELECT picks a stage, a turn of ALGO to the right adds
+//             it), DICE, EUCLID and CHANCE (a button there, roll or write, is
+//             pressed by a turn to the right), then
 //             ROUTE once the song has an fx bus (the track's output, and a send
 //             to each bus), and ADD TRACK (SELECT picks an fx bus or an
 //             instrument, a turn of ALGO to the right adds it and goes to it).
@@ -42,7 +45,7 @@ import * as P from "./fm1Proto.js";
 import { kbdNoteDown, kbdNoteUp } from "./keyboard.js";
 import { focusTrack } from "./trackSwitch.js";
 import { writeKnobValue, readoutText } from "./knob.js";
-import { trackControl, targetsForControl, trackForControl, hasMod, hasMacroOn, refreshParamIndicators } from "./paramTargets.js";
+import { trackControl, controlUnit, unitToControl, targetsForControl, trackForControl, hasMod, hasMacroOn, refreshParamIndicators } from "./paramTargets.js";
 import { canModulate, syncLFO, freshLfoEntry, lfoBipolar, lfoPhase, lfoEuclid, lfoRateLabel } from "./lfo.js";
 import { anchorCovering, removeNote, startNote } from "./track.js";
 import { renderStepGrid } from "./stepGrid.js";
@@ -50,7 +53,7 @@ import { liveGeneratorOf } from "./stepSource.js";
 import { setFill, tapMuteScene, storeMuteScene } from "./perform.js";
 import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
 import { setStatus } from "./dom.js";
-import { fxStageAdd, renderModPanel, renderAutomationPanel } from "./render.js";
+import { fxStageAdd, paintDiceDensity, renderModPanel, renderAutomationPanel } from "./render.js";
 import { FX_STAGE_KEYS, LFO_DIVS, lfoDivIndex, rateToSlider, sliderToRate } from "./constants.js";
 import { engineByKey, ENGINES, BUNDLED_SAMPLES, SAMPLE_KIT_LABELS } from "./catalog.js";
 import { GRANULAR_SAMPLES } from "./engineData.js";
@@ -212,6 +215,7 @@ function knobPages(t) {
   const out = [{ title: "SOUND", els: KNOB_SEL.map((_, i) => soundKnob(t, i)) }];
   if (sampleList(t)) out.push({ title: "SAMPLE", els: [], sample: true });
   out.push(...instrumentPages(t));
+  out.push(...shapePages(t));
   for (const row of fxRows(t)) {
     // The stage's knobs first, seven a page, then its selects and switches
     // (a prism's characters, a vocoder's carrier and the track it comes
@@ -230,10 +234,78 @@ function knobPages(t) {
     }
   }
   if (t) out.push({ title: "ADD FX", els: [], add: "fx" });
+  out.push(...generatorPages(t));
   const route = routeControls(t);
   if (route.length) out.push({ title: "ROUTE", els: onEncoders(route) });
   out.push({ title: "ADD TRACK", els: [], add: "track" });
   return out;
+}
+
+// ---- the filter, the eq and the three generators, as pages -------------------
+
+/** A name for a cell that its markup does not give it (a bare checkbox, a button). */
+const CELL_NAMES = new WeakMap();
+
+/** A page from [selector, name?] pairs, in encoder order (KNOB 1..4, then the top row). */
+function pickedPage(t, title, defs) {
+  const els = [];
+  for (const [sel, name] of defs) {
+    const el = typeof sel === "string" ? trackControl(t, sel) : sel;
+    if (!el) continue;
+    if (name) CELL_NAMES.set(el, name);
+    els.push(el);
+  }
+  return els.length ? { title, els: onEncoders(els) } : null;
+}
+
+/** The track's filter, its envelope and its eq: what the filter and eq panels hold. */
+function shapePages(t) {
+  if (!t) return [];
+  const eq = (keys) => keys.map(k => [`.p-eq-${k}`]);
+  return [
+    pickedPage(t, "FILTER", [[".p-cutoff"], [".p-reson"], [".p-filtertype"]]),
+    t.engineKey === "bus" ? null
+      : pickedPage(t, "FILTER ENV", [[".p-envamt"], [".p-envatk"], [".p-envdec"], [".p-envsus"], [".p-envrel"]]),
+    pickedPage(t, "EQ", eq(["low", "lomid", "mid", "himid", "high"])),
+    pickedPage(t, "EQ FREQ", eq(["lowFreq", "lomidFreq", "midFreq", "himidFreq", "highFreq"])),
+    pickedPage(t, "EQ Q", eq(["lomidQ", "midQ", "himidQ"])),
+  ].filter(Boolean);
+}
+
+/** The dice's fill level: a value on the track, not an input, so a cell of its own. */
+function densityCell(t) {
+  let cell = t._fm1Density;
+  if (!cell) {
+    cell = t._fm1Density = {
+      virt: true, name: "density",
+      unit: () => Math.max(0, Math.min(1, t.density ?? 0.5)),
+      text: () => `${Math.round(cell.unit() * 100)}%`,
+      turn: (delta, fine) => {
+        flushHistory();
+        t.density = Math.max(0, Math.min(1, cell.unit() + delta / (fine ? 400 : 100)));
+        paintDiceDensity(t);
+        markExternalEdit("fm-1 dice density");
+      },
+    };
+  }
+  return cell;
+}
+
+/** The dice, the euclid ring and the chance generator. A bus plays no notes and has none. */
+function generatorPages(t) {
+  if (!t || t.engineKey === "bus") return [];
+  return [
+    pickedPage(t, "DICE", [[densityCell(t)], [".track-dice", "roll"]]),
+    pickedPage(t, "EUCLID", [
+      [".p-eucpulses"], [".p-eucsteps"], [".p-eucrotate"], [".sq-euclid__on", "live"],
+      [".sq-euclid__gate", "gate"], [".sq-euclid__accent", "accent"], [".sq-euclid__write", "write"]]),
+    pickedPage(t, "CHANCE", [
+      [".p-chnnote"], [".p-chnvar"], [".p-chnleg"], [".p-chnrest"],
+      [".sq-chance__on", "live"], [".sq-chance__dice-r", "roll rhy"], [".sq-chance__dice-m", "roll mel"]]),
+    pickedPage(t, "CHANCE b", [
+      [".p-chnlo"], [".p-chnhi"], [".p-chnfirst"], [".p-chnlast"],
+      [".sq-chance__rrep", "rhy hold"], [".sq-chance__mrep", "mel hold"], [".sq-chance__write", "write"]]),
+  ].filter(Boolean);
 }
 
 /** Where a track goes: its output select and a send knob per bus, once the song has a bus. */
@@ -342,6 +414,9 @@ function addStage(t) {
 }
 
 function knobLabel(el) {
+  if (el.virt) return el.name;
+  const named = CELL_NAMES.get(el);
+  if (named) return named;
   const own = el.closest(".sq-fx__ctl, .sq-field, label")?.querySelector("span, label")?.textContent?.trim();
   if (own) return own;
   // A bare select is named by the row label before it; a grid cell by its key.
@@ -352,8 +427,13 @@ function knobLabel(el) {
 }
 
 const isPick = (el) => el.tagName === "SELECT" || el.type === "checkbox";
+/** A button under an encoder: a turn to the right presses it. */
+const isAct = (el) => el.tagName === "BUTTON";
 
 function knobUnit(el) {
+  if (el.virt) return el.unit();
+  if (isAct(el)) return null;
+  if (el.dataset?.scale === "log") return controlUnit(el);
   if (el.type === "checkbox") return el.checked ? 1 : 0;
   if (el.tagName === "SELECT") return el.options.length > 1 ? Math.max(0, el.selectedIndex) / (el.options.length - 1) : 0;
   const min = Number(el.min === "" ? 0 : el.min), max = Number(el.max === "" ? 1 : el.max);
@@ -361,6 +441,11 @@ function knobUnit(el) {
 }
 
 function knobText(el) {
+  if (el.virt) return el.text();
+  if (isAct(el)) return el.disabled ? "-" : "TURN >";
+  // A generator's knob prints its own reading beside it (1/8, C3).
+  const shown = el.closest("label")?.querySelector("output")?.textContent?.trim();
+  if (shown) return shown;
   if (el.type === "checkbox") return el.checked ? "on" : "off";
   if (el.tagName === "SELECT") return (el.selectedOptions[0]?.textContent || el.value || "").trim().replace(/\u2190/g, "<");
   try { return el._knob ? String(readoutText(el)) : String(el.value); } catch { return String(el.value); }
@@ -489,6 +574,7 @@ function modCells(m) {
 
 /** What is on a knob, for its name on the screen: "~" an lfo, "*" a lane. */
 function knobMark(t, el) {
+  if (el.virt || isAct(el)) return "";
   const spec = targetsForControl(el);
   if (!spec || !t) return "";
   if (hasMod(t, spec.lfo)) return "~";
@@ -574,7 +660,27 @@ function turnPick(el, delta) {
 }
 
 function turnKnob(el, delta, fine) {
+  if (el.virt) { el.turn(delta, fine); return; }
+  if (isAct(el)) {
+    if (delta <= 0 || el.disabled) return;
+    flushHistory();
+    el.click();
+    markExternalEdit(`fm-1 ${knobLabel(el)}`);
+    say(knobLabel(el));
+    return;
+  }
   if (isPick(el)) { turnPick(el, delta); return; }
+  if (el.dataset?.scale === "log") {
+    // A frequency or a Q travels in octaves, as its control does.
+    const cur = controlUnit(el) ?? 0;
+    let u = ctl.acc.get(el);
+    if (u == null || Math.abs(u - cur) > 0.02) u = cur;
+    u = Math.max(0, Math.min(1, u + delta / (fine ? 400 : 100)));
+    ctl.acc.set(el, u);
+    el.value = String(unitToControl(el, u));
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    return;
+  }
   const min = Number(el.min === "" ? 0 : el.min), max = Number(el.max === "" ? 1 : el.max);
   const span = max - min;
   const step = Number(el.step) > 0 ? Number(el.step) : span / 100;
@@ -582,7 +688,10 @@ function turnKnob(el, delta, fine) {
   // control each round back to where they began.
   let acc = ctl.acc.get(el);
   if (acc == null || Math.abs(acc - Number(el.value)) > step) acc = Number(el.value);
-  acc = Math.max(min, Math.min(max, acc + delta * span / (fine ? 400 : 100)));
+  // A control of a few whole steps (pulses, a note value) moves a step every
+  // two detents rather than every hundredth of its range.
+  const per = fine ? span / 400 : Math.max(span / 100, step / 2);
+  acc = Math.max(min, Math.min(max, acc + delta * per));
   ctl.acc.set(el, acc);
   if (el._knob) writeKnobValue(el, acc);
   else { el.value = String(acc); el.dispatchEvent(new Event("input", { bubbles: true })); }
@@ -622,7 +731,7 @@ function onEncoder(enc, delta) {
     return;
   }
   const el = pg.els[enc];
-  if (el) { if (!isPick(el)) ctl.last = el; turnKnob(el, delta, ctl.shift); }
+  if (el) { if (!isPick(el) && !isAct(el) && !el.virt) ctl.last = el; turnKnob(el, delta, ctl.shift); }
 }
 
 /**

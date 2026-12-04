@@ -20,8 +20,9 @@ are MPL-2.0.
 | SEQ | steps mode: the 16 white keys are 16 steps of the track, the black keys pick a track |
 | SEL (held) | shift: white keys pick pattern 1..16, black keys a track |
 | 7 encoders | a page of knobs. SOUND: vol, cutoff, reson and the engine's four sliders |
-| FX | the next knob page (SEL + FX: the one before): the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then the fx stages on the track, each stage's knobs seven a page (KNOB 1 to 4 first, then the top row) and its dropdowns and switches on a page after them (a vocoder's carrier and the track it comes from, a prism's characters), then ADD FX |
+| FX | the next knob page (SEL + FX: the one before): the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then FILTER (cutoff, resonance, type), FILTER ENV and the eq (EQ the five gains, EQ FREQ, EQ Q); then the fx stages on the track, each stage's knobs seven a page (KNOB 1 to 4 first, then the top row) and its dropdowns and switches on a page after them (a vocoder's carrier and the track it comes from, a prism's characters), then ADD FX |
 | ADD FX page | SELECT picks a stage, a turn of ALGO to the right puts it on the track |
+| DICE, EUCLID, CHANCE pages | after ADD FX. DICE: density on KNOB 1, a turn of KNOB 2 to the right rolls. EUCLID: pulses, steps, rotate, live on KNOB 1 to 4, gate, accent and write on the top row. CHANCE: note value, variation, legato, rest, then live and the two rolls; CHANCE b: range, window, how long each throw is held, write. A button is pressed by a turn to the right |
 | ROUTE page | once the song has an fx bus: the track's output, and a send to each bus |
 | SAMPLE page | on a sampler or granular track, after SOUND: SELECT steps through the bundled samples (or textures), ALGO jumps a kit at a time |
 | ADD TRACK page | SELECT picks an fx bus or an instrument (a sampler and a granular track come with the first sample of their list), a turn of ALGO to the right adds it and goes to it. A bus is a track on the panel like any other (its fader, filter and fx pages) |
