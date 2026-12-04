@@ -4825,7 +4825,12 @@ connects it.
   FX turns the page. PLAY, REC, EDIT (fill), ENV / GLO (mute scenes 1 and
   2), HOME / SAVE (track; with SEL undo / redo), SEL + ARP (mute), SEL +
   SEQ (solo); a muted track's name on the screen starts `(m)`.
-- **ARP opens the ARP page** (`ctl.arp`, `arpPage`, closed by ARP or FX):
+- **ARP opens the ARP page, again the CHORD page, again closes**
+  (`ctl.arp`: false / "arp" / "chord"; FX closes either). CHORD is chord
+  mode on / off as one switch (`chordSwitch`, a `virt` cell that remembers
+  the chord it switched off, `ctl.lastChord`), type, voicing and strum; the
+  keys line of the screen names the chord while it is on. The ARP page
+  (`arpPage`):
   chord mode's own controls by id (`#kbd-chord-type`, `#kbd-arp-on`, rate,
   range, direction, voicing, strum), turned through `turnPick`, so it is
   the arp the computer keyboard and a tapped step use. A control chord mode
