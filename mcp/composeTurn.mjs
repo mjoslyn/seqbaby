@@ -35,6 +35,23 @@ const MAX_TOOL_ROUNDS = Number(process.env.COMPOSE_MAX_ROUNDS || 60);
 const MAX_HISTORY_TURNS = 16;
 // How many times a turn that stopped short is sent back to finish.
 const MAX_NUDGES = 3;
+// A reply's ceiling, in tokens. A reply that reaches it is cut off wherever it
+// was (stop_reason "max_tokens"), and a whole section written in one reply,
+// with the thinking before it, is long: at 8192 a small model planning a whole
+// song ran out before its first tool call.
+const MAX_REPLY_TOKENS = Number(process.env.COMPOSE_MAX_REPLY_TOKENS || 32000);
+// How many cut-off replies a turn is sent back from.
+const MAX_CUTOFFS = 3;
+const CUT_OFF = "Your last reply hit the length limit and was cut off before it finished, so nothing in it ran. Carry on from where the song stands, in shorter replies: plan briefly, and write a few tracks' worth of tool calls per reply.";
+const CUT_OFF_CALL = "This call was cut off by the reply's length limit before it was complete, so it did not run. Send it again, and keep each reply shorter: a few tracks' worth of calls at a time.";
+// A request to empty the song, the one make-request an empty song answers.
+const EMPTY_RE = /\b(clear|empty|wipe|blank|delete|remove)\b/i;
+
+/** Asked to make something, the song has no tracks at all. */
+export function leftEmpty(ctx, message) {
+  const m = String(message || "");
+  return !(ctx.song.tracks?.length) && MAKE_RE.test(m) && !EMPTY_RE.test(m);
+}
 // The critic turn (mcp/critic.mjs) is on unless the deploy says otherwise.
 const CRITIC_ON = !/^(off|0|false|no)$/i.test(process.env.COMPOSE_CRITIC || "");
 
@@ -52,6 +69,11 @@ export function unfinished(ctx, before, toolCalls, message) {
   const after = JSON.stringify(ctx.song);
   if (after === before && MAKE_RE.test(String(message || ""))) {
     return "You haven't changed the song yet. Make what was asked for with the tools now, then reply.";
+  }
+  // new_song (or removing every track) and then stopping: the song changed,
+  // nothing in it is silent, and there is nothing to play.
+  if (leftEmpty(ctx, message)) {
+    return "The song has no tracks yet, so there is nothing to hear. Build what was asked for now with add_track and the rest of the tools, a few tracks per reply, then reply.";
   }
   if (toolCalls === 0) return null;
   const silent = (sb.validate(ctx.song).warnings || []).filter((w) => /silent/.test(w));
@@ -287,9 +309,11 @@ export async function runComposeTurn({
   // own object so a turn that fails partway still says what it spent.
   usage = { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 },
   onEvent = async (_event) => {},
+  // The API client, for a test to hand in its own.
+  client = /** @type {any} */ (null),
 }) {
   const ctx = newCtx(session, { soundsKey });
-  const anthropic = new Anthropic({ apiKey });
+  const anthropic = client || new Anthropic({ apiKey });
   const tools = anthropicTools({ sounds: !!soundsKey });
   const startedAt = Date.now();
   // What the song looked like before the turn. Loading a song back into the
@@ -320,6 +344,7 @@ export async function runComposeTurn({
   let toolCalls = 0;
   let toolErrors = 0;
   let nudges = 0;
+  let cutoffs = 0;
   let rounds = 0;
   // What the production check found the first time the turn stopped, and how
   // the listen went: both are kept with the turn's record (compose_turns).
@@ -352,7 +377,7 @@ export async function runComposeTurn({
     const res = await anthropic.messages
       .stream({
         model,
-        max_tokens: 8192,
+        max_tokens: MAX_REPLY_TOKENS,
         output_config: { effort },
         cache_control: { type: "ephemeral" },
         system: [{ type: "text", text: systemPrompt(), cache_control: { type: "ephemeral" } }],
@@ -368,12 +393,31 @@ export async function runComposeTurn({
       `[compose] round ${round} ${Date.now() - startedAt}ms in=${u.input_tokens} cache_read=${u.cache_read_input_tokens ?? 0} cache_write=${u.cache_creation_input_tokens ?? 0} out=${u.output_tokens}`,
     );
 
-    messages.push({ role: "assistant", content: res.content });
+    // A reply that ran into the ceiling stopped mid-block, and that is not the
+    // model saying it is done. Its last block is the one that was cut: text
+    // or thinking is dropped (half a thinking block cannot be sent back), a
+    // tool call is kept and answered with an error instead of being run on
+    // half its input.
+    const cutOff = res.stop_reason === "max_tokens";
+    let content = res.content;
+    if (cutOff && content.length && content[content.length - 1].type !== "tool_use") content = content.slice(0, -1);
+    const toolUses = content.filter((b) => b.type === "tool_use");
+    const canRetryCut = cutOff && cutoffs < MAX_CUTOFFS && round < MAX_TOOL_ROUNDS - 1;
+    if (cutOff) console.log(`[compose] round ${round} cut off at max_tokens (${toolUses.length} tool calls in it)`);
     rounds++;
 
-    const toolUses = res.content.filter((b) => b.type === "tool_use");
+    if (toolUses.length === 0 && canRetryCut) {
+      // Nothing of the reply is kept: what is left of it is at most thinking,
+      // which is not a turn on its own. The model is told and goes again.
+      cutoffs++;
+      await onEvent({ type: "tool", name: "check", ok: false, summary: "that reply ran too long, carrying on" });
+      messages.push({ role: "user", content: CUT_OFF });
+      continue;
+    }
+    if (content.length) messages.push({ role: "assistant", content });
+
     if (toolUses.length === 0) {
-      reply = res.content
+      reply = content
         .filter((b) => b.type === "text")
         .map((b) => b.text)
         .join("\n")
@@ -440,8 +484,10 @@ export async function runComposeTurn({
     toolCalls += toolUses.length;
 
     const results = [];
+    const cutCall = cutOff ? toolUses[toolUses.length - 1] : null;
+    if (cutCall) cutoffs++;
     for (const tu of toolUses) {
-      const r = await runTool(ctx, tu.name, tu.input);
+      const r = tu === cutCall ? { ok: false, error: CUT_OFF_CALL } : await runTool(ctx, tu.name, tu.input);
       if (!r.ok) toolErrors++;
       await onEvent({ type: "tool", name: tu.name, ok: r.ok, summary: r.ok ? summarize(tu.name, r.result) : r.error });
       const text = r.ok ? resultText(tu.name, r.result) : r.error;
@@ -458,6 +504,14 @@ export async function runComposeTurn({
   // Again at the very end: whatever the turn wrote after its listen gets the
   // same pass, and what was already polished is left as it is.
   if (JSON.stringify(ctx.song) !== before) await polish();
+  // Asked for music and still holding an empty song after every send-back:
+  // the song that was open is handed back untouched, since a turn that lands
+  // puts this in its place.
+  if (JSON.stringify(ctx.song) !== before && leftEmpty(ctx, message)) {
+    console.log("[compose] turn ended with an empty song; handing back the one it started from");
+    ctx.song = JSON.parse(before);
+    reply = "I didn't manage to build that one: I ran out of room before any of it was written. Your song is as it was. Ask again and I'll have another go.";
+  }
   const after = JSON.stringify(ctx.song);
   console.log(`[compose] turn ${rounds} rounds in=${usage.in} cache_read=${usage.cacheRead} cache_write=${usage.cacheWrite} out=${usage.out}`);
   return {
@@ -477,7 +531,7 @@ export async function runComposeTurn({
     // How the turn went, in numbers: kept with its record so one change to
     // the guide or the model can be told from another.
     stats: {
-      rounds, toolCalls, toolErrors, nudges,
+      rounds, toolCalls, toolErrors, nudges, cutoffs,
       lintFirst, lintLast: after !== before ? sb.productionNotes(ctx.song).length : null,
       heard, hearNotes, critic: reviewed, criticNotes: reviewed == null ? null : criticNotes, polished: polished.length,
       tracks: ctx.song.tracks?.length ?? 0, sections: sb.songSections(ctx.song).length,

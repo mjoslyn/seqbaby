@@ -79,3 +79,85 @@ test("the big lookups are sent tighter than they are returned, with nothing drop
   assert.equal(resultText("add_track", { index: 0 }), '{"index":0}');
   assert.equal(resultText("x", "plain"), "plain");
 });
+
+// ---- replies that ran out of room, and songs left empty -------------------
+
+import { leftEmpty, runComposeTurn } from "../mcp/composeTurn.mjs";
+
+/** An API client that answers each request with the next scripted reply. */
+const scripted = (replies) => {
+  const seen = [];
+  return {
+    seen,
+    messages: {
+      stream: (params) => {
+        seen.push(JSON.parse(JSON.stringify(params.messages)));
+        const r = replies[Math.min(seen.length - 1, replies.length - 1)];
+        return { finalMessage: async () => ({ stop_reason: "end_turn", usage: {}, ...r }) };
+      },
+    },
+  };
+};
+const call = (id, name, input) => ({ type: "tool_use", id, name, input });
+const BUILD = "Build a complete house song from scratch, replacing the tracks that are here.";
+
+test("asked to build, an emptied song is sent back; asked to clear it, it is not", () => {
+  const ctx = newCtx(starter());
+  const before = JSON.stringify(ctx.song);
+  runTool(ctx, "new_song", {});
+  assert.equal(ctx.song.tracks.length, 0);
+  assert.match(unfinished(ctx, before, 1, BUILD), /no tracks/);
+  assert.equal(leftEmpty(ctx, "clear the song"), false);
+  assert.equal(unfinished(ctx, before, 1, "clear the song"), null);
+});
+
+test("a reply cut off at the length limit is not the turn finishing", async () => {
+  const client = scripted([
+    { stop_reason: "tool_use", content: [call("a", "new_song", { bpm: 124 })] },
+    // the whole reply spent before a single call was written
+    { stop_reason: "max_tokens", content: [{ type: "thinking", thinking: "", signature: "" }] },
+    { stop_reason: "tool_use", content: [
+      call("b", "add_track", { engine: "dm:808-kick", name: "kick" }),
+      call("c", "set_steps", { track: 0, pattern: 0, steps: "x---x---x---x---" }),
+    ] },
+    { content: [{ type: "text", text: "A four on the floor." }] },
+  ]);
+  const out = await runComposeTurn({ client, message: BUILD, session: starter(), critic: false });
+  assert.equal(out.session.tracks.length, 1);
+  assert.equal(out.changed, true);
+  assert.equal(out.stats.cutoffs, 1);
+  // the cut reply is not replayed: the model is told, as a user message
+  const third = client.seen[2];
+  assert.equal(third.at(-1).role, "user");
+  assert.match(third.at(-1).content, /cut off/);
+  assert.ok(!third.some((m) => m.role === "assistant" && m.content.some?.((b) => b.type === "thinking")));
+});
+
+test("a tool call the limit cut in half is refused, not run on half its input", async () => {
+  const client = scripted([
+    { stop_reason: "max_tokens", content: [
+      call("a", "add_track", { engine: "dm:808-kick", name: "kick" }),
+      call("b", "add_track", { engine: "dm:silverbox" }),
+    ] },
+    { stop_reason: "tool_use", content: [call("c", "set_steps", { track: 2, pattern: 0, steps: "x---x---x---x---" })] },
+    { content: [{ type: "text", text: "Added a kick." }] },
+  ]);
+  const out = await runComposeTurn({ client, message: "add a kick", session: starter(), critic: false });
+  assert.equal(out.session.tracks.length, 3);
+  const results = client.seen[1].at(-1).content;
+  assert.equal(results[0].is_error, false);
+  assert.equal(results[1].is_error, true);
+  assert.match(results[1].content, /cut off/);
+});
+
+test("a turn that never gets past an empty song hands back the one it was given", async () => {
+  const client = scripted([
+    { stop_reason: "tool_use", content: [call("a", "new_song", {})] },
+    { stop_reason: "max_tokens", content: [{ type: "text", text: "First I will" }] },
+  ]);
+  const session = starter();
+  const out = await runComposeTurn({ client, message: BUILD, session, critic: false });
+  assert.equal(out.changed, false);
+  assert.equal(out.session.tracks.length, 2);
+  assert.match(out.reply, /didn't manage/);
+});

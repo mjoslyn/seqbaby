@@ -6250,6 +6250,18 @@ model stops ─▶ unfinished? ─▶ production check ─▶ polish ─▶ crit
                                                             once, one fix-up)
 ```
 
+- **A reply cut off at the length limit is not the turn finishing.** A reply
+  has a ceiling (`MAX_REPLY_TOKENS`, 32000, `COMPOSE_MAX_REPLY_TOKENS`), and
+  one that reaches it stops mid-block with `stop_reason: "max_tokens"`. At
+  8192, Haiku asked for a whole song called `new_song` and then spent the
+  next reply before its first tool call; the loop read no tool calls as done
+  and handed back a song with no tracks. Now the cut block is dropped (a tool
+  call cut in half is answered with an error, not run), the model is told
+  and goes again (`MAX_CUTOFFS` 3, `stats.cutoffs`). `unfinished` also sends
+  back a make-request whose song has no tracks (`leftEmpty`), and a turn that
+  still ends that way hands back the song it was given, unchanged, and says
+  so. `test/composeTurn.test.js` runs the loop on a scripted client
+  (`runComposeTurn`'s `client`).
 - **The production check is `productionNotes`** (songBuilder.js, also
   `validate().production` for an MCP agent). Besides the per-track habits
   (flat velocity, one-step notes, no rests, a bare oscillator, a toy register)
