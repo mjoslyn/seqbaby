@@ -1387,6 +1387,25 @@ ${BREATH_PANEL}
           <label class="sq-fx__ctl"><span>wet</span><input class="fx-pitchshift-wet" type="range" min="0" max="1" step="0.01" value="0" /></label>
           <label class="sq-fx__ctl"><span>semi</span><input class="fx-pitchshift-semi" type="range" min="-12" max="12" step="1" value="0" /></label>
         </div>
+        <div class="sq-fx__row" data-fx="vocoder">
+          <span class="sq-fx__title">vocoder</span>
+          <label class="sq-fx__ctl" title="how much of the vocoder is in the signal. The track's sound is the voice; the stage makes the carrier it speaks through"><span>wet</span><input class="fx-vocoder-wet" type="range" min="0" max="1" step="0.01" value="0" /></label>
+          <label class="sq-fx__ctl" title="the carrier: a saw (the classic), a pulse (hollower, buzzier), or noise (a whisper, no pitch)"><span>carrier</span><select class="fx-vocoder-carrier">
+            <option value="saw" selected>saw</option>
+            <option value="pulse">pulse</option>
+            <option value="noise">noise</option>
+          </select></label>
+          <label class="sq-fx__ctl" title="where the carrier's pitch comes from. follow: the notes this track plays, chords included. fixed: one note, C3 moved by pitch, which is what a drum loop or a bus wants"><span>notes</span><select class="fx-vocoder-notes">
+            <option value="follow" selected>follow</option>
+            <option value="fixed">fixed</option>
+          </select></label>
+          <label class="sq-fx__ctl" title="the carrier moved up or down, two octaves either way; the middle is no change"><span>pitch</span><input class="fx-vocoder-pitch" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
+          <label class="sq-fx__ctl" title="the carrier's bands against the voice's, an octave either way: a bigger or a smaller mouth"><span>formant</span><input class="fx-vocoder-formant" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
+          <label class="sq-fx__ctl" title="how narrow the sixteen bands are: low is smooth, high rings on single harmonics"><span>sharp</span><input class="fx-vocoder-sharp" type="range" min="0" max="1" step="0.01" value="0.4" /></label>
+          <label class="sq-fx__ctl" title="how long each band holds after the voice lets go: short is crisp speech, long smears into a pad"><span>release</span><input class="fx-vocoder-release" type="range" min="0" max="1" step="0.01" value="0.3" /></label>
+          <label class="sq-fx__ctl" title="how much of the voice's own top passes straight through, for the consonants a pitched carrier cannot say"><span>hiss</span><input class="fx-vocoder-hiss" type="range" min="0" max="1" step="0.01" value="0.3" /></label>
+          <label class="sq-fx__ctl" title="a second oscillator a note, this far out of tune; zero is one"><span>detune</span><input class="fx-vocoder-detune" type="range" min="0" max="1" step="0.01" value="0.25" /></label>
+        </div>
         <div class="sq-fx__row" data-fx="repeat">
           <span class="sq-fx__title">beat repeat</span>
           <label class="sq-fx__ctl" title="how much of the repeat is in the signal: all the way is an insert (a repeat replaces the beat), less mixes it over"><span>wet</span><input class="fx-repeat-wet" type="range" min="0" max="1" step="0.01" value="0" /></label>

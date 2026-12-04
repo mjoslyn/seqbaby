@@ -3,8 +3,9 @@ import { buildCrusherNode } from "./crusher.js";
 import { buildReverbNode } from "./reverb.js";
 import { buildPrismNode, prismNodeModes } from "./prism.js";
 import { buildRepeatNode, repeatModeIndex } from "./repeat.js";
+import { buildVocoderNode, vocoderNodeSet } from "./vocoder.js";
 import { NAM_MIC, buildNamNode, namCabFor } from "./nam.js";
-import { NAM_CABS, NAM_KNOBS, NAM_NODE_KNOBS, NAM_NORMS, PRISM_KNOBS, PRISM_SELECTS, REPEAT_KNOBS, REPEAT_MODES, defaultFxConfig as freshFxConfig } from "./soundDefaults.js";
+import { NAM_CABS, NAM_KNOBS, NAM_NODE_KNOBS, NAM_NORMS, PRISM_KNOBS, PRISM_SELECTS, REPEAT_KNOBS, REPEAT_MODES, VOCODER_KNOBS, VOCODER_SELECTS, defaultFxConfig as freshFxConfig } from "./soundDefaults.js";
 import { fxChainOrder, fxInstanceIds, fxStageLevel, fxStageOf } from "./constants.js";
 import { currentBpm } from "./lfo.js";
 import { setParam } from "./params.js";
@@ -35,7 +36,7 @@ export const FX_APPLY = {
   amp: "applyAmp", gain: "applyGain", pan: "applyPan", vinyl: "applyVinyl", cassette: "applyCassette", fuzz: "applyFuzz",
   ringmod: "applyRingMod", shaper: "applyWaveShaper", crush: "applyCrush",
   autowah: "applyAutoWah", chorus: "applyChorus", phaser: "applyPhaser",
-  flanger: "applyFlanger", pitchshift: "applyPitchShift", repeat: "applyRepeat", prism: "applyPrism", nam: "applyNam",
+  flanger: "applyFlanger", pitchshift: "applyPitchShift", vocoder: "applyVocoder", repeat: "applyRepeat", prism: "applyPrism", nam: "applyNam",
   delay: "applyDelay", reverb: "applyReverb",
 };
 
@@ -94,6 +95,7 @@ export class FXRack {
     // builder writes only what was set) can carry a prism with just its mix.
     config.prism = { ...freshFxConfig().prism, ...(config.prism || {}) };
     config.repeat = { ...freshFxConfig().repeat, ...(config.repeat || {}) };
+    config.vocoder = { ...freshFxConfig().vocoder, ...(config.vocoder || {}) };
     config.nam = { ...freshFxConfig().nam, ...(config.nam || {}) };
 
     config.gain = { ...freshFxConfig().gain, ...(config.gain || {}) };
@@ -343,6 +345,26 @@ export class FXRack {
       wet: config.pitchshift.wet ?? 0,
     });
 
+    // ── vocoder (vocoder.js): the track as the voice, a carrier made in the
+    // node on the notes the transport posts (notes()). A parallel stage: the
+    // rack's linear crossfade around the node, like crush.
+    this.vocoderDryBus = ctx.createGain();
+    this.vocoderWetBus = ctx.createGain();
+    this.vocoderSum    = ctx.createGain();
+    this.vocoderIn     = ctx.createGain();
+    this.vocoderNode   = buildVocoderNode(ctx, config.vocoder);
+    this.vocoderParams = {};
+    this._vocoderSet = JSON.stringify(vocoderNodeSet(config.vocoder));
+    if (this.vocoderNode) {
+      for (const k of VOCODER_KNOBS) this.vocoderParams[k] = this.vocoderNode.parameters.get(k);
+      this.vocoderIn.connect(this.vocoderNode);
+      this.vocoderNode.connect(this.vocoderWetBus);
+    } else {
+      this.vocoderIn.connect(this.vocoderWetBus);
+    }
+    this.vocoderDryBus.connect(this.vocoderSum);
+    this.vocoderWetBus.connect(this.vocoderSum);
+
     // ── repeat (repeat.js): a beat repeat / slicer on the transport's clock ──
     // The rack's linear crossfade around the node, like crush and prism. The
     // node's own output is the input except while a repeat holds, so wet 1 is
@@ -533,6 +555,7 @@ export class FXRack {
       { key: "phaser",     ins: [toneIn(this.phaser)],                  out: this.phaser },
       { key: "flanger",    ins: [this.flangerIn],                       out: this.flangerSum },
       { key: "pitchshift", ins: [toneIn(this.pitchshift)],              out: this.pitchshift },
+      { key: "vocoder",    ins: [this.vocoderDryBus, this.vocoderIn],   out: this.vocoderSum },
       { key: "repeat",     ins: [this.repeatDryBus, this.repeatIn],     out: this.repeatSum },
       { key: "prism",      ins: [this.prismDryBus, this.prismIn],       out: this.prismSum },
       { key: "nam",        ins: [this.namDryBus, this.namIn],           out: this.namSum },
@@ -573,6 +596,7 @@ export class FXRack {
     this.applyPitchShift(config.pitchshift);
     this.applyCrush(config.crush);
     this.applyRepeat(config.repeat);
+    this.applyVocoder(config.vocoder);
     this.applyPrism(config.prism);
     this.applyNam(config.nam);
   }
@@ -1055,6 +1079,46 @@ export class FXRack {
     }
     this._updateStage("repeat");
   }
+  /** Partial configs welcome, filled from the defaults as applyPrism does. */
+  applyVocoder(c = {}) {
+    const d = freshFxConfig().vocoder;
+    const cfg = this.config.vocoder || (this.config.vocoder = {});
+    const fill = {};
+    for (const k of Object.keys(d)) if (cfg[k] === undefined) cfg[k] = fill[k] = d[k];
+    c = { ...fill, ...c };
+    for (const k of VOCODER_KNOBS) {
+      if (c[k] === undefined || !Number.isFinite(Number(c[k]))) continue;
+      const v = Math.max(0, Math.min(1, Number(c[k])));
+      cfg[k] = v;
+      try { if (this.vocoderParams[k]) this.vocoderParams[k].value = v; } catch {}
+    }
+    for (const k of Object.keys(VOCODER_SELECTS)) {
+      if (c[k] !== undefined && VOCODER_SELECTS[k].includes(c[k])) cfg[k] = c[k];
+    }
+    // Compared with what the node was last told, as the repeat's mode is.
+    const set = vocoderNodeSet(cfg);
+    const key = JSON.stringify(set);
+    if (key !== this._vocoderSet) {
+      this._vocoderSet = key;
+      try { this.vocoderNode?.port.postMessage({ type: "set", ...set }); } catch {}
+    }
+    if (c.wet !== undefined && Number.isFinite(Number(c.wet))) {
+      const w = Math.max(0, Math.min(1, Number(c.wet)));
+      cfg.wet = w;
+      this.vocoderWetBus.gain.value = w;
+      this.vocoderDryBus.gain.value = 1 - w;
+    }
+    this._updateStage("vocoder");
+  }
+  /**
+   * The notes the track just fired (midi numbers, audio time), for the
+   * vocoder's carrier. Posted for every note whether or not the stage is in
+   * the chain, so it knows the chord the moment it is switched on.
+   */
+  notes(midis, time) {
+    for (const id in this._extra) this._extra[id].notes(midis, time);
+    try { this.vocoderNode?.port.postMessage({ type: "notes", time, midis }); } catch {}
+  }
   /**
    * The transport's step, for the repeat stage's clock: when it lands (audio
    * time), which global tick it is, how long a step is. Posted every step
@@ -1362,6 +1426,12 @@ export class FXRack {
     try { this.crushWetBus.disconnect(); } catch {}
     try { this.crushSum.disconnect(); } catch {}
     try { this.crusherFallback?.dispose(); } catch {}
+    try { this.vocoderIn.disconnect(); } catch {}
+    try { this.vocoderNode?.port.postMessage({ type: "dispose" }); } catch {}
+    try { this.vocoderNode?.disconnect(); } catch {}
+    try { this.vocoderDryBus.disconnect(); } catch {}
+    try { this.vocoderWetBus.disconnect(); } catch {}
+    try { this.vocoderSum.disconnect(); } catch {}
     try { this.repeatIn.disconnect(); } catch {}
     try { this.repeatNode?.port.postMessage({ type: "dispose" }); } catch {}
     try { this.repeatNode?.disconnect(); } catch {}

@@ -130,6 +130,7 @@ export const ENGINE_MODULES = [
   "prism.js",
   "render.js",
   "repeat.js",
+  "vocoder.js",
   "reverb.js",
   "rollNotes.js",
   "scaleUI.js",

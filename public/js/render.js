@@ -36,6 +36,7 @@ import {
   REPEAT_KNOBS, REPEAT_MODES, repeatGateLabel, repeatGridLabel, repeatIntervalLabel, repeatOffsetLabel,
   repeatPercentLabel, repeatPitchLabel,
 } from "./repeat.js";
+import { VOCODER_KNOBS, VOCODER_SELECTS, vocoderFormantLabel, vocoderPitchLabel, vocoderReleaseLabel } from "./vocoder.js";
 import { patternMeter, redetectDrumKit, stepsPerBarForMeter, stepsPerBeatForMeter } from "./meter.js";
 import { refreshHexopAlgorithm, setEngineKey, setParam, updateGranularSpeedEnabled, updatePlaitsControlsVisibility, refreshVoxLyric, voxBankEdit } from "./params.js";
 import { setTrackMasterFeed, applyCompressorConfig, eqAnalyser, EQ_BANDS, refreshCompSourceDropdowns, refreshNoiseBeds, refreshOutputSelects, releaseSilencedTracks, setEQ, setFilter, setTrackOutput } from "./signal.js";
@@ -1832,6 +1833,11 @@ export function applyFxToTrack(t, fx) {
     const decay = Number(fx.reverb.decay); if (Number.isFinite(decay)) cfg.reverb.decay = Math.max(0.2, Math.min(10, decay));
     const wet   = Number(fx.reverb.wet);   if (Number.isFinite(wet))   cfg.reverb.wet   = Math.max(0, Math.min(1, wet));
   }
+  if (fx.vocoder && typeof fx.vocoder === "object") {
+    cfg.vocoder = { ...defaultFxConfig().vocoder, ...(cfg.vocoder || {}) };
+    readUnit("vocoder", ["wet", ...VOCODER_KNOBS]);
+    for (const k of Object.keys(VOCODER_SELECTS)) if (VOCODER_SELECTS[k].includes(fx.vocoder[k])) cfg.vocoder[k] = fx.vocoder[k];
+  }
   if (fx.repeat && typeof fx.repeat === "object") {
     cfg.repeat = { ...defaultFxConfig().repeat, ...(cfg.repeat || {}) };
     readUnit("repeat", ["wet", ...REPEAT_KNOBS]);
@@ -1872,6 +1878,7 @@ export function applyFxToTrack(t, fx) {
     t.fxRack.applyFlanger(cfg.flanger);
     t.fxRack.applyPitchShift(cfg.pitchshift);
     if (cfg.repeat) t.fxRack.applyRepeat(cfg.repeat);
+    if (cfg.vocoder) t.fxRack.applyVocoder(cfg.vocoder);
     if (cfg.prism) t.fxRack.applyPrism(cfg.prism);
     if (cfg.nam) t.fxRack.applyNam(cfg.nam);
     t.fxRack.applyDelay(cfg.delay);
@@ -1951,6 +1958,8 @@ export function refreshFxPanelUI(t) {
   for (const k of ["wet", ...PRISM_KNOBS, ...Object.keys(PRISM_SELECTS)]) set(`.fx-prism-${k}`, cfg.prism[k]);
   cfg.repeat = { ...defaultFxConfig().repeat, ...(cfg.repeat || {}) };
   for (const k of ["wet", "mode", ...REPEAT_KNOBS]) set(`.fx-repeat-${k}`, cfg.repeat[k]);
+  cfg.vocoder = { ...defaultFxConfig().vocoder, ...(cfg.vocoder || {}) };
+  for (const k of ["wet", ...VOCODER_KNOBS, ...Object.keys(VOCODER_SELECTS)]) set(`.fx-vocoder-${k}`, cfg.vocoder[k]);
   cfg.nam = { ...defaultFxConfig().nam, ...(cfg.nam || {}) };
   for (const k of ["wet", "norm", "cab", ...NAM_KNOBS]) set(`.fx-nam-${k}`, cfg.nam[k]);
   syncFxRows(t);
@@ -1976,6 +1985,7 @@ export function wireFxPanel(t, panel) {
   if (fc.shaper.preamp == null) fc.shaper.preamp = 0.5;
   fc.prism = { ...defaultFxConfig().prism, ...(fc.prism || {}) };
   fc.repeat = { ...defaultFxConfig().repeat, ...(fc.repeat || {}) };
+  fc.vocoder = { ...defaultFxConfig().vocoder, ...(fc.vocoder || {}) };
   fc.nam = { ...defaultFxConfig().nam, ...(fc.nam || {}) };
   const set = (sel, v) => { const el = q(sel); if (el != null && v != null) el.value = v; };
   // Portamento. Not an fx-rack effect (it lives on the voice, as t.glide), but it
@@ -2033,6 +2043,7 @@ export function wireFxPanel(t, panel) {
   { const r = q(".fx-crush-rate"); if (r) r.value = fc.crush.rate; }
   for (const k of ["wet", ...PRISM_KNOBS, ...Object.keys(PRISM_SELECTS)]) set(`.fx-prism-${k}`, fc.prism[k]);
   for (const k of ["wet", "mode", ...REPEAT_KNOBS]) set(`.fx-repeat-${k}`, fc.repeat[k]);
+  for (const k of ["wet", ...VOCODER_KNOBS, ...Object.keys(VOCODER_SELECTS)]) set(`.fx-vocoder-${k}`, fc.vocoder[k]);
   wireFxReadouts(panel, "fx", (stage) => t.fxConfig[stage]);
 
   const applyAmp = () => {
@@ -2128,6 +2139,13 @@ export function wireFxPanel(t, panel) {
     t.fxRack?.applyRepeat(fc.repeat);
   };
 
+  const applyVocoder = () => {
+    if (!fc.vocoder) fc.vocoder = { ...defaultFxConfig().vocoder };
+    for (const k of ["wet", ...VOCODER_KNOBS]) { const el = q(`.fx-vocoder-${k}`); if (el) fc.vocoder[k] = Number(el.value); }
+    for (const k of Object.keys(VOCODER_SELECTS)) { const el = q(`.fx-vocoder-${k}`); if (el) fc.vocoder[k] = el.value; }
+    t.fxRack?.applyVocoder(fc.vocoder);
+  };
+
   const applyNam = () => {
     if (!fc.nam) fc.nam = { ...defaultFxConfig().nam };
     for (const k of ["wet", ...NAM_KNOBS]) { const el = q(`.fx-nam-${k}`); if (el) fc.nam[k] = Number(el.value); }
@@ -2179,6 +2197,8 @@ export function wireFxPanel(t, panel) {
   for (const k of Object.keys(PRISM_SELECTS)) q(`.fx-prism-${k}`)?.addEventListener("change", applyPrism);
   for (const k of ["wet", ...REPEAT_KNOBS]) q(`.fx-repeat-${k}`)?.addEventListener("input", applyRepeat);
   q(".fx-repeat-mode")?.addEventListener("change", applyRepeat);
+  for (const k of ["wet", ...VOCODER_KNOBS]) q(`.fx-vocoder-${k}`)?.addEventListener("input", applyVocoder);
+  for (const k of Object.keys(VOCODER_SELECTS)) q(`.fx-vocoder-${k}`)?.addEventListener("change", applyVocoder);
   for (const k of ["wet", ...NAM_KNOBS]) q(`.fx-nam-${k}`)?.addEventListener("input", applyNam);
   q(".fx-nam-norm")?.addEventListener("change", applyNam);
   q(".fx-nam-cab")?.addEventListener("change", applyNam);
@@ -2191,7 +2211,7 @@ export function wireFxPanel(t, panel) {
     amp: applyAmp, gain: applyGain, pan: applyPan, vinyl: applyVinyl, cassette: applyCassette, fuzz: applyFuzz,
     ringmod: applyRingMod, shaper: applyWaveShaper, crush: applyCrush,
     autowah: applyAutoWah, chorus: applyChorus, phaser: applyPhaser,
-    flanger: applyFlanger, pitchshift: applyPitchShift, repeat: applyRepeat, prism: applyPrism, nam: applyNam,
+    flanger: applyFlanger, pitchshift: applyPitchShift, vocoder: applyVocoder, repeat: applyRepeat, prism: applyPrism, nam: applyNam,
     delay: applyDelay, reverb: applyReverb,
   };
   const defaults = defaultFxConfig();
@@ -2318,6 +2338,9 @@ function wireFxReadouts(root, prefix, cfgOf) {
   ro("repeat", "vary", repeatPercentLabel);
   ro("repeat", "decay", repeatPercentLabel);
   ro("repeat", "pitch", (v) => repeatPitchLabel(v, cfgOf("repeat")?.mode));
+  ro("vocoder", "pitch", vocoderPitchLabel);
+  ro("vocoder", "formant", vocoderFormantLabel);
+  ro("vocoder", "release", vocoderReleaseLabel);
   ro("nam", "input", namGainLabel);
   ro("nam", "output", namGainLabel);
   ro("nam", "gate", namGateLabel);

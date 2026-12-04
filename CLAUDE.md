@@ -155,6 +155,10 @@ env / fx / eq / comp / mod / automation per track.
   file shape again. It is the rack's, not an engine's, and it exists because a
   convolution reverb's decay cannot be changed without re-rendering it. See the
   reverb section below.
+- `vocoder.js` — the vocoder: a sixteen-band channel vocoder as one
+  AudioWorklet rack stage, the track as the voice and a carrier made in the
+  node on the track's own notes. Same file shape as crusher.js. See the
+  vocoder section below.
 - `prism.js` — the prism: a four-module console (character → movement →
   diffusion → texture → tilt) as one AudioWorklet rack stage. Same file
   shape as crusher.js/reverb.js. See the prism section below.
@@ -470,7 +474,7 @@ npm test               # node --test: the pure modules (session format, chance g
                        #   version tree, song names, share card copy, the song builder, the jam diff,
                        #   song previews, a compose turn's change summary, grid avatars, the songs and people explorers,
                        #   the Strudel bridge, the reverb, the filter models, the guitar, the contagion,
-                       #   the vox and its phonetic reader, the breath, the lancet, the halo, the prism, the repeat,
+                       #   the vox and its phonetic reader, the breath, the lancet, the halo, the prism, the repeat, the vocoder,
                        #   the ladder, the oracle, the nam stage, the arrangement, the piano view's notes,
                        #   the data layer's access rules, auth, the Supabase importer,
                        #   the compose turn's polish pass and hearing notes)
@@ -546,7 +550,7 @@ voice → filterNode → eqNode → compressor → fxRack → masterGain → mas
   from any track's `voice.getOutputNode()`).
 - `fxRack` — `FXRack`, serial chain in this order: **gain → vinyl → cassette → fuzz →
   ring mod → wave shaper → crush → auto-wah → chorus → phaser → flanger →
-  pitch shift → repeat → prism → nam → pan → delay → reverb**. `defaultFxConfig()` keys match. That is
+  pitch shift → vocoder → repeat → prism → nam → pan → delay → reverb**. `defaultFxConfig()` keys match. That is
   the order of a song with no `fxConfig.order`; see the fx chain section below
   for a track's own order and a stage added more than once.
 - **gain and pan are stages like any other** (one GainNode, one
@@ -794,6 +798,59 @@ in ─▶ CHARACTER ─▶ MOVEMENT ─▶ DIFFUSION ─▶ TEXTURE ─▶ TILT 
   node too, so the panel and the node hold the same numbers.
 - Loading: Blob-URL registration from `loadWorklet()`; if it fails the stage
   passes the signal through (`prismParams` empty, every write checks).
+
+## Vocoder (`vocoder.js`) — the track speaks through a carrier the stage makes
+
+A channel vocoder as one rack stage. The track it is on is the voice (the
+modulator); the carrier is made inside the node, so it needs no second track.
+
+```
+track ─┬─▶ 16 band-passes ─▶ 16 envelope followers ─┐
+       │   CARRIER ─▶ 16 band-passes (formant) ─────×──▶ Σ ─▶ out
+       │   saw / pulse / noise, on the track's notes
+       └─▶ high-pass at 5kHz ─ hiss ───────────────────▶ ┘
+```
+
+- **The carrier plays the track's own notes.** The transport and the
+  keyboard post every note they fire to the rack (`FXRack.notes(midis,
+  time)`, forwarded to copies' sub-racks, posted whether or not the stage is
+  in the chain), and the processor takes each chord at the instant it lands:
+  up to six notes, notes posted for the same instant joined into one chord, a
+  later one replacing it. No note-off: the voice's envelope is the gate.
+  `notes: "fixed"` holds C3 instead, and follow is C3 until a note arrives
+  (a bus has none). `pitch` moves either by ±24 semitones.
+- **Sixteen bands, 110Hz to 7.5kHz, a constant ratio apart**, two cascaded
+  band-passes a band on both sides. `sharp` is their Q (2.2 to 15).
+  `formant` moves the carrier's bands against the voice's, an octave either
+  way. The follower's attack is 2ms; `release` is 8 to 400ms.
+- **The carrier is tilted towards equal energy a band** (a saw falls, noise
+  through constant-Q bands rises), so the output follows the voice's
+  spectrum, and a trim per carrier keeps the output near the input's level
+  (measured in Node: within 6dB on every carrier, pinned in the test). A
+  knee from 0.9 keeps it under full scale.
+- **`hiss`** passes the voice above 5kHz straight through: consonants have
+  no pitch, and a pitched carrier cannot say them.
+- **Mono inside**: the voice is summed for the analysis and the result goes
+  to both sides. `detune` is a second oscillator a note, up to ±22 cents.
+- **Idle costs nothing**: two seconds without input and the block is
+  skipped, state cleared. The input check reads every sample: sampling it
+  every eighth read a 9kHz tone at 48kHz as silence.
+- **Config** is `t.fxConfig.vocoder`: `wet` (the rack's linear crossfade
+  around the node, the stage's level key), `carrier` / `notes`
+  (`VOCODER_SELECTS`, a `set` message compared with what the node was last
+  told), and `VOCODER_KNOBS` (pitch, formant, sharp, release, hiss, detune),
+  each a 0..1 k-rate AudioParam: `fx-vocoder-<k>` / `vocoder_<k>` /
+  `fx.vocoder.<k>`. Copies, p-lock, save, undo, a jam, the song builder
+  (`setFx`) and code (`.fx('vocoder.carrier', 'noise')`) carry it with no
+  code of their own.
+- Not there: a carrier from another track (the classic synth-under-a-voice
+  patch). Reasoned, not measured against any hardware.
+- `test/vocoder.test.js` renders the processor in Node: the carrier on the
+  posted note and not the voice's pitch, chords, a note landing at its own
+  time, fixed and pitch, the level per carrier, release, the voice's vowels
+  coming through, formant, hiss, sharp, silence, the markup and the builder.
+- Loading: Blob-URL registration from `loadWorklet()`; a failure passes the
+  signal through (`vocoderParams` empty, every write checks).
 
 ## Repeat (`repeat.js`) — a beat repeat and a slicer, on the transport's grid
 
@@ -7288,7 +7345,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 108 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 109 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.
