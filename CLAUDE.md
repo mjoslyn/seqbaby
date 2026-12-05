@@ -114,7 +114,8 @@ env / fx / eq / comp / mod / automation per track.
 │                              0006_song_key.sql: songs.song_key;
                              0007_plans_admin.sql: plans, suspensions, admin_log;
                              0008_pro_requests.sql: requests for pro;
-                             0009_turn_cost.sql: tokens and cost per compose turn)
+                             0009_turn_cost.sql: tokens and cost per compose turn;
+                             0010_turn_cutoffs.sql: replies cut off at the length limit, per compose turn)
 ├── worker.ts                  the Worker's entry: OpenNext's handler + the jam socket route + the Durable Objects
 ├── workers/                   jamRoom.ts (a jam room), composeJob.ts (a compose turn, and the usage limits)
 ├── wrangler.jsonc  open-next.config.ts  cloudflare-env.d.ts (generated)  cloudflare-secrets.d.ts
@@ -6257,7 +6258,8 @@ model stops ─▶ unfinished? ─▶ production check ─▶ polish ─▶ crit
   next reply before its first tool call; the loop read no tool calls as done
   and handed back a song with no tracks. Now the cut block is dropped (a tool
   call cut in half is answered with an error, not run), the model is told
-  and goes again (`MAX_CUTOFFS` 3, `stats.cutoffs`). `unfinished` also sends
+  and goes again (`MAX_CUTOFFS` 3, `stats.cutoffs`, kept as
+  `compose_turns.cutoffs`: turns with any there say the ceiling is too low). `unfinished` also sends
   back a make-request whose song has no tracks (`leftEmpty`), and a turn that
   still ends that way hands back the song it was given, unchanged, and says
   so. `test/composeTurn.test.js` runs the loop on a scripted client
