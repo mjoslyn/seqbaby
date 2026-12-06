@@ -259,7 +259,7 @@ export const TOOLS = [
   },
   {
     name: "genre_brief", title: "Genre brief",
-    description: "What to build for a song in a genre: the genre's idiom plus choices already made for this one (exact tempo, key, form in bars, and for a planned genre what each drum plays (in words: you write the steps), an engine and preset per part, the progression, two moves and what to avoid). Follow it as given. The same seed gives the same brief; leave seed out for a fresh one each time, which is what makes two songs in one genre differ.",
+    description: "What to build for a song in a genre: the genre's idiom plus choices already made for this one (exact tempo, key, form in bars, and for a planned genre what each drum plays (in words: you write the steps), an engine per part with the character to build its patch towards (no presets are loaded), the progression, two moves and what to avoid). Follow it as given. The same seed gives the same brief; leave seed out for a fresh one each time, which is what makes two songs in one genre differ.",
     inputSchema: {
       genre: z.string().describe("a genre id or name from list_genres, e.g. \"techno\", \"2-step\", \"lo-fi hip hop\""),
       seed: z.number().int().optional().describe("the dice; omit for a random roll, pass one back to get the same brief again"),

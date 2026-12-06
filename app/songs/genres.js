@@ -1275,7 +1275,6 @@ Object.assign(PLANS, {
     avoid: ["a soft or round kick", "swing", "long melodic sections"],
   },
   hardstyle: {
-    patches: true,
     kits: ["synth", "siege-909"],
     drums: [
       { kick: FOUR, clap: BACK, "open hat": OFF },
@@ -1987,9 +1986,11 @@ export function rollGenre(g, seed = 0) {
   const [emin, emax] = plan.extras || [1, 2];
   const n = Math.min(opt.length, emin + Math.floor(r("extras") * (emax - emin + 1)));
   roll.voices.push(...some("extra", opt, n).map((role) => voice(role, plan.optional[role])));
-  // A plan with `patches: true` has its sounds built from the engine's own
-  // controls: the rolled preset is only a name for the character to aim at.
-  if (plan.patches) roll.patches = true;
+  // Every build has its sounds made from the engine's own controls: the
+  // rolled preset is only a name for the character to aim at. A preset is
+  // the same patch in every song that rolls it. `patches: false` on a plan
+  // goes back to loading them.
+  roll.patches = plan.patches !== false;
   // Chiptune is the one genre whose sounds are meant to be the bare chip's.
   if (g.id !== "chiptune") {
     for (const v of roll.voices) v.shape = pick("shape:" + v.role, LOW_ROLE.test(v.role) ? LOW_SHAPES : VOICE_SHAPES);
@@ -2152,7 +2153,7 @@ export function genrePrompt(g, extra = "", seed = 0) {
     add(`${v.role}: ${v.engine}${v.preset ? `, preset "${v.preset}"` : ""}.${how ? ` ${how[0].toUpperCase()}${how.slice(1)}.` : ""}${v.shape ? ` Then make it this song's: ${v.shape}.` : ""}`);
   }
   if (roll.patches) {
-    add("No presets in this build: every pitched sound, and the kick where it is a synth, is a patch of your own. Call describe_engine for each engine, then set the controls that define the sound (oscillator shapes and mix, filter, envelopes, drive, unison or detune, the engine's own panel) with set_params, set_filter and set_fx. Do not call apply_preset. Set enough that the patch does not rest on the engine's defaults, and keep within ranges you can reason about blind.");
+    add("No presets in this build: every pitched sound, and the kick where it is a synth, is a patch of your own. Call describe_engine for each engine, then set the controls that define the sound (oscillator shapes and mix, filter, envelopes, drive, unison or detune, the engine's own panel) with set_params, set_filter and set_fx. Do not call apply_preset. Set enough that the patch does not rest on the engine's defaults, and keep within ranges you can reason about blind. A sampled instrument or a sample has no patch to build: shape it with its filter, eq and rack instead.");
   } else if ((roll.voices || []).some((v) => v.shape)) {
     add("Those sound moves are small and on purpose: a preset is where a sound starts, and the move is what keeps it from being the same patch as the last build. Use the knobs the engine has for it (describe_engine names them), a few at most, and leave what the preset tuned by ear alone: an FM voice's ratios and algorithm, formants, the amp and cab. Where the genre or the angle above says otherwise, they win.");
   }
