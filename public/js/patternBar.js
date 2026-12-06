@@ -9,6 +9,7 @@ import { maxLengthAt, resizePattern } from "./track.js";
 import { COMMON_METERS, autoAccents, parseMeter, patternMeter, stepsPerBarForMeter } from "./meter.js";
 import { paintBeatIndicator } from "./beat.js";
 import { announceClips } from "./clips.js";
+import { flushHistory, markExternalEdit } from "./history.js";
 
 /** The pattern-mode button's icon and title per mode; the clip view's toolbar draws the same. */
 export const MODE_UI = {
@@ -160,6 +161,89 @@ export function insertEmptyPattern(at) {
 }
 
 /**
+ * Put a copy of pattern `idx` in a new column beside it (`side` "before" or
+ * "after"), through insertEmptyPattern, so the slots past it shift as an
+ * inserted column does. The copy carries the pattern's repeat count as well as
+ * what copyPattern carries (every track's notes, lanes, p-lock, meter).
+ * @param {number} idx @param {"before"|"after"} side
+ * @returns {number} the copy's slot, or -1 when every slot is in use
+ */
+export function duplicatePattern(idx, side) {
+  const dest = insertEmptyPattern(side === "before" ? idx : idx + 1);
+  if (dest < 0) return -1;
+  // Wherever the free slot came from, the source ends up right beside the
+  // new column: after it when inserting before, before it when inserting after.
+  const src = side === "before" ? dest + 1 : dest - 1;
+  copyPattern(src, dest);
+  state.patternRepeats[dest] = state.patternRepeats[src];
+  repaintPatternUI();
+  setStatus(`duplicated pattern ${src + 1} → ${dest + 1}`);
+  return dest;
+}
+
+const PATTERN_CTX_ITEMS = [
+  ["blank-before", "insert blank before"],
+  ["blank-after", "insert blank after"],
+  ["dup-before", "duplicate before"],
+  ["dup-after", "duplicate after"],
+];
+
+/** The pattern bar's right-click menu on slot `idx`, at the pointer. */
+function openPatternContextMenu(idx, x, y) {
+  document.querySelector(".sq-pattern-ctx")?.remove();
+  const menu = document.createElement("ul");
+  menu.className = "sq-pattern-ctx";
+  menu.setAttribute("role", "menu");
+  const head = document.createElement("li");
+  head.className = "sq-pattern-ctx__head";
+  head.textContent = `pattern ${idx + 1}`;
+  menu.appendChild(head);
+  for (const [act, label] of PATTERN_CTX_ITEMS) {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sq-pattern-ctx__item";
+    b.setAttribute("role", "menuitem");
+    b.textContent = label;
+    b.addEventListener("click", () => {
+      close();
+      flushHistory();
+      const done = act === "blank-before" ? insertEmptyPattern(idx)
+        : act === "blank-after" ? insertEmptyPattern(idx + 1)
+        : duplicatePattern(idx, act === "dup-before" ? "before" : "after");
+      if (done >= 0) markExternalEdit(label);
+    });
+    li.appendChild(b);
+    menu.appendChild(li);
+  }
+  document.body.appendChild(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(4, Math.min(x, innerWidth - r.width - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, innerHeight - r.height - 4))}px`;
+  menu.querySelector("button")?.focus();
+  const onDown = (e) => { if (!menu.contains(e.target)) close(); };
+  const onKey = (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = [...menu.querySelectorAll("button")];
+    const i = items.indexOf(document.activeElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+  };
+  function close() {
+    menu.remove();
+    document.removeEventListener("pointerdown", onDown, true);
+    document.removeEventListener("keydown", onKey, true);
+    removeEventListener("blur", close);
+    removeEventListener("resize", close);
+  }
+  document.addEventListener("pointerdown", onDown, true);
+  document.addEventListener("keydown", onKey, true);
+  addEventListener("blur", close);
+  addEventListener("resize", close);
+}
+
+/**
  * Set one pattern's time signature: the pattern bar's `sig`, the clip view's
  * meter row, the piano view's section headers and the arrangement's toolbar
  * all come here. Every track's copy of the pattern is resized to keep its bar
@@ -234,10 +318,14 @@ export function renderPatternGrid() {
     if (i === state.queuedPattern) cell.classList.add("is-queued");
     if (inLoop(i)) cell.classList.add("is-looped");
     cell.textContent = String(i + 1);
-    cell.title = `pattern ${i + 1}. Drag onto the middle of another slot to copy it there, or onto its left or right edge to move it before or after`;
+    cell.title = `pattern ${i + 1}. Drag onto the middle of another slot to copy it there, or onto its left or right edge to move it before or after. Right-click to insert or duplicate`;
     cell.draggable = true;
     cell.dataset.patternIdx = String(i);
     cell.addEventListener("click", () => requestPatternSwitch(i));
+    cell.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      openPatternContextMenu(i, e.clientX, e.clientY);
+    });
     cell.addEventListener("dragstart", (e) => {
       e.dataTransfer.setData("text/pattern-idx", String(i));
       e.dataTransfer.effectAllowed = "copyMove";

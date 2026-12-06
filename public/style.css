@@ -5558,3 +5558,17 @@ body.view-mix #add-bus { display: none; }
 [data-rig].is-nam-owned { opacity: 0.4; pointer-events: none; }
 [data-rig="amp"].is-nam-owned::after { content: "played by the nam amp stage"; flex-basis: 100%; font-size: 11px; color: var(--accent); opacity: 1; }
 
+
+/* The pattern bar's right-click menu (patternBar.js, openPatternContextMenu). */
+.sq-pattern-ctx {
+  position: fixed; z-index: 260; margin: 0; padding: 4px; list-style: none; min-width: 180px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg-2); box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  font: 12px ui-monospace, monospace;
+}
+.sq-pattern-ctx__head { padding: 3px 8px 5px; color: var(--fg-dim); }
+.sq-pattern-ctx__item {
+  display: block; width: 100%; text-align: left; padding: 5px 8px; border: 0; border-radius: 4px;
+  background: transparent; color: var(--fg); font: inherit; cursor: pointer;
+}
+.sq-pattern-ctx__item:hover, .sq-pattern-ctx__item:focus-visible { background: var(--accent); color: var(--bg); outline: none; }
