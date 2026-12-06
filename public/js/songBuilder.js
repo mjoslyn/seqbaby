@@ -856,6 +856,26 @@ export function applyPreset(song, index, name) {
   return { preset: hit, description: p.describe?.(hit) || "" };
 }
 
+/**
+ * Which preset a track is on, or null: the one most of whose values its params
+ * still hold. A preset is not recorded on a track (it is only params), and a
+ * song moves a few knobs off one, so this is a match and not a lookup.
+ * @returns {string | null}
+ */
+export function presetOf(t) {
+  const p = PANELS[t?.engineKey];
+  if (!p?.tones || !t?.params) return null;
+  let best = null, bestScore = 0;
+  for (const name of p.tones) {
+    const tone = p.tone(name);
+    const keys = Object.keys(tone);
+    if (!keys.length) continue;
+    const same = keys.filter((k) => t.params[k] === tone[k]).length / keys.length;
+    if (same > bestScore) { bestScore = same; best = name; }
+  }
+  return bestScore >= 0.6 ? best : null;
+}
+
 /** The track filter: its shape (`type`, one of FILTER_TYPES — the four plain
  *  BiquadFilterNode shapes plus eight analog-modeled characters, lowpass by
  *  default) and its envelope, the rest 0..1: cutoff, reson, env (how far the
@@ -1545,9 +1565,17 @@ export function trackRole(t) {
 
 const LOW_ROLES = new Set(["bass", "sub"]);
 
-/** What two parts do to each other, and what a small speaker will lose. */
-function mixNotes(song, playing) {
-  const notes = [];
+/**
+ * Where a bass sits on the kick with nothing ducking it: for each bass or sub
+ * and each kick at the same speed, the pattern in which the bass plays on most
+ * of the kick's hits (three at least, three quarters of them), unless the
+ * bass is already sidechained from that kick. The production check says so,
+ * and a compose turn's polish pass (mcp/polish.mjs) adds the sidechain.
+ * @returns {{ bass: number, kick: number, pattern: number, both: number, kickHits: number }[]}
+ */
+export function kickClashes(song) {
+  const out = [];
+  const playing = (song.tracks || []).map((t, i) => ({ t, i })).filter(({ t }) => t.engineKey !== "bus");
   const kicks = playing.filter(({ t }) => trackRole(t) === "kick");
   const basses = playing.filter(({ t }) => LOW_ROLES.has(trackRole(t)));
   for (const { t: b, i: bi } of basses) {
@@ -1567,8 +1595,17 @@ function mixNotes(song, playing) {
         }
         if (both >= 3 && both >= 0.75 * kickHits && (!worst || both > worst.both)) worst = { p, both, kickHits };
       }
-      if (worst) notes.push(`track ${bi} (${b.name}) plays a note on ${worst.both} of the ${worst.kickHits} kicks in pattern ${worst.p} with no sidechain: the two fight for the low end. Duck it under the kick (set_comp source ${ki}), or move its notes off the kick`);
+      if (worst) out.push({ bass: bi, kick: ki, pattern: worst.p, both: worst.both, kickHits: worst.kickHits });
     }
+  }
+  return out;
+}
+
+/** What two parts do to each other, and what a small speaker will lose. */
+function mixNotes(song, playing) {
+  const notes = [];
+  for (const c of kickClashes(song)) {
+    notes.push(`track ${c.bass} (${song.tracks[c.bass].name}) plays a note on ${c.both} of the ${c.kickHits} kicks in pattern ${c.pattern} with no sidechain: the two fight for the low end. Duck it under the kick (set_comp source ${c.kick}), or move its notes off the kick`);
   }
   // Parts with no holes: three pitched parts that each start a note on
   // nearly every step of the same pattern leave no room for one another,

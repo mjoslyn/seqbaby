@@ -15,9 +15,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import * as sb from "../public/js/songBuilder.js";
 import { TOOLS, TOOLS_BY_NAME, FORMAT_NOTES, GUIDE_RELATIVE, guideText } from "./tools.mjs";
-import { DEFAULT_COMPOSE_MODEL } from "../lib/composeModels.js";
-import { polishSong, wantsMechanical } from "./polish.mjs";
-import { hearingNudge, sanitizeReport } from "./hearing.mjs";
+import { DEFAULT_COMPOSE_MODEL, criticModelFor, effortFor } from "../lib/composeModels.js";
+import { polishSong, wantsMechanical, wasLevelled } from "./polish.mjs";
+import { hearingNotes, hearingNudge, sanitizeReport } from "./hearing.mjs";
+import { balanceFromReport } from "./loudness.mjs";
 import { criticNudge, criticWanted, critique } from "./critic.mjs";
 
 // What a turn runs on when its caller doesn't say, which is every compose
@@ -26,8 +27,18 @@ export const DEFAULT_MODEL = process.env.ANTHROPIC_MODEL || DEFAULT_COMPOSE_MODE
 // How hard the model works a turn, and so how many rounds it takes. Lower
 // effort consolidates tool calls instead of trickling one out per round.
 // Deliberately not "disable thinking": on this model that makes it write tool
-// calls into visible text, where they never run.
+// calls into visible text, where they never run. A whole song runs a level
+// higher than an edit (lib/composeModels.js's effortFor): turns use a fifth
+// of the rounds and the time they are allowed, and a song is where a plan
+// held across sections shows. ANTHROPIC_EFFORT sets the ordinary level,
+// COMPOSE_SONG_EFFORT a whole song's.
 export const DEFAULT_EFFORT = process.env.ANTHROPIC_EFFORT || "medium";
+export const turnEffort = (message) => effortFor(message, { effort: process.env.ANTHROPIC_EFFORT, songEffort: process.env.COMPOSE_SONG_EFFORT });
+// How many times a turn's song is played back: once, and once more to check
+// what the first listen led to.
+const MAX_LISTENS = 2;
+// A dry song is asked for in so many words: no room is made for it.
+const DRY_RE = /\b(dry|no reverb|without reverb|no fx|no effects)\b/i;
 // A whole song is a lot of tracks, each needing steps, a sound and often
 // modulation, so the ceiling is high. The worker has 15 minutes; this is what
 // stops a loop that has lost the plot from spending all of them.
@@ -60,12 +71,11 @@ const CRITIC_ON = !/^(off|0|false|no)$/i.test(process.env.COMPOSE_CRITIC || "");
 const MAKE_RE = /\b(build|make|write|create|compose|add|give|put|turn|change|replace|remix|generate|start|song|beat|track|groove|loop|bassline|melody|chords?)\b/i;
 
 /**
- * Why a turn that has stopped calling tools is not finished, as a message to
- * send it back with, or null when it may stop. Two cases: asked to make
- * something, it changed nothing; or tracks it was building will be silent.
- * And once, after it changed the song, the production check (productionNotes).
+ * Why a turn that has stopped calling tools has not done its job, as a message
+ * to send it back with, or null. Asked to make something, it changed nothing
+ * or left the song empty; or tracks it was building will be silent.
  */
-export function unfinished(ctx, before, toolCalls, message) {
+export function incomplete(ctx, before, toolCalls, message) {
   const after = JSON.stringify(ctx.song);
   if (after === before && MAKE_RE.test(String(message || ""))) {
     return "You haven't changed the song yet. Make what was asked for with the tools now, then reply.";
@@ -78,15 +88,46 @@ export function unfinished(ctx, before, toolCalls, message) {
   if (toolCalls === 0) return null;
   const silent = (sb.validate(ctx.song).warnings || []).filter((w) => /silent/.test(w));
   if (silent.length) return `Not finished: validate_song says ${silent.join("; ")}. Give those tracks parts (or remove the ones the song doesn't need), then reply.`;
-  // Once a turn, and only when it changed the song: the production check,
-  // the habits that make a sequenced song sound like a video game. The model
-  // cannot hear, so this is the closest it gets to listening back.
-  if (after !== before && !ctx.productionChecked) {
-    ctx.productionChecked = true;
-    const notes = sb.productionNotes(ctx.song);
-    if (notes.length) return `Before you reply, a production check on the song as it stands (it should sound like a produced record, not video game music, unless the request is chiptune or something deliberately mechanical):\n- ${notes.join("\n- ")}\nFix the ones that apply to what was asked, leave the rest, then reply.`;
-  }
   return null;
+}
+
+// A production note's identity, whatever its counts say today: the same habit
+// on the same track is one note before and after a rewrite.
+const noteKey = (n) => String(n).replace(/\d+(\.\d+)?/g, "#");
+
+/**
+ * The production check (productionNotes): the habits that make a sequenced
+ * song sound like a video game. The model cannot hear, so this is the closest
+ * it gets to listening back. Once a turn, and only when it changed the song.
+ * The caller runs the polish pass first, so what is listed is what only the
+ * model can fix: code has already done the levels, the groove, the sidechain
+ * and the room.
+ */
+export function productionNudge(ctx, before) {
+  if (ctx.productionChecked || JSON.stringify(ctx.song) === before) return null;
+  ctx.productionChecked = true;
+  const notes = sb.productionNotes(ctx.song);
+  ctx.productionSeen = new Set(notes.map(noteKey));
+  if (!notes.length) return null;
+  return `Before you reply, a production check on the song as it stands (it should sound like a produced record, not video game music, unless the request is chiptune or something deliberately mechanical):\n- ${notes.join("\n- ")}\nFix the ones that apply to what was asked, leave the rest, then reply.`;
+}
+
+/**
+ * The check again, after a rewrite (the critic's notes acted on): only what
+ * the rewrite INTRODUCED. What the first check listed and the model left was
+ * left on purpose, and saying it twice buys a round and nothing else.
+ */
+export function productionRecheck(ctx) {
+  if (ctx.productionRechecked || !ctx.productionSeen) return null;
+  ctx.productionRechecked = true;
+  const fresh = sb.productionNotes(ctx.song).filter((n) => !ctx.productionSeen.has(noteKey(n)));
+  if (!fresh.length) return null;
+  return `Your revision is in. The production check finds these that were not there before it:\n- ${fresh.join("\n- ")}\nFix the ones that apply, leave the rest, then reply.`;
+}
+
+/** Both, in the order a turn meets them: why it may not stop yet, or null. */
+export function unfinished(ctx, before, toolCalls, message) {
+  return incomplete(ctx, before, toolCalls, message) ?? productionNudge(ctx, before);
 }
 
 // Enough to work with if the guide file can't be found. Deliberately NOT a
@@ -150,7 +191,9 @@ The tools operate on the song currently open in the studio (already loaded for y
 
 Call many tools in ONE reply, not one at a time: they run in the order you write them, and every reply re-reads this whole conversation, so a reply per call is the slow and costly way to work. A whole track is one reply (add_track, apply_preset, set_steps, set_params, set_fx: a new track's index is the number of tracks before it, so you can address it in the same reply), and so is a whole section, or every lookup you need (several describe_engine calls together). Look an engine up only when you need a control the guide does not already name. Asked for a whole song, work in the order the guide gives: plan its sections first (the guide's Song structure), write the fullest section track by track, then copy_section it into the other slots and carve each one, and chain them. Asked for a beat or a loop, one pattern is the answer.
 
-Three things happen after you stop, so you need not do them by hand. A polish pass in code fills in what you left unset on what you wrote this turn: a level by role on a track you added and never set vol on, and the song's groove: one timing and accent map that every part shares (set_groove picks the feel; the default is a light pocket), put on any part you wrote at a single velocity or with nothing off the grid, so the tracks lean together instead of each having a feel of its own. Set a velocity or an offset yourself wherever you want something specific and it is left alone. The groove only makes parts sit together; whether they belong together is yours: write the bass against the kick, give the chords and the lead rhythms that answer each other, and leave holes. It also takes one thing down: a silverbox whose resonance and filter sweep would squeal (resonance past 0.82, or 0.7 and up over a sweep that tops 4kHz), or whose line goes above C5, is pulled back into range, so write it in range to keep what you meant. When you have written a good deal of music, a second listener reads the finished song against the request and may send back a few notes, once: a producer's opinion on the music itself (harmony, the hook, the arrangement), to act on where you agree. And where the studio can, it plays the song back and reads the meters; if a part is silent or far out of balance you are told once, with the readings, and asked to fix it.
+Several things happen in code when you stop, so you need not do them by hand, and should not spend calls on them. Levels: every track you add is given its fader from how loud its engine and preset actually measure, so each part sits where a part of its kind belongs (kick on top, hats and pads well under). Do not set vol on a new track; if you do, it is read as a small trim around that level (0.8 is no trim), not as an absolute. A vol you set after being told what was heard is kept as you set it. The groove: one timing and accent map that every part shares (set_groove picks the feel; the default is a light pocket), put on any part you wrote at a single velocity or with nothing off the grid, so the tracks lean together instead of each having a feel of its own. Set a velocity or an offset yourself wherever you want something specific and it is left alone. The groove only makes parts sit together; whether they belong together is yours: write the bass against the kick, give the chords and the lead rhythms that answer each other, and leave holes. A sidechain: a bass or sub you wrote on most of the kick's hits, with no compressor of its own, is ducked under the kick. A room: if you build a song and give nothing a reverb or a delay, one reverb bus is added with a send from each part but the low end; build your own space (a bus, a delay) where the song wants a particular one, and say dry if it should be dry. And one thing is taken down: a silverbox whose resonance and filter sweep would squeal (resonance past 0.82, or 0.7 and up over a sweep that tops 4kHz), or whose line goes above C5, is pulled back into range, so write it in range to keep what you meant.
+
+Then you are checked, and may be sent back. A production check lists habits that make a song sound programmed, once. When you have written a good deal of music, a second listener reads the finished song against the request and may send back a few notes, once: a producer's opinion on the music itself (harmony, the hook, the arrangement), to act on where you agree. And the studio plays the song back and reads the meters: levels that are off are put right in code, and you are told only what code cannot fix (a part that made no sound, a bass with no harmonics, a mix that is boxy, harsh or dull), with the readings; after your fix it is played once more to check.
 
 When you're done, stop calling tools and reply in plain, friendly, non-technical language: a sentence or two on what you made or changed, not a list of tool calls. If a tool call fails, read the error, fix the call and try again rather than giving up silently.`;
   }
@@ -198,7 +241,12 @@ export function serializeCtx(ctx) {
  *  SongError becomes a message the model can act on, not a thrown error. */
 export function runTool(ctx, name, args) {
   const t = TOOLS.find((t) => t.name === name);
-  if (!t) return { ok: false, error: `unknown tool ${name}` };
+  if (!t) {
+    // A made-up name is usually near a real one (validate, set_volume, add_fx).
+    const words = String(name || "").toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2);
+    const near = TOOLS.filter((x) => words.some((w) => x.name.includes(w))).map((x) => x.name).slice(0, 5);
+    return { ok: false, error: `unknown tool ${name}${near.length ? `; did you mean ${near.join(", ")}` : ""}. Use only the tools you were given.` };
+  }
   const bad = (e) => ({ ok: false, error: e?.name === "SongError" ? e.message : `error: ${e?.message ?? e}` });
   try {
     const out = t.handler(ctx, args ?? {});
@@ -287,7 +335,9 @@ export function summarize(name, result) {
 export async function runComposeTurn({
   apiKey,
   model = DEFAULT_MODEL,
-  effort = DEFAULT_EFFORT,
+  // How hard the model works: by default a level higher for a whole song
+  // than for an edit or a loop (turnEffort).
+  effort = /** @type {string | null} */ (null),
   message,
   history = [],
   session,
@@ -302,17 +352,23 @@ export async function runComposeTurn({
   // call reads it against the request and its notes are sent back, once
   // (mcp/critic.mjs). Only for a turn that wrote a substantial amount.
   critic = CRITIC_ON,
+  // The model the critic runs on: a strong one whatever wrote the song.
+  criticModel = /** @type {string | null} */ (null),
   // A freesound.org API key: with one, the turn can search for recorded
   // sounds and put them on sampler tracks (search_sounds, add_sound_track).
   soundsKey = /** @type {string | null} */ (null),
   // What the turn cost, summed over its requests. The caller may hand in its
   // own object so a turn that fails partway still says what it spent.
-  usage = { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 },
+  // The critic's own request is counted apart (`usage.critic`, with its
+  // model), since it is priced at another model's rates.
+  usage = /** @type {any} */ ({ in: 0, out: 0, cacheRead: 0, cacheWrite: 0 }),
   onEvent = async (_event) => {},
   // The API client, for a test to hand in its own.
   client = /** @type {any} */ (null),
 }) {
   const ctx = newCtx(session, { soundsKey });
+  effort = effort || turnEffort(message);
+  const reviewer = criticModel || criticModelFor(model, process.env.COMPOSE_CRITIC_MODEL);
   // set_groove's choice lands in the polish pass, on what this turn wrote.
   ctx.deferGroove = true;
   const anthropic = client || new Anthropic({ apiKey });
@@ -356,7 +412,13 @@ export async function runComposeTurn({
   let lintFirst = null;
   let heard = null;
   let hearNotes = 0;
-  let listened = false;
+  // How many times it was played back, how many things the last listen still
+  // found when there was more than one, and how many faders code moved.
+  let listens = 0;
+  let hearLeft = null;
+  let balanced = 0;
+  let hearNudges = 0;
+  let heardAs = null;
   // Why the listen went as it did: null with no listener at all, "unreached"
   // until one is asked, then "ok", "bad" (a report that did not fit the
   // song) or "none" (nothing came back; the job knows why).
@@ -368,7 +430,7 @@ export async function runComposeTurn({
   const polished = [];
   const feel = !wantsMechanical(message);
   const polish = async () => {
-    const did = polishSong(ctx.song, session, { feel: feel || !!ctx.groove, groove: ctx.groove || null });
+    const did = polishSong(ctx.song, session, { feel: feel || !!ctx.groove, room: feel && !DRY_RE.test(String(message || "")), groove: ctx.groove || null });
     for (const line of did) {
       polished.push(line);
       await onEvent({ type: "tool", name: "polish", ok: true, summary: `polish: ${line}` });
@@ -437,28 +499,41 @@ export async function runComposeTurn({
       // after being asked for one, or with tracks that will be silent, say so
       // and send it back, a bounded number of times.
       const changedNow = JSON.stringify(ctx.song) !== before;
-      if (lintFirst == null && changedNow) lintFirst = sb.productionNotes(ctx.song).length;
       const canGoOn = round < MAX_TOOL_ROUNDS - 1;
-      const nudge = unfinished(ctx, before, toolCalls, message);
-      if (nudge && nudges < MAX_NUDGES && canGoOn) {
+      const sendBack = async (text, what) => {
+        await onEvent({ type: "tool", name: "check", ok: false, summary: what });
+        messages.push({ role: "user", content: text });
+      };
+      const notDone = incomplete(ctx, before, toolCalls, message);
+      if (notDone && nudges < MAX_NUDGES && canGoOn) {
         nudges++;
-        await onEvent({ type: "tool", name: "check", ok: false, summary: "not finished yet, carrying on" });
-        messages.push({ role: "user", content: nudge });
+        await sendBack(notDone, "not finished yet, carrying on");
         continue;
       }
-      // It says it is done. The polish pass first, so what is heard is what
-      // will land; then one listen, and one more go if something is wrong.
+      // What the production check finds on the song as the model left it: kept
+      // with the turn's record, to tell one guide or model from another.
+      if (lintFirst == null && changedNow) lintFirst = sb.productionNotes(ctx.song).length;
+      // It says it is done. The polish pass first, so that every check after
+      // it reads the song that will land, and the model is only asked for
+      // what code cannot do.
       if (changedNow) await polish();
+      const lint = nudges < MAX_NUDGES && canGoOn ? productionNudge(ctx, before) : null;
+      if (lint) {
+        nudges++;
+        await sendBack(lint, "a production check, carrying on");
+        continue;
+      }
       // Then the critic, before the listen: what it sends back gets rewritten,
-      // and the one listen should be of the song that lands.
+      // and the listen should be of the song that lands.
       if (changedNow && critic && reviewed == null && canGoOn && criticWanted(before, ctx.song)) {
         await onEvent({ type: "tool", name: "critic", ok: true, summary: "a second listener is reading it" });
-        const review = await critique({ anthropic, model, song: ctx.song, message, before });
+        const review = await critique({ anthropic, model: reviewer, song: ctx.song, message, before });
         reviewed = !!review;
         if (review?.usage) {
           const cu = review.usage;
-          usage.in += cu.input_tokens || 0; usage.out += cu.output_tokens || 0;
-          usage.cacheRead += cu.cache_read_input_tokens || 0; usage.cacheWrite += cu.cache_creation_input_tokens || 0;
+          const c = usage.critic || (usage.critic = { model: reviewer, in: 0, out: 0, cacheRead: 0, cacheWrite: 0 });
+          c.in += cu.input_tokens || 0; c.out += cu.output_tokens || 0;
+          c.cacheRead += cu.cache_read_input_tokens || 0; c.cacheWrite += cu.cache_creation_input_tokens || 0;
         }
         const back = review ? criticNudge(review.notes) : null;
         if (back) {
@@ -469,9 +544,21 @@ export async function runComposeTurn({
         }
         await onEvent({ type: "tool", name: "critic", ok: true, summary: review ? "critic: nothing to change" : "the critic couldn't read it this time" });
       }
-      if (changedNow && listen && !listened && canGoOn) {
-        listened = true;
-        await onEvent({ type: "tool", name: "listen", ok: true, summary: "listening back" });
+      // The critic's notes were acted on: whatever that rewrite introduced.
+      if (changedNow && criticNotes && canGoOn) {
+        const fresh = productionRecheck(ctx);
+        if (fresh) {
+          await sendBack(fresh, "checking the revision");
+          continue;
+        }
+      }
+      // Then the listen. Levels that are off are moved in code and the song is
+      // played once more to check; the model is told only what code cannot
+      // fix, and what it changes is checked by the second listen too.
+      let goOn = false;
+      while (changedNow && listen && listens < MAX_LISTENS && canGoOn) {
+        listens++;
+        await onEvent({ type: "tool", name: "listen", ok: true, summary: listens > 1 ? "listening again, to check" : "listening back" });
         let report = null;
         let raw = null;
         try {
@@ -480,17 +567,42 @@ export async function runComposeTurn({
         } catch (e) {
           console.error("[compose] listen failed", e);
         }
-        heard = !!report;
-        hearWhy = report ? "ok" : raw ? "bad" : "none";
-        const back = report ? hearingNudge(ctx.song, report) : null;
-        if (back) {
-          hearNotes = back.split("\n- ").length - 1;
-          await onEvent({ type: "tool", name: "listen", ok: false, summary: `heard ${hearNotes} thing${hearNotes === 1 ? "" : "s"} to fix` });
-          messages.push({ role: "user", content: back });
-          continue;
+        if (listens === 1 || report) hearWhy = report ? "ok" : raw ? "bad" : "none";
+        if (raw && typeof raw === "object" && typeof raw.by === "string") heardAs = raw.by;
+        if (!report) {
+          if (heard == null) heard = false;
+          await onEvent({ type: "tool", name: "listen", ok: true, summary: "couldn't listen this time" });
+          break;
         }
-        await onEvent({ type: "tool", name: "listen", ok: true, summary: report ? "heard it: nothing silent, levels in balance" : "couldn't listen this time" });
+        heard = true;
+        const found = hearingNotes(ctx.song, report).notes.length;
+        if (listens === 1) hearNotes = found; else hearLeft = found;
+        // The balance, in code: only the faders this turn's polish set.
+        const fix = balanceFromReport(ctx.song, report, (t) => wasLevelled(ctx.song, t));
+        const movedSet = new Set(fix.moved.map((m) => m.index));
+        if (fix.moved.length || fix.trimmed) {
+          balanced += fix.moved.length;
+          const what = [fix.moved.length ? `rebalanced ${fix.moved.map((m) => `${m.name} ${m.db > 0 ? "+" : ""}${m.db}dB`).join(", ")}` : "", fix.trimmed ? `the whole mix ${fix.trimmed}dB, out of the limiter` : ""].filter(Boolean).join("; ");
+          await onEvent({ type: "tool", name: "polish", ok: true, summary: `heard and fixed in code: ${what}` });
+        }
+        const again = listens < MAX_LISTENS;
+        const did = fix.moved.length || fix.trimmed ? "The levels that were off have already been put right in code, so leave vol alone unless a note above is about it." : "";
+        const back = hearNudges < MAX_LISTENS ? hearingNudge(ctx.song, report, { moved: movedSet, trimmed: !!fix.trimmed, again, did }) : null;
+        if (back) {
+          hearNudges++;
+          const n = back.split("\n- ").length - 1;
+          await onEvent({ type: "tool", name: "listen", ok: false, summary: `heard ${n} thing${n === 1 ? "" : "s"} to fix` });
+          messages.push({ role: "user", content: back });
+          goOn = true;
+          break;
+        }
+        if (!fix.moved.length && !fix.trimmed) {
+          await onEvent({ type: "tool", name: "listen", ok: true, summary: "heard it: nothing silent, levels in balance" });
+          break;
+        }
+        // Code moved faders and nothing else was wrong: play it again.
       }
+      if (goOn) continue;
       break;
     }
     toolCalls += toolUses.length;
@@ -549,7 +661,9 @@ export async function runComposeTurn({
     stats: {
       rounds, toolCalls, toolErrors, toolFails, nudges, cutoffs,
       lintFirst, lintLast: after !== before ? sb.productionNotes(ctx.song).length : null,
-      heard, hearNotes, hearWhy, critic: reviewed, criticNotes: reviewed == null ? null : criticNotes, polished: polished.length,
+      heard, hearNotes, hearWhy, listens, hearLeft, balanced, heardAs,
+      critic: reviewed, criticNotes: reviewed == null ? null : criticNotes, criticModel: reviewed == null ? null : reviewer,
+      effort, polished: polished.length,
       tracks: ctx.song.tracks?.length ?? 0, sections: sb.songSections(ctx.song).length,
     },
     usage,

@@ -1,21 +1,31 @@
 // The mix and feel pass: what a compose turn's song gets in CODE, after the
 // model has stopped writing.
 //
-// Three things a model does badly from a description and a function does the
-// same way every time: a level per part by its role, and the song's groove
-// (groove.mjs): accents on a part written at one velocity and timing on a
-// part with nothing off the grid, from ONE map every track shares. Each only fills in
-// what the turn left unset, on what the turn itself wrote:
+// What a model does badly from a description and a function does the same way
+// every time: a level per part, the song's groove (groove.mjs: accents on a
+// part written at one velocity and timing on a part with nothing off the
+// grid, from ONE map every track shares), a bass ducked under the kick it
+// sits on, and a room for the parts to share. Each works only on what the
+// turn itself wrote:
 //
-//   levels      tracks the turn ADDED, whose volume it never set
+//   levels      tracks the turn ADDED: the fader that puts the sound at its
+//               role's level, from how loud that engine and preset measured
+//               (loudness.mjs). A fader the model set is read as a trim
+//               around that level, since it was a guess at an absolute
 //   velocities  patterns the turn wrote where every hit is the same velocity
 //   timing      patterns the turn wrote with nothing off the grid (not the
 //               kick's: it is the clock)
+//   sidechain   a bass or sub the turn wrote that plays on most of the
+//               kick's hits with no compressor of its own
+//   room        a reverb bus and a send from each part the turn added, when
+//               the turn built the song and gave nothing a reverb or delay
 //
-// So a level the model chose, an accent pattern it spelled, and anything in
-// the song before the turn are never touched, and running it twice changes
-// nothing the second time (a shaped part is no longer flat, a nudged one no
-// longer on the grid, a set level no longer unset).
+// So an accent pattern the model spelled, a compressor it set, a song with a
+// reverb in it, and anything in the song before the turn are never touched.
+// Running it twice changes nothing the second time: a shaped part is no
+// longer flat, a nudged one no longer on the grid, and what was levelled,
+// ducked or sent is remembered per song object for as long as it lives (one
+// turn), so a level the model sets AFTER the pass stays where it put it.
 //
 // Every number is a function of the step's place in the bar, the same for
 // every track: the same song polishes the same way, with no seed to carry.
@@ -23,7 +33,8 @@
 // Plain JS, no DOM: the compose job's Durable Object and `node --test` run it.
 
 import { DEFAULT_GROOVE, grooveTrack, normalizeGroove } from "./groove.mjs";
-import { SILVERBOX_MAX_RESO, SILVERBOX_SAFE_HZ, SILVERBOX_TOP_NOTE, silverboxPeakHz, silverboxWhistle, trackRole } from "../public/js/songBuilder.js";
+import { tableVol } from "./loudness.mjs";
+import { SILVERBOX_MAX_RESO, SILVERBOX_SAFE_HZ, SILVERBOX_TOP_NOTE, addTrack, kickClashes, setFx, setSend, silverboxPeakHz, silverboxWhistle, trackRole } from "../public/js/songBuilder.js";
 
 /** A level per role, 0..1 on the track's fader. Unity-ish for what carries
  *  the song, well under it for what fills the top. */
@@ -114,25 +125,57 @@ function tameSilverbox(t, wrote) {
   return did;
 }
 
+// What the pass has already done to a song, so a second pass leaves it: which
+// tracks it levelled, and which it sent to the room it made. Keyed by the song
+// object, which lives as long as the turn does.
+const DONE = new WeakMap();
+function doneOf(song) {
+  let d = DONE.get(song);
+  if (!d) DONE.set(song, (d = { leveled: new Set(), sent: new Set(), room: null }));
+  return d;
+}
+
+/** Whether the pass set this track's level this turn: the tracks a listen may
+ *  re-balance (loudness.mjs's balanceFromReport). */
+export function wasLevelled(song, t) {
+  return !!DONE.get(song)?.leveled.has(trackKey(t));
+}
+
+/** The bass's compressor when the pass ducks it under the kick. */
+export const DUCK = { threshold: -24, ratio: 6, attack: 0.005, release: 0.15 };
+/** The room the pass makes, and how much of each role goes to it (a send's
+ *  level is squared: 0.45 is 14dB down). The low end stays dry. */
+export const ROOM = { name: "room", decay: 1.8 };
+export const ROOM_SEND = { vox: 0.45, lead: 0.45, texture: 0.45, pad: 0.5, keys: 0.4, part: 0.4, snare: 0.3, perc: 0.2, cymbal: 0.2, hat: 0.12 };
+const hasSpace = (t) => Object.entries(t.fxConfig || {}).some(([k, v]) => /^(reverb|delay)(#\d+)?$/.test(k) && Number(v?.wet) > 0.02);
+
 /**
  * Polish `song` in place.
  * @param {object} song the turn's song (songBuilder's)
  * @param {object | null} before the session the turn was handed
- * @param {{ feel?: boolean, groove?: { feel?: string, amount?: number } | null }} [opts]
- *   `feel: false` leaves velocities and timing alone; `groove` is the feel
- *   every part is given (groove.mjs), the default pocket when none was asked for
+ * @param {{ feel?: boolean, room?: boolean, groove?: { feel?: string, amount?: number } | null }} [opts]
+ *   `feel: false` leaves velocities and timing alone; `room: false` (and
+ *   `feel: false`) makes no reverb bus; `groove` is the feel every part is
+ *   given (groove.mjs), the default pocket when none was asked for
  * @returns {string[]} what it did, one line each; empty when nothing wanted doing
  */
-export function polishSong(song, before, { feel = true, groove = null } = {}) {
+export function polishSong(song, before, { feel = true, room = feel, groove = null } = {}) {
   const G = normalizeGroove(groove || DEFAULT_GROOVE);
+  const st = doneOf(song);
   const done = [];
   const levels = [], shaped = [], nudged = [], tamed = [];
-  for (const { t, added, wrote } of turnsWork(song, before)) {
+  const work = turnsWork(song, before);
+  for (const { t, added, wrote } of work) {
     const role = trackRole(t);
     if (role === "bus") continue;
-    if (added && t.params && t.params.vol == null && ROLE_LEVEL[role] != null) {
-      t.params.vol = ROLE_LEVEL[role];
-      levels.push(`${t.name} ${ROLE_LEVEL[role]}`);
+    if (added && t.params && ROLE_LEVEL[role] != null && !st.leveled.has(trackKey(t))) {
+      const asked = typeof t.params.vol === "number" ? t.params.vol : null;
+      const vol = tableVol(t, { asked }) ?? (asked == null ? ROLE_LEVEL[role] : null);
+      if (vol != null) {
+        t.params.vol = vol;
+        levels.push(`${t.name} ${vol}`);
+      }
+      st.leveled.add(trackKey(t));
     }
     if (t.engineKey === "dm:silverbox" && (added || wrote.some(Boolean))) {
       const did = tameSilverbox(t, wrote);
@@ -143,9 +186,41 @@ export function polishSong(song, before, { feel = true, groove = null } = {}) {
     if (did.accented) shaped.push(t.name);
     if (did.timed) nudged.push(t.name);
   }
+  // A bass on the kick's steps with nothing ducking it: the sidechain.
+  const ducked = [];
+  for (const c of kickClashes(song)) {
+    const w = work[c.bass], b = song.tracks[c.bass];
+    if (!w || !(w.added || w.wrote[c.pattern]) || b.comp?.enabled) continue;
+    b.comp = { ...(b.comp || {}), ...DUCK, enabled: true };
+    b.compSourceIndex = c.kick;
+    ducked.push(`${b.name} under ${song.tracks[c.kick].name}`);
+  }
+  // A song the turn built with no reverb or delay anywhere: one room, shared.
+  const sentTo = [];
+  if (feel && room) {
+    const mine = work.filter((w) => w.added && w.t.engineKey !== "bus");
+    let bus = st.room ? song.tracks.findIndex((t) => t.engineKey === "bus" && t.name === st.room) : -1;
+    if (bus < 0 && !st.room && mine.length >= 2 && !song.tracks.some(hasSpace)) {
+      bus = addTrack(song, { engine: "bus", name: ROOM.name }).index;
+      setFx(song, bus, "reverb", { wet: 1, decay: ROOM.decay });
+      st.room = ROOM.name;
+    }
+    if (bus >= 0) {
+      for (const { t } of mine) {
+        const amt = ROOM_SEND[trackRole(t)];
+        if (!amt || st.sent.has(trackKey(t))) continue;
+        st.sent.add(trackKey(t));
+        if (t.sends?.length || (t.outIndex ?? -1) >= 0 || hasSpace(t)) continue;   // it has a space of its own
+        setSend(song, song.tracks.indexOf(t), bus, amt);
+        sentTo.push(t.name);
+      }
+    }
+  }
   if (tamed.length) done.push(`a silverbox that would have squealed, taken down: ${tamed.join(", ")}`);
-  if (levels.length) done.push(`levels by role: ${levels.join(", ")}`);
+  if (levels.length) done.push(`levels by role, from how loud each sound measures: ${levels.join(", ")}`);
   if (shaped.length) done.push(`the groove's accents on parts written at one velocity: ${shaped.join(", ")}`);
   if (nudged.length) done.push(`one feel (${G.feel}) on the timing of: ${nudged.join(", ")}`);
+  if (ducked.length) done.push(`a sidechain where the bass sat on the kick: ${ducked.join(", ")}`);
+  if (sentTo.length) done.push(`one reverb bus (${ROOM.name}) and a send to it from: ${sentTo.join(", ")}`);
   return done;
 }

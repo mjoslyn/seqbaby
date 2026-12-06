@@ -11,8 +11,9 @@
 // only what is being tested moves. What is scored is what the code can see:
 // the production notes left on the song, validation warnings, how much work
 // the turn took, and, with --audition, the meters (mcp/audition.mjs, which
-// needs playwright and a running studio; the panel's own listen needs a
-// browser, so it is not part of a turn here).
+// needs playwright and a running studio; a turn's own listen needs a
+// browser, so it is not part of a turn here: levels come from the measured
+// table alone). The cost printed has the critic's share at its own model.
 //
 // --no-critic runs the turns without the critic turn (mcp/critic.mjs), to
 // compare a set with and without it.
@@ -23,6 +24,7 @@ import fs from "node:fs";
 import * as sb from "../public/js/songBuilder.js";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
 import { genreById, genrePrompt } from "../app/songs/genres.js";
+import { turnSpend } from "../lib/data/composeTurns.js";
 
 const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(`--${name}`); return i < 0 ? null : args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : true; };
@@ -71,7 +73,9 @@ for (const c of picked) {
     });
     const song = sb.fromBlob(out.session);
     const notes = sb.productionNotes(song);
+    const spend = turnSpend(out.model, out.usage);
     Object.assign(row, {
+      usd: spend.usd, criticUsd: spend.criticUsd,
       model: out.model, seconds: Math.round(out.ms / 1000), title: out.title, changed: out.changed,
       ...out.stats, production: notes, warnings: out.warnings, bpm: song.bpm, session: out.session,
     });
@@ -81,7 +85,7 @@ for (const c of picked) {
       row.silent = heard.tracks.filter((t) => t.silent && !t.muted && t.engine !== "bus").map((t) => t.name);
       row.master = heard.master;
     }
-    process.stderr.write(`${row.seconds}s, ${row.rounds} rounds, ${out.usage ? `in ${out.usage.in} + read ${out.usage.cacheRead} + write ${out.usage.cacheWrite}, out ${out.usage.out}, ` : ""} ${notes.length} notes left${row.silent?.length ? `, silent: ${row.silent.join(", ")}` : ""}\n`);
+    process.stderr.write(`${row.seconds}s, ${row.rounds} rounds, ${out.usage ? `in ${out.usage.in} + read ${out.usage.cacheRead} + write ${out.usage.cacheWrite}, out ${out.usage.out}, ` : ""}${spend.usd != null ? `${spend.usd.toFixed(3)} usd, ` : ""}${row.toolErrors} tool errors, ${notes.length} notes left${row.silent?.length ? `, silent: ${row.silent.join(", ")}` : ""}\n`);
   } catch (e) {
     row.error = String(e?.message || e);
     process.stderr.write(`failed: ${row.error}\n`);
@@ -97,6 +101,7 @@ const summary = {
   reviewed: ok.filter((r) => r.critic != null).length, criticNotes: mean("criticNotes"),
   notesFirst: mean("lintFirst"), notesLeft: ok.length ? Math.round((ok.reduce((a, r) => a + r.production.length, 0) / ok.length) * 100) / 100 : null,
   tracks: mean("tracks"), sections: mean("sections"),
+  usd: mean("usd"), criticUsd: mean("criticUsd"),
   ...(audition ? { withSilentTracks: ok.filter((r) => r.silent?.length).length } : {}),
 };
 console.log(JSON.stringify(summary, null, 2));

@@ -3,7 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as sb from "../public/js/songBuilder.js";
-import { ROLE_LEVEL, polishSong, wantsMechanical } from "../mcp/polish.mjs";
+import { DUCK, ROLE_LEVEL, polishSong, wantsMechanical, wasLevelled } from "../mcp/polish.mjs";
+import { LOUD_FADER, ROLE_TARGET, balanceFromReport, loudnessKey, measuredLoud, tableVol } from "../mcp/loudness.mjs";
+import { LOUDNESS } from "../mcp/loudnessData.mjs";
 import { hearingNotes, hearingNudge, sanitizeReport } from "../mcp/hearing.mjs";
 
 const blob = (song) => JSON.parse(JSON.stringify(song));
@@ -28,14 +30,48 @@ test("roles are read from the engine and the name", () => {
   assert.equal(sb.trackRole({ engineKey: "bus", name: "room" }), "bus");
 });
 
-test("a new track with no level gets its role's, a set one keeps its own", () => {
+test("a new track is levelled from how loud its sound measures, by role", () => {
   const s = song();
-  sb.setParams(s, 2, { vol: 0.33 });
   const did = polishSong(s, null);
-  assert.equal(s.tracks[0].params.vol, ROLE_LEVEL.kick);
-  assert.equal(s.tracks[1].params.vol, ROLE_LEVEL.hat);
-  assert.equal(s.tracks[2].params.vol, 0.33);
-  assert.match(did.join("\n"), /levels by role/);
+  const [kick, hat] = s.tracks;
+  assert.equal(kick.params.vol, tableVol(kick, { asked: null }));
+  assert.equal(hat.params.vol, tableVol(hat, { asked: null }));
+  // what comes out is the role's target: the fader's dB plus the sound's own
+  const out = (t) => measuredLoud(t) + 20 * Math.log10(t.params.vol / LOUD_FADER);
+  assert.ok(Math.abs(out(kick) - ROLE_TARGET.kick) < 0.2, "the kick lands on its target");
+  assert.ok(Math.abs(out(hat) - ROLE_TARGET.hat) < 1.5, "the hats on theirs, as far as a fader goes");
+  assert.ok(out(kick) - out(hat) > 10, "the kick leads the hats");
+  assert.match(did.join("\n"), /levels by role, from how loud each sound measures/);
+});
+
+test("a level the model set is a trim around the measured one, not the level", () => {
+  const quiet = song(), loud = song(), unset = song();
+  sb.setParams(quiet, 2, { vol: 0.33 });
+  sb.setParams(loud, 2, { vol: 1 });
+  for (const s of [quiet, loud, unset]) polishSong(s, null);
+  const v = (s) => s.tracks[2].params.vol;
+  assert.ok(v(quiet) < v(unset) && v(unset) < v(loud), "the direction is kept");
+  const db = (a, b) => 20 * Math.log10(a / b);
+  assert.ok(db(v(unset), v(quiet)) <= 5.01 && db(v(loud), v(unset)) <= 2.01, "and bounded: 5dB down, 2 up");
+});
+
+test("a sound nobody measured falls back to the level by role", () => {
+  const s = sb.newSong();
+  sb.addTrack(s, { engine: "dm:granular", name: "cloud", texture: "Reface/Reface_Choir" });
+  sb.setSteps(s, 0, { steps: "x_______x_______" });
+  assert.equal(measuredLoud(s.tracks[0]), null);
+  polishSong(s, null);
+  assert.equal(s.tracks[0].params.vol, ROLE_LEVEL[sb.trackRole(s.tracks[0])]);
+});
+
+test("every engine and preset has a measured loudness", () => {
+  const missing = [];
+  for (const e of sb.describeEngines()) {
+    const key = e.key;
+    if (key === "bus" || key === "midi" || key === "sampler" || key === "dm:granular" || key.startsWith("saved:")) continue;
+    if (!(loudnessKey({ engine: key }) in LOUDNESS)) missing.push(key);
+  }
+  assert.deepEqual(missing, []);
 });
 
 test("flat hats are shaped and nudged, the kick and the accents left alone", () => {
@@ -71,7 +107,8 @@ test("what was in the song before the turn is never touched", () => {
   sb.setSteps(s, 3, { steps: "..x...x...x...x." });
   polishSong(s, before);
   assert.deepEqual(blob(s).tracks.slice(0, 3), before.tracks);
-  assert.equal(s.tracks[3].params.vol, ROLE_LEVEL.cymbal);
+  assert.equal(s.tracks[3].params.vol, tableVol(s.tracks[3], { asked: null }));
+  assert.ok(wasLevelled(s, s.tracks[3]) && !wasLevelled(s, s.tracks[0]));
 });
 
 test("a part the model shaped itself is left as written", () => {
@@ -162,9 +199,11 @@ test("a silverbox that would squeal is called out, and the polish takes it down"
 test("an ordinary acid line is left exactly as written", () => {
   const s = song();
   sb.setParams(s, 2, { harm: 0.35, timb: 0.68, morph: 0.45, vol: 0.7 });
-  const was = blob(s.tracks[2]);
+  // (its level aside: that is the table's)
+  const sound = (t) => { const b = blob(t); delete b.params.vol; return b; };
+  const was = sound(s.tracks[2]);
   polishSong(s, null, { feel: false });
-  assert.deepEqual(blob(s.tracks[2]), was);
+  assert.deepEqual(sound(s.tracks[2]), was);
 });
 
 // ---- groove: one feel every part shares ------------------------------------
