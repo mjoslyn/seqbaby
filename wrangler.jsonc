@@ -67,6 +67,10 @@
   // Sign-up confirmations, magic links and password resets. The sending
   // domain has to be onboarded first: npx wrangler email sending enable <domain>
   "send_email": [{ "name": "EMAIL" }],
+  // A headless browser (Browser Run) for a compose turn's listen: the job
+  // opens /studio?embed in it and reads the meters, so a turn is heard
+  // whatever the visitor's own browser can do (workers/composeJob.ts).
+  "browser": { "binding": "BROWSER" },
   // The revalidation queue regenerates a page by calling this Worker.
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "seqbaby" }],
   // The compose guide is imported as text into the Worker (workers/composeJob.ts).

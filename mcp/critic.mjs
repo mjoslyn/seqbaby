@@ -7,7 +7,10 @@
 // model that wrote the song is the wrong one to ask: it has forty rounds of
 // its own decisions in context and has just said it is done. So one more
 // model call, with none of that conversation: the request, the song as it
-// stands, and the question a producer asks on first hearing a session.
+// stands, and the question a producer asks on first hearing a session. It
+// runs on a strong model whatever wrote the song (lib/composeModels.js's
+// criticModelFor): the same small model reading its own work finds what it
+// already missed.
 //
 // What comes back is advice, sent to the composing model once as a user
 // message; it acts on what it agrees with. Only a turn that wrote a
@@ -122,7 +125,9 @@ export async function critique({ anthropic, model, song, message, before, effort
     const res = await anthropic.messages
       .stream({
         model,
-        max_tokens: 8192,
+        // Thinking is on by default on the models this runs on and shares the
+        // ceiling with the verdict: room for both.
+        max_tokens: 16000,
         output_config: { effort },
         system: CRITIC_SYSTEM,
         messages: [{ role: "user", content: criticBrief(song, message, before) }],

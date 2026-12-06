@@ -116,6 +116,51 @@ string is a complete track.
 export const trackArg = z.number().int().min(0).describe("track index (0-based, in the order tracks were added)");
 export const patternArg = z.number().int().min(0).max(31).optional().describe("pattern 0..31 (default 0)");
 
+// ---- settings taken key by key ------------------------------------------------
+// A call that sets eight knobs used to fail whole on the one that was out of
+// range or misnamed, and the model then sent all eight again: on the small
+// model that was several failed calls a turn. So when a settings call is
+// refused, each key is tried by itself: a number past its range is set to the
+// nearest end, a key that cannot be set is left out, and the result says
+// which, with the builder's own reason. Only a call where nothing could be
+// set is still an error.
+const RANGE_RE = /(\S+) must be between (-?[\d.]+) and (-?[\d.]+), got (-?[\d.eE+-]+)/;
+
+/** Apply `settings` through `apply(partial)`, salvaging what can be set. */
+export function lenient(settings, apply) {
+  let first;
+  try { return apply(settings); } catch (e) {
+    if (e?.name !== "SongError") throw e;
+    first = e;
+  }
+  const keys = Object.keys(settings || {}).filter((k) => settings[k] !== undefined);
+  let last = null, set = 0;
+  const adjusted = [], skipped = [];
+  for (const k of keys) {
+    try { last = apply({ [k]: settings[k] }); set++; continue; } catch (e) {
+      if (e?.name !== "SongError") throw e;
+      const m = RANGE_RE.exec(e.message);
+      // (a range refusal about this key, not about the track index)
+      if (m && (m[1] === k || m[1].endsWith(`.${k}`))) {
+        const lo = Number(m[2]), hi = Number(m[3]), got = Number(m[4]);
+        const to = got < lo ? lo : hi;
+        try {
+          last = apply({ [k]: to }); set++;
+          adjusted.push(`${k}: ${got} is outside ${lo}..${hi}, set to ${to}`);
+          continue;
+        } catch { /* fall through to skipped */ }
+      }
+      skipped.push(`${k}: ${e.message}`);
+    }
+  }
+  if (!set) throw first;
+  const out = last && typeof last === "object" && !Array.isArray(last) ? { ...last } : { result: last };
+  if (adjusted.length) out.adjusted = adjusted;
+  if (skipped.length) out.skipped = skipped;
+  if (skipped.length) out.note = "the rest of the call was applied; send only the skipped keys again, corrected";
+  return out;
+}
+
 export const TOOLS = [
   // ---- the song --------------------------------------------------------------
   {
@@ -214,7 +259,7 @@ export const TOOLS = [
   },
   {
     name: "genre_brief", title: "Genre brief",
-    description: "What to build for a song in a genre: the genre's idiom plus choices already made for this one (exact tempo, key, form in bars, and for a planned genre the drum bar to start from, an engine and preset per part, the progression, two moves and what to avoid). Follow it as given. The same seed gives the same brief; leave seed out for a fresh one each time, which is what makes two songs in one genre differ.",
+    description: "What to build for a song in a genre: the genre's idiom plus choices already made for this one (exact tempo, key, form in bars, and for a planned genre what each drum plays (in words: you write the steps), an engine and preset per part, the progression, two moves and what to avoid). Follow it as given. The same seed gives the same brief; leave seed out for a fresh one each time, which is what makes two songs in one genre differ.",
     inputSchema: {
       genre: z.string().describe("a genre id or name from list_genres, e.g. \"techno\", \"2-step\", \"lo-fi hip hop\""),
       seed: z.number().int().optional().describe("the dice; omit for a random roll, pass one back to get the same brief again"),
@@ -345,7 +390,7 @@ export const TOOLS = [
     name: "set_params", title: "Set params",
     description: "Sound parameters: vol, the four sliders harm / timb / morph / decay (what they do depends on the engine: describe_engine says), the osc mix osc1..osc4, the mod row ultra / fm / metal / noise, and any engine panel control by its key (gtpick, bsgrind, subdrop, d3lvl, vcut2, gspeed, sbaccent ...). Each is checked against its own range.",
     inputSchema: { track: trackArg, params: z.record(z.string(), z.union([z.number(), z.string()])) },
-    handler: (ctx, { track, params }) => sb.setParams(ctx.song, track, params),
+    handler: (ctx, { track, params }) => lenient(params, (p) => sb.setParams(ctx.song, track, p)),
   },
   {
     name: "apply_preset", title: "Apply preset",
@@ -359,26 +404,26 @@ export const TOOLS = [
       + ANALOG_FILTER_TYPES.map(k => `${k} (${ANALOG_FILTER_INFO[k].description})`).join("; ")
       + ". Same two knobs (cutoff, reson) whichever type. The rest 0..1: cutoff, reson, env (how far the envelope opens the filter per note), attack, decay, sustain, release.",
     inputSchema: { track: trackArg, type: z.enum(FILTER_TYPES).optional(), cutoff: z.number().optional(), reson: z.number().optional(), env: z.number().optional(), attack: z.number().optional(), decay: z.number().optional(), sustain: z.number().optional(), release: z.number().optional() },
-    handler: (ctx, { track, ...f }) => sb.setFilter(ctx.song, track, f),
+    handler: (ctx, { track, ...f }) => lenient(f, (x) => sb.setFilter(ctx.song, track, x)),
   },
   {
     name: "set_eq", title: "Set eq", description: "Five bands in dB, -18..18: low (shelf 250 Hz), lomid (peak 600 Hz), mid (peak 1.2 kHz), himid (peak 3 kHz), high (shelf 5 kHz). Each band's frequency can move: lowFreq ... highFreq (20..20000 Hz); the three bells take a width: lomidQ, midQ, himidQ (0.1..18).",
     inputSchema: { track: trackArg, low: z.number().optional(), lomid: z.number().optional(), mid: z.number().optional(), himid: z.number().optional(), high: z.number().optional(),
       lowFreq: z.number().optional(), lomidFreq: z.number().optional(), midFreq: z.number().optional(), himidFreq: z.number().optional(), highFreq: z.number().optional(),
       lomidQ: z.number().optional(), midQ: z.number().optional(), himidQ: z.number().optional() },
-    handler: (ctx, { track, ...e }) => sb.setEq(ctx.song, track, e),
+    handler: (ctx, { track, ...e }) => lenient(e, (x) => sb.setEq(ctx.song, track, x)),
   },
   {
     name: "set_comp", title: "Set compressor",
     description: "The track compressor: threshold dB (-60..0), ratio (1..20), attack s (0..1), release s (0.02..2), knee dB (0..30), enabled, and source: \"self\" or the index of a track to sidechain from (the classic: bass ducked by the kick).",
     inputSchema: { track: trackArg, enabled: z.boolean().optional(), source: z.union([z.literal("self"), z.number().int()]).optional(), threshold: z.number().optional(), ratio: z.number().optional(), attack: z.number().optional(), release: z.number().optional(), knee: z.number().optional() },
-    handler: (ctx, { track, ...c }) => sb.setComp(ctx.song, track, c),
+    handler: (ctx, { track, ...c }) => lenient(c, (x) => sb.setComp(ctx.song, track, x)),
   },
   {
     name: "set_fx", title: "Set fx",
     description: "One stage of the track's fx rack. Stages, in default chain order: gain, vinyl, cassette, fuzz, ringmod, shaper, crush, autowah, chorus, phaser, flanger, pitchshift, vocoder, repeat, prism, pan, delay, reverb (plus amp: level, the rack's output). A stage is on when its wet (or amount) is above 0; gain.drive and pan.pos rest at 0.5 (unity, centre) and are on off it. A stage can be on a track more than once: name a copy \"delay#2\" (made if absent; settings null takes it off) and its LFO / lane keys are the stage's with #2 after them (delay_time#2, fx.delay.time#2). set_fx_chain orders them. Controls are 0..1 except crush.bits 1..16, pitchshift.semitones -12..12, delay.time 0.05..1 s (or sync + div), reverb.decay 0.2..8 s, shaper.mode (saturate softclip clip serge fold wrap). prism is four modules in series, each a character and an amount: charmode (drive sweeten fuzz howl swell) + char, movemode (doubler vibrato phaser tremolo pitch) + move, diffmode (cascade reels space collage reverse) + diff, texmode (filter squash cassette broken interference) + tex; then tilt, rate (movement speed), time (diffusion time), sens, drift; wet is the mix. repeat is a beat repeat / slicer on the sequencer's grid: mode (repeat: capture `grid` at `offset` into every `interval` and repeat it for `gate`; slice: swap each `grid` slice, with chance, for another from the `interval` before), chance, interval (4..64 steps), offset, gate (1..32 steps), grid (1/64..1 bar), vary, pitch, decay, all 0..1 (the list ones pick an entry); wet 1 is an insert. vocoder makes the track (the voice) speak through a carrier: carrier (saw pulse noise, on the track's own notes with notes follow, or C3 with notes fixed; or track, with source the index of another track whose sound is the carrier and hide true to take that track out of the mix), pitch (0.5 = no change, two octaves either way), formant (0.5 neutral), sharp, release, hiss, detune.",
     inputSchema: { track: trackArg, stage: z.string(), settings: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).nullable() },
-    handler: (ctx, { track, stage, settings }) => sb.setFx(ctx.song, track, stage, settings) ?? "removed",
+    handler: (ctx, { track, stage, settings }) => (settings ? lenient(settings, (x) => sb.setFx(ctx.song, track, stage, x)) : sb.setFx(ctx.song, track, stage, settings) ?? "removed"),
   },
   {
     name: "set_fx_chain", title: "Set fx chain",

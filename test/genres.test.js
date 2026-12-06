@@ -293,7 +293,9 @@ test("a build's tune, room and name are the roll's, and the brief's bars stay ou
       assert.equal(r.hook.rhythm.length, r.steps, g.id);
       assert.match(r.hook.rhythm, /^[x._]+$/);
       assert.match(r.hook.rhythm, /x/);
-      assert.ok(p.includes("`" + r.hook.rhythm + "`"));
+      // said in words: the steps themselves are never sent
+      assert.ok(!p.includes(r.hook.rhythm), g.id);
+      assert.match(p, /rhythm( this time)?: /, g.id);
     }
     if (r.hook.contour) assert.ok(genres.CONTOURS.includes(r.hook.contour) && genres.PHRASES.includes(r.hook.phrase));
   }
@@ -356,4 +358,33 @@ test("every genre's prompt, with a long note, fits what the compose route takes"
       assert.ok(n <= MAX_MESSAGE_CHARS, `${g.id} seed ${seed}: ${n} characters`);
     }
   }
+});
+
+test("no build is sent a literal pattern: rhythms go as words", () => {
+  for (const g of GENRES) for (const seed of [1, 2, 3, 4, 5]) {
+    const p = genrePrompt(g, "", seed);
+    assert.ok(!p.includes("`"), `${g.id} #${seed}: a backticked string`);
+    assert.doesNotMatch(p, /[xXo._]{8,}/, `${g.id} #${seed}: a step string`);
+    const r = rollGenre(g, seed);
+    if (r.drums) assert.match(p, /- Drums: .*for you to write as steps/, g.id);
+  }
+});
+
+test("a rhythm is said by where it sits, not step by step", () => {
+  const w = genres.rhythmWords;
+  assert.equal(w("x...x...x...x..."), "on every beat");
+  assert.equal(w("....x.......x..."), "on beats 2 and 4");
+  assert.equal(w("........x......."), "on beat 3");
+  assert.equal(w("..x...x...x...x."), "on every offbeat");
+  assert.equal(w("x.x.x.x.x.x.x.x."), "in straight eighths");
+  assert.equal(w("xxxxxxxxxxxxxxxx"), "on every step");
+  assert.equal(w("x.........x....."), "on beat 1, and one more off the beat");
+  assert.match(w("X..x.x_.X.x...x_"), /^about six hits a bar, syncopated, starting on the one, with accents and held notes$/);
+  assert.match(w("..xo..xo..xo..xo"), /off the beat, the one left empty, with ghost notes/);
+  // other grids: an eighth-note grid, a compound meter
+  assert.equal(w("x.x.x.x.x.x.x.x.", { bar: 8, beat: 2 }), "on every beat");
+  assert.equal(w("x..x..x..x..", { bar: 12, beat: 3 }), "on every beat");
+  assert.equal(w("................"), "silent");
+  // two different bars never share a sentence that would rebuild either
+  assert.equal(w("x..x..x...x.x..."), w("x..x..x..x..x..."));
 });

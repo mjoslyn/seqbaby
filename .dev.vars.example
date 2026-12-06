@@ -17,6 +17,12 @@ BETTER_AUTH_SECRET=change-me-to-a-long-random-string
 # compose on a key of their own.
 # ANTHROPIC_API_KEY=sk-ant-xxx
 # ANTHROPIC_MODEL=claude-sonnet-5-5
+# The critic that reviews a finished turn runs on Opus (Fable on a Fable
+# turn). Another model id here, or `same` for the turn's own model:
+# COMPOSE_CRITIC_MODEL=same
+# Effort: medium, and high for a whole song. Either can be set:
+# ANTHROPIC_EFFORT=medium
+# COMPOSE_SONG_EFFORT=high
 # Sound search (the sampler's picker, and compose): a freesound.org API key,
 # from https://freesound.org/apiv2/apply
 # FREESOUND_API_KEY=xxx

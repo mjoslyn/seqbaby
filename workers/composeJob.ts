@@ -18,6 +18,7 @@
 // the key is gone and the turn says so rather than running on the site's key.
 
 import { DurableObject } from "cloudflare:workers";
+import puppeteer from "@cloudflare/puppeteer";
 // @ts-ignore the skill file is imported as text (wrangler.jsonc `rules`)
 import guide from "../.claude/skills/compose/SKILL.md";
 import { DEFAULT_MODEL, runComposeTurn, setComposeGuide } from "../mcp/composeTurn.mjs";
@@ -52,6 +53,9 @@ export type ComposeJobInput = {
   hearOff?: string | null;
   /** What kind of turn it is, for its record (lib/data/composeTurns.js). */
   meta?: { kind?: string; genre?: string | null; seed?: number | null };
+  /** The site the turn was asked on: where the job's own browser opens the
+   *  studio to listen (see `listenServer`). */
+  origin?: string | null;
 };
 
 export type ComposeProgress = {
@@ -92,6 +96,13 @@ const hearKey = (id: string) => `compose/${id}/hear.json`;
 /** How long a turn waits for the panel to listen: the hidden engine has to
  *  load, then play up to six sections. Past it the turn finishes unheard. */
 const HEAR_WAIT_MS = 75 * 1000;
+/** The job's own browser: how long the studio may take to load in it, and a
+ *  listen to run (six sections of up to five seconds, and the song's load). */
+const SERVER_LOAD_MS = 45 * 1000;
+const SERVER_HEAR_MS = 80 * 1000;
+const LOCAL_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/;
+const within = <T,>(p: Promise<T>, ms: number, what: string): Promise<T> =>
+  Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error(`${what} took over ${ms / 1000}s`)), ms))]);
 
 export class ComposeJob extends DurableObject<CloudflareEnv> {
   /** The visitor's own key, never written to storage. */
@@ -101,6 +112,11 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
   private hearSeq = 0;
   /** Why the last listen brought nothing back, for the turn's record. */
   private hearFail: string | null = null;
+  /** The job's own browser with the studio open in it, kept for the turn's
+   *  second listen and closed when the turn ends. */
+  private studio: { browser: { close(): Promise<void> }; page: any } | null = null;
+  /** Why the job's own browser could not listen, when it could not. */
+  private serverFail: string | null = null;
 
   /** Stake the job out and set the alarm that runs it. */
   async start(input: ComposeJobInput, apiKey?: string): Promise<void> {
@@ -114,6 +130,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       unnamed: !!input.unnamed,
       canHear: !!input.canHear,
       hearOff: input.hearOff || null,
+      origin: input.origin || null,
     }));
     const progress: ComposeProgress = {
       userId: input.userId,
@@ -164,7 +181,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
    * while one awaits, so `heard` above is what ends the wait; a closed tab
    * ends it by the clock.
    */
-  private async listen(id: string, session: unknown): Promise<unknown | null> {
+  private async listenPanel(id: string, session: unknown): Promise<unknown | null> {
     const seq = ++this.hearSeq;
     await this.env.BLOBS.put(hearKey(id), JSON.stringify(session));
     const mark = async (hear: number | null) => {
@@ -186,6 +203,64 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
     await mark(null);
     await this.env.BLOBS.delete(hearKey(id)).catch(() => {});
     return report;
+  }
+
+  /**
+   * Play `session` in the job's own headless browser (Browser Run) and read
+   * the meters: the real studio at /studio?embed, driven through
+   * window.seqbaby as the panel's hidden frame is. Null when it cannot (no
+   * binding, a local origin the browser cannot reach, the studio not
+   * loading), with `serverFail` saying which.
+   */
+  private async listenServer(origin: string | null | undefined, session: unknown): Promise<unknown | null> {
+    const binding = (this.env as { BROWSER?: unknown }).BROWSER;
+    if (!binding || !origin) { this.serverFail = "nobrowser"; return null; }
+    if (LOCAL_RE.test(origin)) { this.serverFail = "local"; return null; }
+    try {
+      if (!this.studio) {
+        const browser = await within(puppeteer.launch(binding as never), SERVER_LOAD_MS, "the browser");
+        const page = await browser.newPage();
+        this.studio = { browser, page };
+        await page.goto(`${origin}/studio?embed`, { waitUntil: "load", timeout: SERVER_LOAD_MS });
+        await page.waitForFunction("!!(window.seqbaby && window.seqbaby.measure && window.seqbaby.state && window.seqbaby.state.tracks)", { timeout: SERVER_LOAD_MS });
+        // A click is the gesture the page's AudioContext waits for.
+        await page.mouse.click(200, 200);
+      }
+      const report = await within(
+        this.studio.page.evaluate(async (s: unknown) => {
+          const api = (window as unknown as { seqbaby: { unlock?: () => void; measure: (s: unknown) => Promise<unknown> } }).seqbaby;
+          try { api.unlock?.(); } catch { /* the click already did */ }
+          return await api.measure(s);
+        }, session as never) as Promise<unknown>,
+        SERVER_HEAR_MS, "the listen");
+      if (!report) { this.serverFail = "empty"; return null; }
+      this.serverFail = null;
+      return report;
+    } catch (e) {
+      console.error("[compose job] the server listen failed", e);
+      this.serverFail = "error";
+      await this.closeStudio();
+      return null;
+    }
+  }
+
+  private async closeStudio() {
+    const s = this.studio;
+    this.studio = null;
+    if (s) await s.browser.close().catch(() => {});
+  }
+
+  /**
+   * A listen, however it can be had: the job's own browser first (always
+   * there, and there for the second listen whatever tab the visitor is on),
+   * else the visitor's panel. The report says which (`by`).
+   */
+  private async listen(id: string, job: { origin?: string | null; canHear?: boolean }, session: unknown): Promise<unknown | null> {
+    const server = await this.listenServer(job.origin, session);
+    if (server && typeof server === "object") return { ...(server as object), by: "server" };
+    if (!job.canHear) return null;
+    const panel = await this.listenPanel(id, session);
+    return panel && typeof panel === "object" ? { ...(panel as object), by: "panel" } : panel;
   }
 
   async alarm(): Promise<void> {
@@ -216,7 +291,9 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
     try {
       const obj = await this.env.BLOBS.get(inputKey(id));
       if (!obj) throw new Error("that job's details were no longer on the server.");
-      const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; unnamed?: boolean; canHear?: boolean; hearOff?: string | null };
+      const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; unnamed?: boolean; canHear?: boolean; hearOff?: string | null; origin?: string | null };
+      // Something can listen: the job's own browser, or the visitor's panel.
+      const serverEars = !!(this.env as { BROWSER?: unknown }).BROWSER && !!job.origin && !LOCAL_RE.test(job.origin);
       model = job.model || DEFAULT_MODEL;
       const out = await runComposeTurn({
         apiKey,
@@ -227,7 +304,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
         session: job.session,
         unnamed: !!job.unnamed,
         soundsKey: this.env.FREESOUND_API_KEY || null,
-        ...(job.canHear ? { listen: (session: unknown) => this.listen(id, session) } : {}),
+        ...(job.canHear || serverEars ? { listen: (session: unknown) => this.listen(id, job, session) } : {}),
         // Persisted as it happens: the point of a job that runs for minutes is
         // being able to watch it.
         onEvent: async (e: { type: string }) => {
@@ -253,10 +330,15 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       });
       // Why the listen went as it did: the turn knows whether it asked, this
       // object why nothing came back, the browser why it would not.
-      const why = !job.canHear ? job.hearOff || "off" : out.stats.hearWhy === "none" ? this.hearFail || "timeout" : out.stats.hearWhy;
+      // With the job's own browser tried first, a listen that came to nothing
+      // names both: "server:error+timeout".
+      const none = [this.serverFail && serverEars ? `server:${this.serverFail}` : null, job.canHear ? this.hearFail || "timeout" : job.hearOff || "off"].filter(Boolean).join("+");
+      const why = !job.canHear && !serverEars ? job.hearOff || "off" : out.stats.hearWhy === "none" ? none : out.stats.hearWhy;
       await this.record(id, { status: "done", model: out.model, changed: out.changed, ms: out.ms, stats: { ...out.stats, hearWhy: why }, usage });
+      await this.closeStudio();
     } catch (e) {
       console.error("[compose job]", e);
+      await this.closeStudio();
       // The site's key running dry switches compose off for everyone on it,
       // rather than letting each of them find out a minute into a turn.
       if (!brought && isOutOfCredit(e)) await markSiteOutOfBudget(this.env.DB).catch(() => {});

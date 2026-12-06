@@ -115,7 +115,8 @@ env / fx / eq / comp / mod / automation per track.
                              0007_plans_admin.sql: plans, suspensions, admin_log;
                              0008_pro_requests.sql: requests for pro;
                              0009_turn_cost.sql: tokens and cost per compose turn;
-                             0010_turn_diagnostics.sql: why a listen was skipped, which tools failed)
+                             0010_turn_diagnostics.sql: why a listen was skipped, which tools failed;
+                             0011_turn_ears.sql: effort, the critic's model and cost, listens)
 ├── worker.ts                  the Worker's entry: OpenNext's handler + the jam socket route + the Durable Objects
 ├── workers/                   jamRoom.ts (a jam room), composeJob.ts (a compose turn, and the usage limits)
 ├── wrangler.jsonc  open-next.config.ts  cloudflare-env.d.ts (generated)  cloudflare-secrets.d.ts
@@ -127,6 +128,8 @@ env / fx / eq / comp / mod / automation per track.
 │   ├── groove.mjs             the groove: one timing and accent map every part of a song shares
 │   ├── hearing.mjs            the studio's meter report, checked and read as notes for the model
 │   ├── critic.mjs             a compose turn's critic: a second model call reading the finished song against the request
+│   ├── loudness.mjs           levels in code: the fader for a role from how loud each sound measured (loudnessData.mjs,
+│   │                          made by scripts/make-loudness.mjs), and the rebalance after a listen
 │   └── README.md              connecting a client, the tool list, env
 ├── .claude/skills/compose/    the compose guide: which engine, step strings, order of work
 │                              (served by the server as seqbaby://guide)
@@ -6254,15 +6257,75 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
 
 ### What a turn gets besides the model: checks, polish, a listen, a record
 
-The model writes blind and from a description, so four things around it are
+The model writes blind and from a description, so five things around it are
 code and one is a second model call. In the order a turn meets them (`runComposeTurn`, when the model stops
 calling tools):
 
 ```
-model stops ─▶ unfinished? ─▶ production check ─▶ polish ─▶ critic ─▶ listen ─▶ (one fix-up) ─▶ polish ─▶ done
-               (nudge, ≤3)    (once, advisory)    (code)    (a model,  (browser)                          └▶ compose_turns
-                                                            once, one fix-up)
+model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ critic ─▶ recheck ─▶ listen ─▶ rebalance ─▶ (fix-up) ─▶ listen ─▶ polish ─▶ done
+               (nudge, ≤3)    (code)    (once, advisory)    (Opus,    (only what   (the job's  (code)        (only what    (to check)          └▶ compose_turns
+                                                            once)     is new)      browser)                  code cannot fix)
 ```
+
+- **Levels are code's, from a measured table** (`mcp/loudness.mjs`,
+  `mcp/loudnessData.mjs`). A fader position means nothing by itself (at 0.8 a
+  909 kick reads -6dB and a closed hat -31), and the listen found a level
+  problem in nearly every turn. `scripts/make-loudness.mjs` plays every
+  engine, preset and bundled sample in the real studio (Playwright, a running
+  studio, `--url`, `--only`) with one phrase at the default fader and writes
+  `LOUDNESS` (`[loud, peak]` per sound, `loud` the 90th percentile of
+  per-window RMS). `tableVol(t)` is the fader that puts a track at its role's
+  level (`ROLE_TARGET`, kick -13 down to texture -30, reasoned), corrected for
+  chords, with a `vol` the model set read as a half-size trim (-5..+2dB)
+  around it, since the model was guessing at an absolute. `presetOf(t)`
+  (songBuilder.js) names the preset a track is still mostly on. A sound the
+  table lacks falls back to `ROLE_LEVEL`. **Rerun make-loudness after adding
+  an engine or preset, or changing one's level**; the test holds every engine
+  key to the table. Not yet measured (their files were unreachable where the
+  table was made): the Tone.js CDN kits and the granular textures; a sampler
+  kit borrows the same piece of the measured kits.
+- **The polish also wires what a mix needs and the model forgets**
+  (`polishSong`, on what the turn added or wrote): a sidechain from the kick
+  on a bass that plays on its hits and has no compressor of its own
+  (`kickClashes`, `DUCK`), and one `room` reverb bus with sends by role
+  (`ROOM_SEND`) when the turn added two or more tracks and nothing in the
+  song has reverb or delay (not for a mechanical request, or one that says
+  dry). Each once per song per turn (`DONE`).
+- **The listen runs in the job's own browser, twice.** `ComposeJob.listen`
+  tries `listenServer` first: Cloudflare Browser Run (`BROWSER` binding,
+  `@cloudflare/puppeteer`) opens `<origin>/studio?embed` (the origin the
+  compose route was called on, never localhost), clicks once for the
+  AudioContext and calls `window.seqbaby.measure`. One browser a turn, kept
+  for the second listen, closed when the turn ends. The visitor's panel is
+  the fallback when it cannot (`canHear`). The report says who (`by`).
+  **The server listen has not been run on a deploy**: the same sequence was
+  checked in a local headless Chromium only.
+- **A listen is acted on in code first** (`balanceFromReport`): each part the
+  turn levelled is moved toward its role's place by what its meter read (the
+  median deviation is the reference, 3dB deadband, 12dB at most), and a
+  master past the limiter brings them all down together. The model is told
+  only what a fader cannot fix, then the song is played once more
+  (`MAX_LISTENS` 2) to check the fix and anything it broke.
+- **The meters read the spectrum** (`measure.js`: `loudDb` and six `bands`
+  per track and for the master, cut at `BAND_EDGES` 60 / 200 / 500 / 2k / 6k,
+  each the share of power in dB). `hearingNotes` adds: boxy (over half the
+  power in 200-500Hz), harsh, dull in every full section, a thin bottom under
+  a kick or bass, and a bass or sub with nothing above 200Hz.
+- **The critic is Opus, and Fable only on a Fable turn** (`criticModelFor`,
+  lib/composeModels.js; `COMPOSE_CRITIC_MODEL` overrides, `same` is the old
+  behaviour). Its tokens are `usage.critic`, priced at its own model
+  (`turnSpend`), and after its notes are acted on `productionRecheck` lists
+  only what the revision introduced.
+- **A whole song runs at high effort** (`effortFor` / `wantsSong`: the genre
+  picker's prompt, or a song asked for whole or by sections), anything else
+  at medium. `ANTHROPIC_EFFORT` and `COMPOSE_SONG_EFFORT` override.
+- **A settings call is taken key by key when it is refused** (`lenient`,
+  mcp/tools.mjs: `set_params`, `set_filter`, `set_eq`, `set_comp`,
+  `set_fx`): a number past its range goes to the nearest end, a key that
+  cannot be set is skipped, and the result says which (`adjusted`,
+  `skipped`). Only a call where nothing could be set is an error. An unknown
+  tool name is answered with the near ones.
+- Tests: `test/composeEars.test.js`.
 
 - **A reply cut off at the length limit is not the turn finishing.** A reply
   has a ceiling (`MAX_REPLY_TOKENS`, 32000, `COMPOSE_MAX_REPLY_TOKENS`), and
@@ -6292,8 +6355,9 @@ model stops ─▶ unfinished? ─▶ production check ─▶ polish ─▶ crit
   track is, from its engine and name, shared with the two below.
 - **The polish pass** (`mcp/polish.mjs`, `polishSong(song, before, {feel,
   groove})`) fills in what the turn left unset on what the turn wrote, and
-  nothing else: a level by role (`ROLE_LEVEL`) on a track it ADDED and never
-  set `vol` on, and the song's groove (below). A request that reads as
+  nothing else: a level on a track it ADDED (from the loudness table, above;
+  `ROLE_LEVEL` only for a sound the table lacks), and the song's groove
+  (below). A request that reads as
   mechanical (`wantsMechanical`: chiptune, 8-bit, robotic...) gets levels
   only, unless the turn called `set_groove` itself. Each rule switches itself
   off once applied, so the second pass at the end of the turn only touches
@@ -6345,8 +6409,8 @@ model stops ─▶ unfinished? ─▶ production check ─▶ polish ─▶ crit
   a hook, or that the breakdown asked for is missing, and the model that
   wrote the song has just said it is done. So once a turn, after the polish
   and BEFORE the listen (what the critic sends back gets rewritten, and the
-  one listen should be of the song that lands), `critique` makes one more
-  request on the turn's own model: no tools, its own short system prompt
+  listen should be of the song that lands), `critique` makes one more
+  request on the critic's model (Opus, above): no tools, its own short system prompt
   (`CRITIC_SYSTEM`), none of the turn's conversation, only the request and
   the song (`songForCritic`: the builder's summary with each track's role,
   without the per-step detail). It replies `VERDICT: pass` or `VERDICT:
@@ -6356,15 +6420,15 @@ model stops ─▶ unfinished? ─▶ production check ─▶ polish ─▶ crit
   `CRITIC_MIN_PARTS` (3) parts, a track's pattern, is reviewed
   (`criticWanted`), so a knob edit costs nothing more. It never throws: a
   failed or refused review is logged and the turn goes on. Its tokens are in
-  the turn's `usage`; `stats.critic` / `criticNotes` are the record's
+  the turn's `usage.critic`; `stats.critic` / `criticNotes` are the record's
   `critic` / `critic_notes` (counts, never the notes). Off with
   `COMPOSE_CRITIC=off`, per call with `critic: false`
   (`compose:eval --no-critic` compares a set with and without);
   `COMPOSE_CRITIC_EFFORT` is its effort (medium). The work log shows it as
   a step. `test/composeCritic.test.js`.
-- **The listen.** The panel sends `canHear` (`app/composeHear.ts`: not on a
-  phone, not on Save-Data) and the job hands the turn a `listen`. When the
-  turn says it is done, the job (`ComposeJob.listen`) puts the song at
+- **The panel's listen** (the fallback, `ComposeJob.listenPanel`). The panel
+  sends `canHear` (`app/composeHear.ts`: not on a phone, not on Save-Data).
+  When the job's own browser could not listen, the job puts the song at
   `compose/<id>/hear.json`, sets `progress.hear = seq` and WAITS in its alarm
   (75s at most) on a promise that `heard(seq, report)` resolves; a Durable
   Object takes other calls while one awaits. The panel's poll sees `hear`,
@@ -6394,7 +6458,12 @@ model stops ─▶ unfinished? ─▶ production check ─▶ polish ─▶ crit
   `hearForJob` with its null report, `:hidden` after it when the tab was in
   the background; `bad` for a report that did not fit the song), and
   `tool_fails` is a JSON object of tool name to failed calls (`cutoff`,
-  `unknown`), names and counts only. `composeDiagnostics(db)` groups both by
+  `unknown`), names and counts only. 0011 adds `effort`, `critic_model`,
+  `critic_usd` (the critic's share of `cost_usd`, which like the token
+  columns now includes it), `listens`, `hear_left` (what the second listen
+  still found), `balanced` (parts code moved) and `hear_by` (`server` or
+  `panel`); `hear_why` may carry two codes when both listeners came to
+  nothing (`server:error+timeout`). `composeDiagnostics(db)` groups both by
   model. The panel
   answers it through `/api/compose/outcome` when the review bar is
   (`reportOutcome`: kept, discarded, superseded by the next ask, dropped when
@@ -6509,7 +6578,15 @@ the bass none), and so is the shared space (`ROOMS`). And with a plan the
 brief is sent as feel only: its backticked step strings are cut and its
 instruments called examples, since the same literal bar in every build was
 the same bar in every song; the prompt also asks for a name from this build
-and not from the brief's images. **The next seed is not just random**:
+and not from the brief's images. **No literal pattern is sent at all**
+(`rhythmWords`, `noSteps`): the roll still draws a drum bar and a hook
+rhythm as step strings, and the plans still hold them, but the prompt says
+each in words (`on beats 2 and 4`, `on every offbeat`, `about five hits a
+bar, syncopated, starting on the one, with accents`), and the step strings
+inside a part's `how`, a move, the harmony and the brief are cut. A model
+shown `x...x...x...x...` writes exactly that; shown where it sits, it writes
+its own bar. A hit on the beat is named (a snare on 3 is the genre); a busy
+line is said by density alone. **The next seed is not just random**:
 `freshSeed(g, recent)` draws 24 and keeps the one whose roll is least like
 the genre's last builds (`rollLikeness`), and the picker keeps six seeds a
 genre (`built` in `seqbaby.groove.v1`). The MCP's `genre_brief` has no
