@@ -11,6 +11,9 @@
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #define APP_TOUCH                        /* velocity from the keys (lib/touch.h) */
 #define APP_SYSEX                        /* seqbaby's frames: the LEDs and the screen */
+#define APP_USB_ROUTE                    /* the computer's audio is ours to play: the studio's cue, in the
+                                          * headphones at the level it was sent, whatever MASTER says (the pot is
+                                          * the studio's track volume, not this output's) */
 int app_sysex(const uint8_t *p, uint32_t n);
 
 /* the store: nothing of ours is kept; the panel calibration is the platform's */

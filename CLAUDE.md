@@ -4351,8 +4351,8 @@ On desktop it sits on the note row (`.sq-transport__kbd-row`, the scale bar)
 between havoc and code, which moved there with it: the transport's
 first line is play, record, tempo, `master` and the view switch. On a phone
 the rows dissolve (`display: contents`), so havoc keeps its place in the icon
-row by `order`; `master`, `cue`, the track switcher, fill and the mutes are
-hidden in the transport there and sit behind a seventh icon button, `live`
+row by `order`; `master`, `cue`, the track switcher, fill, the mutes and the `fm-1`
+button are hidden in the transport there and sit behind a seventh icon button, `live`
 (`#perf-menu-btn`, `openPerformMenu` in perform.js): one modal they are
 MOVED into and back out of, as `openChordMenu` moves the scale row, so
 master.js, cue.js and trackSwitch.js find their elements by id as ever. A
@@ -4753,7 +4753,9 @@ code, text on desktop and icon over its
 An M-VAVE FM-1 (a pocket FM synth: 27 keys, 14 buttons, 7 encoders, 41 LEDs, a
 240x240 screen) flashed with the firmware in `firmware/fm1` is the studio's
 controller over USB. The transport's `fm-1 alpha` button (note row, desktop)
-connects it.
+connects it. On a phone the button is in the `live` menu
+(`openPerformMenu`, its `controller` row), where the emulator opens in a tab
+of its own.
 
 - **Alpha: the emulator only** (`REAL_DEVICE = false`, fm1.js). The firmware
   has not been run on a real FM-1, so the button never asks for MIDI and
@@ -4944,6 +4946,16 @@ connects it.
   emulator window follows the first today; with `REAL_DEVICE` on, an
   emulator beside a device on USB is a second screen whose mapping overlay
   names the knobs. `fm1.state().mirrors` is the count.
+- **The FM-1 is a sound card too, for the cue** (`fm1.toml`'s
+  `usb_audio_in` / `usb_audio_out`, the input being the platform's condition
+  for the output; `APP_USB_ROUTE`). The computer's audio comes to
+  `app_render` (`plat_usb_audio_route(1)`, `plat_usb_audio_in`) and goes to
+  the headphones as sent, not at MASTER, since the pot is the studio's
+  track volume. Picked in the cue panel as the `device` output, it is where
+  SEL + PLAY is heard. `firmware/fm1/app/tests/usb_cue.py` (from `test.sh`)
+  holds that in the host simulator at three MASTER positions. A real FM-1
+  only: the emulator has no audio device. Its USB input carries the same
+  audio back to the computer, unused.
 - Known limits: USB only (the firmware's SysEx hook is USB's, so no
   Bluetooth); the vox's lyric is switched from its saved lyrics, not typed; fx copies and removal are the
   studio's; mix decks are not reachable; not yet run on a real FM-1.
