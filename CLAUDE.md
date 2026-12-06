@@ -6281,6 +6281,10 @@ model stops ─▶ unfinished? ─▶ production check ─▶ polish ─▶ crit
   with no sidechain from it (`mixNotes`), subby with no drive, notes the
   session scale will snap, chained sections that are identical or all have the
   same parts playing, and no fill at any section's end (`arrangementNotes`).
+  Two more read the song for sameness inside a section: nothing moving (no
+  lane and no LFO on any track of four or more) and every pattern one bar
+  with no step that plays only some passes (a `cond` or a `prob` under 1),
+  which stands in for the fill note and counts as a fill once there is one.
   Advice, sent back once. `trackRole(t)` (kick, snare, hat, cymbal, perc,
   bass, sub, pad, keys, lead, vox, texture, part) is the one reading of what a
   track is, from its engine and name, shared with the two below.
@@ -6475,7 +6479,11 @@ and not from the brief's images. **The next seed is not just random**:
 `freshSeed(g, recent)` draws 24 and keeps the one whose roll is least like
 the genre's last builds (`rollLikeness`), and the picker keeps six seeds a
 genre (`built` in `seqbaby.groove.v1`). The MCP's `genre_brief` has no
-history and still draws one. **A part's pool is wider than its plan
+history and still draws one. **How a section changes while it
+repeats is rolled too** (`EVOLVES`: trig conditions, step probability,
+two-bar drum patterns, a lane per section, a part on its own length), and a
+two- or four-bar phrase says its pattern is that long: of 25 built songs
+none used a probability and half had no pattern over a bar. **A part's pool is wider than its plan
 wrote** (`KIN`, `widenPool`): a plan names two or three voices a part, often
 on one engine, so each pool takes in the kin of what it names, 31 small groups
 of sounds a producer would swap without the genre changing (the clean subs,

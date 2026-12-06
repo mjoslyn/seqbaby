@@ -1808,6 +1808,15 @@ export const PHRASES = [
   "a four-bar phrase that only resolves in its last bar",
   "a short figure answered by a bar of rest",
 ];
+// What keeps a section from being one bar played sixteen times. Of 25 built
+// songs none used a step probability and half had no pattern over a bar.
+export const EVOLVES = [
+  "trig conditions on the drums: a ghost hit with cond \"1:2\" and a turnaround with cond \"4:4\" (set_step), so the bar changes every second and fourth pass",
+  "probability on the hats or the percussion: prob 0.6 to 0.85 on a few off-beat steps (set_step), so no two bars are the same",
+  "two-bar drum patterns (32 steps) whose second bar answers the first: a hit moved, a hit left out",
+  "a lane on the main part in every section, each a different shape, so the sound travels while the notes repeat",
+  "a part on its own length against the bar (a 12- or 10-step track against 16), so it only lines up every few bars",
+];
 // The room every part shares, so two builds are not in the same space.
 export const ROOMS = [
   "a short bright room",
@@ -1974,6 +1983,7 @@ export function rollGenre(g, seed = 0) {
     roll.hook = { role: free[0].role, rhythm: hookRhythm(r, roll.steps) };
   }
   roll.room = pick("room", ROOMS);
+  roll.evolve = pick("evolve", EVOLVES);
   roll.left = opt.filter((role) => !roll.voices.some((v) => v.role === role));
   const has = new Set(roll.voices.map((v) => v.role));
   const moves = plan.moves.map((m) => /^\[([^\]]+)\] (.*)$/.exec(m) || [m, "", m]).filter((m) => !m[1] || has.has(m[1]));
@@ -2036,10 +2046,13 @@ export function genrePrompt(g, extra = "", seed = 0) {
   }
   if (roll.hook) {
     const h = roll.hook;
-    if (h.contour) add(`The ${h.role}'s line this time: ${h.phrase}, a line that ${h.contour}.${h.rhythm ? ` Start its rhythm from \`${h.rhythm}\` and vary it by section.` : ""} Where the genre or the avoid list below rules a tune out, keep the rhythm and drop the melody.`);
+    const bars = /^a four-bar/.test(h.phrase || "") ? 4 : /^a two-bar|^a short figure/.test(h.phrase || "") ? 2 : 0;
+    const len = bars ? ` (so its pattern is ${bars} bars long, not one)` : "";
+    if (h.contour) add(`The ${h.role}'s line this time: ${h.phrase}${len}, a line that ${h.contour}.${h.rhythm ? ` Start its rhythm from \`${h.rhythm}\` and vary it by section.` : ""} Where the genre or the avoid list below rules a tune out, keep the rhythm and drop the melody.`);
     else add(`The ${h.role}'s rhythm this time: start from \`${h.rhythm}\` and vary it by section.`);
   }
   if (roll.room) add(`The space the parts share: ${roll.room}.`);
+  if (roll.evolve) add(`How a section changes while it repeats, this time: ${roll.evolve}. Where the avoid list below rules that out, use probability on the percussion instead.`);
   if (roll.voices) add(`No other melodic parts${roll.left.length ? ` (no ${roll.left.join(", no ")})` : ""}; a riser or an fx bus is fine.`);
   if (roll.harmony) add(`Harmony, in that scale: ${roll.harmony}.`);
   if (roll.moves) add(`Make these two moves audible: ${roll.moves.join("; ")}.`);
@@ -2072,6 +2085,7 @@ function rollLikeness(a, b) {
   if (a.angle === b.angle) n += 1;
   if (a.root === b.root) n += 0.5;
   if (a.room && a.room === b.room) n += 0.5;
+  if (a.evolve && a.evolve === b.evolve) n += 0.5;
   if (a.hook && b.hook && a.hook.contour === b.hook.contour) n += 1;
   const bv = new Map((b.voices || []).map((v) => [v.role, v]));
   for (const v of a.voices || []) {

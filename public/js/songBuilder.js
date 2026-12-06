@@ -1616,10 +1616,24 @@ function arrangementNotes(song, playing) {
     const sets = slots.map((p) => playing.filter(({ t }) => t.patterns?.[p]?.steps?.some(Boolean)).map(({ i }) => i).join(","));
     if (new Set(sets).size === 1) notes.push(`every section has the same ${playing.length} parts playing. An arrangement brings parts in and takes them out: an intro without the bass, a breakdown without the kick, the full set only at the peak`);
   }
-  // A fill: some drum track's last bar differing from its first, in any section.
+  // A step that plays only some passes (a trig condition, a probability) is
+  // how a one-bar pattern changes while it repeats.
+  const sometimes = (pat) => !!pat?.steps?.some((on, i) => on && ((pat.conds?.[i] || "") !== "" || (pat.probs?.[i] ?? 1) < 1));
   const drums = playing.filter(({ t }) => ["kick", "snare", "hat", "cymbal", "perc"].includes(trackRole(t)));
-  if (drums.length) {
-    const fill = slots.some((p) => {
+  // Nothing in the song moves: no lane and no LFO on any track, a bus included.
+  const moving = (song.tracks || []).some((t) => Object.values(t.lfoConfig || {}).some((l) => l?.enabled)
+    || (t.patterns || []).some((pat) => Object.values(pat?.automation || {}).some((l) => l?.enabled)));
+  if (!moving && playing.length >= 4) notes.push("nothing in the song moves: no automation lane and no LFO on any track, so every bar of a section sounds the same. Give two or three parts a movement: a cutoff lane that opens through a build, a slow LFO on a pad's filter or a delay's wet, a reverb throw on a bus at a section's end");
+  // Every pattern one bar long and every step played every pass, under
+  // sections of four bars and up: the same bar, note for note, all the way.
+  const long = songSections(song).some((sec) => Number(sec.bars) >= 4);
+  const oneBar = long && slots.every((p) => playing.every(({ t }) => !t.patterns?.[p]?.steps?.some(Boolean) || t.patterns[p].steps.length / (t.speed > 0 ? t.speed : 1) <= stepsPerBar(song, p)));
+  const loops = oneBar && !slots.some((p) => playing.some(({ t }) => sometimes(t.patterns?.[p])));
+  if (loops) notes.push("every pattern is one bar and every step plays on every pass, so a 16-bar section is one bar sixteen times. Let the bar change as it repeats: a ghost hit with cond \"1:2\", a turnaround with cond \"4:4\", hats or percussion with prob 0.6 to 0.85 on a few steps (set_step), or write the tune as a two- or four-bar pattern");
+  // A fill: some drum track's last bar differing from its first, in any
+  // section, or a drum step that only plays on some passes.
+  if (drums.length && !loops) {
+    const fill = slots.some((p) => drums.some(({ t }) => sometimes(t.patterns?.[p]))) || slots.some((p) => {
       const bar = stepsPerBar(song, p);
       return drums.some(({ t }) => {
         const pat = t.patterns?.[p];

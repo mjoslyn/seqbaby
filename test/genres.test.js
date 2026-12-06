@@ -280,6 +280,8 @@ test("a build's tune, room and name are the roll's, and the brief's bars stay ou
     const p = genrePrompt(g, "", 9);
     if (!r.voices) continue;
     assert.ok(genres.ROOMS.includes(r.room));
+    assert.ok(genres.EVOLVES.includes(r.evolve));
+    assert.match(p, /How a section changes while it repeats, this time: /);
     assert.match(p, /name it for this build/);
     // The brief's own step strings stay out of a planned build: the roll's are its bars.
     const feel = p.split("\n").find((l) => l.startsWith("The genre, for its feel:"));

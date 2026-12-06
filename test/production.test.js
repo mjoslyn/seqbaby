@@ -49,3 +49,44 @@ test("a synth sitting in octave 5 is told to come down", () => {
   sb.setSteps(s, 0, { steps: "x.x.x.x.x.x.x.x.", notes: ["D#4", "F#4", "F4", "G#4", "A#4", "F#4", "F4", "D#4"] });
   assert.doesNotMatch(sb.productionNotes(s).join("\n"), /sit around/);
 });
+
+// A song the way compose builds it: a few parts, two chained sections.
+const chained = () => {
+  const s = sb.newSong({ bpm: 126 });
+  sb.addTrack(s, { engine: "dm:909-kick", name: "kick" });
+  sb.addTrack(s, { engine: "dm:909-chat", name: "hat" });
+  sb.addTrack(s, { engine: "dm:909-snare", name: "snare" });
+  sb.addTrack(s, { engine: "dm:oracle", name: "chords" });
+  sb.setSteps(s, 0, { steps: "x...x...x...x..." });
+  sb.setSteps(s, 1, { steps: "X.o.x.o.X.o.x.o." });
+  sb.setSteps(s, 2, { steps: "....X.......X..." });
+  sb.setSteps(s, 3, { steps: "X__.....o__....." });
+  sb.setFx(s, 3, "reverb", { wet: 0.2 });
+  sb.setTempo(s, { swing: 0.1 });
+  sb.copySection(s, { from: 0, to: 1 });
+  sb.setSteps(s, 2, { pattern: 1, steps: "................" });
+  sb.setArrangement(s, { mode: "chain", repeats: [8, 16] });
+  return s;
+};
+
+test("a song of one-bar loops with nothing moving is told so", () => {
+  const s = chained();
+  const n = sb.productionNotes(s).join("\n");
+  assert.match(n, /nothing in the song moves/);
+  assert.match(n, /every pattern is one bar and every step plays on every pass/);
+  assert.doesNotMatch(n, /no section ends with a fill/, "one note about the loop, not two");
+  // A lane is movement.
+  sb.setAutomation(s, 3, { pattern: 1, target: "cutoff", values: Array.from({ length: 16 }, (_, i) => i / 15) });
+  assert.doesNotMatch(sb.productionNotes(s).join("\n"), /nothing in the song moves/);
+  // A step that plays some passes is a bar that changes, and a fill.
+  sb.setStep(s, 2, { pattern: 0, step: 15, on: true, velocity: 0.4, cond: "4:4" });
+  const after = sb.productionNotes(s).join("\n");
+  assert.doesNotMatch(after, /every pattern is one bar/);
+  assert.doesNotMatch(after, /no section ends with a fill/);
+});
+
+test("a probability counts as a bar that changes", () => {
+  const s = chained();
+  sb.setStep(s, 1, { pattern: 1, step: 3, on: true, velocity: 0.4, prob: 0.7 });
+  assert.doesNotMatch(sb.productionNotes(s).join("\n"), /every pattern is one bar/);
+});
