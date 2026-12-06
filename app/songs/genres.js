@@ -1818,6 +1818,24 @@ export const EVOLVES = [
   "a part on its own length against the bar (a 12- or 10-step track against 16), so it only lines up every few bars",
 ];
 // The room every part shares, so two builds are not in the same space.
+/** Which feels (mcp/groove.mjs's names) a family's builds draw from. */
+export const FAMILY_GROOVES = {
+  house: ["shuffle", "pocket", "shuffle"], techno: ["straight", "pushed", "pocket"], trance: ["straight", "pushed"],
+  bass: ["pocket", "laidback", "pushed"], breaks: ["pushed", "pocket", "shuffle"], hiphop: ["laidback", "swung", "pocket"],
+  pop: ["pocket", "straight", "laidback"], rock: ["pushed", "pocket", "laidback"], soul: ["laidback", "pocket", "shuffle"],
+  world: ["pocket", "pushed", "shuffle"], reggae: ["laidback", "pocket"], retro: ["straight", "pocket"], ambient: ["pocket", "laidback"],
+};
+
+/** How the parts of a build lock together: one is drawn per build. */
+export const LOCKS = [
+  "the bass plays in the kick's gaps and lands with it only on the one",
+  "the bass and the kick hit together on the syncopated steps, so the low end is one instrument",
+  "the chords and the lead answer each other: where one plays, the other rests",
+  "one rhythm runs through it: the chords take the first half of the hook's rhythm and the bass the second",
+  "every part leaves the same hole, one step of the bar where nothing but the drums plays",
+  "the bass rhythm is the kick's with one note moved, and the chords stab where the snare is not",
+];
+
 export const ROOMS = [
   "a short bright room",
   "a long dark hall, its top filtered off",
@@ -1983,6 +2001,11 @@ export function rollGenre(g, seed = 0) {
     roll.hook = { role: free[0].role, rhythm: hookRhythm(r, roll.steps) };
   }
   roll.room = pick("room", ROOMS);
+  // The feel every part shares (mcp/groove.mjs), and how the parts lock.
+  // A plan on an eighth-note grid swings by the song's swing already.
+  const feels = g.id === "chiptune" ? ["straight"] : (FAMILY_GROOVES[g.family] || ["pocket"]).filter((f) => !(plan.eighths && (f === "shuffle" || f === "swung")));
+  roll.groove = pick("groove", feels.length ? feels : ["pocket"]);
+  roll.lock = pick("lock", plan.drums && plan.bass ? LOCKS : LOCKS.filter((l) => !/kick/.test(l)));
   roll.evolve = pick("evolve", EVOLVES);
   roll.left = opt.filter((role) => !roll.voices.some((v) => v.role === role));
   const has = new Set(roll.voices.map((v) => v.role));
@@ -2051,6 +2074,7 @@ export function genrePrompt(g, extra = "", seed = 0) {
     if (h.contour) add(`The ${h.role}'s line this time: ${h.phrase}${len}, a line that ${h.contour}.${h.rhythm ? ` Start its rhythm from \`${h.rhythm}\` and vary it by section.` : ""} Where the genre or the avoid list below rules a tune out, keep the rhythm and drop the melody.`);
     else add(`The ${h.role}'s rhythm this time: start from \`${h.rhythm}\` and vary it by section.`);
   }
+  if (roll.groove) add(`The groove, this time: ${roll.groove}. Call set_groove with that feel, so every part gets the same timing and accents${roll.lock ? `, and write the parts as one band: ${roll.lock}` : ""}. Parts that each play their own rhythm all the time sound patched together.`);
   if (roll.room) add(`The space the parts share: ${roll.room}.`);
   if (roll.evolve) add(`How a section changes while it repeats, this time: ${roll.evolve}. Where the avoid list below rules that out, use probability on the percussion instead.`);
   if (roll.voices) add(`No other melodic parts${roll.left.length ? ` (no ${roll.left.join(", no ")})` : ""}; a riser or an fx bus is fine.`);

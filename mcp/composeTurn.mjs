@@ -150,7 +150,7 @@ The tools operate on the song currently open in the studio (already loaded for y
 
 Call many tools in ONE reply, not one at a time: they run in the order you write them, and every reply re-reads this whole conversation, so a reply per call is the slow and costly way to work. A whole track is one reply (add_track, apply_preset, set_steps, set_params, set_fx: a new track's index is the number of tracks before it, so you can address it in the same reply), and so is a whole section, or every lookup you need (several describe_engine calls together). Look an engine up only when you need a control the guide does not already name. Asked for a whole song, work in the order the guide gives: plan its sections first (the guide's Song structure), write the fullest section track by track, then copy_section it into the other slots and carve each one, and chain them. Asked for a beat or a loop, one pattern is the answer.
 
-Three things happen after you stop, so you need not do them by hand. A polish pass in code fills in what you left unset on what you wrote this turn: a level by role on a track you added and never set vol on, dynamics on a part you wrote at a single velocity, and offbeat hats a touch late. Set those yourself wherever you want something specific and it leaves them alone. It also takes one thing down: a silverbox whose resonance and filter sweep would squeal (resonance past 0.82, or 0.7 and up over a sweep that tops 4kHz), or whose line goes above C5, is pulled back into range, so write it in range to keep what you meant. When you have written a good deal of music, a second listener reads the finished song against the request and may send back a few notes, once: a producer's opinion on the music itself (harmony, the hook, the arrangement), to act on where you agree. And where the studio can, it plays the song back and reads the meters; if a part is silent or far out of balance you are told once, with the readings, and asked to fix it.
+Three things happen after you stop, so you need not do them by hand. A polish pass in code fills in what you left unset on what you wrote this turn: a level by role on a track you added and never set vol on, and the song's groove: one timing and accent map that every part shares (set_groove picks the feel; the default is a light pocket), put on any part you wrote at a single velocity or with nothing off the grid, so the tracks lean together instead of each having a feel of its own. Set a velocity or an offset yourself wherever you want something specific and it is left alone. The groove only makes parts sit together; whether they belong together is yours: write the bass against the kick, give the chords and the lead rhythms that answer each other, and leave holes. It also takes one thing down: a silverbox whose resonance and filter sweep would squeal (resonance past 0.82, or 0.7 and up over a sweep that tops 4kHz), or whose line goes above C5, is pulled back into range, so write it in range to keep what you meant. When you have written a good deal of music, a second listener reads the finished song against the request and may send back a few notes, once: a producer's opinion on the music itself (harmony, the hook, the arrangement), to act on where you agree. And where the studio can, it plays the song back and reads the meters; if a part is silent or far out of balance you are told once, with the readings, and asked to fix it.
 
 When you're done, stop calling tools and reply in plain, friendly, non-technical language: a sentence or two on what you made or changed, not a list of tool calls. If a tool call fails, read the error, fix the call and try again rather than giving up silently.`;
   }
@@ -313,6 +313,8 @@ export async function runComposeTurn({
   client = /** @type {any} */ (null),
 }) {
   const ctx = newCtx(session, { soundsKey });
+  // set_groove's choice lands in the polish pass, on what this turn wrote.
+  ctx.deferGroove = true;
   const anthropic = client || new Anthropic({ apiKey });
   const tools = anthropicTools({ sounds: !!soundsKey });
   const startedAt = Date.now();
@@ -366,7 +368,7 @@ export async function runComposeTurn({
   const polished = [];
   const feel = !wantsMechanical(message);
   const polish = async () => {
-    const did = polishSong(ctx.song, session, { feel });
+    const did = polishSong(ctx.song, session, { feel: feel || !!ctx.groove, groove: ctx.groove || null });
     for (const line of did) {
       polished.push(line);
       await onEvent({ type: "tool", name: "polish", ok: true, summary: `polish: ${line}` });

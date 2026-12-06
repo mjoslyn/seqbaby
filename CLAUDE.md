@@ -123,7 +123,8 @@ env / fx / eq / comp / mod / automation per track.
 ├── mcp/                       the MCP server: an agent writes a song through songBuilder.js
 │   ├── server.mjs             tools + resources over stdio (.mcp.json names it for Claude Code)
 │   ├── audition.mjs           plays a song in a headless browser and reads the meters
-│   ├── polish.mjs             a compose turn's mix and feel pass, in code (levels by role, dynamics, nudges)
+│   ├── polish.mjs             a compose turn's mix and feel pass, in code (levels by role, the groove)
+│   ├── groove.mjs             the groove: one timing and accent map every part of a song shares
 │   ├── hearing.mjs            the studio's meter report, checked and read as notes for the model
 │   ├── critic.mjs             a compose turn's critic: a second model call reading the finished song against the request
 │   └── README.md              connecting a client, the tool list, env
@@ -5927,7 +5928,7 @@ agent ──▶ mcp/server.mjs ──▶ songBuilder.js ──▶ { _version, bp
   a shorter string tiling a longer pattern. `describePattern` reads one back
   the same way, so `get_song` shows an agent what it wrote in the notation
   it wrote it in.
-- **The MCP server holds one song** and keeps the tool list short (44 tools on stdio, 42 of them shared with the compose panel, which lacks
+- **The MCP server holds one song** and keeps the tool list short (45 tools on stdio, 43 of them shared with the compose panel, which lacks
   `share_song` and `audition_song`; two more, `search_sounds` and
   `add_sound_track`, where there is a freesound key:
   song / engines / genres / tracks / steps / sound / modulation / generators / code /
@@ -6289,19 +6290,42 @@ model stops ─▶ unfinished? ─▶ production check ─▶ polish ─▶ crit
   Advice, sent back once. `trackRole(t)` (kick, snare, hat, cymbal, perc,
   bass, sub, pad, keys, lead, vox, texture, part) is the one reading of what a
   track is, from its engine and name, shared with the two below.
-- **The polish pass** (`mcp/polish.mjs`, `polishSong(song, before)`) fills in
-  what the turn left unset on what the turn wrote, and nothing else: a level
-  by role (`ROLE_LEVEL`) on a track it ADDED and never set `vol` on; dynamics
-  (beat over eighth over sixteenth, plus a hash's worth of wobble) on a
-  pattern it wrote at ONE velocity; offbeat hats and percussion 1-2/24 of a
-  step late where nothing in the pattern is off the grid. Kicks, live
-  generators, ghost notes (≤0.1) and the accent line (0.6) are respected, a
-  backbeat is left flat, and a request that reads as mechanical
-  (`wantsMechanical`: chiptune, 8-bit, robotic...) gets levels only. Every
-  number is a hash of (track, pattern, step), so it is the same every time,
-  and each rule switches itself off once applied, so the second pass at the
-  end of the turn only touches what was written after the listen. The system
-  prompt tells the model it happens.
+- **The polish pass** (`mcp/polish.mjs`, `polishSong(song, before, {feel,
+  groove})`) fills in what the turn left unset on what the turn wrote, and
+  nothing else: a level by role (`ROLE_LEVEL`) on a track it ADDED and never
+  set `vol` on, and the song's groove (below). A request that reads as
+  mechanical (`wantsMechanical`: chiptune, 8-bit, robotic...) gets levels
+  only, unless the turn called `set_groove` itself. Each rule switches itself
+  off once applied, so the second pass at the end of the turn only touches
+  what was written after the listen. The system prompt tells the model it
+  happens.
+- **Groove is one map every part shares** (`mcp/groove.mjs`). Songs sounded
+  patched together because each track was humanised on its own (a hash per
+  track), so no two leaned the same way. A feel (`GROOVES`: straight, pocket,
+  laidback, pushed, shuffle, swung) is a table by place in the beat (the
+  beat, e, and, a): how late it lands in 24ths of a sixteenth for the
+  timekeepers (`keep`), the backbeat (`back`), the bass (`low`) and
+  everything above (`top`), how far its velocity falls (`acc`), and the
+  song swing it wants. `grooveOffset` / `grooveFall` are functions of the
+  POSITION and the role, never the track, and the small unevenness on top is
+  a hash of the position too, so every track is soft on the same sixteenth.
+  The kick is the clock and never moves; live generators are left alone; a
+  track at another speed is read at its sixteenth (offsets in its own
+  steps). Fill-only: timing on a pattern with nothing off the grid, accents
+  on one written at a single velocity (not a two-hit backbeat; ghost notes
+  and the 0.6 accent line kept). `set_groove(feel, amount)` (tools.mjs)
+  records the choice on the ctx; in a compose turn (`ctx.deferGroove`) the
+  polish puts it on what the turn wrote, and on the stdio server, which has
+  no polish, `grooveSong` puts it on the whole song at once. A swung feel
+  sets the song's swing only when it has none. With no choice the polish
+  uses `DEFAULT_GROOVE` (pocket, 0.6). A genre build rolls the feel
+  (`roll.groove`, `FAMILY_GROOVES` by family, never a swing feel on an
+  eighth-note plan) and how the parts lock (`roll.lock`, `LOCKS`), and the
+  prompt asks for both; the guide's "one groove for the whole song" says the
+  same for an ordinary ask. `productionNotes` adds one note: three pitched
+  parts that each play on three quarters of a pattern's steps are loops
+  stacked up. Reasoned feels, not measurements of any machine. Tests in
+  `test/composePolish.test.js`.
 - **A silverbox that would hurt is taken down** (`silverboxWhistle`,
   songBuilder.js; `tameSilverbox`, polish.mjs). The acid box has no key
   tracking, so its resonance whistles at the filter's corner whatever the

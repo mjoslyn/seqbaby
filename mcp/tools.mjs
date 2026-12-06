@@ -18,6 +18,7 @@ import * as sb from "../public/js/songBuilder.js";
 import * as strudel from "../public/js/strudel.js";
 import { ANALOG_FILTER_INFO, ANALOG_FILTER_TYPES, FILTER_TYPES } from "../public/js/soundDefaults.js";
 import { GENRE_FAMILIES, genreById, genrePrompt, searchGenres } from "../app/songs/genres.js";
+import { GROOVES, GROOVE_NAMES, grooveSong, normalizeGroove, wantSwing } from "./groove.mjs";
 import { SOUND_MAX_SECONDS, SoundError, bytesToBase64, fetchSound, searchSounds, soundSource } from "../lib/freesound.js";
 
 /** Freesound in a turn: how many searches and how many sounds one may take.
@@ -144,6 +145,19 @@ export const TOOLS = [
     name: "set_tempo", title: "Set tempo", description: "Tempo in bpm (20..300) and swing (0..1).",
     inputSchema: { bpm: z.number().optional(), swing: z.number().optional() },
     handler: (ctx, a) => sb.setTempo(ctx.song, a),
+  },
+  {
+    name: "set_groove", title: "Set groove",
+    description: "The song's feel: ONE timing and accent map every part shares, so the tracks sound like one band and not five loops. The kick stays on the grid; hats, the backbeat, the bass and the parts above each lean by as much as their role takes, all the same way. It fills in only what you left plain: timing on a pattern with nothing off the grid, accents on a pattern written at one velocity, so an offset or an accent you spelled is kept. A swung feel sets the song's swing when it has none. Feels: " + GROOVE_NAMES.map((n) => `${n} (${GROOVES[n].tip})`).join("; ") + ". `amount` 0..1, 0.6 by default.",
+    inputSchema: { feel: z.enum(GROOVE_NAMES), amount: z.number().min(0).max(1).optional() },
+    handler: (ctx, { feel, amount }) => {
+      const groove = normalizeGroove({ feel, amount });
+      ctx.groove = groove;
+      // A compose turn puts it on what the turn wrote, when it ends (the
+      // polish pass); anywhere else there is no such pass, so it lands now.
+      if (ctx.deferGroove) return { ...groove, swing: wantSwing(ctx.song, groove), applied: "to everything you write this turn, when you finish" };
+      return grooveSong(ctx.song, groove);
+    },
   },
   {
     name: "set_scale", title: "Set scale",

@@ -611,6 +611,25 @@ against these before validating it:
 - **A fill at the end of every eight bars**: a snare roll, a drum drop-out
   for a beat, an open hat, a tom run. Write the drum pattern 32 steps long
   with a different last bar, or use a one-bar fill slot.
+- **One groove for the whole song.** Parts written one at a time, each with
+  a feel of its own, sound patched together however good each is. A groove
+  is two things, and both are shared:
+  - *the feel*: where the offbeats land and which steps are hit hard, the
+    SAME for every track. `set_groove` does this in one call (`straight`,
+    `pocket`, `laidback`, `pushed`, `shuffle`, `swung`): the kick stays on
+    the grid, the hats, the backbeat, the bass and the parts above each lean
+    the same way by as much as their role takes. It only fills in what you
+    left plain (a pattern at one velocity, a pattern with nothing off the
+    grid), so write parts plain unless you mean a specific accent or nudge,
+    and never give two tracks different swings.
+  - *the lock*: the parts are written against each other, not side by side.
+    Write the drums first and derive the rest from them: the bass plays in
+    the kick's gaps or hits with it on purpose, the chords stab where the
+    snare is not, the lead answers the chords (where one plays, the other
+    rests), and at least one step of the bar belongs to the drums alone.
+    Reuse one rhythm: if the hook is `x..x..x.`, something else in the song
+    should play that rhythm or its second half. Three parts that each play
+    on nearly every step are loops stacked up, not a band.
 - **Velocity is the groove.** Hats alternate `x` and `o`, the backbeat is
   `X`, ghost notes are `o`. A drum track at one velocity sounds like a test
   tone.

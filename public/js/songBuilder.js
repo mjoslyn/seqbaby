@@ -1509,7 +1509,7 @@ export function productionNotes(song) {
   }
   notes.push(...mixNotes(song, playing), ...arrangementNotes(song, playing));
   if (playing.length >= 2 && !anySpace) notes.push("no track has reverb or delay: the parts are in no room together. Put a reverb (and a delay) on a bus and send the melodic parts to it");
-  if (playing.length >= 2 && !anyOffset && !(Number(song.swing) > 0)) notes.push("nothing is off the grid and swing is 0: a little swing, or a few notes nudged (offsets) late or early, makes it feel played");
+  if (playing.length >= 2 && !anyOffset && !(Number(song.swing) > 0)) notes.push("nothing is off the grid and swing is 0: set_groove gives every part one feel (timing and accents from the same map), or use a little swing and a few notes nudged (offsets) late or early");
   return notes;
 }
 
@@ -1569,6 +1569,20 @@ function mixNotes(song, playing) {
       }
       if (worst) notes.push(`track ${bi} (${b.name}) plays a note on ${worst.both} of the ${worst.kickHits} kicks in pattern ${worst.p} with no sidechain: the two fight for the low end. Duck it under the kick (set_comp source ${ki}), or move its notes off the kick`);
     }
+  }
+  // Parts with no holes: three pitched parts that each start a note on
+  // nearly every step of the same pattern leave no room for one another,
+  // and there is nothing for a groove to be made of.
+  const PITCHED = new Set(["bass", "sub", "keys", "lead", "vox", "part"]);
+  const pitched = playing.filter(({ t }) => PITCHED.has(trackRole(t)));
+  for (let p = 0; p < PATTERN_COUNT && pitched.length >= 3; p++) {
+    const busy = pitched.filter(({ t }) => {
+      const st = t.patterns?.[p]?.steps;
+      return st && st.length >= 8 && st.filter(Boolean).length >= 0.75 * st.length;
+    });
+    if (busy.length < 3) continue;
+    notes.push(`pattern ${p}: ${busy.map(({ t }) => t.name).join(", ")} each play a note on nearly every step, so no part leaves room for another and it reads as loops stacked up. Give them rhythms that answer each other: rests in one where another plays, and one step of the bar nobody but the drums takes`);
+    break;
   }
   for (const { t, i } of playing) {
     if (t.engineKey === "dm:sub" && typeof t.params?.harm === "number" && t.params.harm < 0.12)

@@ -166,3 +166,97 @@ test("an ordinary acid line is left exactly as written", () => {
   polishSong(s, null, { feel: false });
   assert.deepEqual(blob(s.tracks[2]), was);
 });
+
+// ---- groove: one feel every part shares ------------------------------------
+
+import { GROOVES, GROOVE_NAMES, grooveFall, grooveOffset, grooveSong, normalizeGroove } from "../mcp/groove.mjs";
+import { FAMILY_GROOVES, GENRE_FAMILIES as FAMS } from "../app/songs/genres.js";
+
+const band = () => {
+  const song = sb.newSong({ bpm: 120 });
+  sb.addTrack(song, { engine: "dm:808-kick", name: "kick" });
+  sb.addTrack(song, { engine: "dm:808-chat", name: "hat" });
+  sb.addTrack(song, { engine: "dm:808-snare", name: "snare" });
+  sb.addTrack(song, { engine: "dm:bass", name: "bass" });
+  sb.addTrack(song, { engine: "dm:tines", name: "keys" });
+  sb.setSteps(song, 0, { steps: "x...x...x...x..." });
+  sb.setSteps(song, 1, { steps: "xxxxxxxxxxxxxxxx" });
+  sb.setSteps(song, 2, { steps: "....x.......x..." });
+  sb.setSteps(song, 3, { steps: "x..x..x.x..x..x.", notes: "E1" });
+  sb.setSteps(song, 4, { steps: "..x..x.x..x..x.x", notes: "E3" });
+  return song;
+};
+
+test("groove: every feel is a whole table, and every family draws only real ones", () => {
+  for (const n of GROOVE_NAMES) {
+    const G = GROOVES[n];
+    for (const k of ["keep", "low", "top", "acc"]) assert.equal(G[k].length, 4, `${n}.${k}`);
+    assert.equal(G.keep[0], 0, `${n}: the beat itself stays on the grid`);
+    assert.ok(G.tip && G.swing >= 0 && G.swing < 0.5);
+  }
+  for (const f of FAMS) assert.ok(FAMILY_GROOVES[f.id]?.every((n) => GROOVES[n]), f.id);
+  assert.deepEqual(normalizeGroove({ feel: "nope", amount: 9 }), { feel: "pocket", amount: 1 });
+});
+
+test("groove: the timing and the accents are the position's, the same for every track", () => {
+  const g = normalizeGroove({ feel: "laidback" });
+  const a = { engineKey: "dm:808-hat", name: "hat" }, b = { engineKey: "dm:halo", name: "shaker" };
+  for (let s = 0; s < 32; s++) {
+    assert.equal(grooveOffset(g, a, "hat", s), grooveOffset(g, b, "hat", s));
+    assert.equal(grooveFall(g, a, "hat", s), grooveFall(g, b, "hat", s));
+  }
+  // the kick is the clock, the backbeat sits behind, the bass leans by less than the hats
+  assert.equal(grooveOffset(g, a, "kick", 1), 0);
+  assert.ok(grooveOffset(g, a, "snare", 4) > 0);
+  assert.ok(grooveOffset(g, a, "bass", 1) > 0 && grooveOffset(g, a, "bass", 1) < grooveOffset(g, a, "hat", 1));
+  // pushed is early, straight moves nothing
+  assert.ok(grooveOffset(normalizeGroove({ feel: "pushed" }), a, "hat", 2) < 0);
+  for (let s = 0; s < 16; s++) assert.equal(grooveOffset(normalizeGroove({ feel: "straight" }), a, "hat", s), 0);
+  // a half-speed track's step is two sixteenths: its offsets are in its own steps
+  const half = { engineKey: "dm:808-hat", name: "hat", speed: 0.5 };
+  assert.ok(Math.abs(grooveOffset(g, half, "hat", 1) - grooveOffset(g, a, "hat", 2) / 2) < 1e-3, "step 1 at half speed is sixteenth 2, in its own (longer) steps");
+});
+
+test("groove: the polish puts one feel on what the turn wrote, and only where it was left plain", () => {
+  const before = sb.newSong({ bpm: 120 });
+  const song = band();
+  sb.setStep(song, 4, { step: 2, offset: 0.2 });               // a nudge the writer spelled
+  const did = polishSong(song, before, { groove: { feel: "laidback" } });
+  assert.ok(did.some((l) => /one feel \(laidback\)/.test(l)));
+  const off = (i) => song.tracks[i].patterns[0].offsets;
+  assert.ok(off(0).every((o) => !o), "the kick never moves");
+  assert.ok(off(1)[1] > 0 && off(1)[0] === 0);
+  assert.ok(off(2)[4] > 0, "the backbeat is behind");
+  assert.ok(off(3)[3] > 0, "the bass leans too");
+  assert.equal(off(4)[2], 0.2); assert.ok(off(4).filter(Boolean).length === 1, "a part with a spelled nudge keeps its own timing");
+  // hats and bass are soft on the same places
+  const v = (i, s) => song.tracks[i].patterns[0].velocities[s];
+  assert.ok(v(1, 0) > v(1, 1) && v(3, 0) > v(3, 3));
+  // a second pass changes nothing
+  const again = JSON.stringify(song);
+  polishSong(song, before, { groove: { feel: "laidback" } });
+  assert.equal(JSON.stringify(song), again);
+});
+
+test("groove: set_groove on a song with no polish behind it lands at once, and a swung feel sets the swing", () => {
+  const song = band();
+  const out = grooveSong(song, { feel: "shuffle" });
+  assert.equal(out.feel, "shuffle");
+  assert.ok(song.swing > 0 && out.swing === song.swing);
+  assert.ok(out.accented.includes("hat"));
+  const swung = band(); swung.swing = 0.4;
+  grooveSong(swung, { feel: "swung" });
+  assert.equal(swung.swing, 0.4, "a swing the song has is kept");
+  assert.equal(sb.validate(song).ok ?? true, true);
+});
+
+test("production: three pitched parts with no holes are called loops stacked up", () => {
+  const song = sb.newSong({ bpm: 120 });
+  for (const [engine, name] of [["dm:bass", "bass"], ["dm:tines", "keys"], ["dm:oracle", "lead"]]) {
+    sb.addTrack(song, { engine, name });
+    sb.setSteps(song, song.tracks.length - 1, { steps: "xxxxxxxxxxxxxx.x", notes: "C3" });
+  }
+  assert.ok(sb.productionNotes(song).some((n) => /loops stacked up/.test(n)));
+  sb.setSteps(song, 1, { steps: "..x..x.x..x..x..", notes: "C3" });
+  assert.ok(!sb.productionNotes(song).some((n) => /loops stacked up/.test(n)));
+});
