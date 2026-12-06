@@ -53,7 +53,7 @@
 import { PATTERN_COUNT } from "./constants.js";
 import { setStatus } from "./dom.js";
 import { announceClips, requestClipLaunch, setArrangeRecord, stopClip } from "./clips.js";
-import { MODE_UI, SWITCH_UI, insertEmptyPattern, meterOptions, setPatternMeter, setPatternMode } from "./patternBar.js";
+import { MODE_UI, SWITCH_UI, insertEmptyPattern, meterOptions, openPatternContextMenu, setPatternMeter, setPatternMode } from "./patternBar.js";
 import { clipDecks, ejectClipSong, deckBTracks, deckLabel, deckXfadeGain, ejectDeckB, mixDecks, requestDeckScene, setDeckPlaying, setDeckXfade, wakeDeck } from "./mix.js";
 import { openDeckPicker } from "./mixView.js";
 import { patternSvg, svgUrl } from "./patternPicture.js";
@@ -148,6 +148,15 @@ export function installClipView() {
   detail = makeTrackDetail(panes.bottom, scheduleClipPaint);
   root.addEventListener("click", onClick);
   root.addEventListener("dblclick", onDblClick);
+  // A scene number's right-click is the pattern bar's slot menu: insert a
+  // blank or a duplicate before / after. The song's scene row only: a clip
+  // song's numbers (data-dscene) are another bank.
+  root.addEventListener("contextmenu", (e) => {
+    const scene = e.target.closest("[data-scene]");
+    if (!scene) return;
+    e.preventDefault();
+    openPatternContextMenu(Number(scene.dataset.scene), e.clientX, e.clientY);
+  });
   root.addEventListener("pointerdown", onFillStart);
   root.addEventListener("input", onVolInput);
   // A held knob keeps the grid it is in: a rebuild (every bar line while
@@ -257,7 +266,7 @@ function render() {
     if (i === ap) cls.push("is-active");
     if (i === state.queuedPattern) cls.push("is-queued");
     if (inLoop(i)) cls.push("is-looped");
-    scenes.push(`<button type="button" class="${cls.join(" ")}" data-scene="${i}" title="scene ${i + 1}: every track to pattern ${i + 1}, starting the transport if it is stopped (playing, it switches now or at the bar line by the switch setting). Double-click to play it now. The + at either edge opens an empty column there">${i + 1}<span class="sq-clips__ins is-left" data-ins="${i}" title="new empty column left of ${i + 1}: the columns from here on move right">+</span><span class="sq-clips__ins is-right" data-ins="${i + 1}" title="new empty column right of ${i + 1}: the columns after it move right">+</span></button>`);
+    scenes.push(`<button type="button" class="${cls.join(" ")}" data-scene="${i}" title="scene ${i + 1}: every track to pattern ${i + 1}, starting the transport if it is stopped (playing, it switches now or at the bar line by the switch setting). Double-click to play it now. The + at either edge opens an empty column there. Right-click to insert or duplicate">${i + 1}<span class="sq-clips__ins is-left" data-ins="${i}" title="new empty column left of ${i + 1}: the columns from here on move right">+</span><span class="sq-clips__ins is-right" data-ins="${i + 1}" title="new empty column right of ${i + 1}: the columns after it move right">+</span></button>`);
   }
   // each column's repeat count (state.patternRepeats, the pattern bar's `rep`):
   // the bars chain mode plays it for before moving on

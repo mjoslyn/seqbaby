@@ -188,8 +188,8 @@ const PATTERN_CTX_ITEMS = [
   ["dup-after", "duplicate after"],
 ];
 
-/** The pattern bar's right-click menu on slot `idx`, at the pointer. */
-function openPatternContextMenu(idx, x, y) {
+/** The right-click menu on pattern `idx`, at the pointer: the pattern bar's slots and the clip view's scene row. */
+export function openPatternContextMenu(idx, x, y) {
   document.querySelector(".sq-pattern-ctx")?.remove();
   const menu = document.createElement("ul");
   menu.className = "sq-pattern-ctx";
