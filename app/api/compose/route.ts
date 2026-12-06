@@ -7,7 +7,7 @@ import { SITE_OUT_OF_BUDGET } from "@/lib/composeKey.js";
 import { DEFAULT_COMPOSE_MODEL, allowedModels, canPickModel, pickedModel } from "@/lib/composeModels.js";
 import { UNLOCK_COOKIE, readUnlock } from "@/lib/unlock.js";
 import { cookies } from "next/headers";
-import { turnMeta } from "@/lib/data/composeTurns.js";
+import { hearWhy, turnMeta } from "@/lib/data/composeTurns.js";
 import {
   FREE_COOKIE,
   FREE_MAX_AGE,
@@ -49,6 +49,8 @@ export async function POST(req: Request) {
     /** The panel can play the turn's song back in a hidden engine and report
      *  the meters (mcp/hearing.mjs), so the turn may ask it to. */
     canHear?: boolean;
+    /** Why it cannot, when it cannot (app/composeHear.ts): for the record. */
+    hearOff?: unknown;
     /** What kind of turn this is, for its record: the genre picker's choice. */
     meta?: unknown;
     /** A Turnstile token: asked for on a visitor's first free turn. */
@@ -216,7 +218,7 @@ export async function POST(req: Request) {
   try {
     const job = env.COMPOSE_JOB.get(env.COMPOSE_JOB.idFromName(id));
     await job.start(
-      { id, userId, keyHash: null, bucket, viewToken, message, history, session: body.session, model: free ? FREE_MODEL : model, unnamed: body.unnamed === true, canHear: body.canHear === true, meta: turnMeta(body.meta) },
+      { id, userId, keyHash: null, bucket, viewToken, message, history, session: body.session, model: free ? FREE_MODEL : model, unnamed: body.unnamed === true, canHear: body.canHear === true, hearOff: body.canHear === true ? null : hearWhy(body.hearOff), meta: turnMeta(body.meta) },
     );
   } catch (e) {
     console.error("[compose] could not start the job", e);

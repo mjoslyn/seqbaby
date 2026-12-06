@@ -15,7 +15,7 @@ import { SITE_OUT_OF_BUDGET } from "@/lib/composeKey.js";
 import { DEFAULT_COMPOSE_MODEL } from "@/lib/composeModels.js";
 import { MODEL_EVENT, readModelPref, writeModelPref } from "@/app/composeModelPref";
 import { diffHeadline, diffSessions } from "@/app/songs/sessionDiff.js";
-import { canHear, hearForJob, reportOutcome } from "@/app/composeHear";
+import { canHear, hearForJob, hearOff, reportOutcome } from "@/app/composeHear";
 import { TURNSTILE_SITE_KEY, loadTurnstile } from "@/app/turnstile";
 import styles from "@/app/ui.module.css";
 
@@ -823,6 +823,7 @@ export default function ComposeChat({
           ...(canPickModel ? { model: modelOverride || model } : {}),
           // This browser will play the turn's song back when asked.
           canHear: canHear(),
+          hearOff: hearOff(),
           meta: meta ? { kind: "genre", ...meta } : { kind: toB ? "deck" : "ask" },
           ...(checkToken ? { turnstile: checkToken } : {}),
         },

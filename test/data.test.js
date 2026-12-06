@@ -296,7 +296,7 @@ test("deleting a user takes everything of theirs with it", async () => {
 
 test("a compose turn's outcome is set by its starter only, and holds no words", async () => {
   const { env, alice, bob } = await world();
-  const stats = { rounds: 12, toolCalls: 30, toolErrors: 1, nudges: 1, lintFirst: 4, lintLast: 1, heard: true, hearNotes: 2, critic: true, criticNotes: 3, polished: 3, tracks: 6, sections: 4 };
+  const stats = { rounds: 12, toolCalls: 30, toolErrors: 1, nudges: 1, lintFirst: 4, lintLast: 1, heard: true, hearNotes: 2, critic: true, criticNotes: 3, polished: 3, tracks: 6, sections: 4, hearWhy: "ok", toolFails: { set_steps: 2, set_params: 1, "DROP TABLE": 3, set_fx: "words" } };
   await turns.recordTurn(env.DB, { id: "job-alice-0001", userId: alice, viewToken: "tok-a", status: "done", changed: true, model: "m1", ms: 90000, messageLen: 40, meta: { kind: "genre", genre: "acid-house", seed: 7 }, stats });
   await turns.recordTurn(env.DB, { id: "job-guest-0001", userId: null, viewToken: "tok-g", status: "done", changed: true, model: "m1", ms: 50000, messageLen: 12, meta: { genre: "DROP TABLE", seed: 1 }, stats });
   // a second record of the same job changes nothing
@@ -308,6 +308,11 @@ test("a compose turn's outcome is set by its starter only, and holds no words", 
   assert.equal(row("job-alice-0001").heard, 1);
   assert.equal(row("job-alice-0001").critic, 1);
   assert.equal(row("job-alice-0001").critic_notes, 3);
+  // why the listen went as it did, and which tools failed: codes and counts
+  assert.equal(row("job-alice-0001").hear_why, "ok");
+  assert.deepEqual(JSON.parse(row("job-alice-0001").tool_fails), { set_steps: 2, set_params: 1 });
+  assert.equal(turns.hearWhy("engine:hidden"), "engine:hidden");
+  assert.equal(turns.hearWhy("could not, sorry"), null);
   // a genre that is not an id is not kept, and neither is the token itself
   assert.equal(row("job-guest-0001").genre, null);
   assert.equal(row("job-guest-0001").kind, "ask");
@@ -335,6 +340,11 @@ test("a compose turn's outcome is set by its starter only, and holds no words", 
   assert.equal(report[0].turns, 2);
   assert.equal(report[0].kept, 1);
   assert.equal(report[0].keep_rate, 0.5);
+
+  await turns.recordTurn(env.DB, { id: "job-alice-0002", userId: alice, viewToken: "tok-b", status: "done", model: "m1", stats: { hearWhy: "phone", toolFails: { set_steps: 1 } } });
+  const diag = await turns.composeDiagnostics(env.DB);
+  assert.deepEqual(diag.hearing.map((r) => [r.why, r.turns]).sort(), [["ok", 2], ["phone", 1]]);
+  assert.deepEqual(diag.fails[0], { model: "m1", tool: "set_steps", fails: 5, turns: 3 });
 
   // deleting the account keeps the numbers and lets go of whose they were
   env.DB.sqlite.prepare(`delete from "user" where id = ?`).run(alice);

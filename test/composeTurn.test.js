@@ -161,3 +161,28 @@ test("a turn that never gets past an empty song hands back the one it was given"
   assert.equal(out.session.tracks.length, 2);
   assert.match(out.reply, /didn't manage/);
 });
+
+test("a turn's record says which tools failed and how the listen went", async () => {
+  const replies = [
+    { stop_reason: "tool_use", content: [
+      call("a", "set_steps", { track: 99, pattern: 0, steps: "x---" }),
+      call("b", "set_steps", { track: 98, pattern: 0, steps: "x---" }),
+      call("c", "no_such_tool", {}),
+      call("d", "set_steps", { track: 0, pattern: 0, steps: "x---x---x---x-x-" }),
+    ] },
+    { content: [{ type: "text", text: "Done." }] },
+  ];
+  // nobody to listen: no reason is the turn's to give
+  let out = await runComposeTurn({ client: scripted(replies), message: "busier kick", session: starter(), critic: false });
+  assert.deepEqual(out.stats.toolFails, { set_steps: 2, unknown: 1 });
+  assert.equal(out.stats.toolErrors, 3);
+  assert.equal(out.stats.hearWhy, null);
+  // a listener that brings nothing back, and one whose report does not fit
+  out = await runComposeTurn({ client: scripted(replies), message: "busier kick", session: starter(), critic: false, listen: async () => null });
+  assert.equal(out.stats.hearWhy, "none");
+  out = await runComposeTurn({ client: scripted(replies), message: "busier kick", session: starter(), critic: false, listen: async () => ({ nonsense: true }) });
+  assert.equal(out.stats.hearWhy, "bad");
+  // and a turn that changes nothing never asks
+  out = await runComposeTurn({ client: scripted([{ content: [{ type: "text", text: "It is fine." }] }]), message: "is it fine?", session: starter(), critic: false, listen: async () => null });
+  assert.equal(out.stats.hearWhy, "unreached");
+});

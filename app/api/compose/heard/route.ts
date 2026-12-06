@@ -2,21 +2,23 @@ import { NextResponse } from "next/server";
 import { currentUserId } from "@/lib/auth/session";
 import { cfEnv } from "@/lib/cf";
 import { canReadJob } from "@/lib/composeJobs.js";
+import { hearWhy } from "@/lib/data/composeTurns.js";
 import type { ComposeProgress } from "@/workers/composeJob";
 
 export const dynamic = "force-dynamic";
 
 const ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
 
-// POST /api/compose/heard { id, t, seq, report }
+// POST /api/compose/heard { id, t, seq, report, why }
 //
 // The panel's answer to a turn that asked to be listened to: the meters it
 // read while playing the turn's song silently (public/js/measure.js), or a
-// null report when it could not. Whoever may poll the job may answer it. The
+// null report when it could not, with a short code saying why (kept with the
+// turn's record). Whoever may poll the job may answer it. The
 // report is numbers the job cuts down and checks against the song itself
 // (mcp/hearing.mjs); nothing in it reaches the model as text.
 export async function POST(req: Request) {
-  let body: { id?: string; t?: string; seq?: number; report?: unknown };
+  let body: { id?: string; t?: string; seq?: number; report?: unknown; why?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -33,6 +35,6 @@ export async function POST(req: Request) {
   if (!p || (!canReadJob(p, { token: body.t ?? "" }) && !canReadJob(p, { userId: await currentUserId() }))) {
     return NextResponse.json({ error: "no such job" }, { status: 404 });
   }
-  const ok = await job.heard(body.seq as number, body.report ?? null);
+  const ok = await job.heard(body.seq as number, body.report ?? null, hearWhy(body.why));
   return NextResponse.json({ ok });
 }

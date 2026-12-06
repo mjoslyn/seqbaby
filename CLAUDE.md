@@ -114,7 +114,8 @@ env / fx / eq / comp / mod / automation per track.
 │                              0006_song_key.sql: songs.song_key;
                              0007_plans_admin.sql: plans, suspensions, admin_log;
                              0008_pro_requests.sql: requests for pro;
-                             0009_turn_cost.sql: tokens and cost per compose turn)
+                             0009_turn_cost.sql: tokens and cost per compose turn;
+                             0010_turn_diagnostics.sql: why a listen was skipped, which tools failed)
 ├── worker.ts                  the Worker's entry: OpenNext's handler + the jam socket route + the Durable Objects
 ├── workers/                   jamRoom.ts (a jam room), composeJob.ts (a compose turn, and the usage limits)
 ├── wrangler.jsonc  open-next.config.ts  cloudflare-env.d.ts (generated)  cloudflare-secrets.d.ts
@@ -6361,7 +6362,16 @@ model stops ─▶ unfinished? ─▶ production check ─▶ polish ─▶ crit
   the prompt (`meta`, cut down by `turnMeta`), time, rounds, tool calls and
   errors, nudges, production notes at first stop and at the end, whether it
   was heard and how many things that found, whether the critic reviewed it and
-  with how many notes, what the polish did. The panel
+  with how many notes, what the polish did. Two more say why (0010): `hear_why`
+  is how the listen went, a short code (`ok`; `phone` / `savedata` /
+  `noaudio` from the browser's `hearOff()`, sent with the turn; `unreached`
+  when the turn never asked; `timeout` when nothing came back in the job's
+  75s; `fetch` / `engine` / `locked` / `empty` / `error` posted by
+  `hearForJob` with its null report, `:hidden` after it when the tab was in
+  the background; `bad` for a report that did not fit the song), and
+  `tool_fails` is a JSON object of tool name to failed calls (`cutoff`,
+  `unknown`), names and counts only. `composeDiagnostics(db)` groups both by
+  model. The panel
   answers it through `/api/compose/outcome` when the review bar is
   (`reportOutcome`: kept, discarded, superseded by the next ask, dropped when
   another song arrived; a decision replaces the absence of one, then stands).

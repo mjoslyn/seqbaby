@@ -48,6 +48,8 @@ export type ComposeJobInput = {
   unnamed?: boolean;
   /** The panel will play the song back when asked (see `listen`). */
   canHear?: boolean;
+  /** Why it will not, when it will not: a short code for the turn's record. */
+  hearOff?: string | null;
   /** What kind of turn it is, for its record (lib/data/composeTurns.js). */
   meta?: { kind?: string; genre?: string | null; seed?: number | null };
 };
@@ -97,6 +99,8 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
   /** The listen the running turn is waiting on, in memory like the turn. */
   private hearing: { seq: number; done: (report: unknown) => void } | null = null;
   private hearSeq = 0;
+  /** Why the last listen brought nothing back, for the turn's record. */
+  private hearFail: string | null = null;
 
   /** Stake the job out and set the alarm that runs it. */
   async start(input: ComposeJobInput, apiKey?: string): Promise<void> {
@@ -109,6 +113,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       model: input.model || null,
       unnamed: !!input.unnamed,
       canHear: !!input.canHear,
+      hearOff: input.hearOff || null,
     }));
     const progress: ComposeProgress = {
       userId: input.userId,
@@ -146,8 +151,9 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
   }
 
   /** The panel's report on a listen (or null: it could not). */
-  async heard(seq: number, report: unknown): Promise<boolean> {
+  async heard(seq: number, report: unknown, why?: string | null): Promise<boolean> {
     if (!this.hearing || this.hearing.seq !== seq) return false;
+    if (report == null) this.hearFail = why || "error";
     this.hearing.done(report);
     return true;
   }
@@ -167,9 +173,13 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
     };
     await mark(seq);
     let timer: ReturnType<typeof setTimeout> | undefined;
+    this.hearFail = null;
     const report = await new Promise<unknown>((resolve) => {
       this.hearing = { seq, done: resolve };
-      timer = setTimeout(() => resolve(null), HEAR_WAIT_MS);
+      timer = setTimeout(() => {
+        this.hearFail = "timeout";
+        resolve(null);
+      }, HEAR_WAIT_MS);
     });
     clearTimeout(timer);
     this.hearing = null;
@@ -206,7 +216,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
     try {
       const obj = await this.env.BLOBS.get(inputKey(id));
       if (!obj) throw new Error("that job's details were no longer on the server.");
-      const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; unnamed?: boolean; canHear?: boolean };
+      const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; unnamed?: boolean; canHear?: boolean; hearOff?: string | null };
       model = job.model || DEFAULT_MODEL;
       const out = await runComposeTurn({
         apiKey,
@@ -241,7 +251,10 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
         genre: out.genre ?? null,
         ms: out.ms,
       });
-      await this.record(id, { status: "done", model: out.model, changed: out.changed, ms: out.ms, stats: out.stats, usage });
+      // Why the listen went as it did: the turn knows whether it asked, this
+      // object why nothing came back, the browser why it would not.
+      const why = !job.canHear ? job.hearOff || "off" : out.stats.hearWhy === "none" ? this.hearFail || "timeout" : out.stats.hearWhy;
+      await this.record(id, { status: "done", model: out.model, changed: out.changed, ms: out.ms, stats: { ...out.stats, hearWhy: why }, usage });
     } catch (e) {
       console.error("[compose job]", e);
       // The site's key running dry switches compose off for everyone on it,

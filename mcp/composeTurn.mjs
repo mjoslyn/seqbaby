@@ -14,7 +14,7 @@ import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import * as sb from "../public/js/songBuilder.js";
-import { TOOLS, FORMAT_NOTES, GUIDE_RELATIVE, guideText } from "./tools.mjs";
+import { TOOLS, TOOLS_BY_NAME, FORMAT_NOTES, GUIDE_RELATIVE, guideText } from "./tools.mjs";
 import { DEFAULT_COMPOSE_MODEL } from "../lib/composeModels.js";
 import { polishSong, wantsMechanical } from "./polish.mjs";
 import { hearingNudge, sanitizeReport } from "./hearing.mjs";
@@ -343,6 +343,9 @@ export async function runComposeTurn({
   let reply = "";
   let toolCalls = 0;
   let toolErrors = 0;
+  // Which tools failed, by name, for the turn's record: a name and a count,
+  // never an error's words.
+  const toolFails = {};
   let nudges = 0;
   let cutoffs = 0;
   let rounds = 0;
@@ -352,6 +355,10 @@ export async function runComposeTurn({
   let heard = null;
   let hearNotes = 0;
   let listened = false;
+  // Why the listen went as it did: null with no listener at all, "unreached"
+  // until one is asked, then "ok", "bad" (a report that did not fit the
+  // song) or "none" (nothing came back; the job knows why).
+  let hearWhy = listen ? "unreached" : null;
   // The review: null when the turn was not reviewed, else whether it came
   // back readable, and how many notes it had.
   let reviewed = null;
@@ -464,12 +471,15 @@ export async function runComposeTurn({
         listened = true;
         await onEvent({ type: "tool", name: "listen", ok: true, summary: "listening back" });
         let report = null;
+        let raw = null;
         try {
-          report = sanitizeReport(await listen(serializeCtx(ctx)), ctx.song);
+          raw = await listen(serializeCtx(ctx));
+          report = sanitizeReport(raw, ctx.song);
         } catch (e) {
           console.error("[compose] listen failed", e);
         }
         heard = !!report;
+        hearWhy = report ? "ok" : raw ? "bad" : "none";
         const back = report ? hearingNudge(ctx.song, report) : null;
         if (back) {
           hearNotes = back.split("\n- ").length - 1;
@@ -488,7 +498,11 @@ export async function runComposeTurn({
     if (cutCall) cutoffs++;
     for (const tu of toolUses) {
       const r = tu === cutCall ? { ok: false, error: CUT_OFF_CALL } : await runTool(ctx, tu.name, tu.input);
-      if (!r.ok) toolErrors++;
+      if (!r.ok) {
+        toolErrors++;
+        const k = tu === cutCall ? "cutoff" : TOOLS_BY_NAME.has(tu.name) ? tu.name : "unknown";
+        toolFails[k] = (toolFails[k] || 0) + 1;
+      }
       await onEvent({ type: "tool", name: tu.name, ok: r.ok, summary: r.ok ? summarize(tu.name, r.result) : r.error });
       const text = r.ok ? resultText(tu.name, r.result) : r.error;
       results.push({ type: "tool_result", tool_use_id: tu.id, content: text, is_error: !r.ok });
@@ -531,9 +545,9 @@ export async function runComposeTurn({
     // How the turn went, in numbers: kept with its record so one change to
     // the guide or the model can be told from another.
     stats: {
-      rounds, toolCalls, toolErrors, nudges, cutoffs,
+      rounds, toolCalls, toolErrors, toolFails, nudges, cutoffs,
       lintFirst, lintLast: after !== before ? sb.productionNotes(ctx.song).length : null,
-      heard, hearNotes, critic: reviewed, criticNotes: reviewed == null ? null : criticNotes, polished: polished.length,
+      heard, hearNotes, hearWhy, critic: reviewed, criticNotes: reviewed == null ? null : criticNotes, polished: polished.length,
       tracks: ctx.song.tracks?.length ?? 0, sections: sb.songSections(ctx.song).length,
     },
     usage,

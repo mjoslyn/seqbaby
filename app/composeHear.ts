@@ -18,14 +18,20 @@ import { measureInFrame } from "@/app/enginePlayer";
  * in use.
  */
 export function canHear(): boolean {
-  if (typeof window === "undefined") return false;
+  return hearOff() === null;
+}
+
+/** Why this browser will not listen, as a short code for the turn's record
+ *  (compose_turns.hear_why), or null when it will. */
+export function hearOff(): string | null {
+  if (typeof window === "undefined") return "noaudio";
   try {
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    if (conn?.saveData || /(^|-)[23]g$/.test(conn?.effectiveType ?? "")) return false;
-    if (window.matchMedia("(pointer: coarse), (max-width: 768px)").matches) return false;
-    return typeof window.AudioContext !== "undefined";
+    if (conn?.saveData || /(^|-)[23]g$/.test(conn?.effectiveType ?? "")) return "savedata";
+    if (window.matchMedia("(pointer: coarse), (max-width: 768px)").matches) return "phone";
+    return typeof window.AudioContext !== "undefined" ? null : "noaudio";
   } catch {
-    return false;
+    return "noaudio";
   }
 }
 
@@ -36,6 +42,10 @@ export function canHear(): boolean {
  */
 export async function hearForJob(jobId: string, token: string | undefined, seq: number): Promise<void> {
   let report: unknown = null;
+  // Why there is no report, when there is none: the song could not be
+  // fetched, the hidden engine did not load, its audio stayed locked, there
+  // was nothing to play, or something else.
+  let why = "fetch";
   const studio = window.seqbaby;
   // The hidden engine builds the song on this main thread. If the studio is
   // playing, give its scheduler room until that is done (lookahead.js).
@@ -54,9 +64,11 @@ export async function hearForJob(jobId: string, token: string | undefined, seq: 
     if (session) {
       const out = (await measureInFrame(session, release)) as { sections?: unknown[]; error?: string } | null;
       if (out && Array.isArray(out.sections)) report = out;
+      else why = !out ? "engine" : out.error === "audio is locked" ? "locked" : out.error === "nothing to play" ? "empty" : "error";
     }
   } catch {
     report = null;
+    why = "error";
   } finally {
     release();
   }
@@ -64,7 +76,7 @@ export async function hearForJob(jobId: string, token: string | undefined, seq: 
     await fetch("/api/compose/heard", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id: jobId, t: token, seq, report }),
+      body: JSON.stringify({ id: jobId, t: token, seq, report, ...(report ? {} : { why: document.hidden ? `${why}:hidden` : why }) }),
     });
   } catch {
     // The turn stops waiting by its own clock.
