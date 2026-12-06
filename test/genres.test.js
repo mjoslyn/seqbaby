@@ -388,3 +388,17 @@ test("a rhythm is said by where it sits, not step by step", () => {
   // two different bars never share a sentence that would rebuild either
   assert.equal(w("x..x..x...x.x..."), w("x..x..x..x..x..."));
 });
+
+test("a plan with patches asks for hand-built sounds and names no preset to load", () => {
+  const g = GENRES.find((x) => x.id === "hardstyle");
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const r = rollGenre(g, seed), p = genrePrompt(g, "", seed);
+    assert.equal(r.patches, true);
+    assert.match(p, /No presets in this build/);
+    assert.match(p, /Do not call apply_preset/);
+    assert.doesNotMatch(p, /, preset "/);
+    assert.doesNotMatch(p, /a preset is where a sound starts/);
+  }
+  const other = GENRES.find((x) => x.id === "techno");
+  assert.doesNotMatch(genrePrompt(other, "", 1), /No presets in this build/);
+});

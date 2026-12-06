@@ -92,7 +92,7 @@ export const GENRES = [
   G("trance", "trance", "trance", 134, 140, "euphoric and wide open, sunrise at an outdoor festival; a straight four on the floor, an offbeat open hat, the bass in the gaps between kicks; hats with accents and softer o hits; dm:contagion supersaw chords with unison up, a velvet filter and chorus, sidechained from the kick; the lead held for its full length through a ping pong delay and a big reverb on a bus; the signature is the breakdown, the kick gone and the melody alone on a soft pad; the lift is a counter-melody hidden in the break that leads the last drop; never dry, blippy leads, never a bare square lead"),
   G("psytrance", "psytrance", "trance", 138, 146, "hypnotic and tight, a forest party at four in the morning; a short punchy kick on every beat and a rolling bass in the three sixteenths after it, the gallop so locked it reads as one instrument, its velocities rising across the bar; dm:silverbox and dm:sub/acid with fast filter envelopes and the squelch character, dm:hexop fm zaps panned and thrown into a delay bus, phaser on the fx; the signature is a bass envelope that never stops mutating under lanes; the lift is a lead whose cutoff lane changes shape every eight bars; never chords, never equal-velocity machine-gun hats"),
   G("goa", "goa trance", "trance", 135, 145, "colourful, mystical and warm, the older brighter cousin of psytrance; a driving four on the floor with a rolling offbeat bass and a looser feel, small nudges on the percussion; two dm:silverbox acid lines interlocking in call and response, each with its own accents and slides, dm:oracle/strings swelling underneath, phaser and flanger on what moves, a cassette stage for warmth; eastern colour from phrygian dominant or double harmonic; the signature is the interlocking acid conversation; the lift is the melody moving up a step for the final section while the bass holds; never a lone acid line, never dry unprocessed oscillators"),
-  G("hardstyle", "hardstyle", "trance", 148, 155, "euphoric and brutal at once, a stadium anthem played through a blown amplifier; minor key, four on the floor with no swing; the kick is the low end: dm:siege/gabber or dm:siege/hard trance with clip drive near the top, a short click and a long tail tuned to the chord root, so each hit is a punch and then a distorted bass note; the bass is that tail, or a distorted reverse bass on the offbeats between the kicks, never under the kick's punch; a clap or snare on 2 and 4, an open hat on every offbeat, a ride in the last drop; the break drops the kick for a slow emotional theme on dm:oracle/strings and dm:vox/choir aah, then dm:contagion supersaw chords with wide unison build under a snare roll that doubles every two bars into a bar of silence; the drop brings the theme back as a screech lead on dm:contagion with the resonance high and a fast filter envelope, over the kick alone; the signature is the kick's pitch following the chord changes so the low end has a melody; the lift is the second drop, the same melody with the lead doubled an octave up; reverb on the break and the lead, on a bus, never on the kick; never a clean or soft kick, never a bass on the kick's beats, never swing"),
+  G("hardstyle", "hardstyle", "trance", 148, 155, "euphoric and brutal at once, a stadium anthem played through a blown amplifier; minor key, four on the floor with no swing; the kick is the low end: a dm:siege patched by hand, clip mode with the drive near the top, a short click and a long tail tuned to the chord root, so each hit is a punch and then a distorted bass note; the bass is that tail, or a distorted reverse bass on the offbeats between the kicks, never under the kick's punch; a clap or snare on 2 and 4, an open hat on every offbeat, a ride in the last drop; the break drops the kick for a slow emotional theme on dm:oracle strings and a dm:vox choir, then dm:contagion supersaw chords with wide unison build under a snare roll that doubles every two bars into a bar of silence; the drop brings the theme back as a screech lead on dm:contagion with the resonance high and a fast filter envelope, over the kick alone; the signature is the kick's pitch following the chord changes so the low end has a melody; the lift is the second drop, the same melody with the lead doubled an octave up; reverb on the break and the lead, on a bus, never on the kick; every sound a patch built for the song, not a preset; never a clean or soft kick, never a bass on the kick's beats, never swing"),
   G("gabber", "gabber", "trance", 160, 190, "brutal and euphoric, a Rotterdam warehouse; a dm:siege/gabber kick on every quarter, driven until it is a tone, its pitch carrying the riff, a fast offbeat hat with accents and ghosts, nothing else in the low end; a crunchy dm:oracle/dirty stab through fuzz, shouted dm:vox fragments thrown into a delay; the signature is the kick tuned to the notes of the stab; the lift is a half-speed breakdown with a melancholy pad held long before the kick crashes back; never a clean kick, never dry blippy stabs", ["hardcore"]),
   G("happy-hardcore", "happy hardcore", "trance", 165, 180, "sugar-rush joy, glowsticks and big smiles; a fast four on the floor with a bouncy offbeat bass, a clap on 2 and 4, and a breakbeat fill with ratchets and rising velocity into each drop; piano stabs on dm:tines with a real sustain, a cheerful major lead on dm:contagion supersaw with chorus, a high dm:vox/la la hook; reverb on a bus for space; the signature is the major piano riff answered by the vox; the lift is a breakdown where the piano plays the hook slowly, almost a ballad; never minor and moody, never a bare square lead"),
   G("eurodance", "eurodance", "trance", 130, 142, "shiny 90s radio euphoria, strangers singing along; four on the floor, an offbeat bass and an open hat between kicks, hats with accents rather than equal hits; dm:tines piano stabs and dm:hexop/brass hits, a hooky major riff on dm:contagion with unison and chorus, a big dm:vox/soul lead chorus held for full phrases with breaths between; the signature is the riff-led chorus arriving before the vocal does; the lift is a key change up a step into the final chorus; never a song without a hummable riff, never dry unprocessed oscillators"),
@@ -1275,6 +1275,7 @@ Object.assign(PLANS, {
     avoid: ["a soft or round kick", "swing", "long melodic sections"],
   },
   hardstyle: {
+    patches: true,
     kits: ["synth", "siege-909"],
     drums: [
       { kick: FOUR, clap: BACK, "open hat": OFF },
@@ -1287,7 +1288,7 @@ Object.assign(PLANS, {
     harmony: ["minor: i - bVI - bIII - bVII", "minor: bVI - bVII - i - i", "harmonic minor: i - bVI - iv - V", "major: vi - IV - I - V"],
     forms: ["intro 16 | break 16 | build 8 | drop 16 | break 16 | build 8 | drop 16 | outro 8", "intro 8 | drop 16 | break 16 | build 8 | drop 16 | outro 8"],
     angles: ANGLES_AT(1, 2, 5),
-    moves: ["the kick on dm:siege preset hard trance or gabber: distorted, with a pitched tail tuned to the root", "the reverse bass: the bass on the offbeats `..x...x...x...x.`, between the kicks", "the melody first played softly in the break, then full in the drop", "a snare roll through the build, the kick out for its last bar", "[screech] a screech answering the melody in the second drop"],
+    moves: ["the kick on dm:siege, patched by hand: clip drive near the top, a short click, a long decay, the tail tuned to the root", "the reverse bass: the bass on the offbeats `..x...x...x...x.`, between the kicks", "the melody first played softly in the break, then full in the drop", "a snare roll through the build, the kick out for its last bar", "[screech] a screech answering the melody in the second drop"],
     avoid: ["a clean kick", "a drop without the break's melody", "swing", "reverb on the kick", "a bass note under the kick's punch"],
   },
   gabber: {
@@ -1986,6 +1987,9 @@ export function rollGenre(g, seed = 0) {
   const [emin, emax] = plan.extras || [1, 2];
   const n = Math.min(opt.length, emin + Math.floor(r("extras") * (emax - emin + 1)));
   roll.voices.push(...some("extra", opt, n).map((role) => voice(role, plan.optional[role])));
+  // A plan with `patches: true` has its sounds built from the engine's own
+  // controls: the rolled preset is only a name for the character to aim at.
+  if (plan.patches) roll.patches = true;
   // Chiptune is the one genre whose sounds are meant to be the bare chip's.
   if (g.id !== "chiptune") {
     for (const v of roll.voices) v.shape = pick("shape:" + v.role, LOW_ROLE.test(v.role) ? LOW_SHAPES : VOICE_SHAPES);
@@ -2141,9 +2145,15 @@ export function genrePrompt(g, extra = "", seed = 0) {
   if (roll.voices && !roll.drums) add("No drum kit: a faint pulse at most.");
   for (const v of roll.voices || []) {
     const how = noSteps(v.how);
+    if (roll.patches) {
+      add(`${v.role}: ${v.engine}, a patch you build yourself${v.preset ? `, in the character of "${v.preset}" without loading it` : ""}.${how ? ` ${how[0].toUpperCase()}${how.slice(1)}.` : ""}${v.shape ? ` Lean it ${v.shape.replace(/ than the preset/, "")}.` : ""}`);
+      continue;
+    }
     add(`${v.role}: ${v.engine}${v.preset ? `, preset "${v.preset}"` : ""}.${how ? ` ${how[0].toUpperCase()}${how.slice(1)}.` : ""}${v.shape ? ` Then make it this song's: ${v.shape}.` : ""}`);
   }
-  if ((roll.voices || []).some((v) => v.shape)) {
+  if (roll.patches) {
+    add("No presets in this build: every pitched sound, and the kick where it is a synth, is a patch of your own. Call describe_engine for each engine, then set the controls that define the sound (oscillator shapes and mix, filter, envelopes, drive, unison or detune, the engine's own panel) with set_params, set_filter and set_fx. Do not call apply_preset. Set enough that the patch does not rest on the engine's defaults, and keep within ranges you can reason about blind.");
+  } else if ((roll.voices || []).some((v) => v.shape)) {
     add("Those sound moves are small and on purpose: a preset is where a sound starts, and the move is what keeps it from being the same patch as the last build. Use the knobs the engine has for it (describe_engine names them), a few at most, and leave what the preset tuned by ear alone: an FM voice's ratios and algorithm, formants, the amp and cab. Where the genre or the angle above says otherwise, they win.");
   }
   if (roll.hook) {
