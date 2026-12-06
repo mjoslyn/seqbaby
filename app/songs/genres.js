@@ -1839,6 +1839,53 @@ function hookRhythm(r, steps) {
   return out;
 }
 
+// Voices that do the same job in the same character. A plan names two or
+// three per part (and often one engine: a bed was always the drone), so a
+// part's pool is widened with the kin of what the plan named. Kept close on
+// purpose: a group is a set of sounds a producer would swap without the genre
+// changing, never a whole instrument family.
+export const KIN = [
+  ["dm:sub/pure sine", "dm:sub/house sub", "dm:sub/dub"],
+  ["dm:sub/reese", "dm:sub/growl", "dm:snarl"],
+  ["dm:sub/808", "dm:sub/distorted 808", "dm:sub/memphis", "dm:sub/drill slide"],
+  ["dm:bass/motown", "dm:bass/svt fingers", "dm:bass/modern di", "inst:bass-electric"],
+  ["dm:bass/pick grind", "dm:bass/pop punk", "dm:bass/growl"],
+  ["dm:ladder/model d bass", "dm:hexop/bass", "dm:oracle/unison bass", "dm:ladder/pedal bass"],
+  ["dm:guitar/funk clean", "dm:guitar/jangle", "dm:guitar/chime", "inst:guitar-electric"],
+  ["dm:guitar/brit stack", "dm:guitar/grunge", "dm:guitar/blues burn"],
+  ["dm:guitar/fuzz lead", "dm:guitar/singing lead"],
+  ["dm:guitar/scooped metal", "dm:guitar/djent chug"],
+  ["dm:guitar/jazz box", "dm:guitar/rolled off"],
+  ["dm:tines", "dm:hexop/e.piano"],
+  ["dm:oracle/strings", "dm:oracle/warm pad", "dm:hexop/pad"],
+  ["dm:hexop/bell", "dm:oracle/glass"],
+  ["dm:hexop/marimba", "dm:ladder/percussive"],
+  ["dm:oracle/dirty stab", "dm:oracle/poly brass", "dm:hexop/brass", "dm:ladder/brass"],
+  ["dm:ladder/vibrato lead", "dm:ladder/funk lead", "dm:ladder/whistle", "dm:drift"],
+  ["dm:drone/dark grone", "dm:drone/machine hum", "dm:drone/subterranean", "dm:drone/bit swarm", "dm:ladder/noise pad"],
+  ["dm:drone/cathedral", "dm:drone/glacier", "dm:drone/reverse tide"],
+  ["dm:vox/choir aah", "dm:vox/angel ooh", "dm:vox/hallelujah"],
+  ["dm:vox/basso", "dm:vox/monk chant"],
+  ["dm:vox/soul lead", "dm:vox/la la", "dm:vox/doo wop"],
+  ["dm:breath/alto sax", "dm:breath/tenor sax", "dm:breath/soprano sax", "dm:breath/subtone sax"],
+  ["dm:breath/bari sax", "dm:breath/growl sax"],
+  ["dm:breath/trumpet", "dm:breath/flugelhorn", "dm:breath/muted trumpet"],
+  ["dm:breath/brass section", "dm:breath/horn stabs", "dm:breath/sax section"],
+  ["dm:breath/trombone", "dm:breath/low brass", "dm:breath/french horn"],
+  ["dm:breath/flute", "dm:breath/breathy flute", "dm:breath/piccolo"],
+  ["dm:breath/clarinet", "dm:breath/oboe"],
+  ["dm:halo/trash", "dm:halo/china"],
+  ["dm:lancet/metal fm", "dm:lancet/tin head", "dm:lancet/coins on the head"],
+];
+const KIN_OF = new Map(KIN.flatMap((group) => group.map((v) => [v, group])));
+
+/** A part's pool with the kin of its voices added, the plan's own first. @param {string[]} pool */
+export function widenPool(pool) {
+  const out = [...pool];
+  for (const v of pool) for (const k of KIN_OF.get(v) || []) if (!out.includes(k)) out.push(k);
+  return out;
+}
+
 /** `dm:sub/house sub` -> { engine, preset }. @param {string} spec */
 export function parseVoice(spec) {
   const i = spec.indexOf("/");
@@ -1904,7 +1951,8 @@ export function rollGenre(g, seed = 0) {
       roll.drums[role] = pick("drums:" + role, plan.drums.map((d) => d[role]).filter(Boolean));
     }
   }
-  const voice = (role, pool) => ({ role, ...parseVoice(pick("voice:" + role, pool)) });
+  // Chiptune's voices are the bare chip's, so its pools stay as written.
+  const voice = (role, pool) => ({ role, ...parseVoice(pick("voice:" + role, g.id === "chiptune" ? pool : widenPool(pool))) });
   roll.voices = Object.entries(plan.core).map(([role, pool]) => voice(role, pool));
   if (plan.bass) roll.voices[0].how = pick("bass", plan.bass);
   const opt = Object.keys(plan.optional || {});

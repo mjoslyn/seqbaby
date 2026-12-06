@@ -312,3 +312,35 @@ test("the next seed of a genre is the one least like its last builds", () => {
   assert.ok(fresh < plain / 4, `shared picks: ${fresh} against ${plain} by chance`);
   assert.ok(genres.freshSeed(g, [], rand) > 0);
 });
+
+test("a part's pool is widened with the kin of what its plan named", () => {
+  const seen = new Set();
+  for (const group of genres.KIN) {
+    assert.ok(group.length > 1);
+    for (const spec of group) {
+      assert.ok(!seen.has(spec), `${spec} is in one group`);
+      seen.add(spec);
+      const { engine, preset } = parseVoice(spec);
+      assert.equal(sb.resolveEngine(engine).key, engine, spec);
+      if (preset) assert.ok(sb.describeEngine(engine).presets.some((x) => x.name === preset), spec);
+    }
+  }
+  assert.deepEqual(genres.widenPool(["dm:silverbox"]), ["dm:silverbox"]);
+  assert.deepEqual(genres.widenPool(["dm:tines", "dm:hexop/organ"]), ["dm:tines", "dm:hexop/organ", "dm:hexop/e.piano"]);
+  // Industrial techno's bed was the drone in every build.
+  const g = genreById("industrial-techno");
+  const beds = new Set();
+  for (let seed = 1; seed <= 300; seed++) {
+    const v = rollGenre(g, seed).voices.find((x) => x.role === "bed");
+    beds.add(v.engine + "/" + v.preset);
+  }
+  assert.ok(beds.has("dm:ladder/noise pad") && beds.has("dm:drone/bit swarm") && beds.size === 5, [...beds].join());
+  // Every rolled voice is in its part's widened pool, whatever the genre.
+  for (const p of GENRES) {
+    const pools = { ...p.plan.core, ...(p.plan.optional || {}) };
+    for (const v of rollGenre(p, 5).voices) {
+      const spec = v.preset ? `${v.engine}/${v.preset}` : v.engine;
+      assert.ok(genres.widenPool(pools[v.role]).includes(spec), `${p.id} ${v.role}: ${spec}`);
+    }
+  }
+});

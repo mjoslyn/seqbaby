@@ -6475,7 +6475,14 @@ and not from the brief's images. **The next seed is not just random**:
 `freshSeed(g, recent)` draws 24 and keeps the one whose roll is least like
 the genre's last builds (`rollLikeness`), and the picker keeps six seeds a
 genre (`built` in `seqbaby.groove.v1`). The MCP's `genre_brief` has no
-history and still draws one. A move that needs an optional part is written
+history and still draws one. **A part's pool is wider than its plan
+wrote** (`KIN`, `widenPool`): a plan names two or three voices a part, often
+on one engine, so each pool takes in the kin of what it names, 31 small groups
+of sounds a producer would swap without the genre changing (the clean subs,
+the dirty ones, the fingered basses, the dark drones with the ladder's noise
+pad, the saxes ...). A voice is in one group at most, a voice in none (the
+silverbox, a nylon guitar) widens nothing, and chiptune's pools stay as
+written. Across the plans that is 2231 choices become 4485. A move that needs an optional part is written
 `[role] ...` and only drawn in a build that has the part; a plan with no
 `drums` (ambient, ragtime, gypsy jazz) rolls no kit and says so.
 **A plan may have a grid of its own.** `eighths: true` writes the song a step
