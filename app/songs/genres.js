@@ -1789,6 +1789,56 @@ export const VOICE_SHAPES = [
   "wider and less steady than the preset: a little more detune, slop, drift or chorus",
 ];
 
+// What a tune does, when the plan says only which instrument plays it. A
+// model asked for "a lead" in one genre writes the same lead every time, so
+// the roll decides its rhythm, its shape and its phrase.
+export const CONTOURS = [
+  "climbs through the phrase and falls back on its last note",
+  "starts on its highest note and steps down",
+  "circles two neighbouring notes, then leaps a fifth or more, once",
+  "one repeated note that breaks away only at the phrase's end",
+  "call and answer: the second half answers the first a third or a fourth away",
+  "wide leaps, sixths and octaves, with few steps between",
+  "stepwise and narrow, inside a fifth",
+  "an arch: up to a peak in the middle, then back down",
+];
+export const PHRASES = [
+  "a one-bar idea repeated with a changed ending",
+  "a two-bar phrase, the second bar leaving space",
+  "a four-bar phrase that only resolves in its last bar",
+  "a short figure answered by a bar of rest",
+];
+// The room every part shares, so two builds are not in the same space.
+export const ROOMS = [
+  "a short bright room",
+  "a long dark hall, its top filtered off",
+  "a dotted-eighth delay feeding a little reverb",
+  "a tape echo: a delay with cassette after it and the feedback up",
+  "a plate with the prism's diffusion in front of it",
+  "nearly dry: one short reverb that most parts barely touch",
+];
+// Half-beat cells a hook's rhythm is laid out from, as A B A C: the repeat is
+// what makes it a motif. Every cell stands alone (a tie follows its own hit).
+const HOOK_CELLS = ["x...", "x.x.", "..x.", "x..x", ".x..", "x_..", "..x_", "xx..", ".x.x", "x___", "x.xx", ".xx.", "x_x.", "...x"];
+const HOOK_REST = "....";
+// Parts that hold rather than play a tune, and the drum roles a bar is built on.
+const HELD_ROLE = /pad|drone|string|texture|atmos|noise|choir|wash|bed/;
+// Parts that strike rather than sing: a rhythm suits them, a contour does not.
+const STRUCK_ROLE = /metal|perc|hit|shaker|blip|clav|scratch|fx|riser|conga|bongo|cowbell|tamb/;
+const BACKBONE = /kick|snare|clap/;
+
+function hookRhythm(r, steps) {
+  if (steps % 4) return "";
+  const at = (key) => HOOK_CELLS[Math.floor(r(key) * HOOK_CELLS.length)];
+  const a = at("hook:a"), c = at("hook:c");
+  // The answer is sometimes a rest: space is a rhythm too.
+  const b = r("hook:rest") < 0.3 ? HOOK_REST : at("hook:b");
+  const cells = [a, b, a, c];
+  let out = "";
+  for (let i = 0; out.length < steps; i++) out += cells[i % 4];
+  return out;
+}
+
 /** `dm:sub/house sub` -> { engine, preset }. @param {string} spec */
 export function parseVoice(spec) {
   const i = spec.indexOf("/");
@@ -1837,7 +1887,22 @@ export function rollGenre(g, seed = 0) {
   if (plan.swing) roll.swing = Math.round((plan.swing[0] + r("swing") * (plan.swing[1] - plan.swing[0])) * 100) / 100;
   if (plan.drums?.length) {
     roll.kit = pick("kit", plan.kits);
-    roll.drums = pick("drums", plan.drums);
+    // A bar keeps its backbone (kick, snare, clap: they are written against
+    // each other) and takes each of its other lines from any bar of the pool
+    // that has that line, so three bars are not three drum parts.
+    const base = pick("drums", plan.drums);
+    roll.drumsBase = plan.drums.indexOf(base);
+    roll.drums = {};
+    for (const [role, line] of Object.entries(base)) {
+      const pool = BACKBONE.test(role) ? [line] : plan.drums.map((d) => d[role]).filter(Boolean);
+      roll.drums[role] = pick("drums:" + role, pool);
+    }
+    // And, half the time, one line more from a bar that has one this lacks.
+    const spare = [...new Set(plan.drums.flatMap((d) => Object.keys(d)))].filter((role) => !(role in base) && !BACKBONE.test(role));
+    if (spare.length && Object.keys(base).length < 5 && r("drums:more") < 0.5) {
+      const role = pick("drums:spare", spare);
+      roll.drums[role] = pick("drums:" + role, plan.drums.map((d) => d[role]).filter(Boolean));
+    }
   }
   const voice = (role, pool) => ({ role, ...parseVoice(pick("voice:" + role, pool)) });
   roll.voices = Object.entries(plan.core).map(([role, pool]) => voice(role, pool));
@@ -1850,6 +1915,17 @@ export function rollGenre(g, seed = 0) {
   if (g.id !== "chiptune") {
     for (const v of roll.voices) v.shape = pick("shape:" + v.role, LOW_ROLE.test(v.role) ? LOW_SHAPES : VOICE_SHAPES);
   }
+  // The tune: whichever part can carry one (not the bass, which has its own
+  // line above, and not a part that only holds).
+  const free = roll.voices.filter((v, i) => !(i === 0 && plan.bass) && !HELD_ROLE.test(v.role) && !LOW_ROLE.test(v.role));
+  const tune = free.filter((v) => !STRUCK_ROLE.test(v.role));
+  const lead = tune.find((v) => /lead|hook|melody|vox|voice/.test(v.role)) || tune[0];
+  if (lead) {
+    roll.hook = { role: lead.role, rhythm: hookRhythm(r, roll.steps), contour: pick("hook:contour", CONTOURS), phrase: pick("hook:phrase", PHRASES) };
+  } else if (free[0] && hookRhythm(r, roll.steps)) {
+    roll.hook = { role: free[0].role, rhythm: hookRhythm(r, roll.steps) };
+  }
+  roll.room = pick("room", ROOMS);
   roll.left = opt.filter((role) => !roll.voices.some((v) => v.role === role));
   const has = new Set(roll.voices.map((v) => v.role));
   const moves = plan.moves.map((m) => /^\[([^\]]+)\] (.*)$/.exec(m) || [m, "", m]).filter((m) => !m[1] || has.has(m[1]));
@@ -1878,7 +1954,12 @@ export function genrePrompt(g, extra = "", seed = 0) {
   const roll = rollGenre(g, seed);
   const lines = [
     `Build a complete ${g.name} song from scratch, replacing the tracks that are here.`,
-    `The genre: ${g.brief}.`,
+    // With a plan, the brief is the feel only. Its step strings come out (the
+    // same literal bar in every build was the same bar in every song), and
+    // its instruments are said to be examples: the roll's are this build's.
+    roll.voices
+      ? `The genre, for its feel: ${g.brief.replace(/\s*`[^`]*`/g, "")}. The instruments and patterns that description names are examples of the style. This build's are decided below, and where the two differ the ones below win.`
+      : `The genre: ${g.brief}.`,
     "Decided for this build, so that it is not the same song as the last one. Follow them:",
   ];
   const add = (s) => lines.push("- " + s);
@@ -1905,6 +1986,12 @@ export function genrePrompt(g, extra = "", seed = 0) {
   if ((roll.voices || []).some((v) => v.shape)) {
     add("Those sound moves are small and on purpose: a preset is where a sound starts, and the move is what keeps it from being the same patch as the last build. Use the knobs the engine has for it (describe_engine names them), a few at most, and leave what the preset tuned by ear alone: an FM voice's ratios and algorithm, formants, the amp and cab. Where the genre or the angle above says otherwise, they win.");
   }
+  if (roll.hook) {
+    const h = roll.hook;
+    if (h.contour) add(`The ${h.role}'s line this time: ${h.phrase}, a line that ${h.contour}.${h.rhythm ? ` Start its rhythm from \`${h.rhythm}\` and vary it by section.` : ""} Where the genre or the avoid list below rules a tune out, keep the rhythm and drop the melody.`);
+    else add(`The ${h.role}'s rhythm this time: start from \`${h.rhythm}\` and vary it by section.`);
+  }
+  if (roll.room) add(`The space the parts share: ${roll.room}.`);
   if (roll.voices) add(`No other melodic parts${roll.left.length ? ` (no ${roll.left.join(", no ")})` : ""}; a riser or an fx bus is fine.`);
   if (roll.harmony) add(`Harmony, in that scale: ${roll.harmony}.`);
   if (roll.moves) add(`Make these two moves audible: ${roll.moves.join("; ")}.`);
@@ -1921,6 +2008,53 @@ export function genrePrompt(g, extra = "", seed = 0) {
   if (g.id !== "chiptune") {
     add("Make it sound like a produced record, not video game music: velocity varied on every part, a few notes nudged off the grid, notes held for their real length with rests at phrase ends, every oscillator shaped (filter, saturation, chorus or tape), and the parts sharing a reverb or delay bus.");
   }
+  add("If you name the song, name it for this build (its angle, its key, what its hook does), not with the images in the genre description: every song of this genre is given that description.");
   if (more) lines.push(`Also, and this wins over anything above: ${more}`);
   return lines.join("\n");
+}
+
+// How alike two rolls of one genre are: the picks a listener hears first
+// weigh most.
+function rollLikeness(a, b) {
+  let n = 0;
+  if (a.kit && a.kit === b.kit) n += 1;
+  if (a.drumsBase !== undefined && a.drumsBase === b.drumsBase) n += 2;
+  if (a.harmony && a.harmony === b.harmony) n += 2;
+  if (a.form === b.form) n += 1;
+  if (a.angle === b.angle) n += 1;
+  if (a.root === b.root) n += 0.5;
+  if (a.room && a.room === b.room) n += 0.5;
+  if (a.hook && b.hook && a.hook.contour === b.hook.contour) n += 1;
+  const bv = new Map((b.voices || []).map((v) => [v.role, v]));
+  for (const v of a.voices || []) {
+    const o = bv.get(v.role);
+    if (!o) continue;
+    n += 0.5;
+    if (o.engine === v.engine && o.preset === v.preset) n += 1;
+    if (v.how && o.how === v.how) n += 2;
+  }
+  return n;
+}
+
+/**
+ * A seed for the next build of a genre: of a handful drawn, the one whose
+ * roll is least like the last few builds (newest first, each older one
+ * counting for less). With no history it is just a seed.
+ * @param {Genre} g
+ * @param {number[]} [recent] seeds already built, newest first
+ * @param {() => number} [rand]
+ */
+export function freshSeed(g, recent = [], rand = Math.random) {
+  const draw = () => 1 + Math.floor(rand() * 2147483646);
+  const past = recent.slice(0, 6).map((s) => rollGenre(g, s));
+  if (!past.length) return draw();
+  let best = 0, bestScore = Infinity;
+  for (let i = 0; i < 24; i++) {
+    const seed = draw();
+    if (recent.includes(seed)) continue;
+    const roll = rollGenre(g, seed);
+    const score = past.reduce((sum, p, k) => sum + rollLikeness(roll, p) / (1 + k * 0.6), 0);
+    if (score < bestScore) { bestScore = score; best = seed; }
+  }
+  return best || draw();
 }

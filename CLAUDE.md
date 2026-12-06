@@ -6459,7 +6459,23 @@ model that cannot hear is a poor judge of one built from nothing. The moves
 name only knobs whose effect is predictable blind (cutoff or tone, envelope
 times, drive, detune), and the prompt says to leave what a preset tuned by
 ear alone (FM ratios, formants, amp and cab); the compose guide's sound step
-says the same for an ordinary ask. Not on chiptune. A move that needs an optional part is written
+says the same for an ordinary ask. Not on chiptune. **Three more things came from reading
+built songs** (nine industrial techno songs shared a kick bar, a percussion
+line, two engines and the words of their titles). A drum bar keeps its
+backbone (kick, snare, clap: `roll.drumsBase` is the bar they are from) and
+takes each other line from any bar of the pool that has it, plus, half the
+time, one line the base lacks. The tune is rolled (`roll.hook`: which part,
+a rhythm laid out A B A C from half-beat cells, a contour from `CONTOURS`, a
+phrase from `PHRASES`; a struck part gets the rhythm alone, a held part and
+the bass none), and so is the shared space (`ROOMS`). And with a plan the
+brief is sent as feel only: its backticked step strings are cut and its
+instruments called examples, since the same literal bar in every build was
+the same bar in every song; the prompt also asks for a name from this build
+and not from the brief's images. **The next seed is not just random**:
+`freshSeed(g, recent)` draws 24 and keeps the one whose roll is least like
+the genre's last builds (`rollLikeness`), and the picker keeps six seeds a
+genre (`built` in `seqbaby.groove.v1`). The MCP's `genre_brief` has no
+history and still draws one. A move that needs an optional part is written
 `[role] ...` and only drawn in a build that has the part; a plan with no
 `drums` (ambient, ragtime, gypsy jazz) rolls no kit and says so.
 **A plan may have a grid of its own.** `eighths: true` writes the song a step

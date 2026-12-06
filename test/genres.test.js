@@ -80,7 +80,7 @@ test("a roll is the seed's: the same again, and a different song from another", 
   assert.equal(seen.root.size, 12);
   assert.equal(seen.form.size, FAMILY_PLANS.house.forms.length);
   assert.equal(seen.kit.size, g.plan.kits.length);
-  assert.equal(seen.drums.size, g.plan.drums.length);
+  assert.ok(seen.drums.size > g.plan.drums.length, "the bars are mixed, not only picked");
   assert.equal(seen.harmony.size, g.plan.harmony.length);
   assert.ok(seen.bass.size > 6 && seen.roles.size > 4);
   assert.ok(seen.prompt.size > 295, `distinct prompts: ${seen.prompt.size}`);
@@ -255,4 +255,60 @@ test("each part of a build is moved off its preset, a low part from its own pool
   assert.match(prompt, /Then make it this song's: /);
   assert.match(prompt, /leave what the preset tuned by ear alone/);
   assert.doesNotMatch(genres.genrePrompt(genres.genreById("chiptune"), "", 3), /make it this song's/);
+});
+
+test("a bar keeps its backbone and takes its other lines from the pool", () => {
+  for (const g of GENRES) {
+    if (!g.plan?.drums?.length) continue;
+    for (const seed of [1, 2, 3, 4]) {
+      const r = rollGenre(g, seed);
+      const base = g.plan.drums[r.drumsBase];
+      for (const [role, line] of Object.entries(r.drums)) {
+        if (/kick|snare|clap/.test(role)) assert.equal(line, base[role], `${g.id}: ${role} is the base bar's`);
+        else assert.ok(g.plan.drums.some((d) => d[role] === line), `${g.id}: ${role} is from the pool`);
+      }
+      for (const role of Object.keys(base)) assert.ok(role in r.drums, `${g.id}: ${role} kept`);
+      assert.ok(Object.keys(r.drums).length <= Object.keys(base).length + 1);
+    }
+  }
+});
+
+test("a build's tune, room and name are the roll's, and the brief's bars stay out", () => {
+  let hooks = 0;
+  for (const g of GENRES) {
+    const r = rollGenre(g, 9);
+    const p = genrePrompt(g, "", 9);
+    if (!r.voices) continue;
+    assert.ok(genres.ROOMS.includes(r.room));
+    assert.match(p, /name it for this build/);
+    // The brief's own step strings stay out of a planned build: the roll's are its bars.
+    const feel = p.split("\n").find((l) => l.startsWith("The genre, for its feel:"));
+    assert.ok(feel && !feel.includes("`"), g.id);
+    if (!r.hook) continue;
+    hooks++;
+    assert.ok(r.voices.some((v) => v.role === r.hook.role));
+    if (r.hook.rhythm) {
+      assert.equal(r.hook.rhythm.length, r.steps, g.id);
+      assert.match(r.hook.rhythm, /^[x._]+$/);
+      assert.match(r.hook.rhythm, /x/);
+      assert.ok(p.includes("`" + r.hook.rhythm + "`"));
+    }
+    if (r.hook.contour) assert.ok(genres.CONTOURS.includes(r.hook.contour) && genres.PHRASES.includes(r.hook.phrase));
+  }
+  assert.ok(hooks > 140, `hooks: ${hooks}`);
+});
+
+test("the next seed of a genre is the one least like its last builds", () => {
+  const g = genreById("industrial-techno");
+  let n = 1;
+  const rand = () => { n = (Math.imul(n, 1103515245) + 12345) >>> 0; return n / 4294967296; };
+  const same = (a, b) => (a.drumsBase === b.drumsBase ? 1 : 0) + (a.harmony === b.harmony ? 1 : 0) + (a.voices[0].how === b.voices[0].how ? 1 : 0);
+  let fresh = 0, plain = 0;
+  for (let i = 0; i < 200; i++) {
+    const last = 1 + Math.floor(rand() * 1e9);
+    fresh += same(rollGenre(g, genres.freshSeed(g, [last], rand)), rollGenre(g, last));
+    plain += same(rollGenre(g, 1 + Math.floor(rand() * 1e9)), rollGenre(g, last));
+  }
+  assert.ok(fresh < plain / 4, `shared picks: ${fresh} against ${plain} by chance`);
+  assert.ok(genres.freshSeed(g, [], rand) > 0);
 });
