@@ -2021,6 +2021,82 @@ export function rollSummary(roll) {
     ...(roll.voices ? [roll.voices.map((v) => v.role).join(", ")] : []), roll.form].filter(Boolean).join(" · ");
 }
 
+// ---- a rolled pattern, said in words -----------------------------------------
+// The roll still draws literal step strings (a drum bar, the hook's rhythm),
+// and the plans still hold them, checked against the grid by the tests. But
+// the prompt no longer shows them: a model handed `x...x...x...x...` writes
+// exactly that, so every build of a genre shared its bars. What is sent is
+// what the string MEANS (where it sits against the beat, how busy it is,
+// whether it has accents or held notes), and the model writes the steps.
+const IS_HIT = /[xXo1-9]/;
+const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+
+/**
+ * A step string as a sentence fragment: "on every beat", "on the backbeat",
+ * "about five hits a bar, syncopated, with accents".
+ * @param {string} str a step string (x X o 1-9 hits, . rest, _ tie)
+ * @param {{ beat?: number, bar?: number }} [grid] steps to a beat and to a bar
+ */
+export function rhythmWords(str, { beat = 4, bar = 16 } = {}) {
+  const chars = [...String(str || "")];
+  const hits = chars.map((c, i) => (IS_HIT.test(c) ? i : -1)).filter((i) => i >= 0);
+  if (!hits.length) return "silent";
+  const n = chars.length, beats = Math.round(n / beat);
+  const on = hits.filter((i) => i % beat === 0);
+  const half = beat / 2;
+  const off = Number.isInteger(half) ? hits.filter((i) => i % beat === half) : [];
+  const perBar = hits.length / (n / bar);
+  const marks = [];
+  if (chars.some((c) => c === "X" || c === "9" || c === "8")) marks.push("accents");
+  if (chars.some((c) => c === "o" || (c >= "1" && c <= "4"))) marks.push("ghost notes");
+  if (chars.includes("_")) marks.push("held notes");
+  const tail = marks.length ? `, with ${marks.join(" and ")}` : "";
+  // Which beats of the bar it lands on, when every bar agrees: where a snare
+  // or a clap sits IS the genre (two and four, or the three of a half-time
+  // beat), and saying so is a placement, not a bar to copy.
+  const perBarBeats = Math.round(bar / beat);
+  const bars = Math.max(1, Math.round(n / bar));
+  const beatsOf = (b) => on.filter((i) => Math.floor(i / bar) === b).map((i) => Math.round((i % bar) / beat) + 1);
+  const first = beatsOf(0);
+  const same = Number.isInteger(bar / beat) && Array.from({ length: bars }, (_, b) => beatsOf(b).join()).every((x) => x === first.join());
+  const named = same && first.length && first.length < perBarBeats
+    ? `on beat${first.length > 1 ? "s" : ""} ${first.length > 1 ? `${first.slice(0, -1).join(", ")} and ${first[first.length - 1]}` : first[0]}`
+    : "";
+  const extra = hits.length - on.length;
+  const extraBar = Math.max(1, Math.round(extra / bars));
+  let what;
+  if (hits.length === n) what = "on every step";
+  else if (on.length === beats && hits.length === beats) what = "on every beat";
+  else if (off.length === beats && hits.length === beats) what = "on every offbeat";
+  else if (beat >= 4 && hits.length === n / 2 && hits.every((i) => i % 2 === 0)) what = "in straight eighths";
+  else if (named && !extra) what = named;
+  else if (named && extra / bars <= 3) what = `${named}, and ${COUNT[extraBar]} more off the beat`;
+  else if (on.length === beats && extra) what = `on every beat, and ${COUNT[extraBar] ?? extraBar} more a bar between them`;
+  else {
+    const k = Math.max(1, Math.round(perBar));
+    const share = on.length / hits.length;
+    const where = share >= 0.75 ? "mostly on the beat" : share <= 0.25 ? "off the beat" : "syncopated";
+    const busy = perBar >= bar * 0.6 ? "busy" : perBar <= 2 ? "sparse" : "";
+    what = `${busy ? `${busy}, ` : ""}about ${COUNT[k] ?? k} hit${k === 1 ? "" : "s"} a bar, ${where}${hits[0] === 0 ? ", starting on the one" : ", the one left empty"}`;
+  }
+  return what + tail;
+}
+
+/** Prose with its backticked step strings taken out (the words around one
+ *  already say what it is). */
+const noSteps = (text) => String(text || "").replace(/\s*`[^`]*`/g, "");
+
+/** The grid a roll is written on: steps to a bar and to a beat. */
+function rollGrid(roll) {
+  const [num, den] = (roll.meter || "4/4").split("/").map(Number);
+  const bar = (num * 16) / den / (roll.eighths ? 2 : 1);
+  // a beat: a quarter, or the dotted quarter of a compound meter, or (an odd
+  // meter in eighths, which has no even beat) the eighth itself
+  const quarter = roll.eighths ? 2 : 4;
+  const beat = den === 8 ? (num % 3 === 0 ? (roll.eighths ? 3 : 6) : quarter / 2) : quarter;
+  return { bar, beat };
+}
+
 /**
  * The message a genre's build button sends. It asks for a whole song from
  * scratch, replacing what is open; the turn still lands in the review bar, so
@@ -2040,7 +2116,7 @@ export function genrePrompt(g, extra = "", seed = 0) {
     // its instruments are said to be examples: the roll's are this build's.
     roll.voices
       ? `The genre, for its feel: ${g.brief.replace(/\s*`[^`]*`/g, "")}. The instruments and patterns that description names are examples of the style. This build's are decided below, and where the two differ the ones below win.`
-      : `The genre: ${g.brief}.`,
+      : `The genre: ${noSteps(g.brief)}.`,
     "Decided for this build, so that it is not the same song as the last one. Follow them:",
   ];
   const add = (s) => lines.push("- " + s);
@@ -2053,16 +2129,19 @@ export function genrePrompt(g, extra = "", seed = 0) {
     const parts = [];
     if (roll.eighths) parts.push("Write it on an EIGHTH-note grid, which is what lets it swing: every track at speed 0.5 (set_track), so a step is an eighth note and swing delays the offbeat eighths (0.33 is a triplet shuffle). Sixteenths or a triplet inside a beat are a ratchet on that step");
     if (roll.meter) parts.push(`It is in ${roll.meter}: set_meter on every pattern you use`);
-    parts.push(`A bar is ${bar} steps, so each step string here (${roll.steps} steps) is ${roll.steps / bar === 1 ? "one bar" : `${roll.steps / bar} bars`}, and pattern lengths are multiples of ${bar}`);
+    parts.push(`A bar is ${bar} steps, and pattern lengths are multiples of ${bar}`);
     add(parts.join(". ") + ".");
   }
   if (roll.drums) {
-    add(`Drums: ${KITS[roll.kit]}. Start the main section from ${roll.steps === 16 && !roll.eighths && !roll.meter ? "this bar" : "these steps"}, one track per line, and vary it by section: ${
-      Object.entries(roll.drums).map(([k, v]) => `${k} \`${v}\``).join(", ")}.`);
+    // In words, not steps (see rhythmWords): the model writes the bar.
+    const grid = rollGrid(roll);
+    add(`Drums: ${KITS[roll.kit]}. One track per line. What each plays in the main section, for you to write as steps and vary by section: ${
+      Object.entries(roll.drums).map(([k, v]) => `${k} ${rhythmWords(v, grid)}`).join("; ")}.`);
   }
   if (roll.voices && !roll.drums) add("No drum kit: a faint pulse at most.");
   for (const v of roll.voices || []) {
-    add(`${v.role}: ${v.engine}${v.preset ? `, preset "${v.preset}"` : ""}.${v.how ? ` ${v.how[0].toUpperCase()}${v.how.slice(1)}.` : ""}${v.shape ? ` Then make it this song's: ${v.shape}.` : ""}`);
+    const how = noSteps(v.how);
+    add(`${v.role}: ${v.engine}${v.preset ? `, preset "${v.preset}"` : ""}.${how ? ` ${how[0].toUpperCase()}${how.slice(1)}.` : ""}${v.shape ? ` Then make it this song's: ${v.shape}.` : ""}`);
   }
   if ((roll.voices || []).some((v) => v.shape)) {
     add("Those sound moves are small and on purpose: a preset is where a sound starts, and the move is what keeps it from being the same patch as the last build. Use the knobs the engine has for it (describe_engine names them), a few at most, and leave what the preset tuned by ear alone: an FM voice's ratios and algorithm, formants, the amp and cab. Where the genre or the angle above says otherwise, they win.");
@@ -2071,15 +2150,16 @@ export function genrePrompt(g, extra = "", seed = 0) {
     const h = roll.hook;
     const bars = /^a four-bar/.test(h.phrase || "") ? 4 : /^a two-bar|^a short figure/.test(h.phrase || "") ? 2 : 0;
     const len = bars ? ` (so its pattern is ${bars} bars long, not one)` : "";
-    if (h.contour) add(`The ${h.role}'s line this time: ${h.phrase}${len}, a line that ${h.contour}.${h.rhythm ? ` Start its rhythm from \`${h.rhythm}\` and vary it by section.` : ""} Where the genre or the avoid list below rules a tune out, keep the rhythm and drop the melody.`);
-    else add(`The ${h.role}'s rhythm this time: start from \`${h.rhythm}\` and vary it by section.`);
+    const rhythm = h.rhythm ? rhythmWords(h.rhythm, rollGrid(roll)) : "";
+    if (h.contour) add(`The ${h.role}'s line this time: ${h.phrase}${len}, a line that ${h.contour}.${rhythm ? ` Its rhythm: ${rhythm}; vary it by section.` : ""} Where the genre or the avoid list below rules a tune out, keep the rhythm and drop the melody.`);
+    else add(`The ${h.role}'s rhythm this time: ${rhythm}; vary it by section.`);
   }
   if (roll.groove) add(`The groove, this time: ${roll.groove}. Call set_groove with that feel, so every part gets the same timing and accents${roll.lock ? `, and write the parts as one band: ${roll.lock}` : ""}. Parts that each play their own rhythm all the time sound patched together.`);
   if (roll.room) add(`The space the parts share: ${roll.room}.`);
   if (roll.evolve) add(`How a section changes while it repeats, this time: ${roll.evolve}. Where the avoid list below rules that out, use probability on the percussion instead.`);
   if (roll.voices) add(`No other melodic parts${roll.left.length ? ` (no ${roll.left.join(", no ")})` : ""}; a riser or an fx bus is fine.`);
-  if (roll.harmony) add(`Harmony, in that scale: ${roll.harmony}.`);
-  if (roll.moves) add(`Make these two moves audible: ${roll.moves.join("; ")}.`);
+  if (roll.harmony) add(`Harmony, in that scale: ${noSteps(roll.harmony)}.`);
+  if (roll.moves) add(`Make these two moves audible: ${roll.moves.map(noSteps).join("; ")}.`);
   if (roll.avoid) add(`Avoid: ${roll.avoid.join("; ")}.`);
   if (roll.form) {
     add(roll.voices

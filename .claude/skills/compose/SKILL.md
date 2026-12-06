@@ -659,10 +659,12 @@ not call it when the person has already said what they want in detail, or
 when the message is itself such a brief.
 
 A message from the studio's genre picker, like a `genre_brief` result,
-comes with decisions already made (tempo, key, the drum bar to start from, which instrument plays which
+comes with decisions already made (tempo, key, what each drum plays, which instrument plays which
 part, the progression, the form). Follow them as given: they are what makes
-this build different from the last, and each engine, preset and step string
-in them has been checked against the engine. Each part also comes with one
+this build different from the last, and each engine and preset in them has
+been checked against the engine. Rhythms come as words (on beats 2 and 4,
+about five hits a bar and syncopated), never as steps: write the bar
+yourself to fit them, so it is this song's and not the last one's. Each part also comes with one
 move to make after its preset (darker, tighter, dirtier ...): make it, with
 the engine's own knobs, so the part is this song's and not the preset's.
 

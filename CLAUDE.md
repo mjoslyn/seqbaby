@@ -6578,7 +6578,15 @@ the bass none), and so is the shared space (`ROOMS`). And with a plan the
 brief is sent as feel only: its backticked step strings are cut and its
 instruments called examples, since the same literal bar in every build was
 the same bar in every song; the prompt also asks for a name from this build
-and not from the brief's images. **The next seed is not just random**:
+and not from the brief's images. **No literal pattern is sent at all**
+(`rhythmWords`, `noSteps`): the roll still draws a drum bar and a hook
+rhythm as step strings, and the plans still hold them, but the prompt says
+each in words (`on beats 2 and 4`, `on every offbeat`, `about five hits a
+bar, syncopated, starting on the one, with accents`), and the step strings
+inside a part's `how`, a move, the harmony and the brief are cut. A model
+shown `x...x...x...x...` writes exactly that; shown where it sits, it writes
+its own bar. A hit on the beat is named (a snare on 3 is the genre); a busy
+line is said by density alone. **The next seed is not just random**:
 `freshSeed(g, recent)` draws 24 and keeps the one whose roll is least like
 the genre's last builds (`rollLikeness`), and the picker keeps six seeds a
 genre (`built` in `seqbaby.groove.v1`). The MCP's `genre_brief` has no
