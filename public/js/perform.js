@@ -244,7 +244,7 @@ export function syncPerformMenuBtn() {
   if (!btn) return;
   if (!btn.firstElementChild) btn.innerHTML = ICON_LIVE;
   const on = !!state.fill
-    || !!document.querySelector("#master-btn.is-on, #cue-btn.is-on, #mute-scenes button[aria-pressed='true']");
+    || !!document.querySelector("#master-btn.is-on, #cue-btn.is-on, #fm1-btn[aria-pressed='true'], #mute-scenes button[aria-pressed='true']");
   btn.setAttribute("aria-pressed", String(on));
 }
 
@@ -255,6 +255,7 @@ export function openPerformMenu() {
     ["the mix", [pick("#master-btn"), pick("#cue-btn")]],
     ["go to a track", [pick(".sq-track-switch")]],
     ["play", [pick("#perf")]],
+    ["controller", [pick("#fm1-btn:not([hidden])")]],
   ].map(([label, els]) => [label, els.filter(Boolean)]).filter(([, els]) => els.length);
   if (!rows.length) return;
   const moved = rows.flatMap(([, els]) => els).map(el => ({ el, parent: el.parentNode, next: el.nextSibling }));
@@ -306,7 +307,7 @@ export function openPerformMenu() {
   // track picked here is one to look at, so each closes this first. Capture
   // phase, so the buttons are back in the transport before their own
   // handlers run (a click's path is fixed when it is dispatched).
-  modal.addEventListener("click", (e) => { if (e.target.closest?.("#master-btn, #cue-btn")) close(); }, true);
+  modal.addEventListener("click", (e) => { if (e.target.closest?.("#master-btn, #cue-btn, #fm1-btn")) close(); }, true);
   modal.addEventListener("change", (e) => { if (e.target.id === "track-switch") close(); });
 
   overlay.appendChild(modal);
@@ -322,4 +323,7 @@ export function initPerform() {
   syncPerformMenuBtn();
   // master and cue come and go with a song or a panel, not with this menu
   for (const ev of ["seqbaby:setapplied", "seqbaby:newset", "seqbaby:songedited"]) window.addEventListener(ev, () => setTimeout(syncPerformMenuBtn, 0));
+  // the fm-1 connects a moment after its click, long after the menu has shut
+  const fm1 = document.getElementById("fm1-btn");
+  if (fm1 && typeof MutationObserver !== "undefined") new MutationObserver(syncPerformMenuBtn).observe(fm1, { attributes: true, attributeFilter: ["aria-pressed"] });
 }

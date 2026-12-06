@@ -3494,8 +3494,10 @@ a.sq-modal__ok:active { transform: translateY(1px); }
      "C4" in the middle of the transport that nothing on a phone could change or
      act on. It is a sibling of #kbd-chord rather than inside it, so the modal
      does not carry it along. */
-  #kbd-label, #kbd-record, #kbd-capture, #kbd-icon, #code-btn, #fm1-btn,
+  #kbd-label, #kbd-record, #kbd-capture, #kbd-icon, #code-btn,
   #kbd-octave { display: none !important; }
+  /* the fm-1 button is in the live menu on a phone (openPerformMenu) */
+  .sq-transport #fm1-btn { display: none !important; }
   .sq-transport #kbd-chord, .sq-transport #kbd-arp { display: none !important; }
   .sq-transport .sq-logo { padding-right: 4px; gap: 6px; }
   .sq-transport .sq-logo img { width: 26px; height: 26px; }
@@ -5537,6 +5539,7 @@ body.view-piano #scale-fold-wrap { display: inline-flex; }
 .sq-perf__menu-row > span { flex: 0 0 100%; font-size: 11px; color: var(--fg-dim); }
 .sq-perf__menu-modal #master-btn,
 .sq-perf__menu-modal #cue-btn,
+.sq-perf__menu-modal #fm1-btn,
 .sq-perf__menu-modal #fill-btn { min-height: 44px; padding: 0 16px; flex: 1 1 0; }
 .sq-perf__menu-modal .sq-track-switch { flex: 1 1 100%; font-size: 13px; }
 .sq-perf__menu-modal .sq-track-switch select { flex: 1 1 auto; min-width: 0; max-width: none; min-height: 44px; }
