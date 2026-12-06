@@ -628,6 +628,9 @@ export async function startPlayback(opts = {}) {
           slot++; continue;
         }
         const span = gate.span;
+        // A syllable written on the step (vox.js sings it in place of the
+        // lyric's next one); "" lets the lyric go on.
+        const word = t.words?.[idx] || "";
         // A note lasts its written step length. Voices that honor `duration`
         // (Plaits, samples, melodic synths) follow it; drum-synth recipes with
         // fixed envelopes don't.
@@ -706,7 +709,8 @@ export async function startPlayback(opts = {}) {
             const n = seq[k % seq.length];
             const remain = arpSpan - k * rateSec;
             const noteDur = Math.max(0.01, Math.min(rateSec, remain) * 0.92);
-            try { t.voice.hit(n, hitTime + k * rateSec, noteDur, vel); } catch (e) { console.warn(e); }
+            // the step's syllable (a vox's `words`) on the arp's first note only
+            try { t.voice.hit(n, hitTime + k * rateSec, noteDur, vel, k === 0 && word ? { word } : undefined); } catch (e) { console.warn(e); }
             t.fxRack?.notes([n], hitTime + k * rateSec);
           }
         } else {
@@ -714,7 +718,7 @@ export async function startPlayback(opts = {}) {
           // Non-sampler voices still get the step's written span — the silverbox
           // reads it to tell a tie (slides into the next note) from a plain step.
           const sampleOpts = (t.voice.type !== "sampler")
-            ? { span }
+            ? { span, word }
             : {
                 startOffset: sd.start ?? 0,
                 endOffset:   sd.end   ?? 1,
@@ -742,7 +746,7 @@ export async function startPlayback(opts = {}) {
             const sub = duration / ratchet;
             // Each retrigger is its own note, tie or not — otherwise the silverbox
             // would read a tied step's repeats as one long slide and swallow them.
-            const ratchetOpts = (t.voice.type !== "sampler") ? { span: 1 } : sampleOpts;
+            const ratchetOpts = (t.voice.type !== "sampler") ? { span: 1, word } : sampleOpts;
             for (let r = 0; r < ratchet; r++) {
               for (let i = 0; i < list.length; i++) {
                 try { t.voice.hit(list[i], hitTime + r * sub + strum[i], Math.max(0.01, sub * 0.92 - strum[i]), vel, ratchetOpts); } catch (e) { console.warn(e); }

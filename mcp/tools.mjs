@@ -359,12 +359,13 @@ export const TOOLS = [
   },
   {
     name: "set_step", title: "Set step",
-    description: "One step in detail: on, note, velocity 0..1, length in steps, chord (" + sb.CHORD_NAMES.join(" ") + "), complexity (inversion 0..4), ratchet (1..8 retriggers), prob (0..1: how often the step plays; under 1 it sits some passes out, differently each pass), cond (a trig condition: \"fill\" only while the studio's fill button is held, \"!fill\" only while it is not, \"first\" / \"!first\" the first pass or every other, or \"a:b\" the a-th of every b passes of the pattern, e.g. \"1:2\", \"4:4\" for a turnaround; \"\" clears it), offset (-0.5..0.5 of a step), arp + arpRate (beats per note) + arpRange (octaves) + arpDir, strum (ms between a chord's notes, -80..80: positive low to high, negative high to low), extraNotes (more pitches stacked on the step).",
+    description: "One step in detail: on, note, velocity 0..1, length in steps, chord (" + sb.CHORD_NAMES.join(" ") + "), complexity (inversion 0..4), ratchet (1..8 retriggers), prob (0..1: how often the step plays; under 1 it sits some passes out, differently each pass), cond (a trig condition: \"fill\" only while the studio's fill button is held, \"!fill\" only while it is not, \"first\" / \"!first\" the first pass or every other, or \"a:b\" the a-th of every b passes of the pattern, e.g. \"1:2\", \"4:4\" for a turnaround; \"\" clears it), offset (-0.5..0.5 of a step), arp + arpRate (beats per note) + arpRange (octaves) + arpDir, strum (ms between a chord's notes, -80..80: positive low to high, negative high to low), extraNotes (more pitches stacked on the step), word (vox tracks: the syllable this note sings, e.g. \"la\", \"night\", \"mmm\", in place of the lyric's next one; \"\" clears it).",
     inputSchema: { track: trackArg, pattern: patternArg, step: z.number().int().min(0), on: z.boolean().optional(), note: z.union([z.string(), z.number(), z.null()]).optional(),
       velocity: z.number().optional(), length: z.number().int().optional(), chord: z.string().optional(), complexity: z.number().int().optional(), ratchet: z.number().int().optional(),
       prob: z.number().min(0).max(1).optional(), cond: z.string().optional(),
       offset: z.number().optional(), arp: z.boolean().optional(), arpRate: z.number().optional(), arpRange: z.number().int().optional(), arpDir: z.enum(["up", "down", "updown", "random"]).optional(),
-      strum: z.number().optional(), extraNotes: z.union([z.array(z.union([z.string(), z.number()])), z.string()]).nullable().optional() },
+      strum: z.number().optional(), extraNotes: z.union([z.array(z.union([z.string(), z.number()])), z.string()]).nullable().optional(),
+      word: z.string().optional() },
     handler: (ctx, { track, ...a }) => sb.setStep(ctx.song, track, a),
   },
   {

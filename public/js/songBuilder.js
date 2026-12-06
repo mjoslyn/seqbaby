@@ -53,6 +53,7 @@ import {
   LADDER_NUM_CTLS, LADDER_SEL_CTLS, LADDER_OSC_NUM_CTLS, LADDER_OSC_SEL_CTLS, LADDER_TONE_NAMES, ladderTone, ladderToneDescription,
   ORACLE_NUM_CTLS, ORACLE_SEL_CTLS, ORACLE_TONE_NAMES, oracleTone, oracleToneDescription,
   BREATH_NUM_CTLS, BREATH_SEL_CTLS, BREATH_TONE_NAMES, breathTone, breathToneDescription,
+  normalizeStepWord, voxSyllables,
 } from "./engineData.js";
 import { EQ_KEYS, EUCLID_DEFAULTS, FILTER_TYPES, NAM_CABS, NAM_NORMS, PRISM_SELECTS, REPEAT_MODES, VOCODER_SELECTS, defaultCompConfig, defaultEq, eqRange, defaultFilter, defaultFxConfig, defaultTrackParams, MASTER_KEYS, MASTER_RANGE, masterIsNeutral, normalizeMaster } from "./soundDefaults.js";
 import {
@@ -391,7 +392,7 @@ export function emptyPatternBlob(len) {
   return {
     steps: fill(0), lengths: fill(0), notes: fill(null), velocities: fill(0.5), chords: fill(""),
     offsets: fill(0), arps: fill(false), arpRates: fill(0.25), arpRanges: fill(1), arpDirs: fill("up"), strums: fill(0),
-    complexities: fill(0), ratchets: fill(1), probs: fill(1), conds: fill(""),
+    complexities: fill(0), ratchets: fill(1), probs: fill(1), conds: fill(""), words: fill(""),
     sampleStarts: fill(0), sampleEnds: fill(1), sampleFadeIns: fill(0), sampleFadeOuts: fill(0), sampleLoopModes: fill("off"),
     extraNotes: fill(null), extraLengths: fill(null),
     automation: {},
@@ -727,7 +728,8 @@ export function setNotes(song, index, { pattern = 0, notes } = {}) {
  * `arp` + `arpRate` (beats per arp note) + `arpRange` (octaves 1..4) +
  * `arpDir` (up/down/updown/random), `strum` (ms between the stack's notes,
  * -80..80: positive low to high, negative high to low), `extraNotes` (more
- * pitches stacked on it).
+ * pitches stacked on it), `word` (on a vox track: the syllable this step
+ * sings in place of the lyric's next one; "" clears it).
  */
 export function setStep(song, index, opts = {}) {
   const t = trackAt(song, index);
@@ -759,6 +761,12 @@ export function setStep(song, index, opts = {}) {
   if (opts.strum != null) {
     if (!Array.isArray(pat.strums)) pat.strums = Array.from({ length: n }, () => 0);
     pat.strums[i] = num(opts.strum, "strum", -80, 80);
+  }
+  if (opts.word != null) {
+    const w = normalizeStepWord(String(opts.word));
+    if (w && !voxSyllables(w).length) fail(`word ${JSON.stringify(opts.word)} has no syllable in it: write letters, e.g. "la", "oh", "mmm"`);
+    if (!Array.isArray(pat.words)) pat.words = Array.from({ length: n }, () => "");
+    pat.words[i] = w;
   }
   if (opts.extraNotes !== undefined) {
     pat.extraNotes[i] = opts.extraNotes == null ? null : [].concat(noteList(opts.extraNotes)).map(v => toMidi(v, "extraNotes"));
@@ -1277,6 +1285,7 @@ function describeStep(pat, i) {
   if (pat.ratchets[i] > 1) out.ratchet = pat.ratchets[i];
   if (pat.probs?.[i] != null && pat.probs[i] < 1) out.prob = pat.probs[i];
   if (pat.conds?.[i]) out.cond = pat.conds[i];
+  if (pat.words?.[i]) out.word = pat.words[i];
   if (pat.offsets[i]) out.offset = pat.offsets[i];
   if (pat.arps[i]) out.arp = { rate: pat.arpRates[i], range: pat.arpRanges[i], dir: pat.arpDirs[i] };
   if (pat.strums?.[i]) out.strum = pat.strums[i];

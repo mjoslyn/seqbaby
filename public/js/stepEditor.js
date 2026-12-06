@@ -12,7 +12,8 @@ import { updateGranularSpeedEnabled } from "./params.js";
 import { refreshPanelBadges, refreshParamIndicators, trackControl } from "./paramTargets.js";
 import { FX_PICK_LABELS, FX_PICK_ORDER, fxStageAdd, fxStageCount, fxStageOff, renderAutomationPanel } from "./render.js";
 import { invertChord, state } from "./state.js";
-import { renderStepGrid, repaintNudge, repaintTrig } from "./stepGrid.js";
+import { renderStepGrid, repaintNudge, repaintTrig, repaintWord } from "./stepGrid.js";
+import { normalizeStepWord } from "./engineData.js";
 import { TRIG_CONDS, normalizeCond, normalizeProb, trigCondLabel } from "./trigCond.js";
 import { CHORD_TYPES, SCALES, applyScale, chordFitsScale, chordNotes, midiToName } from "./theory.js";
 import { holdNoiseBed } from "./signal.js";
@@ -1301,6 +1302,10 @@ export function openStepEditor(t, idx, anchorEl) {
       <label>when</label>
       <select class="se-cond" title="a condition on this step: a pass of the pattern (1 of 2, 4 of 4 for a turnaround), only while the fill button is held, or only the first time round"></select>
     </div>
+    <div class="sq-se__field sq-se__word-row"${t.engineKey === "dm:vox" ? "" : " hidden"}>
+      <label>sings</label>
+      <input class="se-word" type="text" maxlength="24" spellcheck="false" autocomplete="off" placeholder="the lyric's next" title="the syllable this note sings (la, oh, night, mmm), in place of the next one of the track's lyric or words, which carries on after it. One syllable a note: only the first of what is written is sung. Read as the lyric is, so the phonetic box applies. Empty: the lyric goes on" />
+    </div>
     <div class="sq-se__field sq-se__sample-row" hidden>
       <label>sample</label>
       <div class="sq-se__sample-ctl">
@@ -1575,6 +1580,19 @@ export function openStepEditor(t, idx, anchorEl) {
     t.conds[idx] = normalizeCond(condSel.value);
     repaintTrig(t, idx);
   });
+
+  // A vox's syllable for this step (the pattern's `words`, vox.js).
+  const wordInput = el.querySelector(".se-word");
+  if (wordInput) {
+    wordInput.value = t.words?.[idx] ?? "";
+    wordInput.addEventListener("input", () => {
+      if (!t.words) t.words = new Array(t.length).fill("");
+      t.words[idx] = normalizeStepWord(wordInput.value);
+      repaintWord(t, idx);
+    });
+    // keys typed here are the field's, not the piano's or vim's
+    wordInput.addEventListener("keydown", (e) => { if (e.key !== "Escape") e.stopPropagation(); });
+  }
 
   offsetInput.addEventListener("input", () => {
     if (!t.offsets) t.offsets = new Array(t.length).fill(0);

@@ -191,6 +191,7 @@ export function emptyPattern(len) {
     ratchets: new Array(len).fill(1),           // retrigger the single note N times across the step
     probs: new Array(len).fill(1),              // how often a written step plays, 0..1 (trigCond.js)
     conds: new Array(len).fill(""),             // its trig condition: "" always, "1:2", "fill", "!fill", "first", "!first"
+    words: new Array(len).fill(""),             // a syllable the vox sings on this step; "" the lyric goes on (vox.js)
     sampleStarts: new Array(len).fill(0),       // sample-engine start offset (0..1 of buffer)
     sampleEnds:   new Array(len).fill(1),       // sample-engine end offset   (0..1 of buffer)
     sampleFadeIns:  new Array(len).fill(0),     // sample fade-in time in seconds (0 = click-guard)
@@ -283,6 +284,7 @@ export function aliasPattern(t, idx) {
   t.ratchets     = p.ratchets     ?? (p.ratchets     = new Array(p.steps.length).fill(1));
   t.probs        = p.probs        ?? (p.probs        = new Array(p.steps.length).fill(1));
   t.conds        = p.conds        ?? (p.conds        = new Array(p.steps.length).fill(""));
+  t.words        = p.words        ?? (p.words        = new Array(p.steps.length).fill(""));
   t.sampleStarts = p.sampleStarts ?? (p.sampleStarts = new Array(p.steps.length).fill(0));
   t.sampleEnds   = p.sampleEnds   ?? (p.sampleEnds   = new Array(p.steps.length).fill(1));
   t.sampleFadeIns  = p.sampleFadeIns  ?? (p.sampleFadeIns  = new Array(p.steps.length).fill(0));

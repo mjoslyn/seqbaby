@@ -2173,6 +2173,18 @@ CONSONANT (hiss, burst, murmur, formant glide) ───┘
   locus is pulling, so it costs nothing on a held vowel. Tested: a coda s hisses at the end and the
   voicing stops under it, a t's closure is silent, an m hums duller than the
   vowel, an `ai` moves F2 from a's to i's, `mmm` has no vowel.
+- **A syllable per note** (the pattern's `words`, a string a step, `""`
+  meaning none; `normalizeStepWord`, engineData.js): the step editor's
+  `sings` field, on a vox track only. The transport hands it to the hit
+  (`opts.word`, the arp's first note and every ratchet), the builder reads
+  its first syllable (`voxStepSyllable`, respelled when phonetic is on) and
+  posts it on the note (`syl1`), and the processor sings it in place of the
+  lyric's next syllable WITHOUT moving the lyric on, so the lyric picks up
+  where it was at the next note with none. Works with the lyric off too (it
+  replaces the consonant select and the vowel slider for that note). The
+  grid labels the note with its syllable. Serialized only when a pattern
+  has one; code cannot hold it (`lossyOf`). Builder: `setStep`'s `word`
+  (MCP `set_step`).
 - **Saved lyrics** (`sngbank`, the second TEXT control: the track's lyrics
   joined by `VOX_BANK_SEP`, at most `VOX_BANK_MAX` 16 in `VOX_BANK_CHARS`;
   `voxBankList` / `voxBankText`, engineData.js, pure). The panel's `saved`
@@ -2794,10 +2806,12 @@ WINDOW   first step · last step
 ### Pattern (per track, 32 slots — every field a per-step parallel array)
 
 `steps, lengths, notes, velocities, chords, offsets, arps, arpRates,
-arpRanges, arpDirs, strums, complexities, ratchets, probs, conds, sampleStarts, sampleEnds,
+arpRanges, arpDirs, strums, complexities, ratchets, probs, conds, words, sampleStarts, sampleEnds,
 sampleFadeIns, sampleFadeOuts, sampleLoopModes, extraNotes, extraLengths,
 automation`
 
+- `words` — a syllable a vox sings on the step, `""` for none (see the vox
+  section). Written to a session only when a pattern has one.
 - `probs` / `conds` — whether a written step plays this pass: a probability
   (0..1, 1 the default) and a trig condition (`""`, `a:b`, `fill`, `!fill`,
   `first`, `!first`). See the trig conditions section below.

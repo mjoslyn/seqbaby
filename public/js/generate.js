@@ -58,6 +58,7 @@ export function randomizeMelody(t) {
   if (t.ratchets)     t.ratchets.fill(1);
   if (t.probs)        t.probs.fill(1);
   if (t.conds)        t.conds.fill("");
+  if (t.words)        t.words.fill("");
   if (t.complexities) t.complexities.fill(0);
 
   const meter = patternMeter(t._patternIdx ?? state.activePattern);

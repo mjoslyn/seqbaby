@@ -145,6 +145,7 @@
  * @property {number[]} ratchets       Retrigger count 1..8.
  * @property {number[]} probs          How often a written step plays, 0..1 (trigCond.js).
  * @property {string[]} conds          Trig condition: "" always, "a:b", "fill", "!fill", "first", "!first".
+ * @property {string[]} words          A syllable the vox sings on the step; "" the lyric goes on (vox.js).
  * @property {number[]} sampleStarts   0..1.
  * @property {number[]} sampleEnds     0..1.
  * @property {number[]} sampleFadeIns  seconds.

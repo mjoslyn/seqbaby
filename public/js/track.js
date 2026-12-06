@@ -362,6 +362,7 @@ export function resizePattern(t, patIdx, len) {
   p.ratchets    = pad(p.ratchets, 1);
   p.probs       = pad(p.probs, 1);
   p.conds       = pad(p.conds, "");
+  p.words       = pad(p.words, "");
   p.sampleStarts    = pad(p.sampleStarts, 0);
   p.sampleEnds      = pad(p.sampleEnds, 1);
   p.sampleFadeIns   = pad(p.sampleFadeIns, 0);
@@ -461,7 +462,7 @@ export function truncatePattern(t, patIdx, newLen) {
   if (newLen >= oldLen) return;
   const KEYS = [
     "steps","lengths","notes","velocities","chords","offsets",
-    "arps","arpRates","arpRanges","arpDirs","strums","complexities","ratchets","probs","conds",
+    "arps","arpRates","arpRanges","arpDirs","strums","complexities","ratchets","probs","conds","words",
     "sampleStarts","sampleEnds","sampleFadeIns","sampleFadeOuts","sampleLoopModes",
     "extraNotes","extraLengths",
   ];
@@ -505,7 +506,7 @@ export function extendPatternByDuplicate(t, patIdx, newLen, opts = {}) {
   const FILL = {
     steps: 0, lengths: 0, notes: null, velocities: 0.5, chords: "",
     offsets: 0, arps: false, arpRates: 0.25, arpRanges: 1, arpDirs: "up", strums: 0,
-    complexities: 0, ratchets: 1, probs: 1, conds: "",
+    complexities: 0, ratchets: 1, probs: 1, conds: "", words: "",
     sampleStarts: 0, sampleEnds: 1, sampleFadeIns: 0, sampleFadeOuts: 0,
     sampleLoopModes: "off",
     extraNotes: null,
@@ -784,6 +785,7 @@ export function removeNote(t, anchor) {
   // note written here would inherit a 30% nobody set on it.
   if (t.probs) t.probs[anchor] = 1;
   if (t.conds) t.conds[anchor] = "";
+  if (t.words) t.words[anchor] = "";
 }
 
 // ---- rendering ---------------------------------------------------------

@@ -99,6 +99,23 @@ export function repaintTrig(t, idx) {
   if (cell?.classList.contains("is-on")) markTrig(cell, t.probs?.[idx], t.conds?.[idx]);
 }
 
+/** Redraw one note's label after its syllable changed (the step editor's `sings`). */
+export function repaintWord(t, idx) {
+  const cell = t.el?.querySelector(`.sq-steps .sq-step[data-idx="${idx}"]`);
+  const label = cell?.querySelector(".sq-step__note");
+  if (label) paintNoteLabel(label, t, idx);
+  refreshRollIfOpen(t);
+}
+
+/** A note's label on the grid: its pitch (and chord), or the syllable a vox sings on it. */
+function paintNoteLabel(label, t, idx) {
+  const note = t.notes[idx], chord = t.chords[idx], word = t.words?.[idx];
+  const pitch = note == null ? "" : chord ? `${midiToName(note)}${chord}` : midiToName(note);
+  label.textContent = word || pitch;
+  label.classList.toggle("is-word", !!word);
+  label.title = word ? `sings "${word}" on ${pitch}` : "";
+}
+
 /** Redraw one note's tick after its offset changed (the step editor's slider), grid and roll. */
 export function repaintNudge(t, idx) {
   const cell = t.el?.querySelector(`.sq-steps .sq-step[data-idx="${idx}"]`);
@@ -167,8 +184,7 @@ export function makeCell(t, idx, span, on, isContinuation = false, velOverride, 
   if (on && note != null && !isContinuation) {
     const label = document.createElement("span");
     label.className = "sq-step__note";
-    const chord = t.chords[idx];
-    label.textContent = chord ? `${midiToName(note)}${chord}` : midiToName(note);
+    paintNoteLabel(label, t, idx);
     cell.appendChild(label);
   }
   return cell;

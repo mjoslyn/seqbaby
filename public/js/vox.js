@@ -370,7 +370,12 @@ class VoxProcessor extends AudioWorkletProcessor {
       // What this note sings: the next syllable of the words (a chord on one
       // instant shares one), else the consonant select and the vowel slider.
       let cons = this.cons, vowel = -1, v2 = -1, coda = 0;
-      if (this.syl.length) {
+      // A syllable written on the step sings instead, and the lyric does not
+      // move on: it picks up where it was at the next note without one.
+      const own = Array.isArray(m.syl1) && m.syl1.length === SYL ? m.syl1 : null;
+      if (own) {
+        cons = Math.max(0, Math.min(NCONS - 1, own[0] | 0)); vowel = +own[1]; v2 = +own[2]; coda = Math.max(0, Math.min(NCONS - 1, own[3] | 0));
+      } else if (this.syl.length) {
         if (at !== this.lastMsgWhen) this.sylIdx = (this.sylIdx + 1) % (this.syl.length / SYL);
         const b = this.sylIdx * SYL;
         cons = this.syl[b]; vowel = this.syl[b + 1]; v2 = this.syl[b + 2]; coda = this.syl[b + 3];
@@ -898,6 +903,13 @@ export function voxPhrase(words, text) {
   return typed.length ? typed.flatMap(voxSyllableRow) : voxSyllableList(words);
 }
 
+/** A step's syllable (the pattern's `words`) as the processor's row, or
+ *  undefined when it has none: the first syllable of what is written. */
+export function voxStepSyllable(word, phon = false) {
+  const s = voxSyllables(voxSungText(word, phon))[0];
+  return s ? voxSyllableRow(s) : undefined;
+}
+
 /** What a lyric is sung as: respelled from English when `phonetic` is on. */
 export function voxSungText(text, phon) {
   return phon ? voxRespell(text) : String(text ?? "");
@@ -943,6 +955,20 @@ export function buildVoxVoice(output) {
     loadVoxDict().then(d => { if (d && phon && text) post({ type: "set", syl: phrase() }); });
   };
   const paramFor = (key) => P[PARAM_OF[key]] ?? null;
+  // A step's own syllable (the pattern's `words`), read as the lyric is
+  // (respelled when phonetic is on) and cached: the transport asks every note.
+  const stepCache = new Map();
+  const stepSyllable = (w) => {
+    const key = (phon ? "p:" : "s:") + w;
+    if (!stepCache.has(key)) {
+      if (stepCache.size > 256) stepCache.clear();
+      const row = voxStepSyllable(w, phon);
+      if (row && phon && !voxDictReady()) { needDictFor(); return row; }   // not cached until the dictionary is in
+      stepCache.set(key, row);
+    }
+    return stepCache.get(key);
+  };
+  const needDictFor = () => { if (phon && !voxDictReady()) loadVoxDict().then(() => stepCache.clear()); };
 
   return {
     nodes: [{ dispose() { try { node.port.postMessage({ type: "dispose" }); } catch {} try { node.disconnect(); } catch {} } }],
@@ -977,10 +1003,11 @@ export function buildVoxVoice(output) {
       p.value = Math.max(p.minValue, Math.min(p.maxValue, v));
     },
     getAudioParam: (key) => paramFor(key),
-    trigger: (note, time, dur, vel) => {
+    trigger: (note, time, dur, vel, opts) => {
       const when = Math.max(Number(time) || 0, ctx.currentTime);
+      const syl1 = opts?.word ? stepSyllable(opts.word) : undefined;
       post({
-        type: "note", when, id: ++noteId, note,
+        type: "note", when, id: ++noteId, note, syl1,
         freq: 440 * Math.pow(2, (note - 69) / 12),
         dur: Math.max(0.01, Number(dur) || 0.1),
         vel: Math.max(0.05, Math.min(1, vel ?? 1)),

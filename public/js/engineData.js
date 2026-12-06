@@ -1635,6 +1635,16 @@ export const VOX_SYL_STRIDE = 4;
  *   past it is not sung: one consonant each side.
  * @param {string} text
  */
+/** How long a step's syllable (a pattern's `words`) may be. */
+export const VOX_STEP_WORD_MAX = 24;
+
+/** A step's syllable as stored: a string, one line, trimmed, at most
+ *  VOX_STEP_WORD_MAX characters. "" is no syllable (the lyric goes on). */
+export function normalizeStepWord(w) {
+  if (typeof w !== "string") return "";
+  return w.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, VOX_STEP_WORD_MAX);
+}
+
 export function voxSyllables(text) {
   const names = VOX_CONSONANT_NAMES.filter(n => n !== "none");
   const heads = [...names, ...Object.keys(VOX_CONS_ALIASES)].sort((a, b) => b.length - a.length);

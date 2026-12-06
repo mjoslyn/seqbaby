@@ -27,7 +27,7 @@ import { renderStepGrid } from "./stepGrid.js";
 import { createTrack, removeTrack, writePatternOnto } from "./track.js";
 import { ensureAudio, requestMidiIfNeeded, silenceAllVoices } from "./transport.js";
 import { buildVoiceForEngine, migrateGranularParams, stampGranularParams } from "./voices.js";
-import { haloTone } from "./engineData.js";
+import { haloTone, normalizeStepWord } from "./engineData.js";
 import { serializeMaster, setMaster } from "./master.js";
 import { applyMuteScenes, serializeMuteScenes } from "./perform.js";
 import { normalizeCond, normalizeProb } from "./trigCond.js";
@@ -231,6 +231,9 @@ function serializeTrackFields(t) {
       // p-lock, per track per pattern (patternSound.js).
       soundLocked: !!p.soundLocked,
       sound: p.sound ? writeSound(p.sound) : null,
+      // A vox's syllables per step: written only when a step has one, so a
+      // song without them is byte for byte what it was.
+      ...(p.words?.some(Boolean) ? { words: p.words.slice() } : {}),
     })),
   };
 }
@@ -612,6 +615,7 @@ export function loadTrackFromData(t, td) {
         ratchets:        pad(p.ratchets,        1,      n),
         probs:           pad(p.probs,           1,      n).map(normalizeProb),
         conds:           pad(p.conds,           "",     n).map(normalizeCond),
+        words:           pad(p.words,           "",     n).map(normalizeStepWord),
         sampleStarts:    pad(p.sampleStarts,    0,      n),
         sampleEnds:      pad(p.sampleEnds,      1,      n),
         sampleFadeIns:   pad(p.sampleFadeIns,   0,      n),
@@ -1101,6 +1105,7 @@ function applyPatchPattern(t, patch, lanes = false) {
   const p = clonePattern(patch.pattern);
   p.probs = p.probs.map(normalizeProb);
   p.conds = p.conds.map(normalizeCond);
+  p.words = (p.words ?? new Array(p.steps.length).fill("")).map(normalizeStepWord);
   p.automation = lanes ? laneCopy(p.automation) : {};
   writePatternOnto(t, trackSlot(t), p);
 }

@@ -5,7 +5,7 @@ import {
   VOX_DEFAULTS, VOX_NUM_CTLS, VOX_SEL_CTLS, VOX_TONE_NAMES, VOX_CONSONANT_NAMES, VOX_WORDS,
   VOX_WORD_NAMES, VOX_TEXT_CTLS, VOX_TEXT_KEYS, voxTone, voxSyllables, voxFormantsAt,
 } from "../public/js/engineData.js";
-import { voxPhrase, voxProcessorSource, voxSyllableList } from "../public/js/vox.js";
+import { voxPhrase, voxProcessorSource, voxStepSyllable, voxSyllableList } from "../public/js/vox.js";
 import * as B from "../public/js/songBuilder.js";
 import { readCode, realize, sessionToCode, writeTracks } from "../public/js/strudel.js";
 
@@ -494,4 +494,49 @@ test("saved lyrics: a list in one param, distinct, capped, and left alone by a v
   B.addTrack(song, { engine: "dm:vox" });
   B.setParams(song, 0, { sngbank: `la di da${VOX_BANK_SEP}shoo bee` });
   assert.equal(song.tracks[0].params.sngbank, `la di da${VOX_BANK_SEP}shoo bee`);
+});
+
+test("vox: a step's own syllable sings in place of the lyric's next, which carries on after it", () => {
+  const syl = voxSyllableList("shoo bee");
+  const inst = new Cls();
+  globalThis.currentFrame = 0;
+  inst.onMessage({ type: "set", syl });
+  const note = (when, extra = {}) => inst.onMessage({ type: "note", when, id: Math.round(when * 10), freq: 261, dur: 0.1, vel: 1, glide: 0, ...extra });
+  note(0.1);
+  assert.equal(inst.sylIdx, 0);                         // shoo
+  note(0.3, { syl1: voxStepSyllable("la") });
+  assert.equal(inst.sylIdx, 0, "a step's syllable does not move the lyric on");
+  note(0.5);
+  assert.equal(inst.sylIdx, 1, "the lyric picks up with bee");
+
+  // And it is heard: with no lyric at all, a step's "sa" hisses before the step
+  // and a plain note (the consonant select's none) does not.
+  const hissy = (a, t0, t1) => {
+    let s = 0, d = 0;
+    for (let i = Math.round(t0 * SR); i < Math.round(t1 * SR); i++) { const x = a[i] - a[i - 1]; s += x * x; d++; }
+    return Math.sqrt(s / d);
+  };
+  const ev = (syl1) => [[0, { type: "note", when: 0.4, id: 1, note: 60, freq: hz(60), dur: 0.3, vel: 1, glide: 0, syl1 }]];
+  const sa = render({ secs: 0.9, notes: [], events: ev(voxStepSyllable("sa")), params: { ...STEADY, atk: 0 } }).L;
+  const a = render({ secs: 0.9, notes: [], events: ev(undefined), params: { ...STEADY, atk: 0 } }).L;
+  assert.ok(hissy(sa, 0.3, 0.39) > hissy(a, 0.3, 0.39) * 5, `sa ${hissy(sa, 0.3, 0.39)} vs a ${hissy(a, 0.3, 0.39)}`);
+});
+
+test("vox: a step's syllable is the first of what is written; nothing to sing is none", () => {
+  assert.deepEqual(voxStepSyllable("la di"), voxStepSyllable("la"));
+  assert.equal(voxStepSyllable(""), undefined);
+  assert.equal(voxStepSyllable("123"), undefined);
+  assert.ok(voxStepSyllable("mmm"), "a hum is a syllable");
+});
+
+test("vox: the builder writes a step's syllable and reads it back", () => {
+  const song = B.newSong();
+  B.addTrack(song, { engine: "dm:vox" });
+  B.setSteps(song, 0, { steps: "x..." });
+  const out = B.setStep(song, 0, { step: 0, word: "  night  " });
+  assert.equal(out.word, "night");
+  assert.equal(song.tracks[0].patterns[0].words[0], "night");
+  assert.throws(() => B.setStep(song, 0, { step: 0, word: "!!" }), /no syllable/);
+  B.setStep(song, 0, { step: 0, word: "" });
+  assert.equal(song.tracks[0].patterns[0].words[0], "");
 });
