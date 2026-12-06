@@ -661,12 +661,14 @@ when the message is itself such a brief.
 A message from the studio's genre picker, like a `genre_brief` result,
 comes with decisions already made (tempo, key, what each drum plays, which instrument plays which
 part, the progression, the form). Follow them as given: they are what makes
-this build different from the last, and each engine and preset in them has
+this build different from the last, and each engine in them has
 been checked against the engine. Rhythms come as words (on beats 2 and 4,
 about five hits a bar and syncopated), never as steps: write the bar
-yourself to fit them, so it is this song's and not the last one's. Each part also comes with one
-move to make after its preset (darker, tighter, dirtier ...): make it, with
-the engine's own knobs, so the part is this song's and not the preset's.
+yourself to fit them, so it is this song's and not the last one's. A build loads no presets: each part names an engine, sometimes a preset as
+the character to aim for, and one lean (darker, tighter, dirtier ...).
+Build the patch from the engine's own controls (`describe_engine`, then
+`set_params`, `set_filter`, `set_fx`) and do not call `apply_preset`, so the
+part is this song's and not the same patch as the last build.
 
 ## What to check
 

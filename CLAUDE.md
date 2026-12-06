@@ -6566,7 +6566,13 @@ model that cannot hear is a poor judge of one built from nothing. The moves
 name only knobs whose effect is predictable blind (cutoff or tone, envelope
 times, drive, detune), and the prompt says to leave what a preset tuned by
 ear alone (FM ratios, formants, amp and cab); the compose guide's sound step
-says the same for an ordinary ask. Not on chiptune. **Three more things came from reading
+says the same for an ordinary ask. Not on chiptune. **A build loads no presets**
+(`roll.patches`, every plan; `patches: false` on a plan goes back): the roll
+still draws each part's engine and preset, but the prompt names the preset
+only as a character to aim for, asks for every sound to be built from the engine's
+controls (`describe_engine`, then `set_params` / `set_filter` / `set_fx`)
+and says not to call `apply_preset`; the part's move is then a lean, not a
+move off a preset. **Three more things came from reading
 built songs** (nine industrial techno songs shared a kick bar, a percussion
 line, two engines and the words of their titles). A drum bar keeps its
 backbone (kick, snare, clap: `roll.drumsBase` is the bar they are from) and

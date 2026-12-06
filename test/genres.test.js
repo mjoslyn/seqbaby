@@ -252,9 +252,10 @@ test("each part of a build is moved off its preset, a low part from its own pool
   assert.equal(used.size, LOW_SHAPES.length + VOICE_SHAPES.length, "every move is reachable");
   const g = genres.genreById("dub-techno");
   const prompt = genres.genrePrompt(g, "", 18);
-  assert.match(prompt, /Then make it this song's: /);
-  assert.match(prompt, /leave what the preset tuned by ear alone/);
-  assert.doesNotMatch(genres.genrePrompt(genres.genreById("chiptune"), "", 3), /make it this song's/);
+  // the move is a lean on a patch built by hand, not a step off a preset
+  assert.match(prompt, /a patch you build yourself/);
+  assert.match(prompt, /Lean it /);
+  assert.doesNotMatch(genres.genrePrompt(genres.genreById("chiptune"), "", 3), /Lean it /);
 });
 
 test("a bar keeps its backbone and takes its other lines from the pool", () => {
@@ -387,4 +388,17 @@ test("a rhythm is said by where it sits, not step by step", () => {
   assert.equal(w("................"), "silent");
   // two different bars never share a sentence that would rebuild either
   assert.equal(w("x..x..x...x.x..."), w("x..x..x..x..x..."));
+});
+
+test("every build asks for hand-built sounds and names no preset to load", () => {
+  for (const g of GENRES) for (const seed of [1, 2, 3]) {
+    const r = rollGenre(g, seed), p = genrePrompt(g, "", seed);
+    if (!r.voices) continue;
+    assert.equal(r.patches, true, g.id);
+    assert.match(p, /No presets in this build/, g.id);
+    assert.match(p, /Do not call apply_preset/, g.id);
+    assert.doesNotMatch(p, /, preset "/, g.id);
+    assert.doesNotMatch(p, /a preset is where a sound starts/, g.id);
+    assert.doesNotMatch(p, /than the preset/, g.id);
+  }
 });
