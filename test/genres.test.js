@@ -346,3 +346,14 @@ test("a part's pool is widened with the kin of what its plan named", () => {
     }
   }
 });
+
+test("every genre's prompt, with a long note, fits what the compose route takes", async () => {
+  const { MAX_MESSAGE_CHARS } = await import("../lib/composeJobs.js");
+  const note = "x".repeat(2000);
+  for (const g of GENRES) {
+    for (let seed = 1; seed <= 25; seed++) {
+      const n = genrePrompt(g, note, seed).length;
+      assert.ok(n <= MAX_MESSAGE_CHARS, `${g.id} seed ${seed}: ${n} characters`);
+    }
+  }
+});

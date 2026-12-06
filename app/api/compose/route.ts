@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth/session";
 import { cfEnv } from "@/lib/cf";
-import { bucketFor, newJobId, newSecret, siteOutOfBudget } from "@/lib/composeJobs.js";
+import { MAX_MESSAGE_CHARS, bucketFor, newJobId, newSecret, siteOutOfBudget } from "@/lib/composeJobs.js";
 import { newCtx } from "@/mcp/composeTurn.mjs";
 import { SITE_OUT_OF_BUDGET } from "@/lib/composeKey.js";
 import { DEFAULT_COMPOSE_MODEL, allowedModels, canPickModel, pickedModel } from "@/lib/composeModels.js";
@@ -83,7 +83,7 @@ export async function POST(req: Request) {
 
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message) return NextResponse.json({ error: "say something first" }, { status: 400 });
-  if (message.length > 4000) return NextResponse.json({ error: "that message is too long" }, { status: 400 });
+  if (message.length > MAX_MESSAGE_CHARS) return NextResponse.json({ error: "that message is too long" }, { status: 400 });
 
   // Adopting the session validates it, so a blob the studio couldn't have
   // written is a bad request -- worth finding out now rather than inside a
