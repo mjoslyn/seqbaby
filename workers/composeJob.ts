@@ -293,7 +293,12 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       if (!obj) throw new Error("that job's details were no longer on the server.");
       const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; unnamed?: boolean; canHear?: boolean; hearOff?: string | null; origin?: string | null };
       // Something can listen: the job's own browser, or the visitor's panel.
-      const serverEars = !!(this.env as { BROWSER?: unknown }).BROWSER && !!job.origin && !LOCAL_RE.test(job.origin);
+      // The listen is off unless the deploy asks for it (COMPOSE_LISTEN=on):
+      // songs came back well mixed from the loudness table alone, and each
+      // listen cost most of a minute and often a revision round.
+      const listenOn = /^(on|1|true|yes)$/i.test(this.env.COMPOSE_LISTEN || "");
+      const serverEars = listenOn && !!(this.env as { BROWSER?: unknown }).BROWSER && !!job.origin && !LOCAL_RE.test(job.origin);
+      const panelEars = listenOn && !!job.canHear;
       model = job.model || DEFAULT_MODEL;
       const out = await runComposeTurn({
         apiKey,
@@ -304,7 +309,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
         session: job.session,
         unnamed: !!job.unnamed,
         soundsKey: this.env.FREESOUND_API_KEY || null,
-        ...(job.canHear || serverEars ? { listen: (session: unknown) => this.listen(id, job, session) } : {}),
+        ...(panelEars || serverEars ? { listen: (session: unknown) => this.listen(id, job, session) } : {}),
         // Persisted as it happens: the point of a job that runs for minutes is
         // being able to watch it.
         onEvent: async (e: { type: string }) => {
@@ -332,8 +337,8 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       // object why nothing came back, the browser why it would not.
       // With the job's own browser tried first, a listen that came to nothing
       // names both: "server:error+timeout".
-      const none = [this.serverFail && serverEars ? `server:${this.serverFail}` : null, job.canHear ? this.hearFail || "timeout" : job.hearOff || "off"].filter(Boolean).join("+");
-      const why = !job.canHear && !serverEars ? job.hearOff || "off" : out.stats.hearWhy === "none" ? none : out.stats.hearWhy;
+      const none = [this.serverFail && serverEars ? `server:${this.serverFail}` : null, panelEars ? this.hearFail || "timeout" : job.hearOff || "off"].filter(Boolean).join("+");
+      const why = !listenOn ? "off" : !panelEars && !serverEars ? job.hearOff || "off" : out.stats.hearWhy === "none" ? none : out.stats.hearWhy;
       await this.record(id, { status: "done", model: out.model, changed: out.changed, ms: out.ms, stats: { ...out.stats, hearWhy: why }, usage });
       await this.closeStudio();
     } catch (e) {

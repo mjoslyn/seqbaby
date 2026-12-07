@@ -6305,6 +6305,12 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   (`ROOM_SEND`) when the turn added two or more tracks and nothing in the
   song has reverb or delay (not for a mechanical request, or one that says
   dry). Each once per song per turn (`DONE`).
+- **The listen is off** unless the deploy sets `COMPOSE_LISTEN=on`
+  (workers/composeJob.ts): songs came back well mixed from the loudness
+  table and the polish alone, and each listen cost most of a minute plus,
+  often, a revision round. With it off no `listen` is handed to the turn,
+  the system prompt says nothing about a playback, and the record's
+  `hear_why` is `off`. What follows is how it works when it is on.
 - **The listen runs in the job's own browser, twice.** `ComposeJob.listen`
   tries `listenServer` first: Cloudflare Browser Run (`BROWSER` binding,
   `@cloudflare/puppeteer`) opens `<origin>/studio?embed` (the origin the

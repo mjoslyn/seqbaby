@@ -34,6 +34,8 @@ interface CloudflareEnv {
   /** "1": free compose without TURNSTILE_SECRET_KEY (local dev). Without
    *  either, free compose is off. */
   COMPOSE_FREE_NO_CHECK?: string;
+  /** `on` plays a compose turn's song back and reads the meters; off by default. */
+  COMPOSE_LISTEN?: string;
   /** A freesound.org API key (lib/freesound.js): sound search in the sampler's
    *  picker and in a compose turn. Without it neither is offered. */
   FREESOUND_API_KEY?: string;
