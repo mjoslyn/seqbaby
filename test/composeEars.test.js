@@ -176,10 +176,11 @@ test("the critic is Opus, and Fable only on a Fable turn", () => {
   assert.equal(criticModelFor("claude-haiku-5-5", "claude-sonnet-5-5"), "claude-sonnet-5-5");
 });
 
-test("a whole song runs at high effort, an edit or a loop at medium", () => {
+test("every turn runs at medium effort, a whole song at the deploy's level when it sets one", () => {
   for (const m of ["Build a complete acid song from scratch.", "write me a whole song: dark techno", "make a song with an intro, a drop and an outro", "compose a sad piano song"]) {
     assert.ok(wantsSong(m), m);
-    assert.equal(effortFor(m), "high");
+    assert.equal(effortFor(m), "medium");
+    assert.equal(effortFor(m, { songEffort: "high" }), "high");
   }
   for (const m of ["open the filter on the bass", "a slow warm house loop", "add a hi-hat", "what key is this song in?"]) assert.equal(effortFor(m), "medium", m);
   assert.equal(effortFor("add a hat", { effort: "low" }), "low");
@@ -287,7 +288,7 @@ test("levels heard wrong are moved in code, with no round spent on them, and che
   assert.ok(!client.seen.some((ms) => ms.some((m) => m.role === "user" && typeof m.content === "string" && /played the song back/.test(m.content))));
 });
 
-test("what code cannot fix goes to the model once, and is heard again after", async () => {
+test("what code cannot fix goes to the model once, and is not played back again", async () => {
   let n = 0;
   const listen = async (session) => {
     n++;
@@ -300,11 +301,11 @@ test("what code cannot fix goes to the model once, and is heard again after", as
     { content: [{ type: "text", text: "Cut the low mids." }] },
   ]);
   const out = await runComposeTurn({ client, message: "a house loop", session: blob(sb.newSong()), critic: false, listen });
-  assert.equal(n, 2);
+  assert.equal(n, 1, "no fader moved, so no second listen");
+  assert.equal(out.stats.listens, 1);
   assert.equal(out.stats.hearNotes, 1);
-  assert.equal(out.stats.hearLeft, 0);
   const nudge = client.seen.flat().find((m) => m.role === "user" && typeof m.content === "string" && /played the song back/.test(m.content));
-  assert.match(nudge.content, /boxy[^]*played back once more/);
+  assert.match(nudge.content, /boxy[^]*not get another listen/);
   assert.equal(out.session.tracks[2].eq.lomid, -4);
 });
 
@@ -324,11 +325,11 @@ test("the critic runs on its own model and is counted apart", async () => {
   assert.equal(out.stats.effort, "medium");
 });
 
-test("a whole song is asked for at high effort", async () => {
+test("a whole song is asked for at medium effort", async () => {
   const client = scripted(SONG);
   const out = await runComposeTurn({ client, message: "Build a complete house song from scratch.", session: blob(sb.newSong()), critic: false });
-  assert.equal(out.stats.effort, "high");
-  assert.ok(client.efforts.every((e) => e === "high"));
+  assert.equal(out.stats.effort, "medium");
+  assert.ok(client.efforts.every((e) => e === "medium"));
 });
 
 // ---- the record --------------------------------------------------------------------------------

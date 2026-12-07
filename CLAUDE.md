@@ -6318,8 +6318,10 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   turn levelled is moved toward its role's place by what its meter read (the
   median deviation is the reference, 3dB deadband, 12dB at most), and a
   master past the limiter brings them all down together. The model is told
-  only what a fader cannot fix, then the song is played once more
-  (`MAX_LISTENS` 2) to check the fix and anything it broke.
+  only what a fader cannot fix. The song is played once more
+  (`MAX_LISTENS` 2) only when code moved a fader on the first listen
+  (`faderMoved`); a revision the model made from the notes alone is not
+  played back again, since each listen is most of a minute.
 - **The meters read the spectrum** (`measure.js`: `loudDb` and six `bands`
   per track and for the master, cut at `BAND_EDGES` 60 / 200 / 500 / 2k / 6k,
   each the share of power in dB). `hearingNotes` adds: boxy (over half the
@@ -6330,9 +6332,12 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   behaviour). Its tokens are `usage.critic`, priced at its own model
   (`turnSpend`), and after its notes are acted on `productionRecheck` lists
   only what the revision introduced.
-- **A whole song runs at high effort** (`effortFor` / `wantsSong`: the genre
-  picker's prompt, or a song asked for whole or by sections), anything else
-  at medium. `ANTHROPIC_EFFORT` and `COMPOSE_SONG_EFFORT` override.
+- **Every turn runs at medium effort**, whatever the model (`effortFor`).
+  A whole song (`wantsSong`: the genre picker's prompt, or a song asked for
+  whole or by sections) ran at high for a while, which doubled a Haiku
+  build's output tokens and took it from ~3.5 to as long as 9 minutes.
+  `ANTHROPIC_EFFORT` sets the ordinary level, `COMPOSE_SONG_EFFORT` a whole
+  song's (`high` puts that back).
 - **A settings call is taken key by key when it is refused** (`lenient`,
   mcp/tools.mjs: `set_params`, `set_filter`, `set_eq`, `set_comp`,
   `set_fx`): a number past its range goes to the nearest end, a key that

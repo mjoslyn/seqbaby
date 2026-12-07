@@ -27,15 +27,13 @@ export const DEFAULT_MODEL = process.env.ANTHROPIC_MODEL || DEFAULT_COMPOSE_MODE
 // How hard the model works a turn, and so how many rounds it takes. Lower
 // effort consolidates tool calls instead of trickling one out per round.
 // Deliberately not "disable thinking": on this model that makes it write tool
-// calls into visible text, where they never run. A whole song runs a level
-// higher than an edit (lib/composeModels.js's effortFor): turns use a fifth
-// of the rounds and the time they are allowed, and a song is where a plan
-// held across sections shows. ANTHROPIC_EFFORT sets the ordinary level,
-// COMPOSE_SONG_EFFORT a whole song's.
+// calls into visible text, where they never run. Medium for every turn by
+// default (lib/composeModels.js's effortFor). ANTHROPIC_EFFORT sets the
+// ordinary level, COMPOSE_SONG_EFFORT a whole song's.
 export const DEFAULT_EFFORT = process.env.ANTHROPIC_EFFORT || "medium";
 export const turnEffort = (message) => effortFor(message, { effort: process.env.ANTHROPIC_EFFORT, songEffort: process.env.COMPOSE_SONG_EFFORT });
-// How many times a turn's song is played back: once, and once more to check
-// what the first listen led to.
+// How many times a turn's song is played back: once, and once more only when
+// code moved a fader on the first, to check it.
 const MAX_LISTENS = 2;
 // A dry song is asked for in so many words: no room is made for it.
 const DRY_RE = /\b(dry|no reverb|without reverb|no fx|no effects)\b/i;
@@ -418,6 +416,10 @@ export async function runComposeTurn({
   let hearLeft = null;
   let balanced = 0;
   let hearNudges = 0;
+  // A second listen is only worth its minute when code moved a fader on the
+  // first: that is what it checks. A revision the model made from the notes
+  // alone is not played back again.
+  let faderMoved = false;
   let heardAs = null;
   // Why the listen went as it did: null with no listener at all, "unreached"
   // until one is asked, then "ok", "bad" (a report that did not fit the
@@ -556,7 +558,7 @@ export async function runComposeTurn({
       // played once more to check; the model is told only what code cannot
       // fix, and what it changes is checked by the second listen too.
       let goOn = false;
-      while (changedNow && listen && listens < MAX_LISTENS && canGoOn) {
+      while (changedNow && listen && listens < MAX_LISTENS && canGoOn && (listens === 0 || faderMoved)) {
         listens++;
         await onEvent({ type: "tool", name: "listen", ok: true, summary: listens > 1 ? "listening again, to check" : "listening back" });
         let report = null;
@@ -580,12 +582,13 @@ export async function runComposeTurn({
         // The balance, in code: only the faders this turn's polish set.
         const fix = balanceFromReport(ctx.song, report, (t) => wasLevelled(ctx.song, t));
         const movedSet = new Set(fix.moved.map((m) => m.index));
+        faderMoved = !!(fix.moved.length || fix.trimmed);
         if (fix.moved.length || fix.trimmed) {
           balanced += fix.moved.length;
           const what = [fix.moved.length ? `rebalanced ${fix.moved.map((m) => `${m.name} ${m.db > 0 ? "+" : ""}${m.db}dB`).join(", ")}` : "", fix.trimmed ? `the whole mix ${fix.trimmed}dB, out of the limiter` : ""].filter(Boolean).join("; ");
           await onEvent({ type: "tool", name: "polish", ok: true, summary: `heard and fixed in code: ${what}` });
         }
-        const again = listens < MAX_LISTENS;
+        const again = listens < MAX_LISTENS && faderMoved;
         const did = fix.moved.length || fix.trimmed ? "The levels that were off have already been put right in code, so leave vol alone unless a note above is about it." : "";
         const back = hearNudges < MAX_LISTENS ? hearingNudge(ctx.song, report, { moved: movedSet, trimmed: !!fix.trimmed, again, did }) : null;
         if (back) {
