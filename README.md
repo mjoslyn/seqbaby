@@ -240,7 +240,7 @@ panel runs the same tools.
 
 | Layer | Choice |
 |---|---|
-| Shell / routing / auth | Next.js 15 (App Router) + React 19 |
+| Shell / routing / auth | Next.js 16 (App Router) + React 19 |
 | Audio engine | Vanilla ES modules + Web Audio API + AudioWorklets, Tone.js 15 (vendored) |
 | Synthesis | `@vectorsize/woscillators` (Plaits WASM) plus hand-written worklet DSP |
 | Data | Cloudflare D1 (SQLite) for the tables, R2 for samples, shares and big sessions |

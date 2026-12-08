@@ -11,7 +11,7 @@ env / fx / eq / comp / mod / automation per track.
 
 ## Tech stack
 
-- **Shell**: Next.js 15 (App Router) + React 19 in `app/`. SSRs the engine's
+- **Shell**: Next.js 16 (App Router) + React 19 in `app/`. SSRs the engine's
   static DOM (`app/studioMarkup.ts`), then `app/ScriptLoader.tsx` injects the
   engine scripts in order: `public/tone.js` (Tone.js 15, vendored) →
   `public/woscillators.js` →
