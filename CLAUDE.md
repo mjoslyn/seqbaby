@@ -6256,7 +6256,8 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
 - **A turn names a song that has none** (`name_song`). The panel sends
   `unnamed` when no song of the account's is open (or a template is, whose
   first save makes a song), the turn's message asks for a name, and the name
-  comes back as the job's `title`. It rides on the review bar's proposal and
+  comes back as the job's `title`. A planned turn takes the plan's `title`
+  and genre instead, and the builder is not asked. It rides on the review bar's proposal and
   is handed to `setComposedTitle` (app/songs/suggestName.ts) on `keep` (at
   once when the turn changed nothing else), and `suggestSongName` offers it
   in both save boxes before the generated name. A session arriving (opened,

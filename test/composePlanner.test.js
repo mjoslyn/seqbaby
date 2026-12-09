@@ -198,6 +198,18 @@ test("a planned turn: planned on one model, built on another, sent back for a ga
   assert.equal(out.stats.planChecks, 1);
   assert.equal(out.usage.planner.model, "claude-opus-5-5");
   assert.deepEqual(out.session.tracks.filter((t) => t.engineKey !== "bus").map((t) => t.name), ["kick", "acid"]);
+  assert.equal(out.title, null);
+});
+
+test("an unnamed song takes the plan's name, and the builder is not asked for one", async () => {
+  const client = scripted([
+    text(JSON.stringify(PLAN)),
+    { stop_reason: "tool_use", content: [call("a", "new_song", { bpm: 132 })] },
+    text("Done."),
+  ]);
+  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG, critic: false, unnamed: true });
+  assert.equal(out.title, PLAN.title);
+  assert.doesNotMatch(client.seen[1].messages.at(-1).content, /no name yet/);
 });
 
 test("an edit is not planned, nor is a turn with the planner off", async () => {

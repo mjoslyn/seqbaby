@@ -14,7 +14,7 @@ import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import * as sb from "../public/js/songBuilder.js";
-import { TOOLS, TOOLS_BY_NAME, FORMAT_NOTES, GUIDE_RELATIVE, guideText } from "./tools.mjs";
+import { TOOLS, TOOLS_BY_NAME, FORMAT_NOTES, GUIDE_RELATIVE, genreTag, guideText } from "./tools.mjs";
 import { DEFAULT_COMPOSE_MODEL, PLAN_BUILDER, criticModelFor, effortFor, plannerModelFor, wantsSong } from "../lib/composeModels.js";
 import { polishSong, wantsMechanical, wasLevelled } from "./polish.mjs";
 import { hearingNotes, hearingNudge, sanitizeReport } from "./hearing.mjs";
@@ -385,6 +385,11 @@ export async function runComposeTurn({
     await onEvent({ type: "tool", name: "plan", ok: !!plan, summary: plan ? `planned: ${plan.tracks.length} tracks, ${plan.sections.length} section${plan.sections.length === 1 ? "" : "s"}` : "couldn't plan it this time, building without a plan" });
     // Planned, the song is built on haiku; unplanned, on the turn's model.
     if (plan) model = PLAN_BUILDER;
+    // The planner names an unnamed song; the builder does not have to.
+    if (plan && unnamed && plan.title) {
+      ctx.songName = plan.title;
+      if (plan.genre) ctx.songGenre = genreTag(plan.genre);
+    }
   }
   const reviewer = criticModel || criticModelFor(model, process.env.COMPOSE_CRITIC_MODEL, { planned: !!plan, plannedOverride: process.env.COMPOSE_PLANNED_CRITIC_MODEL });
   const tools = anthropicTools({ sounds: !!soundsKey });
@@ -410,7 +415,7 @@ export async function runComposeTurn({
 
   const messages = [
     ...recent.map((h) => ({ role: h.role, content: h.text })),
-    { role: "user", content: unnamed ? `${plan ? plannedMessage(message, plan) : message}\n\n(This song has no name yet. ${plan?.title ? `Name it ${JSON.stringify(plan.title)} with name_song, genre ${JSON.stringify(plan.genre || "")}.` : "Once you know what it is, give it one with name_song, and say its genre there too."})` : plan ? plannedMessage(message, plan) : message },
+    { role: "user", content: unnamed && !ctx.songName ? `${plan ? plannedMessage(message, plan) : message}\n\n(This song has no name yet. Once you know what it is, give it one with name_song, and say its genre there too.)` : plan ? plannedMessage(message, plan) : message },
   ];
 
   let reply = "";
