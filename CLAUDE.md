@@ -3723,11 +3723,21 @@ else: no new audio path.
   hand is loaded again; a song opened by hand starts its count over.
 - **Past the last song** automix switches off and that song plays on, unless
   `loop`. A song that fails to load is skipped.
-- **Auto fades** (`fade` "end" / "start", `automixFadeBars` in mixPlan.js):
-  as long as the song open's last filled pattern (its bars, or its repeat
-  count when more), or the next song's first, read off its deck once it has
-  loaded (8 bars until then, re-measured on load). Resolved into
-  `run.fadeBars`, which the fade and the progress line use.
+- **One fade length, the mix bar's** (`pl.fade`, `fadeSetting()`): the
+  length select beside the crossfader's shape and bands is the one automix
+  uses too (the playlist panel only says what it is). Bars
+  (`AUTOMIX_FADES`), `outro` or `intro` (`normalizeFade`, which reads the
+  old `end` / `start`). By hand (`fadeLengthBars`, mixView.js) the outro is
+  the last pattern of the deck faded away from and the intro the first
+  pattern of the first deck on the side faded to; in automix they are the
+  songs' own. Shape and bands are the crossfader's, as before.
+- **Each song has an intro and an outro** (`intro` / `outro` on a playlist
+  entry, `AUTOMIX_SPANS`: "auto" or bars; `setPlaylistSpan`, the card's two
+  selects, `window.seqbaby.playlist.span`). The fade out of a song begins
+  where its outro does (`run.at = len - outro`, never before bar 4); auto
+  is its last pattern. With the fade length `intro`, it lasts as long as
+  the next song's intro (auto: its first pattern once on its deck, 8 until
+  then); with `outro`, as long as the outro. Saved with the playlist.
 - **Tempo** (`tempo`, the panel's `tempo` select): `glide` makes the next
   song's deck the tempo deck and ties the tempo to the crossfader
   (`setTempoLink`), so each song lands at its own bpm. `hold` keeps the

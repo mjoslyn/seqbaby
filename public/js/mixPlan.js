@@ -230,15 +230,32 @@ export function bakeLevel(vol, gain) {
 /** How long each song plays before the next comes in: "song" reads it off the song. */
 export const AUTOMIX_LENGTHS = ["song", 16, 32, 64, 128];
 /** How long the fade from one song to the next takes, in bars. */
-export const AUTOMIX_FADES = ["end", "start", 4, 8, 16, 32];
+export const AUTOMIX_FADES = ["intro", "outro", 1, 2, 4, 8, 16, 32];
+/** A playlist song's own intro / outro length: "auto" (its first / last pattern) or bars. */
+export const AUTOMIX_SPANS = ["auto", 1, 2, 4, 8, 16, 32];
+
+/** A fade setting as stored, older spellings read ("end" was the outro, "start" the intro). */
+export function normalizeFade(v) {
+  if (v === "end" || v === "outro") return "outro";
+  if (v === "start" || v === "intro") return "intro";
+  const n = Number(v);
+  return AUTOMIX_FADES.includes(n) ? n : null;
+}
+
+/** A song's intro / outro setting as stored: "auto" or one of the spans. */
+export function normalizeSpan(v) {
+  const n = Number(v);
+  return v !== "auto" && AUTOMIX_SPANS.includes(n) ? n : "auto";
+}
 
 /**
- * A playlist fade setting as bars. "end": as long as the song open's last
- * pattern (its ending), "start": as long as the next song's first (its
- * intro). Either unknown (the next song not loaded yet): 8. 1..64.
+ * A fade setting as bars. "outro": as long as the song going out's outro,
+ * "intro": as long as the song coming in's intro. Either unknown (the next
+ * song not loaded yet): 8. 1..64.
  */
-export function automixFadeBars(setting, { endBars = 0, startBars = 0 } = {}) {
-  const pick = setting === "end" ? endBars : setting === "start" ? startBars : Number(setting);
+export function automixFadeBars(setting, { outroBars = 0, introBars = 0 } = {}) {
+  const f = normalizeFade(setting);
+  const pick = f === "outro" ? outroBars : f === "intro" ? introBars : f;
   const n = Math.round(Number(pick) || 0);
   return n > 0 ? Math.min(64, n) : 8;
 }

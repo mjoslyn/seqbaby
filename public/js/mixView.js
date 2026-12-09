@@ -37,9 +37,9 @@ import {
   mixSource, mixTempo, requestDeckScene, requestSongScene, setDeckChain, setDeckPlaying, setDeckRepeat, setDeckXfade, setMixTempo,
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
 } from "./mix.js";
-import { addToPlaylist, automixNow, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
+import { addToPlaylist, automixNow, fadeSetting, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
 import { showConfirmDialog, showInputDialog } from "./dialogs.js";
-import { AUTOMIX_FADES, AUTOMIX_LENGTHS, FADE_BARS, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
+import { AUTOMIX_FADES, AUTOMIX_LENGTHS, AUTOMIX_SPANS, automixFadeBars, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
 import { trackControl } from "./paramTargets.js";
 import { loadSetsMap } from "./session.js";
 import { patternMeter, stepsPerBarForMeter } from "./meter.js";
@@ -57,7 +57,6 @@ let raf = 0;
 let masterSheet = null; // the master fx bus's sheet: its own card is moved in
 let holding = false;  // a control in the desk is held: no rebuild under the pointer
 let stale = false;    // a repaint was asked for meanwhile
-let fadeBars = 4;
 /** Where a fade to each side begins: the pattern ("bar": any, the next bar line; "playing"; or a slot) and the bar of it. */
 const fadeAt = { pat: "playing", bar: 0, deck: null };
 let fadeHad = false;
@@ -151,13 +150,33 @@ function autoFade(side, match = "playing") {
 
 const isAuto = (p) => p === "auto" || p === "autoq";
 
+/**
+ * The fade length in bars, from the length select (shared with automix,
+ * fadeSetting): a number, or "outro" (the last pattern of the deck faded
+ * away from) / "intro" (the first pattern of the first deck on the side
+ * faded to).
+ */
+function fadeLengthBars(side) {
+  const f = fadeSetting();
+  if (typeof f === "number") return f;
+  const ref = fadeDeck();
+  const out = slotsOf(ref);
+  let introBars = 0;
+  for (const id of ["a", ...deskDecks().map((d) => d.id)]) {
+    if (id === ref || (side && deckSide(id) !== side)) continue;
+    const first = slotsOf(id)[0];
+    if (first != null) { introBars = patternBars(id, first); break; }
+  }
+  return automixFadeBars(f, { outroBars: out.length ? patternBars(ref, out[out.length - 1]) : 0, introBars });
+}
+
 function queueFade(side, now = false) {
   const run = () => {
     const to = side === "l" ? "a" : "b";
-    if (now) return fadeToDeck(to, fadeBars, { now: true });
+    if (now) return fadeToDeck(to, fadeLengthBars(side), { now: true });
     const auto = isAuto(fadeAt.pat) ? autoFade(side, fadeAt.pat === "autoq" ? "queued" : "playing") : null;
     if (auto) return fadeToDeck(to, auto.bars, { at: auto.at, bar: auto.bar, ref: auto.ref });
-    return fadeToDeck(to, fadeBars, { at: isAuto(fadeAt.pat) ? "playing" : fadeAt.pat, bar: fadeAt.bar, ref: fadeDeck() });
+    return fadeToDeck(to, fadeLengthBars(side), { at: isAuto(fadeAt.pat) ? "playing" : fadeAt.pat, bar: fadeAt.bar, ref: fadeDeck() });
   };
   if (state.playing) { pendingFade = null; run(); return; }
   const starting = !!pendingFade;
@@ -587,7 +606,8 @@ function xfadeParts() {
   const L = sideNames("l"), R = sideNames("r");
   const off = !!m.xfOff;
   const any = !off && (L !== "none" || R !== "none");
-  const bars = FADE_BARS.map((b) => `<option value="${b}"${b === fadeBars ? " selected" : ""}>${b} bar${b === 1 ? "" : "s"}</option>`).join("");
+  const fs = fadeSetting();
+  const bars = AUTOMIX_FADES.map((b) => `<option value="${b}"${b === fs ? " selected" : ""}>${typeof b === "number" ? `${b} bar${b === 1 ? "" : "s"}` : `the ${b}`}</option>`).join("");
   // One pair of selects for where a fade begins, either way: the pattern
   // (any: the next bar line; pat: the pattern the playing deck nearest the
   // crossfader is on, fadeRefDeck, the deck being faded away from; or one of
@@ -630,7 +650,7 @@ function xfadeParts() {
     fadeL: arrow("l"),
     fadeR: arrow("r"),
     at: `<div class="sq-mix__fade" role="group" aria-label="where a fade begins"><span class="sq-mix__fadeat">xfade at</span>${patSel}${barSel}</div>`,
-    length: `<select data-act="fade-bars" aria-label="fade length" ${isAuto(pat) ? "disabled" : ""} title="how long an automatic fade takes. Changed while a fade is queued or running, it changes that fade too">${bars}</select>`,
+    length: `<select data-act="fade-bars" aria-label="fade length" ${isAuto(pat) ? "disabled" : ""} title="how long a fade takes, by hand or in the playlist's automix: bars, or the outro (the last pattern of the deck faded away from; in automix, the song's outro) or the intro (the first pattern of the deck coming in; in automix, the next song's intro). Changed while a fade is queued or running, it changes that fade too">${bars}</select>`,
     curve: `<label class="sq-mix__check" title="the crossfader's shape. ${esc(m.curve)}: ${esc(XFADE_CURVE_TIPS[m.curve] || "")}"><select data-act="curve" aria-label="crossfader shape">${shapes}</select></label>`,
     bands: `<label class="sq-mix__check" title="how the crossfader moves the bass, mids and highs. ${esc(m.bands || "together")}: ${esc(XFADE_BAND_TIPS[m.bands || "together"] || "")}"><select data-act="xf-bands" aria-label="crossfader bands">${XFADE_BANDS.map((b) => `<option value="${b}"${(m.bands || "together") === b ? " selected" : ""} title="${esc(XFADE_BAND_TIPS[b])}">${b}</option>`).join("")}</select></label>`,
   };
@@ -712,8 +732,9 @@ function playlistPanel() {
   const p = playlist();
   const opt = (v, label, sel) => `<option value="${v}"${sel ? " selected" : ""}>${label}</option>`;
   const lengths = AUTOMIX_LENGTHS.map((v) => opt(v, v === "song" ? "as long as the song" : `${v} bars`, p.length === v)).join("");
-  const fadeName = { end: "auto: the ending", start: "auto: the intro" };
-  const fades = AUTOMIX_FADES.map((v) => opt(v, fadeName[v] ? `${fadeName[v]}${p.fade === v && p.on ? ` (${p.fadeBars})` : ""}` : `${v} bars`, p.fade === v)).join("");
+  const span = (i, which, v, auto) => `<label class="sq-mix__pl-span" title="${which === "intro"
+    ? "this song's intro: how long a fade into it lasts when the mix bar's fade length is the intro. auto: its first pattern"
+    : "this song's outro: where the fade out of it begins, this many bars before it ends (and how long it lasts when the mix bar's fade length is the outro). auto: its last pattern"}">${which} <select data-act="pl-${which}" aria-label="${which} of song ${i + 1}">${AUTOMIX_SPANS.map((s) => opt(s, s === "auto" ? (auto ? `auto (${auto})` : "auto") : `${s}`, v === s)).join("")}</select></label>`;
   const n = p.items.length;
   const cards = p.items.map((it, i) => {
     const cur = i === p.cur, next = p.on && i === p.next, coming = i === p.loadingItem;
@@ -722,6 +743,7 @@ function playlistPanel() {
       <span class="sq-mix__pl-num">${i + 1}</span>
       <b title="${esc(it.title)}">${esc(it.title)}</b>
       <span class="sq-mix__pl-facts">${it.bpm ? `${Math.round(it.bpm)} bpm` : ""}${it.key ? ` · ${esc(it.key)}` : ""}${it.kind === "file" ? " · file (this page only)" : ""}</span>
+      <span class="sq-mix__pl-spans">${span(i, "intro", it.intro, coming && p.deck && p.fade === "intro" && it.intro === "auto" ? p.fadeBars : 0)}${span(i, "outro", it.outro, cur && it.outro === "auto" ? p.outro : 0)}</span>
       <span class="sq-mix__pl-tag">${tag}</span>
       <span class="sq-mix__pl-btns">
         <button type="button" class="sq-btn--ghost" data-act="pl-next" ${next || cur || coming ? "disabled" : ""} title="mix this song in next">next</button>
@@ -750,7 +772,7 @@ function playlistPanel() {
       <span class="sq-mix__pl-prog" data-plprog>${esc(playlistProgress(p))}</span>
       <span class="sq-mix__grow"></span>
       <label class="sq-mix__check" title="how long each song plays before the next comes in. As long as the song: its arrangement in arrange mode, one pass of its chain (at least 16 bars) in chain mode, 32 bars of a song looping one pattern">each <select data-act="pl-length" aria-label="how long each song plays">${lengths}</select></label>
-      <label class="sq-mix__check" title="how long the fade from one song to the next takes. It ends where the song does. auto: the ending is as long as this song's last pattern, auto: the intro as long as the next song's first (8 bars until it has loaded)">fade <select data-act="pl-fade" aria-label="fade length">${fades}</select></label>
+      <span class="sq-mix__pl-fade" title="how long each fade takes is the mix bar's fade length, beside its shape and bands: bars, the outro of the song going out, or the intro of the song coming in. Each fade begins where the song's outro does">fade: ${p.fade === "intro" || p.fade === "outro" ? `the ${p.fade}` : `${p.fade} bars`}${p.on ? ` (${p.fadeBars})` : ""}</span>
       <label class="sq-mix__check" title="glides: the tempo moves with the crossfader from one song's to the next's, so each song lands at its own tempo. held: every song plays at the tempo playing now, which never moves (set it with the bpm field)">tempo <select data-act="pl-tempo" aria-label="tempo between songs">${opt("glide", "glides", p.tempo === "glide")}${opt("hold", "held", p.tempo === "hold")}</select></label>
       <label class="sq-mix__check" title="after the last song, back to the first"><input type="checkbox" data-act="pl-loop" ${p.loop ? "checked" : ""} /> loop</label>
       <button type="button" data-act="pl-add" title="add songs to the end of the playlist">+ add songs…</button>
@@ -899,7 +921,12 @@ function onChange(e) {
     scheduleMixPaint();
     return;
   }
-  if (act === "pl-length" || act === "pl-fade") { setPlaylistOption(act.slice(3), el.value); return; }
+  if (act === "pl-length") { setPlaylistOption("length", el.value); return; }
+  if (act === "pl-intro" || act === "pl-outro") {
+    const i = Number(el.closest("[data-pl]")?.dataset.pl);
+    if (Number.isInteger(i)) setPlaylistSpan(i, act.slice(3), el.value);
+    return;
+  }
   if (act === "pl-loop") { setPlaylistOption("loop", el.checked); return; }
   if (act === "pl-tempo") { setPlaylistOption("tempo", el.value); return; }
   if (act === "pl-open") { if (el.value && !loadPlaylist(el.value)) render(); return; }
@@ -911,7 +938,11 @@ function onChange(e) {
   if (act === "link") { setTempoLink(el.checked); return; }
   if (act === "curve") { setXfadeCurve(el.value); return; }
   if (act === "xf-bands") { setXfadeBands(el.value); return; }
-  if (act === "fade-bars") { fadeBars = Number(el.value) || 4; setFadeLength(fadeBars); }
+  if (act === "fade-bars") {
+    setPlaylistOption("fade", el.value);
+    const f = state.mix?.fade;
+    setFadeLength(playlist().on && playlist().phase === "fading" ? playlist().fadeBars : fadeLengthBars(f ? (f.to === 0 ? "l" : "r") : null));
+  }
   if (act === "fade-pat" || act === "fade-bar") {
     if (act === "fade-pat") {
       const [id, v] = el.value.split(":");

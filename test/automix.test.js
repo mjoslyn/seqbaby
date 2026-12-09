@@ -27,11 +27,18 @@ test("the next song wraps only when the playlist loops", () => {
   assert.equal(playlistNext(0, 0, true), -1);
 });
 
-test("automixFadeBars: a number, the ending, the intro, and the fallback", async () => {
-  const { automixFadeBars } = await import("../public/js/mixPlan.js");
+test("automixFadeBars: a number, the outro, the intro, and the fallback", async () => {
+  const { automixFadeBars, normalizeFade, normalizeSpan } = await import("../public/js/mixPlan.js");
   assert.equal(automixFadeBars(16), 16);
-  assert.equal(automixFadeBars("end", { endBars: 4, startBars: 2 }), 4);
-  assert.equal(automixFadeBars("start", { endBars: 4, startBars: 2 }), 2);
-  assert.equal(automixFadeBars("start", {}), 8);
-  assert.equal(automixFadeBars("end", { endBars: 200 }), 64);
+  assert.equal(automixFadeBars("outro", { outroBars: 4, introBars: 2 }), 4);
+  assert.equal(automixFadeBars("intro", { outroBars: 4, introBars: 2 }), 2);
+  assert.equal(automixFadeBars("end", { outroBars: 4 }), 4, "the old spelling");
+  assert.equal(automixFadeBars("intro", {}), 8);
+  assert.equal(automixFadeBars("outro", { outroBars: 200 }), 64);
+  assert.equal(normalizeFade("start"), "intro");
+  assert.equal(normalizeFade(3), null);
+  assert.equal(normalizeSpan(8), 8);
+  assert.equal(normalizeSpan("8"), 8);
+  assert.equal(normalizeSpan(5), "auto");
+  assert.equal(normalizeSpan(undefined), "auto");
 });
