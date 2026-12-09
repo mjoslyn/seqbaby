@@ -36,9 +36,9 @@ import { setStatus } from "./dom.js";
 import { restoreLookAhead, stretchLookAhead } from "./lookahead.js";
 import { patternMeter, stepsPerBarForMeter } from "./meter.js";
 import {
-  deckATracks, deckSide, ejectDeckB, fadeToDeck, getDeck, loadDeckB, mixDecks, mixSource, matchDeckTempo, mixTempo, promoteDeckById, setTempoDeck, setTempoLink, setXfadeOn,
+  deckATracks, deckBTracks, deckSide, ejectDeckB, fadeToDeck, getDeck, loadDeckB, mixDecks, mixSource, matchDeckTempo, mixTempo, promoteDeckById, setTempoDeck, setTempoLink, setXfadeOn,
 } from "./mix.js";
-import { AUTOMIX_FADES, AUTOMIX_LENGTHS, automixFadeAt, automixSongBars, playlistNext } from "./mixPlan.js";
+import { AUTOMIX_FADES, AUTOMIX_LENGTHS, automixFadeAt, automixFadeBars, automixSongBars, playlistNext } from "./mixPlan.js";
 import { loadSetsMap } from "./session.js";
 import { isPatternNonEmpty, state } from "./state.js";
 
@@ -74,6 +74,7 @@ const run = {
   item: -1,         // the playlist index on that deck
   cur: -1,          // the playlist index of the song open, when it came from the playlist
   loading: false,
+  fadeBars: 8,      // the fade's length, resolved
   inBars: 0,        // bars of the fade gone (the next song's first bars)
   lastX: /** @type {number|null} */ (null),
   fails: 0,
@@ -173,7 +174,7 @@ export function playlist() {
   return {
     items: pl.items.slice(), next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride, lock: pl.lock,
     on: run.on, phase: run.phase, bars: run.bars, len: run.len, at: run.at, cur: run.cur,
-    loadingItem: run.deck || run.loading ? run.item : -1, deck: run.deck, inBars: run.inBars,
+    loadingItem: run.deck || run.loading ? run.item : -1, deck: run.deck, inBars: run.inBars, fadeBars: run.fadeBars,
     name: pl.name, changed: playlistChanged(),
   };
 }
@@ -297,7 +298,7 @@ export function setPlaylistOption(k, v) {
   else if (k === "ride") pl.ride = !!v;
   else if (k === "lock") { pl.lock = !!v; if (pl.lock) holdTempo(); }
   else if (k === "length") { const n = v === "song" ? "song" : Number(v); if (AUTOMIX_LENGTHS.includes(n)) pl.length = n; }
-  else if (k === "fade") { const n = Number(v); if (AUTOMIX_FADES.includes(n)) pl.fade = n; }
+  else if (k === "fade") { const n = v === "end" || v === "start" ? v : Number(v); if (AUTOMIX_FADES.includes(n)) pl.fade = n; }
   else return;
   if (run.phase === "playing") measure();
   save(); announce();
@@ -318,7 +319,39 @@ function measure() {
   let pass = 0;
   for (let s = 0; s < PATTERN_COUNT; s++) if (isPatternNonEmpty(s)) pass += patternBars(tracks, s);
   run.len = automixSongBars({ mode: state.patternMode, passBars: pass, arrBars: arrangementBars(tracks) }, pl.length);
-  run.at = automixFadeAt(run.len, pl.fade);
+  run.fadeBars = fadeBars(tracks);
+  run.at = automixFadeAt(run.len, run.fadeBars);
+}
+
+/** Filled pattern slots of some tracks, in order. */
+function filled(tracks) {
+  const out = [];
+  for (let s = 0; s < PATTERN_COUNT; s++) if (tracks.some((t) => t.patterns?.[s]?.steps?.some(Boolean))) out.push(s);
+  return out;
+}
+
+/**
+ * The fade's length in bars: a number as set, or "end" (the song open's last
+ * pattern) / "start" (the next song's first, once it is on its deck).
+ */
+function fadeBars(tracks = deckATracks().filter((t) => t.engineKey !== "bus")) {
+  let endBars = 0, startBars = 0;
+  if (pl.fade === "end") {
+    const slots = filled(tracks);
+    if (slots.length) endBars = patternBars(tracks, slots[slots.length - 1]);
+  } else if (pl.fade === "start") {
+    const d = run.deck && getDeck(run.deck);
+    if (d && !d.loading) {
+      const dt = deckBTracks(d.id).filter((t) => t.engineKey !== "bus");
+      const s = filled(dt)[0];
+      if (s != null) {
+        const perBar = Math.max(1, stepsPerBarForMeter(patternMeter(s)));
+        const own = Math.max(1, ...dt.map((t) => Math.ceil(((t.patterns?.[s]?.steps?.length || 0) / (Number(t.speed) || 1)) / perBar)));
+        startBars = Math.min(64, Math.max(own, Number(d.repeats?.[s]) || 1));
+      }
+    }
+  }
+  return automixFadeBars(pl.fade, { endBars, startBars });
 }
 
 /** Take the next song's deck back off (a different next was picked, or automix stopped). */
@@ -343,7 +376,7 @@ export function setAutomix(on) {
     run.bars = 0; run.fails = 0;
     if (pl.next >= pl.items.length) pl.next = 0;
     measure();
-    setStatus(`automix: this song plays ${run.len} bars, then "${pl.items[pl.next]?.title}" comes in over ${pl.fade}${state.playing ? "" : ". Press play"}`);
+    setStatus(`automix: this song plays ${run.len} bars, then "${pl.items[pl.next]?.title}" comes in over ${run.fadeBars} bars${state.playing ? "" : ". Press play"}`);
     if (!run.deck && !run.loading) later(loadNext);
   } else {
     if (run.phase !== "fading" && run.phase !== "landing") dropDeck();
@@ -389,6 +422,8 @@ async function loadNext() {
     if (!ok && run.deck && !getDeck(run.deck)) run.deck = null;
     run.fails = 0;
     if (run.deck) holdTempo();
+    // the fade's length may be the next song's intro: known now it is loaded
+    if (run.deck && pl.fade === "start" && run.phase === "playing") { measure(); announce(); }
   } catch (err) {
     console.error("automix: a song did not load", err);
     restoreLookAhead();
@@ -427,7 +462,7 @@ function beginFade() {
     if (m.focus !== d.id) setTempoDeck(d.id);
     if (!m.tempoLink) setTempoLink(true);
   }
-  fadeToDeck(side, pl.fade, { at: "bar" });
+  fadeToDeck(side, run.fadeBars || fadeBars(), { at: "bar" });
   if (!m.fade && Math.abs(m.x - (side === "l" ? 0 : 1)) > 0.01) return false;
   run.phase = "fading";
   run.lastX = null;

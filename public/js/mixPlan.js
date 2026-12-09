@@ -230,7 +230,18 @@ export function bakeLevel(vol, gain) {
 /** How long each song plays before the next comes in: "song" reads it off the song. */
 export const AUTOMIX_LENGTHS = ["song", 16, 32, 64, 128];
 /** How long the fade from one song to the next takes, in bars. */
-export const AUTOMIX_FADES = [4, 8, 16, 32];
+export const AUTOMIX_FADES = ["end", "start", 4, 8, 16, 32];
+
+/**
+ * A playlist fade setting as bars. "end": as long as the song open's last
+ * pattern (its ending), "start": as long as the next song's first (its
+ * intro). Either unknown (the next song not loaded yet): 8. 1..64.
+ */
+export function automixFadeBars(setting, { endBars = 0, startBars = 0 } = {}) {
+  const pick = setting === "end" ? endBars : setting === "start" ? startBars : Number(setting);
+  const n = Math.round(Number(pick) || 0);
+  return n > 0 ? Math.min(64, n) : 8;
+}
 
 /**
  * How many bars a song plays for in an automix, from its first bar to the end

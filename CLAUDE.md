@@ -3722,6 +3722,11 @@ else: no new audio path.
   hand is loaded again; a song opened by hand starts its count over.
 - **Past the last song** automix switches off and that song plays on, unless
   `loop`. A song that fails to load is skipped.
+- **Auto fades** (`fade` "end" / "start", `automixFadeBars` in mixPlan.js):
+  as long as the song open's last filled pattern (its bars, or its repeat
+  count when more), or the next song's first, read off its deck once it has
+  loaded (8 bars until then, re-measured on load). Resolved into
+  `run.fadeBars`, which the fade and the progress line use.
 - **Lock tempo** (`lock`): every song plays at the tempo playing. The
   crossfader stops pulling the tempo (`setTempoLink(false)`) and the next
   song's deck is matched to it (`matchDeckTempo`) once it has loaded and
