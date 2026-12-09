@@ -3745,6 +3745,9 @@ else: no new audio path.
   saved): an account's or published song's `preview` from the shell's song
   list (`fillPlaylistThumbs`, asked once a page), a session in this browser
   read in place, any other song once automix has loaded it.
+  The row shows the song's tags under its name too (`playlistTags`, kept
+  the same way: from the picker's entry, or the song list for an account's
+  or published song; a song saved in this browser has none).
 - **The crossfader's selects plan automix's fades too** (`setFadePlanner`,
   registered by mixView.js). Shape, bands and length always apply. While
   the pattern select says `auto: playing` / `auto: queued` (planned by

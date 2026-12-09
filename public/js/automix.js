@@ -320,6 +320,7 @@ export function addToPlaylist(entry) {
     intro: normalizeSpan(entry.intro), outro: normalizeSpan(entry.outro),
     ...(entry.kind === "file" ? { session: entry.session } : {}),
   });
+  if (Array.isArray(entry.tags)) setTags(entry, entry.tags);
   if (entry.preview) setPlaylistThumb(entry, entry.preview);
   else if (entry.session) thumbFrom(entry, entry.session);
   if (pl.items.length === 1) pl.next = 0;
@@ -343,6 +344,14 @@ export function addToPlaylist(entry) {
 const thumbs = new Map();
 const thumbKey = (it) => `${it.kind}:${it.id}`;
 export function playlistThumb(it) { return it ? thumbs.get(thumbKey(it)) ?? null : null; }
+/** Each entry's tags, the same way: from the song list or the picker, this page's. */
+const tags = new Map();
+export function playlistTags(it) { return (it && tags.get(thumbKey(it))) || []; }
+function setTags(it, list) {
+  if (!it || !Array.isArray(list) || tags.has(thumbKey(it))) return;
+  tags.set(thumbKey(it), list.filter((x) => typeof x === "string").slice(0, 8));
+  announce();
+}
 export function setPlaylistThumb(it, raw) { if (it && raw && !thumbs.has(thumbKey(it))) { thumbs.set(thumbKey(it), raw); announce(); } }
 /** From a session: a file's, a local one's, or a song just loaded. */
 function thumbFrom(it, session) { if (it && session && !thumbs.has(thumbKey(it))) setPlaylistThumb(it, previewFromSession(session)); }
@@ -358,6 +367,7 @@ export function fillPlaylistThumbs(source) {
   let sets = null;
   const want = [];
   for (const it of pl.items) {
+    if (it.kind === "account" && !tags.has(thumbKey(it)) && !thumbAsked.has(it.id)) { want.push(it); continue; }
     if (thumbs.has(thumbKey(it))) continue;
     if (it.kind === "local") { sets ??= loadSetsMap(); thumbFrom(it, sets?.[it.id]); }
     else if (it.kind === "file") thumbFrom(it, it.session);
@@ -366,8 +376,13 @@ export function fillPlaylistThumbs(source) {
   if (!want.length || !source?.list) return;
   for (const it of want) thumbAsked.add(it.id);
   source.list().then((rows) => {
-    const by = new Map((rows || []).map((r) => [String(r.id), r.preview]));
-    for (const it of pl.items) if (it.kind === "account" && by.get(it.id)) setPlaylistThumb(it, by.get(it.id));
+    const by = new Map((rows || []).map((r) => [String(r.id), r]));
+    for (const it of pl.items) {
+      const r = it.kind === "account" && by.get(it.id);
+      if (!r) continue;
+      if (r.preview) setPlaylistThumb(it, r.preview);
+      setTags(it, Array.isArray(r.tags) ? r.tags : []);
+    }
   }).catch(() => { for (const it of want) thumbAsked.delete(it.id); });
 }
 

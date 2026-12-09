@@ -38,7 +38,7 @@ import {
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
   xfadePrefs,
 } from "./mix.js";
-import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistOption, queuePlaylistNext, playlistThumb, fillPlaylistThumbs, cuePreview } from "./automix.js";
+import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistOption, queuePlaylistNext, playlistThumb, playlistTags, fillPlaylistThumbs, cuePreview } from "./automix.js";
 import { thumbSvg } from "./songThumb.js";
 import { showConfirmDialog, showInputDialog } from "./dialogs.js";
 import { AUTOMIX_FADES, AUTOMIX_SPANS, automixFadeBars, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
@@ -758,7 +758,8 @@ function playlistPanel() {
     return `<li class="sq-mix__pl-item${cur ? " is-cur" : ""}${next ? " is-next" : ""}${coming ? " is-coming" : ""}" data-pl="${i}">
       <span class="sq-mix__pl-num">${i + 1}</span>
       <span class="sq-mix__pl-name"><b title="${esc(it.title)}">${esc(it.title)}</b>
-      <span class="sq-mix__pl-facts">${it.bpm ? `${Math.round(it.bpm)} bpm` : ""}${it.key ? ` · ${esc(it.key)}` : ""}${it.kind === "file" ? " · file (this page only)" : ""}</span></span>
+      <span class="sq-mix__pl-facts">${it.bpm ? `${Math.round(it.bpm)} bpm` : ""}${it.key ? ` · ${esc(it.key)}` : ""}${it.kind === "file" ? " · file (this page only)" : ""}</span>
+      ${playlistTags(it).length ? `<span class="sq-mix__pl-tags">${playlistTags(it).slice(0, 4).map((g) => `<i>${esc(g)}</i>`).join("")}</span>` : ""}</span>
       <span class="sq-mix__pl-thumb" title="the song's steps">${thumbSvg(playlistThumb(it))}</span>
       <span class="sq-mix__pl-spans">${span(i, "intro", it.intro, coming && p.deck && p.fade === "intro" && it.intro === "auto" ? p.fadeBars : 0)}${span(i, "outro", it.outro, cur && it.outro === "auto" ? p.outro : 0)}</span>
       <span class="sq-mix__pl-tag">${tag}</span>
