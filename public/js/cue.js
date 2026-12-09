@@ -344,7 +344,9 @@ function syncTrack(t, audible) {
 export function syncCue(soloAudible) {
   for (const t of state.tracks) {
     // a bus has no triggers to withhold: its mute cuts its audio (BusVoice)
-    const audible = t.engineKey === "bus" ? true : (soloAudible ? soloAudible.has(t) : !t.muted);
+    // a playlist song heard in the cue alone (automix.js's cuePreview) is a
+    // deck whose bus is never in the mix
+    const audible = t.engineKey === "bus" ? !t._cueOnly : (soloAudible ? soloAudible.has(t) : !t.muted);
     syncTrack(t, audible);
   }
   document.body.classList.toggle("sq-cue-on", cueActive());
@@ -399,6 +401,7 @@ export function setCue(patch = {}) {
   applyCueLevels();
   resync();
   syncCueUI();
+  try { window.dispatchEvent(new CustomEvent("seqbaby:cue")); } catch {}
 }
 
 // ---- the panel -----------------------------------------------------------------

@@ -27,7 +27,7 @@
  */
 
 import { restoreLookAhead, stretchLookAhead } from "./lookahead.js";
-import { toggleCue } from "./cue.js";
+import { cueActive, toggleCue } from "./cue.js";
 import { PATTERN_COUNT } from "./constants.js";
 import { setStatus } from "./dom.js";
 import { upgradeKnobs } from "./knob.js";
@@ -38,7 +38,7 @@ import {
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
   xfadePrefs,
 } from "./mix.js";
-import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistOption, queuePlaylistNext, playlistThumb, fillPlaylistThumbs } from "./automix.js";
+import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistOption, queuePlaylistNext, playlistThumb, fillPlaylistThumbs, cuePreview } from "./automix.js";
 import { thumbSvg } from "./songThumb.js";
 import { showConfirmDialog, showInputDialog } from "./dialogs.js";
 import { AUTOMIX_FADES, AUTOMIX_SPANS, automixFadeBars, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
@@ -283,7 +283,7 @@ export function installMixView() {
     if (v === "mix") { render(); startMeters(); }
     else { detail.release(); seatMaster(false); stopMeters(); }
   });
-  for (const ev of ["seqbaby:mix", "seqbaby:playlist", "seqbaby:clips", "seqbaby:songedited", "seqbaby:setapplied", "seqbaby:newset", "seqbaby:transport"]) {
+  for (const ev of ["seqbaby:mix", "seqbaby:playlist", "seqbaby:clips", "seqbaby:songedited", "seqbaby:setapplied", "seqbaby:newset", "seqbaby:transport", "seqbaby:cue"]) {
     window.addEventListener(ev, () => { scheduleMixPaint(); paintSwitchDot(); });
   }
 }
@@ -751,6 +751,7 @@ function playlistPanel() {
     : "this song's outro: where the fade out of it begins, this many bars before it ends (and how long it lasts when the mix bar's fade length is the outro). auto: its last pattern"}">${which} <select data-act="pl-${which}" aria-label="${which} of song ${i + 1}">${AUTOMIX_SPANS.map((s) => opt(s, s === "auto" ? (auto ? `auto (${auto})` : "auto") : `${s}`, v === s)).join("")}</select></label>`;
   const n = p.items.length;
   fillPlaylistThumbs(mixSource());
+  const cueOn = cueActive();
   const cards = p.items.map((it, i) => {
     const cur = i === p.cur, next = p.on && i === p.next, coming = i === p.loadingItem;
     const tag = cur ? "playing" : coming ? (p.phase === "fading" ? "coming in" : p.deck ? `on deck ${deckLabel(p.deck)}` : "loading…") : next ? "next" : "";
@@ -762,6 +763,7 @@ function playlistPanel() {
       <span class="sq-mix__pl-spans">${span(i, "intro", it.intro, coming && p.deck && p.fade === "intro" && it.intro === "auto" ? p.fadeBars : 0)}${span(i, "outro", it.outro, cur && it.outro === "auto" ? p.outro : 0)}</span>
       <span class="sq-mix__pl-tag">${tag}</span>
       <span class="sq-mix__pl-btns">
+        ${cueOn ? `<button type="button" class="sq-btn--ghost sq-mix__pl-cue${p.cueing === it.uid ? " is-on" : ""}" data-act="pl-cue" ${p.cueLoading && p.cueing !== it.uid ? "disabled" : ""} aria-pressed="${p.cueing === it.uid}" title="${p.cueing === it.uid ? "stop it in the cue" : "hear it in the cue output only, not in the mix"}">${p.cueing === it.uid ? "■ cue" : "▶ cue"}</button>` : ""}
         <button type="button" class="sq-btn--ghost" data-act="pl-next" ${next || cur || coming ? "disabled" : ""} title="queue this song to come in next, after the song playing">next</button>
         <button type="button" class="sq-btn--ghost" data-act="pl-left" ${i === 0 ? "disabled" : ""} title="earlier in the playlist" aria-label="move earlier">↑</button>
         <button type="button" class="sq-btn--ghost" data-act="pl-right" ${i === n - 1 ? "disabled" : ""} title="later in the playlist" aria-label="move later">↓</button>
@@ -1076,6 +1078,7 @@ function playlistClick(act, e) {
   }
   if (!Number.isInteger(i)) return;
   if (act === "pl-next") queuePlaylistNext(i);
+  else if (act === "pl-cue") void cuePreview(i);
   else if (act === "pl-left") movePlaylistItem(i, i - 1);
   else if (act === "pl-right") movePlaylistItem(i, i + 2);
   else if (act === "pl-remove") removeFromPlaylist(i);

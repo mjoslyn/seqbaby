@@ -5605,3 +5605,4 @@ body.view-mix #add-bus { display: none; }
 .sq-mix__pl-spans { display: flex; gap: 8px; font-size: 11px; color: var(--fg-dim); }
 .sq-mix__pl-span { display: inline-flex; align-items: center; gap: 3px; }
 .sq-mix__pl-span select { font-size: 11px; padding: 0 2px; width: auto; }
+.sq-mix__pl-cue.is-on { border-color: var(--accent); color: var(--accent); }

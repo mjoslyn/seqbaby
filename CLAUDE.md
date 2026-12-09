@@ -3728,6 +3728,17 @@ else: no new audio path.
   brings the old song back), and the song after it loads onto a deck
   behind it. Otherwise it goes onto the next free deck and comes in after
   the song open. Neither presses play.
+- **A row's `▶ cue` plays that song in the cue output alone** (shown only
+  while a cue output is on, `cueActive`; `cuePreview` / `stopCuePreview`,
+  automix.js). The song is loaded onto a deck of its own, off the crossfader
+  (`d.cueOnly`, titled `cue · <song>`), whose bus is cued and flagged
+  `_cueOnly`, which cue.js's `syncCue` reads as never audible, so the gate
+  shuts it out of the mix while the tap before the gate feeds the cue. With
+  the transport running it starts on the next bar; stopped, deck A and any
+  playing deck are held (`setDeckAPlaying(false)`) and the transport starts
+  for the cue alone, and `■ cue` stops it again and puts them back. `■ cue`,
+  another row's `▶ cue`, a landing or an eject ends it. Automix waits while
+  one is loading.
 - **Each row draws the song's steps** (`songThumb.js`, a copy of
   app/songs/songPreview.js held to it by `test/songThumb.test.js`, since
   the engine cannot import app/; `playlistThumb`, this page's only, never

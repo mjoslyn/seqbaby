@@ -36,12 +36,13 @@ import { setStatus } from "./dom.js";
 import { restoreLookAhead, stretchLookAhead } from "./lookahead.js";
 import { patternMeter, stepsPerBarForMeter } from "./meter.js";
 import {
-  deckATracks, deckBTracks, deckSide, ejectDeckB, fadeToDeck, getDeck, loadDeckB, mixDecks, mixSource, matchDeckTempo, mixTempo, promoteDeckById, setMixTempo, setTempoDeck, setTempoLink, setXfadeOn,
+  deckATracks, deckBTracks, deckSide, ejectDeckB, setDeckAPlaying, setDeckPlaying, fadeToDeck, getDeck, loadDeckB, mixDecks, mixSource, matchDeckTempo, mixTempo, promoteDeckById, setMixTempo, setTempoDeck, setTempoLink, setXfadeOn,
 } from "./mix.js";
 import { automixFadeAt, automixFadeBars, automixSongBars, normalizeFade, normalizeSpan, playlistNext } from "./mixPlan.js";
 import { loadSetsMap } from "./session.js";
 import { previewFromSession } from "./songThumb.js";
 import { hasUnsavedChanges } from "./history.js";
+import { cueActive, toggleCue } from "./cue.js";
 import { isPatternNonEmpty, state } from "./state.js";
 
 const KEY = "seqbaby.playlist.v1";
@@ -229,6 +230,7 @@ export function playlist() {
   return {
     items: pl.items.slice(), next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, tempo: pl.tempo,
     on: run.on, phase: run.phase, bars: run.bars, len: run.len, at: run.at, cur: run.cur,
+    cueing: livePrev()?.uid ?? null, cueLoading: !!prev?.loading,
     loadingItem: run.deck || run.loading ? run.item : -1, deck: run.deck, inBars: run.inBars, fadeBars: run.fadeBars, outro: run.outro,
     name: pl.name, changed: playlistChanged(),
   };
@@ -367,6 +369,82 @@ export function fillPlaylistThumbs(source) {
     const by = new Map((rows || []).map((r) => [String(r.id), r.preview]));
     for (const it of pl.items) if (it.kind === "account" && by.get(it.id)) setPlaylistThumb(it, by.get(it.id));
   }).catch(() => { for (const it of want) thumbAsked.delete(it.id); });
+}
+
+// ---- a song heard in the cue (the headphones) before it is mixed in --------------
+
+/**
+ * The song a playlist row's ▶ cue plays: a deck of its own, off the
+ * crossfader, whose bus is cued and kept out of the mix (`_cueOnly`, which
+ * cue.js's gate reads), so it is heard in the cue output alone.
+ * @type {null | {uid: number, deck: string | null, loading: boolean, started: boolean, aWasOff: boolean, stopped: string[]}}
+ */
+let prev = null;
+/** The preview, if its deck is still there (a landing or an eject takes it). */
+function livePrev() {
+  if (prev && !prev.loading && (!prev.deck || !getDeck(prev.deck))) prev = null;
+  return prev;
+}
+
+/** Play playlist song `i` in the cue, or stop it when it is the one playing there. */
+export async function cuePreview(i) {
+  const it = pl.items[i];
+  if (!it) return;
+  const was = livePrev();
+  if (was) { stopCuePreview(); if (was.uid === it.uid) return; }
+  if (!cueActive()) { setStatus("switch a cue output on first (the transport's cue)", true); return; }
+  if (run.loading || prev) { setStatus("a song is loading: try again in a moment", true); return; }
+  const p = prev = { uid: it.uid, deck: null, loading: true, started: false, aWasOff: false, stopped: [] };
+  announce();
+  if (state.playing) stretchLookAhead();
+  try {
+    const got = await loadEntry(it);
+    if (!got?.session) throw new Error("that song is empty");
+    thumbFrom(it, got.session);
+    if (prev !== p) { restoreLookAhead(); return; }
+    const before = new Set(mixDecks());
+    const done = loadDeckB(got.session, { title: `cue · ${got.title || it.title}`, source: got.source, xf: null });
+    p.deck = mixDecks().find((d) => !before.has(d))?.id ?? null;
+    const ok = await done;
+    const d = p.deck && getDeck(p.deck);
+    if (!ok || !d || prev !== p) { if (prev === p) prev = null; announce(); return; }
+    d.cueOnly = true;
+    const bus = state.tracks.find((t) => t._deckBus === d.id);
+    if (bus) { bus._cueOnly = true; toggleCue(bus, true); }
+    p.loading = false;
+    if (state.playing) setDeckPlaying(true, d.id);
+    else {
+      // stopped: the transport starts for the cue alone, everything else held
+      const m = state.mix;
+      p.aWasOff = !!m?.aOff;
+      if (m && !m.aOff) setDeckAPlaying(false);
+      for (const x of mixDecks()) if (x.id !== d.id && x.on) { p.stopped.push(x.id); setDeckPlaying(false, x.id); }
+      setDeckPlaying(true, d.id);
+      p.started = true;
+      document.getElementById("play")?.click();
+    }
+    setStatus(`cue: "${it.title}" plays in the cue output only`);
+  } catch (err) {
+    console.error("automix: the cue did not load", err);
+    if (prev === p) prev = null;
+    if (!mixDecks().some((x) => x.loading)) restoreLookAhead();
+    setStatus(`cue: "${it.title}" did not load (${err?.message || "error"})`, true);
+  }
+  announce();
+}
+
+/** Stop the song playing in the cue: its deck goes, and a transport started for it stops. */
+export function stopCuePreview() {
+  const p = prev;
+  if (!p) return;
+  prev = null;
+  if (p.started && state.playing) document.getElementById("play")?.click();
+  if (p.deck && getDeck(p.deck)) ejectDeckB({ id: p.deck, quiet: true });
+  if (p.started && state.mix) {
+    if (!p.aWasOff) setDeckAPlaying(true);
+    for (const id of p.stopped) if (getDeck(id)) setDeckPlaying(true, id);
+  }
+  announce();
 }
 
 /** An index's place moved by the removal or move of another. */
@@ -596,6 +674,8 @@ export function automixNow() {
 
 async function loadNext() {
   if (!run.on || run.atEnd || run.deck || run.loading || run.phase !== "playing") return;
+  // a song on its way into the cue: the next bar line asks again
+  if (prev?.loading) return;
   const i = pl.next;
   const it = pl.items[i];
   if (!it) { setAutomix(false); return; }
