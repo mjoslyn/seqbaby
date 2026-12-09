@@ -50,7 +50,7 @@ ${catalogText()}
 
 Reply with ONE JSON object and nothing else (no prose, no code fence), in this shape:
 {
-  "title": "a two- or three-word name for this song",
+  "title": "a two- or three-word name for this song, lower case, evocative and specific to it (an image, a place, a mood: \"cold squelch\", \"fog over harbour\"); never generic, never the genre or a word like song, track, beat or groove",
   "genre": "the genre, a few words",
   "bpm": 124, "swing": 0.0,
   "scale": { "root": "A", "mode": "minor" } or null,
@@ -108,6 +108,17 @@ export function extractPlan(text) {
   }
 }
 
+// Words that make a name generic. A title made only of these and the genre's
+// own words names nothing, so it is dropped and the builder names the song.
+const GENERIC = new Set("a an the my our new untitled song songs track tracks beat beats tune tunes groove grooves jam jams loop loops demo sketch idea mix music vibe vibes vibe theme piece number one two 1 2 3 v1 v2".split(" "));
+export function specificTitle(title, genre = "") {
+  const t = String(title || "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (!t) return "";
+  const genreWords = new Set(String(genre).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+  const words = t.split(/[^a-z0-9']+/).filter(Boolean);
+  return words.every((w) => GENERIC.has(w) || genreWords.has(w)) ? "" : t;
+}
+
 /**
  * A plan checked against the engine's tables, and what was wrong with it.
  * What is wrong and can be put right here is (a preset that does not exist
@@ -119,7 +130,7 @@ export function checkPlan(raw) {
   const errors = [];
   if (!raw || typeof raw !== "object") return { plan: null, errors: ["the reply was not a JSON object"] };
   const plan = {
-    title: str(raw.title, 60), genre: str(raw.genre, 60),
+    title: specificTitle(str(raw.title, 60), str(raw.genre, 60)), genre: str(raw.genre, 60),
     bpm: Number(raw.bpm), swing: Number(raw.swing) || 0,
     scale: raw.scale && typeof raw.scale === "object" ? { root: str(raw.scale.root, 3), mode: str(raw.scale.mode, 24).toLowerCase() } : null,
     groove: GROOVE_NAMES.includes(raw.groove) ? raw.groove : null,

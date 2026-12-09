@@ -8,6 +8,7 @@ import { PLAN_BUILDER, criticModelFor, plannerModelFor, plannerSetting } from ".
 import { planById } from "../lib/plans.js";
 import { turnSpend } from "../lib/data/composeTurns.js";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
+import { specificTitle } from "../mcp/planner.mjs";
 import { criticBrief } from "../mcp/critic.mjs";
 
 const PLAN = {
@@ -222,4 +223,12 @@ test("an edit is not planned, nor is a turn with the planner off", async () => {
   const off = scripted([text("ok")]);
   await runComposeTurn({ client: off, model: "claude-haiku-5-5", planner: "", message: SONG, critic: false });
   assert.equal(off.seen[0].model, "claude-haiku-5-5");
+});
+
+test("a generic title is dropped, a specific one kept in lower case", () => {
+  assert.equal(specificTitle("Acid Techno Track", "acid techno"), "");
+  assert.equal(specificTitle("New Song", ""), "");
+  assert.equal(specificTitle("Untitled Groove", "house"), "");
+  assert.equal(specificTitle("Cold Squelch", "acid techno"), "cold squelch");
+  assert.equal(specificTitle("acid rain", "acid techno"), "acid rain");
 });

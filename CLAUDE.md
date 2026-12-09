@@ -6257,7 +6257,10 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
   `unnamed` when no song of the account's is open (or a template is, whose
   first save makes a song), the turn's message asks for a name, and the name
   comes back as the job's `title`. A planned turn takes the plan's `title`
-  and genre instead, and the builder is not asked. It rides on the review bar's proposal and
+  and genre instead, and the builder is not asked. The planner is told to
+  name the song specifically, never by its genre; a title made only of the
+  genre's words and generic ones (song, track, beat, untitled...) is dropped
+  (`specificTitle`, planner.mjs) and the builder names it. It rides on the review bar's proposal and
   is handed to `setComposedTitle` (app/songs/suggestName.ts) on `keep` (at
   once when the turn changed nothing else), and `suggestSongName` offers it
   in both save boxes before the generated name. A session arriving (opened,
