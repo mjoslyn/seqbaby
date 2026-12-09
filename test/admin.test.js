@@ -163,8 +163,8 @@ test("a suspended account is signed out and cannot sign in until unsuspended", a
   assert.deepEqual((await admin.adminLog(env)).map((l) => l.action), ["signout", "unsuspend", "signout", "suspend"]);
 });
 
-test("the free plan is 25 turns a month on Haiku; pro has no cap and no fixed model", () => {
-  assert.deepEqual([planById("free").turns, planById("free").model], [25, HAIKU]);
+test("the free plan is 50 turns a month on Haiku; pro has no cap and no fixed model", () => {
+  assert.deepEqual([planById("free").turns, planById("free").model], [50, HAIKU]);
   assert.deepEqual([planById("pro").turns, planById("pro").model], [null, null]);
   assert.equal(HAIKU, "claude-haiku-5-5");
 });

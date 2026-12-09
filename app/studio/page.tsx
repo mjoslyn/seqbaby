@@ -148,7 +148,7 @@ async function AccountBarSlot({ searchParams }: { searchParams: SearchParams }) 
   let avatarGrid: string | null = null;
   // A paid plan (lib/plans.js) adds its models to the menu.
   let paidModels: string[] = [];
-  // A plan with a monthly allowance (free: 25), as the compose panel shows it.
+  // A plan with a monthly allowance (free: 50), as the compose panel shows it.
   let accountPlan: { turns: number; left: number | null } | null = null;
   if (user) {
     const profile = await first(

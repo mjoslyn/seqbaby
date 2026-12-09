@@ -66,7 +66,7 @@ export function AccountBar({
   unlocked?: boolean;
   /** Free compose with no account (lib/freeCompose.js), when offered. */
   free?: FreeCompose | null;
-  /** A plan's monthly compose allowance (free: 25), when it has one. */
+  /** A plan's monthly compose allowance (free: 50), when it has one. */
   accountPlan?: { turns: number; left: number | null } | null;
   /** The deploy's own compose model. */
   defaultModel?: string;

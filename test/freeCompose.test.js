@@ -19,7 +19,7 @@ const DAY = 24 * 60 * 60 * 1000;
 test("free compose is on with a secret, a turn count and a robot check, off without any", () => {
   const on = freeConfig({ BETTER_AUTH_SECRET: "s", TURNSTILE_SECRET_KEY: "t" });
   assert.equal(on.on, true);
-  assert.equal(on.turns, 5);
+  assert.equal(on.turns, 10);
   assert.equal(on.windowMs, 30 * DAY);
   assert.equal(on.ipPerDay, 20);
   assert.equal(on.sitePerDay, 2000);
@@ -28,7 +28,7 @@ test("free compose is on with a secret, a turn count and a robot check, off with
   assert.equal(freeConfig({ BETTER_AUTH_SECRET: "s", COMPOSE_FREE_NO_CHECK: "1" }).on, true, "unless asked to run without one");
   assert.equal(freeConfig({ BETTER_AUTH_SECRET: "s", TURNSTILE_SECRET_KEY: "t", COMPOSE_FREE_TURNS: "0" }).on, false);
   assert.equal(freeConfig({ COMPOSE_FREE_SECRET: "a", BETTER_AUTH_SECRET: "b" }).secret, "a");
-  assert.equal(freeConfig({ BETTER_AUTH_SECRET: "s", COMPOSE_FREE_TURNS: "junk" }).turns, 5);
+  assert.equal(freeConfig({ BETTER_AUTH_SECRET: "s", COMPOSE_FREE_TURNS: "junk" }).turns, 10);
   assert.equal(FREE_MODEL, "claude-haiku-5-5");
 });
 

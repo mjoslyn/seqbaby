@@ -445,7 +445,7 @@ export default function ComposeChat({
   unlocked?: boolean;
   /** Free turns with no account (lib/freeCompose.js), when offered. */
   free?: FreeCompose | null;
-  /** The account's plan's monthly allowance (free: 25), when it has one. */
+  /** The account's plan's monthly allowance (free: 50), when it has one. */
   accountPlan?: { turns: number; left: number | null } | null;
   /** The deploy's own model, what the menu starts on. */
   defaultModel?: string;
