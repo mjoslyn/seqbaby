@@ -489,9 +489,6 @@ export default function ComposeChat({
     setModel(id);
     writeModelPref(id);
   };
-  const [modelsOpen, setModelsOpen] = useState(false);
-  const hasModelMenu = canPickModel;
-  const modelSummary = (models.find((m) => m.id === model)?.label ?? model).split(/[\s(]/)[0];
   const [ready, setReady] = useState(false);
   // The site's key is out of budget: known from the page, or learned from a
   // turn that failed for it since.
@@ -1220,45 +1217,21 @@ export default function ComposeChat({
                 genre
               </button>
             </div>
-            {hasModelMenu && (
-              <button
-                className={styles.chatModelBtn}
-                onClick={() => setModelsOpen(true)}
-                title="the model that plans a whole song, and does an edit or a question"
-                aria-haspopup="dialog"
+            {canPickModel && (
+              <select
+                className={`${styles.chatModelSelect} ${styles.chatModelPick}`}
+                value={model}
+                onChange={(e) => pickModel(e.target.value)}
+                aria-label="model"
+                title="a whole song: this model plans it, and haiku builds and reviews it from the plan (on haiku it is not planned). An edit or a question: this model does it."
               >
-                model <span className={styles.chatModelBtnPicks}>{modelSummary}</span>
-              </button>
+                {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
             )}
             <button className={styles.panelClose} onClick={() => setOpen(false)} aria-label="close" title="close (a turn in flight carries on)">
               ×
             </button>
           </div>
-          {modelsOpen && hasModelMenu && (
-            <div className={styles.chatModelsBackdrop} onClick={() => setModelsOpen(false)}>
-              <div
-                className={styles.chatModelsCard}
-                role="dialog"
-                aria-label="model"
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setModelsOpen(false); } }}
-              >
-                <div className={styles.chatModelsTitle}>model</div>
-                <label className={styles.chatModelsRow}>
-                  <span>model</span>
-                  <select className={styles.chatModelSelect} value={model} onChange={(e) => pickModel(e.target.value)} aria-label="model">
-                    {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-                  </select>
-                  <small>
-                    a whole song: this model plans it, and haiku builds and reviews it from the plan. An edit or a question: this model does it.
-                    {model === "claude-haiku-5-5" ? " On haiku a song is not planned." : ""}
-                  </small>
-                </label>
-                {sending && <div className={styles.chatModelsNote}>a turn is running: a change here applies to the next one</div>}
-                <button className={styles.chatModelsDone} onClick={() => setModelsOpen(false)} autoFocus>done</button>
-              </div>
-            </div>
-          )}
           {isFree && (
             <FreeStrip
               key={checkRound}

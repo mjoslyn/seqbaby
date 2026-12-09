@@ -6439,8 +6439,8 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   (`FREE_PLANNER`),
   the deploy's `COMPOSE_PLANNER` able to override it (`off`, or a model id;
   `plannerSetting`). With a menu (pro: haiku, sonnet, opus, fable; the
-  pickers; an unlock) there is ONE choice, in a card the compose head's
-  `model` button opens: the pick plans a whole song, and does an edit or a
+  pickers; an unlock) there is ONE choice, the select at the right of the
+  compose head: the pick plans a whole song, and does an edit or a
   question itself. Opus to start (`menuDefault`, studio/page.tsx); haiku
   picked plans nothing. One request,
   no tools: the compose guide, the engine catalog and the request in, a JSON
