@@ -9,7 +9,7 @@
 // limits, and it lands in the review bar to be auditioned or kept.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GENRES, GENRE_FAMILIES, genreById, freshSeed, genrePrompt, rollGenre, rollSummary, searchGenres } from "@/app/songs/genres.js";
+import { GENRES, GENRE_FAMILIES, genreById, freshSeed, genrePrompt, searchGenres } from "@/app/songs/genres.js";
 import styles from "@/app/ui.module.css";
 
 type Genre = (typeof GENRES)[number];
@@ -68,8 +68,8 @@ export default function GroovePicker({
   // first render would differ between the server's and the browser's).
   const [seed, setSeed] = useState(1);
   const [loaded, setLoaded] = useState(false);
-  // Whether the picked genre's brief and this build's roll are spelled out
-  // under its name. They are a third of a phone's drawer, taken from the
+  // Whether the picked genre's brief is spelled out
+  // under its name. It is a third of a phone's drawer, taken from the
   // list, so there they start folded; the choice is kept either way.
   const [detail, setDetail] = useState(true);
   const [built, setBuilt] = useState<Built>({});
@@ -102,7 +102,6 @@ export default function GroovePicker({
 
   const results: Genre[] = useMemo(() => searchGenres(query, family), [query, family]);
   const genre = picked ? genreById(picked) : undefined;
-  const roll = useMemo(() => (genre ? rollGenre(genre, seed) : null), [genre, seed]);
 
   // A new search or filter starts at the top of the list.
   useEffect(() => setActive(0), [query, family]);
@@ -207,7 +206,7 @@ export default function GroovePicker({
                   <button
                     key={r.id + "|" + r.extra}
                     className={`${styles.grooveChip} ${picked === r.id && extra.trim() === r.extra ? styles.grooveChipOn : ""}`}
-                    title={`${r.extra ? `${g.name}: ${r.extra}` : g.name} (the same roll as that build; reroll for another)`}
+                    title={`${r.extra ? `${g.name}: ${r.extra}` : g.name}`}
                     onClick={() => {
                       setPicked(r.id);
                       setExtra(r.extra);
@@ -254,27 +253,19 @@ export default function GroovePicker({
               <span className={styles.grooveDetailName}>
                 {genre.name} <span className={styles.grooveMeta}>{genre.bpm[0]}-{genre.bpm[1]} bpm</span>
               </span>
-              <button className={styles.grooveChip} onClick={() => setSeed(newSeed(genre.id, built))} title="roll again: another tempo, key, set of parts and form">
-                reroll
-              </button>
               <button
                 className={`${styles.grooveChip} ${detail ? styles.grooveChipOn : ""}`}
                 onClick={() => setDetail((v) => !v)}
                 aria-expanded={detail}
                 aria-controls="groove-detail"
-                title={detail ? "hide the genre's brief and this build's roll" : "show the genre's brief and what the dice chose for this build"}
+                title={detail ? "hide the genre's brief" : "show the genre's brief"}
               >
-                {detail ? "hide roll" : "show roll"}
+                {detail ? "hide brief" : "show brief"}
               </button>
             </div>
             {detail && (
               <div id="groove-detail" className={styles.grooveDetailBody}>
                 <div className={styles.grooveBrief}>{genre.brief}</div>
-                {roll && (
-                  <div className={styles.grooveRoll} title="what the dice chose for this build: tempo, key, the parts and the form. Each build is rolled afresh">
-                    {rollSummary(roll)}
-                  </div>
-                )}
               </div>
             )}
           </div>

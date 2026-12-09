@@ -509,6 +509,15 @@ export default function ComposeChat({
     if (plannerIds) setPlanner(readRolePref("planner", ROLE_DEFAULT, plannerIds.split(",")));
     if (criticIds) setCritic(readRolePref("critic", ROLE_DEFAULT, criticIds.split(",")));
   }, [plannerIds, criticIds]);
+  const [modelsOpen, setModelsOpen] = useState(false);
+  const hasModelMenu = canPickModel || planners.length > 0 || critics.length > 0;
+  const shortName = (list: {id: string; label: string}[], id: string) =>
+    id === "off" ? "off" : (list.find((m) => m.id === id)?.label ?? id).split(/[\s(]/)[0];
+  const modelSummary = [
+    planners.length ? shortName(planners, planner) : null,
+    canPickModel ? shortName(models, model) : null,
+    critics.length ? shortName(critics, critic) : null,
+  ].filter(Boolean).join(" / ");
   const pickRole = (role: PickRole, id: string) => {
     (role === "planner" ? setPlanner : setCritic)(id);
     writeRolePref(role, id);
@@ -1243,38 +1252,62 @@ export default function ComposeChat({
                 genre
               </button>
             </div>
-            {(canPickModel || planners.length > 0 || critics.length > 0) && (
-              <div className={styles.chatModelGroup}>
-                {planners.length > 0 && (
-                  <label title="the model that plans a whole song before it is built (edits and loops are not planned)">
-                    plan
-                    <select className={styles.chatModelSelect} value={planner} onChange={(e) => pickRole("planner", e.target.value)} disabled={sending} aria-label="planner">
-                      {planners.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-                    </select>
-                  </label>
-                )}
-                {canPickModel && (
-                  <label title="the model that builds the song: every tool call of the turn">
-                    {planners.length || critics.length ? "build" : null}
-                    <select className={styles.chatModelSelect} value={model} onChange={(e) => pickModel(e.target.value)} disabled={sending} aria-label="model">
-                      {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-                    </select>
-                  </label>
-                )}
-                {critics.length > 0 && (
-                  <label title="the model that reviews a finished song and sends back notes (only when a turn wrote a good deal)">
-                    review
-                    <select className={styles.chatModelSelect} value={critic} onChange={(e) => pickRole("critic", e.target.value)} disabled={sending} aria-label="critic">
-                      {critics.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-                    </select>
-                  </label>
-                )}
-              </div>
+            {hasModelMenu && (
+              <button
+                className={styles.chatModelBtn}
+                onClick={() => setModelsOpen(true)}
+                title="which models plan, build and review a turn"
+                aria-haspopup="dialog"
+              >
+                models <span className={styles.chatModelBtnPicks}>{modelSummary}</span>
+              </button>
             )}
             <button className={styles.panelClose} onClick={() => setOpen(false)} aria-label="close" title="close (a turn in flight carries on)">
               ×
             </button>
           </div>
+          {modelsOpen && hasModelMenu && (
+            <div className={styles.chatModelsBackdrop} onClick={() => setModelsOpen(false)}>
+              <div
+                className={styles.chatModelsCard}
+                role="dialog"
+                aria-label="models"
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setModelsOpen(false); } }}
+              >
+                <div className={styles.chatModelsTitle}>models</div>
+                {planners.length > 0 && (
+                  <label className={styles.chatModelsRow}>
+                    <span>plan</span>
+                    <select className={styles.chatModelSelect} value={planner} onChange={(e) => pickRole("planner", e.target.value)} aria-label="planner">
+                      {planners.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                    </select>
+                    <small>plans a whole song before it is built (edits and loops are not planned)</small>
+                  </label>
+                )}
+                {canPickModel && (
+                  <label className={styles.chatModelsRow}>
+                    <span>{planners.length || critics.length ? "build" : "model"}</span>
+                    <select className={styles.chatModelSelect} value={model} onChange={(e) => pickModel(e.target.value)} aria-label="model">
+                      {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                    </select>
+                    <small>builds the song: every tool call of the turn</small>
+                  </label>
+                )}
+                {critics.length > 0 && (
+                  <label className={styles.chatModelsRow}>
+                    <span>review</span>
+                    <select className={styles.chatModelSelect} value={critic} onChange={(e) => pickRole("critic", e.target.value)} aria-label="critic">
+                      {critics.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                    </select>
+                    <small>reads a finished song and sends back notes (only when a turn wrote a good deal)</small>
+                  </label>
+                )}
+                {sending && <div className={styles.chatModelsNote}>a turn is running: a change here applies to the next one</div>}
+                <button className={styles.chatModelsDone} onClick={() => setModelsOpen(false)} autoFocus>done</button>
+              </div>
+            </div>
+          )}
           {isFree && (
             <FreeStrip
               key={checkRound}

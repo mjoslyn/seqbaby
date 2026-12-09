@@ -6436,7 +6436,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   menu (free accounts, free visitors, an unlock) it is an opus plan and a
   haiku build, the deploy's `COMPOSE_PLANNER` able to override the planner
   (`off`, or a model id; `plannerSetting`). Pro (and the pickers) get three
-  menus in the compose panel's head, `plan / build / review`
+  menus, `plan / build / review`, in a card the compose head's `models` button opens
   (`allowedPlanners`, `allowedModels`' `extra`, `allowedCritics`, from the
   plan's `planners`, `models`, `critics`): plan is no plan, opus (the
   default) or fable; build is haiku, sonnet or opus; review is no review or
@@ -6595,10 +6595,10 @@ nothing is lost between. The review bar shows under either tab (its head and
 buttons only under the picker). The picker's foot (the picked genre and its
 roll, the note, `surprise me` and `build <genre>`) is pinned: the LIST
 scrolls (`.grooveBody` / `.grooveFoot`), so the buttons are never below it. The
-picked genre's brief and the roll's summary fold behind `show roll` / `hide
-roll` on its name line (`detail`, kept in `seqbaby.groove.v1`), beside
-`reroll`: open by default on desktop, folded on a phone, where they took a
-third of the drawer from the list. `genres.js` is pure and
+picked genre's brief folds behind `show brief` / `hide brief` on its name
+line (`detail`, kept in `seqbaby.groove.v1`): open by default on desktop,
+folded on a phone, where it took a third of the drawer from the list. The
+roll is not shown: a planned build follows the planner's plan. `genres.js` is pure and
 tested (`test/genres.test.js`).
 
 **The choices are rolled in code, from a seed** (`rollGenre(g, seed)`),
@@ -6679,9 +6679,8 @@ grid. Each decision is a hash of
 (seed, genre, which), `chanceGen.js`'s bargain, so adding a pool does not
 reshuffle the rest. The test holds every engine key, preset, scale, sampler
 kit and backticked step string in a plan to the engine's tables through
-songBuilder, and builds each roll's tracks. The panel shows the roll (`rollSummary`) with
-a `reroll`; a build takes a new seed afterwards, and a `recent` chip carries
-its seed, so it is that build again until rerolled. The typed note wins over
+songBuilder, and builds each roll's tracks. A build takes a new seed
+afterwards, and a `recent` chip carries its seed. The typed note wins over
 the roll. The panel keeps what it held between openings and reloads
 (`seqbaby.groove.v1`: the search, the family, the pick, the "anything else"
 note, which a build no longer clears) and a `recent` row of the last eight

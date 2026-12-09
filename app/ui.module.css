@@ -544,9 +544,59 @@ a.bylineLike { text-decoration: none; }
   padding: 4px 6px;
 }
 .chatModelSelect:focus { outline: none; border-color: #6ee7b7; }
-/* plan / build / review: the three model menus, one line, labels in front */
-.chatModelGroup { display: flex; gap: 6px; align-items: center; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
-.chatModelGroup label { display: flex; gap: 3px; align-items: center; font-size: 10px; color: #8b8f99; }
+/* plan / build / review: one button in the head, the menus in a card over
+   the drawer (the drawer is position: fixed, so inset 0 is the drawer). */
+.chatModelBtn {
+  margin-left: auto;
+  background: #0e0f12;
+  border: 1px solid #2a2d35;
+  border-radius: 6px;
+  color: #c9ccd3;
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.chatModelBtn:hover { border-color: #6ee7b7; }
+.chatModelBtnPicks { color: #8b8f99; }
+.chatModelsBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 56px 14px 14px;
+}
+.chatModelsCard {
+  width: 100%;
+  max-width: 340px;
+  background: #15171c;
+  border: 1px solid #2a2d35;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+.chatModelsTitle { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.06em; }
+.chatModelsRow { display: grid; grid-template-columns: 56px 1fr; gap: 4px 8px; align-items: center; font-size: 11px; color: #c9ccd3; }
+.chatModelsRow small { grid-column: 2; font-size: 10px; color: #8b8f99; line-height: 1.35; }
+.chatModelsNote { font-size: 10.5px; color: #e3c47c; }
+.chatModelsDone {
+  align-self: flex-end;
+  background: #6ee7b7;
+  color: #0e0f12;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11px;
+  padding: 5px 14px;
+  cursor: pointer;
+}
 .chatTextarea {
   flex: 1;
   min-width: 0;
@@ -795,8 +845,6 @@ a.bylineLike { text-decoration: none; }
 .grooveRecentLabel { color: #9aa0aa; font-size: 10.5px; align-self: center; margin-right: 2px; }
 .grooveDetailName { color: #e8e8ea; font-size: 13px; }
 .grooveBrief { color: #b9bec8; font-size: 11.5px; line-height: 1.45; }
-.grooveRoll { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; color: #9aa0aa; font-size: 10.5px; line-height: 1.45; }
-.grooveRoll .grooveChip { flex: none; }
 @media (pointer: coarse) {
   .grooveItem { padding: 11px 10px; }
   .grooveChip { padding: 6px 10px; font-size: 12px; }
