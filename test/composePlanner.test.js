@@ -19,8 +19,8 @@ const PLAN = {
     { name: "acid", engine: "dm:silverbox", preset: null, role: "bass", sound: "cutoff low, env mod high" },
   ],
   sections: [
-    { name: "intro", pattern: 0, bars: 8, length: 16, parts: { kick: "steps 1 5 9 13" }, change: "" },
-    { name: "drop", pattern: 1, bars: 16, length: 16, parts: { kick: "same as intro", acid: "A1 sixteenths, accents on 3 and 11" }, change: "the acid enters" },
+    { name: "intro", pattern: 0, bars: 8, length: 16, parts: { kick: { steps: "x...x...x...x..." } }, change: "" },
+    { name: "drop", pattern: 1, bars: 16, length: 16, parts: { kick: "same as intro", acid: { steps: "xxXxxxxxxxXxxxxx", notes: ["A1", "A1", "C2", "E2"], detail: "slide into step 9" } }, change: "the acid enters" },
   ],
 };
 
@@ -31,7 +31,7 @@ test("a good plan checks out, its scale mode read in lower case", () => {
   assert.equal(plan.tracks.length, 2);
   assert.match(planText(plan), /0\. kick: dm:808-kick/);
   assert.match(planText(plan), /drop: pattern 1, 16 steps, plays 16 bars/);
-  assert.match(plannedMessage("make acid", plan), /<plan>[\s\S]*acid: A1 sixteenths/);
+  assert.match(plannedMessage("make acid", plan), /<plan>[\s\S]*acid: set_steps track 1 pattern 1 steps "xxXxxxxxxxXxxxxx" notes \["A1","A1","C2","E2"\]\. Then: slide into step 9/);
 });
 
 test("an engine, a preset, a slot and a part that do not exist are errors", () => {
@@ -49,6 +49,25 @@ test("an engine, a preset, a slot and a part that do not exist are errors", () =
   assert.equal(plan.tracks[1].preset, null);
 });
 
+test("a part in prose, a step string that does not fit, a bad note, a same-as that points nowhere", () => {
+  const bad = structuredClone(PLAN);
+  bad.sections[0].parts.kick = "kick on 1 5 9 13";
+  bad.sections[1].parts.acid = { steps: "x.x.x.x.x.x", notes: ["A1"] };
+  const errs = checkPlan(bad).errors.join("\n");
+  assert.match(errs, /intro, kick: .*neither a part/);
+  assert.match(errs, /drop, acid: steps is 11 long/);
+  const bad2 = structuredClone(PLAN);
+  bad2.sections[1].parts.acid = { steps: "x...", notes: ["H2"] };
+  bad2.sections[1].parts.kick = "same as outro";
+  const errs2 = checkPlan(bad2).errors.join("\n");
+  assert.match(errs2, /note "H2"/);
+  assert.match(errs2, /"same as outro", which is not an earlier section/);
+  // a shorter string that divides the section repeats
+  const ok = structuredClone(PLAN);
+  ok.sections[1].parts.acid = { steps: "x.x.", notes: "A1 C2" };
+  assert.deepEqual(checkPlan(ok).errors, []);
+});
+
 test("a real preset passes", () => {
   const presets = sb.describeEngine("dm:siege").presets.map((p) => p.name);
   const p = structuredClone(PLAN);
@@ -61,7 +80,7 @@ test("the JSON is found in a reply with words around it", () => {
   assert.equal(extractPlan("no json"), null);
 });
 
-test("gaps: missing tracks, empty sections, not chaining", () => {
+test("gaps: missing tracks, empty sections, not chaining, parts not as planned", () => {
   const { plan } = checkPlan(PLAN);
   const song = sb.newSong();
   sb.addTrack(song, { engine: "dm:808-kick", name: "kick" });
@@ -71,8 +90,16 @@ test("gaps: missing tracks, empty sections, not chaining", () => {
   assert.match(gap, /drop \(pattern 1\)/);
   assert.match(gap, /chain mode/);
   sb.addTrack(song, { engine: "dm:silverbox", name: "acid" });
-  sb.setSteps(song, 1, { pattern: 1, steps: "xxxxxxxxxxxxxxxx" });
+  sb.setSteps(song, 1, { pattern: 1, steps: "x.x.x.x.x.x.x.x." });
   sb.setArrangement(song, { mode: "chain" });
+  assert.match(planGaps(song, plan), /acid in drop \(the steps\)/);
+  sb.setSteps(song, 1, { pattern: 1, steps: "xxXxxxxxxxXxxxxx", notes: ["A1", "A1", "C2", "E3"] });
+  assert.match(planGaps(song, plan), /acid in drop \(the notes\)/);
+  sb.setSteps(song, 1, { pattern: 1, steps: "xxXxxxxxxxXxxxxx", notes: ["A1", "A1", "C2", "E2"] });
+  // the kick's drop is "same as intro": it is read back through the intro's part
+  sb.setSteps(song, 0, { pattern: 1, steps: "x.x.x.x.x.x.x.x." });
+  assert.match(planGaps(song, plan), /kick in drop \(the steps\)/);
+  sb.setSteps(song, 0, { pattern: 1, steps: "x...x...x...x..." });
   assert.equal(planGaps(song, plan), null);
   assert.equal(planGaps(song, null), null);
 });
@@ -162,7 +189,7 @@ test("a planned turn: planned on one model, built on another, sent back for a ga
     text("Done."),
     { stop_reason: "tool_use", content: [
       call("d", "add_track", { engine: "dm:silverbox", name: "acid" }),
-      call("e", "set_steps", { track: 1, pattern: 1, steps: "X.x.x.X.x.x.X.x." }),
+      call("e", "set_steps", { track: 1, pattern: 1, steps: "xxXxxxxxxxXxxxxx", notes: ["A1", "A1", "C2", "E2"] }),
       call("f", "set_steps", { track: 0, pattern: 1, steps: "x...x...x...x..." }),
       call("g", "set_arrangement", { mode: "chain" }),
     ] },

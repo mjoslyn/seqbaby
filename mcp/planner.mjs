@@ -26,6 +26,7 @@ export const PLANNER_EFFORT = process.env.COMPOSE_PLANNER_EFFORT || "high";
 const MAX_TRACKS = 14;
 const MAX_SECTIONS = 12;
 const MAX_TEXT = 600;
+const SAME_AS = /^same as\s+(.+?)\s*\.?$/i;
 
 /** The engine catalog as the planner reads it: one line an engine. */
 export function catalogText() {
@@ -63,7 +64,10 @@ Reply with ONE JSON object and nothing else (no prose, no code fence), in this s
   ],
   "sections": [
     { "name": "intro", "pattern": 0, "bars": 8, "length": 16,
-      "parts": { "<track name>": "what it plays here: rhythm (which steps, sixteen to a bar), notes with octaves, velocities and accents, ties; or 'same as <section>'; tracks left out are silent" },
+      "parts": {
+        "<track name>": { "steps": "x...x...x...x...", "notes": ["A1", "C2"], "detail": "anything the steps cannot say: chords, a slide, an arp, a step only on some passes" },
+        "<another track>": "same as <an earlier section>"
+      },
       "change": "what is different from the section before, and the fill or transition at its end" }
   ]
 }
@@ -73,7 +77,9 @@ Rules:
 - 4 to ${MAX_TRACKS} tracks, each with a distinct job and register. At most one reverb bus, as a track with engine "bus" and role "fx bus".
 - "pattern" is a slot 0..31, each section its own slot, in play order. "length" is the pattern's steps (16 a bar, up to 64). "bars" is how many bars chain mode plays it for.
 - For a loop or a beat, one section is the answer. For a song, the sections the request or the genre asks for, and they must differ in ways a listener hears: parts entering and leaving, a part changing, tension and release.
-- Every part in every section is written out or points at an earlier section's: "same as drop". Spell rhythms by step (e.g. "kick on steps 1 5 9 13", "hat on the offbeats, accent step 15") and pitches with octaves (A1, C4). A bass follows the harmony's roots; chords and lead agree with it.
+- Every part in every section is written out or is "same as <an earlier section>" (that section must have a part for the same track). Tracks left out of a section are silent there.
+- A written part's "steps" is a step string the builder pastes into its set_steps tool: one character a step, sixteen to a bar, the section's "length" long (or a length that divides it, which repeats). x a hit, X an accent, o a soft hit, 1-9 a velocity, . a rest, _ holds the hit before it one more step (a tie; a silverbox slides into a note tied into it). Spaces and | are ignored, so write bars as "x...x...|x...x...".
+- "notes" (pitched parts; leave it out for drums) is a list of pitches with octaves (A1, C#3, Bb4), one per hit in order; a shorter list repeats. A bass follows the harmony's roots; chords and lead agree with it. A chord on a step is "detail" (e.g. "step 1: minor7 on A3").
 - Keep each text field under ${MAX_TEXT} characters. The builder reads all of it, so say what to do, not why.`;
 }
 
@@ -162,12 +168,87 @@ export function checkPlan(raw) {
     const parts = {};
     for (const [k, v] of Object.entries(s?.parts && typeof s.parts === "object" ? s.parts : {})) {
       if (!names.has(k.toLowerCase())) { errors.push(`section ${name}: part for ${JSON.stringify(k)}, which is not a track`); continue; }
-      parts[k] = str(v);
+      const part = readPart(v, length, k, plan.sections);
+      if (part.error) errors.push(`section ${name}, ${k}: ${part.error}`);
+      else parts[k] = part.part;
     }
     if (!Object.keys(parts).length) errors.push(`section ${name}: no parts`);
     plan.sections.push({ name, pattern, bars: Math.max(1, Math.min(64, Number(s?.bars) || 1)), length, parts, change: str(s?.change) });
   }
   return { plan, errors };
+}
+
+/**
+ * One part of a section, read: `{same: <section name>}`, or `{steps, notes,
+ * detail}` with the steps and notes as the builder's own parsers read them,
+ * so the builder can paste them in. `{error}` when it cannot be.
+ */
+function readPart(v, length, track, earlier) {
+  if (typeof v === "string") {
+    const m = SAME_AS.exec(v.trim());
+    if (!m) return { error: `${JSON.stringify(v.slice(0, 60))} is neither a part ({"steps": ...}) nor "same as <section>"` };
+    const from = earlier.find((e) => e.name.toLowerCase() === m[1].toLowerCase());
+    if (!from) return { error: `"same as ${m[1]}", which is not an earlier section` };
+    const key = Object.keys(from.parts).find((x) => x.toLowerCase() === track.toLowerCase());
+    if (!key) return { error: `"same as ${from.name}", which has no part for ${track}` };
+    return { part: { same: from.name } };
+  }
+  if (!v || typeof v !== "object") return { error: "not a part" };
+  const steps = String(v.steps ?? "").trim();
+  if (!steps) return { error: "no steps" };
+  let parsed;
+  try { parsed = sb.parseSteps(steps); } catch (e) { return { error: e?.message || "bad steps" }; }
+  const m = parsed.steps.length;
+  if (m > length || length % m !== 0) return { error: `steps is ${m} long, which does not fit the section's ${length} (write ${length}, or a length that divides it)` };
+  if (!parsed.steps.some(Boolean)) return { error: "steps has no hits (leave the track out of the section instead)" };
+  let notes = null;
+  if (v.notes != null && v.notes !== "" && !(Array.isArray(v.notes) && !v.notes.length)) {
+    const list = sb.noteList(v.notes);
+    notes = (Array.isArray(list) ? list : [list]).map((x) => x == null ? null : String(x));
+    for (const x of notes) {
+      if (x == null) continue;
+      try { sb.toMidi(x); } catch { return { error: `note ${JSON.stringify(x)} is not a pitch like A1 or C#3` }; }
+    }
+  }
+  return { part: { steps, notes, detail: str(v.detail) } };
+}
+
+/** The part a section's track plays, following "same as" back to where it is written. */
+function resolvePart(plan, section, track) {
+  let s = section;
+  for (let i = 0; i < MAX_SECTIONS && s; i++) {
+    const key = Object.keys(s.parts).find((x) => x.toLowerCase() === track.toLowerCase());
+    const p = key ? s.parts[key] : null;
+    if (!p) return null;
+    if (!p.same) return p;
+    s = plan.sections.find((e) => e.name === p.same);
+  }
+  return null;
+}
+
+/** What a written part puts on each of `n` steps: hit or not, and its MIDI note (setSteps + setNotes). */
+function expected(part, n) {
+  const parsed = sb.parseSteps(part.steps);
+  const m = parsed.steps.length;
+  const hits = Array.from({ length: n }, (_, i) => !!parsed.steps[i % m]);
+  const notes = Array(n).fill(undefined);
+  if (part.notes) {
+    const midi = part.notes.map((x) => x == null ? null : sb.toMidi(x));
+    if (midi.length === n) midi.forEach((x, i) => { notes[i] = x; });
+    else { let k = 0; for (let i = 0; i < n; i++) if (hits[i]) notes[i] = midi[k++ % midi.length]; }
+  }
+  return { hits, notes };
+}
+
+/** A part as the builder reads it: the tool call to make. */
+function partLine(plan, section, track, part) {
+  const ti = plan.tracks.findIndex((t) => t.name.toLowerCase() === track.toLowerCase());
+  if (part.same) {
+    const from = plan.sections.find((e) => e.name === part.same);
+    return `copy_pattern track ${ti} from ${from.pattern} to ${section.pattern}`;
+  }
+  const notes = part.notes ? ` notes ${JSON.stringify(part.notes)}` : "";
+  return `set_steps track ${ti} pattern ${section.pattern} steps "${part.steps}"${notes}${part.detail ? `. Then: ${part.detail}` : ""}`;
 }
 
 /** The plan as the composing model reads it: plain lines, in build order. */
@@ -183,7 +264,7 @@ export function planText(plan) {
   out.push("", `Sections (chain mode, in this order):`);
   for (const s of plan.sections) {
     out.push(`- ${s.name}: pattern ${s.pattern}, ${s.length} steps, plays ${s.bars} bar${s.bars === 1 ? "" : "s"}.${s.change ? ` ${s.change}` : ""}`);
-    for (const [k, v] of Object.entries(s.parts)) out.push(`    ${k}: ${v}`);
+    for (const [k, v] of Object.entries(s.parts)) out.push(`    ${k}: ${partLine(plan, s, k, v)}`);
   }
   return out.join("\n");
 }
@@ -192,7 +273,7 @@ export function planText(plan) {
 export function plannedMessage(message, plan) {
   return `${message}
 
-A producer has already planned this song. Build exactly this plan with the tools: the tracks with these engines, presets and sounds, every part as written in every section, the sections chained in this order for these bars. Where a part says "same as" another section, copy that pattern (copy_section or copy_pattern) rather than rewriting it. Do not change the instruments, the tempo, the scale or the form. Where the plan leaves a detail open, choose what fits it. Work through it section by section, a few tracks per reply.
+A producer has already planned this song. Build exactly this plan with the tools: the tracks with these engines, presets and sounds, every part as written in every section, the sections chained in this order for these bars. Each part is given as the tool call to make: make it with exactly those steps and notes, then anything after "Then:". A section longer than 16 steps needs the track's length set first (set_track). Do not change the instruments, the tempo, the scale, the form or the parts. Where the plan leaves a detail open (a sound's exact knob values), choose what fits it. Work through it section by section, a few tracks per reply.
 
 <plan>
 ${planText(plan)}
@@ -201,8 +282,8 @@ ${planText(plan)}
 
 /**
  * What the song still lacks of the plan, as a message to send the composing
- * model back with, or null. Checked by name and count only: what a part plays
- * is the critic's to read.
+ * model back with, or null: tracks and sections missing, and written parts
+ * whose steps or notes are not the plan's.
  */
 export function planGaps(song, plan) {
   if (!plan) return null;
@@ -216,6 +297,24 @@ export function planGaps(song, plan) {
     if (!written) empty.push(`${s.name} (pattern ${s.pattern})`);
   }
   if (empty.length) gaps.push(`nothing is written in ${empty.join(", ")}`);
+  const off = [];
+  for (const s of plan.sections) {
+    for (const t of plan.tracks) {
+      const part = resolvePart(plan, s, t.name);
+      if (!part) continue;
+      const tr = (song.tracks || []).find((x) => String(x.name || "").toLowerCase() === t.name.toLowerCase());
+      const pat = tr?.patterns?.[s.pattern];
+      if (!pat?.steps?.some(Boolean)) continue;
+      const n = pat.steps.length;
+      const want = expected(part, n);
+      const wrong = [];
+      if (n !== s.length) wrong.push(`${n} steps, not ${s.length}`);
+      else if (want.hits.some((h, i) => h !== !!pat.steps[i])) wrong.push("the steps");
+      else if (want.notes.some((x, i) => x !== undefined && x != null && pat.notes?.[i] !== x)) wrong.push("the notes");
+      if (wrong.length) off.push(`${t.name} in ${s.name} (${wrong.join(", ")})`);
+    }
+  }
+  if (off.length) gaps.push(`these parts differ from the plan: ${off.slice(0, 8).join("; ")}${off.length > 8 ? `; and ${off.length - 8} more` : ""}`);
   if (plan.sections.length > 1 && song.patternMode === "repeat") gaps.push("the song is not in chain mode");
   if (!gaps.length) return null;
   return `The song does not follow the plan yet: ${gaps.join("; ")}. Build the rest of the plan now, then reply.`;

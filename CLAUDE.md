@@ -6448,9 +6448,16 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   preset and sound in knob terms, each section's pattern, bars and every
   part). `checkPlan` holds it to the engine's tables (engines, presets,
   slots, part names) and a plan with errors goes back once; one that still
-  fails, or a failed request, leaves the turn unplanned. The plan is sent
+  fails, or a failed request, leaves the turn unplanned. **A part is not
+  prose**: it is `{steps, notes, detail}`, a step string and a note list read
+  by the builder's own `parseSteps` / `toMidi` (a string that does not fit
+  the section's length, or a note that is not one, is an error), or `"same
+  as <earlier section>"`. The builder is shown each part as the tool call to
+  make (`set_steps track 1 pattern 2 steps "..." notes [...]`, or
+  `copy_pattern`), so it pastes rather than translates. The plan is sent
   inside the request (`plannedMessage`), `planGaps` sends the builder back
   (twice at most, `planChecks`) for planned tracks or sections it left out,
+  and for written parts whose steps or notes are not the plan's,
   and the critic reads the song against the plan (`criticBrief`'s `plan`;
   `COMPOSE_PLANNED_CRITIC_MODEL` may name a cheaper critic for those). A turn
   already on the planner's model gets no plan. **Made fresh every turn, never
