@@ -650,6 +650,7 @@ function xfadeParts() {
     fadeL: arrow("l"),
     fadeR: arrow("r"),
     at: `<div class="sq-mix__fade" role="group" aria-label="where a fade begins"><span class="sq-mix__fadeat">xfade at</span>${patSel}${barSel}</div>`,
+    each: (() => { const pl = playlist(); return `<label class="sq-mix__check" title="automix: how long each playlist song plays before the next comes in. As long as the song: its arrangement in arrange mode, one pass of its chain (at least 16 bars) in chain mode, 32 bars of a song looping one pattern">each <select data-act="pl-length" aria-label="how long each playlist song plays">${AUTOMIX_LENGTHS.map((v) => opt(v, v === "song" ? "song" : `${v} bars`, pl.length === v)).join("")}</select></label>`; })(),
     length: `<select data-act="fade-bars" aria-label="fade length" ${isAuto(pat) ? "disabled" : ""} title="how long a fade takes, by hand or in the playlist's automix: bars, or the outro (the last pattern of the deck faded away from; in automix, the song's outro) or the intro (the first pattern of the deck coming in; in automix, the next song's intro). Changed while a fade is queued or running, it changes that fade too">${bars}</select>`,
     curve: `<label class="sq-mix__check" title="the crossfader's shape. ${esc(m.curve)}: ${esc(XFADE_CURVE_TIPS[m.curve] || "")}"><select data-act="curve" aria-label="crossfader shape">${shapes}</select></label>`,
     bands: `<label class="sq-mix__check" title="how the crossfader moves the bass, mids and highs. ${esc(m.bands || "together")}: ${esc(XFADE_BAND_TIPS[m.bands || "together"] || "")}"><select data-act="xf-bands" aria-label="crossfader bands">${XFADE_BANDS.map((b) => `<option value="${b}"${(m.bands || "together") === b ? " selected" : ""} title="${esc(XFADE_BAND_TIPS[b])}">${b}</option>`).join("")}</select></label>`,
@@ -694,6 +695,7 @@ function xfadeRow() {
       ${x.fadeR}
       ${chips("r")}
       ${x.at}
+      ${x.each}
       ${x.length}
       ${x.curve}
       ${x.bands}
@@ -731,7 +733,6 @@ function playlistProgress(p = playlist()) {
 function playlistPanel() {
   const p = playlist();
   const opt = (v, label, sel) => `<option value="${v}"${sel ? " selected" : ""}>${label}</option>`;
-  const lengths = AUTOMIX_LENGTHS.map((v) => opt(v, v === "song" ? "as long as the song" : `${v} bars`, p.length === v)).join("");
   const span = (i, which, v, auto) => `<label class="sq-mix__pl-span" title="${which === "intro"
     ? "this song's intro: how long a fade into it lasts when the mix bar's fade length is the intro. auto: its first pattern"
     : "this song's outro: where the fade out of it begins, this many bars before it ends (and how long it lasts when the mix bar's fade length is the outro). auto: its last pattern"}">${which} <select data-act="pl-${which}" aria-label="${which} of song ${i + 1}">${AUTOMIX_SPANS.map((s) => opt(s, s === "auto" ? (auto ? `auto (${auto})` : "auto") : `${s}`, v === s)).join("")}</select></label>`;
@@ -771,7 +772,7 @@ function playlistPanel() {
       <button type="button" data-act="pl-now" ${n && p.phase !== "fading" && p.phase !== "landing" ? "" : "disabled"} title="mix the next song in now: on the next bar line, or once it has loaded">mix next now</button>
       <span class="sq-mix__pl-prog" data-plprog>${esc(playlistProgress(p))}</span>
       <span class="sq-mix__grow"></span>
-      <label class="sq-mix__check" title="how long each song plays before the next comes in. As long as the song: its arrangement in arrange mode, one pass of its chain (at least 16 bars) in chain mode, 32 bars of a song looping one pattern">each <select data-act="pl-length" aria-label="how long each song plays">${lengths}</select></label>
+      <span class="sq-mix__pl-fade" title="how long each song plays and how long each fade takes are set in the mix bar, beside the crossfader">each: ${p.length === "song" ? "as long as the song" : `${p.length} bars`} · </span>
       <span class="sq-mix__pl-fade" title="how long each fade takes is the mix bar's fade length, beside its shape and bands: bars, the outro of the song going out, or the intro of the song coming in. Each fade begins where the song's outro does">fade: ${p.fade === "intro" || p.fade === "outro" ? `the ${p.fade}` : `${p.fade} bars`}${p.on ? ` (${p.fadeBars})` : ""}</span>
       <label class="sq-mix__check" title="glides: the tempo moves with the crossfader from one song's to the next's, so each song lands at its own tempo. held: every song plays at the tempo playing now, which never moves (set it with the bpm field)">tempo <select data-act="pl-tempo" aria-label="tempo between songs">${opt("glide", "glides", p.tempo === "glide")}${opt("hold", "held", p.tempo === "hold")}</select></label>
       <label class="sq-mix__check" title="after the last song, back to the first"><input type="checkbox" data-act="pl-loop" ${p.loop ? "checked" : ""} /> loop</label>

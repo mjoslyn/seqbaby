@@ -3725,7 +3725,8 @@ else: no new audio path.
   `loop`. A song that fails to load is skipped.
 - **One fade length, the mix bar's** (`pl.fade`, `fadeSetting()`): the
   length select beside the crossfader's shape and bands is the one automix
-  uses too (the playlist panel only says what it is). Bars
+  uses too, and so is the song length (`each`, the playlist's `length`,
+  in the same row before it; the playlist panel only says what both are). Bars
   (`AUTOMIX_FADES`), `outro` or `intro` (`normalizeFade`, which reads the
   old `end` / `start`). By hand (`fadeLengthBars`, mixView.js) the outro is
   the last pattern of the deck faded away from and the intro the first
