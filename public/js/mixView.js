@@ -784,7 +784,7 @@ function render() {
   const mb = masterBus();
   // the footer drawer: the two sheets' toggles and the way to another deck
   const pls = playlist();
-  if (foot) foot.innerHTML = `${masterBtn()}<button type="button" class="sq-mix__sheetbtn${pls.on ? " is-on" : ""}" data-act="pl-show" aria-pressed="${!!sheets.playlist}" title="the playlist: songs in an order, and automix, which mixes each into the next as it ends">playlist${pls.on ? " · automix" : ""}</button><span class="sq-mix__grow"></span><button type="button" data-act="load" title="load another song onto a new deck, to mix it with this one or move over to it">+ load a deck…</button>`;
+  if (foot) foot.innerHTML = `${masterBtn()}<button type="button" data-act="add-track" title="add a track to the song">+ add track</button><button type="button" class="sq-mix__sheetbtn${pls.on ? " is-on" : ""}" data-act="pl-show" aria-pressed="${!!sheets.playlist}" title="the playlist: songs in an order, and automix, which mixes each into the next as it ends">playlist${pls.on ? " · automix" : ""}</button><span class="sq-mix__grow"></span><button type="button" data-act="load" title="load another song onto a new deck, to mix it with this one or move over to it">+ load a deck…</button>`;
   desk.innerHTML = `${bar()}<div class="sq-mix__body"><div class="sq-mix__decks${deskMix() ? " is-two" : ""}">${deckA(shown)}${center()}${otherDecks(shown)}</div></div>${sheets.playlist ? playlistPanel() : ""}`;
   seatMaster(!!mb && sheets.master);
   upgradeKnobs(desk);
@@ -971,6 +971,7 @@ async function onClick(e) {
   }
   const act = e.target.closest?.("[data-act]")?.dataset.act;
   if (!act) return;
+  if (act === "add-track") { document.getElementById("add-track")?.click(); return; }
   if (act === "load") { openPicker(); return; }
   if (act === "pl-show") { setSheet("playlist", !sheets.playlist); return; }
   if (act?.startsWith("pl-")) { playlistClick(act, e); return; }

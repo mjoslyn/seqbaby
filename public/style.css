@@ -800,6 +800,7 @@ main {
   margin: 0 auto;
   padding: 0 16px 24px;
 }
+body.view-mix .sq-add-track-row { display: none; }
 .sq-add-track-row #add-track { width: 100%; padding: 12px; border-style: dashed; }
 
 .sq-track {

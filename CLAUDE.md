@@ -3682,7 +3682,9 @@ deck B tracks ─▶ deck B bus ─┘              buses' output gains
   sheet's `remove` takes it off).
   The toggles live in a FOOTER DRAWER (`.sq-mix__foot`, made once in
   `installMixView`, repainted by `render`): a bar pinned under the desk and
-  over both sheets, with `instrument`, `master fx` and `+ load a deck…`.
+  over both sheets, with `instrument`, `master fx`, `+ add track` (the page's own
+  `#add-track`, whose row is hidden in the mix view), `playlist` and
+  `+ load a deck…`.
 - A whole session arriving (`applySet`, `new`) drops the mix. Not shared in a
   jam: peers get the landed or kept session.
 - `window.seqbaby.mix` (`load`, `eject`, `land`, `keepBoth`, `masterFx`, `masterFxOff`, `play`, `scene`,
