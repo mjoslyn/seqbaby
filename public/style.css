@@ -5596,3 +5596,6 @@ body.view-mix #add-bus { display: none; }
 .sq-mix__pl-item.is-coming .sq-mix__pl-tag, .sq-mix__pl-item.is-next .sq-mix__pl-tag { color: var(--accent-2, var(--accent)); }
 .sq-mix__sheetbtn.is-on:not([aria-pressed="true"]) { border-color: color-mix(in oklab, var(--accent) 45%, var(--border)); }
 .sq-mix__pick.is-added b { color: var(--accent); }
+.sq-mix__pl-saved { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.sq-mix__pl-saved select { max-width: 260px; }
+.sq-mix__pl-dirty { font-size: 11px; color: var(--accent-2, var(--accent)); }

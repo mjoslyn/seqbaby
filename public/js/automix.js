@@ -36,13 +36,14 @@ import { setStatus } from "./dom.js";
 import { restoreLookAhead, stretchLookAhead } from "./lookahead.js";
 import { patternMeter, stepsPerBarForMeter } from "./meter.js";
 import {
-  deckATracks, deckSide, ejectDeckB, fadeToDeck, getDeck, loadDeckB, mixDecks, mixSource, promoteDeckById, setTempoDeck, setTempoLink, setXfadeOn,
+  deckATracks, deckSide, ejectDeckB, fadeToDeck, getDeck, loadDeckB, mixDecks, mixSource, matchDeckTempo, mixTempo, promoteDeckById, setTempoDeck, setTempoLink, setXfadeOn,
 } from "./mix.js";
 import { AUTOMIX_FADES, AUTOMIX_LENGTHS, automixFadeAt, automixSongBars, playlistNext } from "./mixPlan.js";
 import { loadSetsMap } from "./session.js";
 import { isPatternNonEmpty, state } from "./state.js";
 
 const KEY = "seqbaby.playlist.v1";
+const SAVED_KEY = "seqbaby.playlists.v1";
 
 /**
  * @typedef {{uid: number, kind: "local"|"account"|"share"|"file", id: string, title: string, bpm?: number|null, key?: string, session?: any}} PlaylistItem
@@ -57,6 +58,8 @@ const pl = {
   length: /** @type {"song"|number} */ ("song"),
   fade: 8,         // bars
   ride: true,      // the tempo rides the crossfader from one song's to the next's
+  lock: false,     // every song plays at the tempo playing: the tempo never moves
+  name: "",        // the saved playlist this one was loaded from or last saved as
 };
 let uid = 1;
 
@@ -80,25 +83,52 @@ function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify({
       items: pl.items.filter((x) => x.kind !== "file").map(({ session, uid: _u, ...r }) => r),
-      next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride,
+      next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride, lock: pl.lock, name: pl.name,
     }));
   } catch {}
+}
+
+/** The playlist as a saved one is kept: no files (their audio is the page's), no uids. */
+function snapshot() {
+  return {
+    items: pl.items.filter((x) => x.kind !== "file").map(({ session, uid: _u, ...r }) => r),
+    loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride, lock: pl.lock,
+  };
+}
+
+function readSaved() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVED_KEY) || "null");
+    return s && typeof s === "object" && !Array.isArray(s) ? s : {};
+  } catch { return {}; }
+}
+function writeSaved(all) {
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify(all)); return true; } catch { return false; }
+}
+
+/** Entries read back from storage, kept only where they still name a song. */
+function readItems(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((x) => x && ["local", "account", "share"].includes(x.kind) && typeof x.id === "string")
+    .map((x) => ({ uid: uid++, kind: x.kind, id: x.id, title: String(x.title || "untitled"), bpm: Number(x.bpm) || null, key: typeof x.key === "string" ? x.key : "" }));
+}
+
+function readOptions(s) {
+  pl.loop = !!s.loop;
+  if (AUTOMIX_LENGTHS.includes(s.length)) pl.length = s.length;
+  if (AUTOMIX_FADES.includes(s.fade)) pl.fade = s.fade;
+  if (typeof s.ride === "boolean") pl.ride = s.ride;
+  pl.lock = !!s.lock;
 }
 
 function restore() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (!s || typeof s !== "object") return;
-    if (Array.isArray(s.items)) {
-      pl.items = s.items
-        .filter((x) => x && ["local", "account", "share"].includes(x.kind) && typeof x.id === "string")
-        .map((x) => ({ uid: uid++, kind: x.kind, id: x.id, title: String(x.title || "untitled"), bpm: Number(x.bpm) || null, key: typeof x.key === "string" ? x.key : "" }));
-    }
+    if (Array.isArray(s.items)) pl.items = readItems(s.items);
     pl.next = Math.max(0, Math.min(pl.items.length - 1, Number(s.next) | 0));
-    pl.loop = !!s.loop;
-    if (AUTOMIX_LENGTHS.includes(s.length)) pl.length = s.length;
-    if (AUTOMIX_FADES.includes(s.fade)) pl.fade = s.fade;
-    if (typeof s.ride === "boolean") pl.ride = s.ride;
+    readOptions(s);
+    if (typeof s.name === "string" && readSaved()[s.name]) pl.name = s.name;
   } catch {}
 }
 
@@ -141,10 +171,66 @@ export async function loadEntry(entry) {
 /** The playlist and what automix is doing, for the view. */
 export function playlist() {
   return {
-    items: pl.items.slice(), next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride,
+    items: pl.items.slice(), next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride, lock: pl.lock,
     on: run.on, phase: run.phase, bars: run.bars, len: run.len, at: run.at, cur: run.cur,
     loadingItem: run.deck || run.loading ? run.item : -1, deck: run.deck, inBars: run.inBars,
+    name: pl.name, changed: playlistChanged(),
   };
+}
+
+// ---- saved playlists (this browser's) ---------------------------------------------
+
+/** The saved playlists, by name, with how many songs each holds. */
+export function savedPlaylists() {
+  return Object.entries(readSaved())
+    .map(([name, v]) => ({ name, count: Array.isArray(v?.items) ? v.items.length : 0 }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Whether the playlist differs from the saved one it was loaded from or saved as. */
+export function playlistChanged() {
+  if (!pl.name) return pl.items.length > 0;
+  const saved = readSaved()[pl.name];
+  return !saved || JSON.stringify(snapshot()) !== JSON.stringify({ items: saved.items, loop: !!saved.loop, length: saved.length, fade: saved.fade, ride: saved.ride, lock: !!saved.lock });
+}
+
+/**
+ * Save the playlist under a name (replacing one of that name).
+ * @returns {{ok: boolean, skipped: number}} skipped: songs from files, which are not kept
+ */
+export function savePlaylist(name) {
+  const n = String(name || "").trim().slice(0, 80);
+  if (!n) return { ok: false, skipped: 0 };
+  const all = readSaved();
+  all[n] = snapshot();
+  if (!writeSaved(all)) { setStatus("the playlist did not save: this browser's storage is full", true); return { ok: false, skipped: 0 }; }
+  pl.name = n;
+  save(); announce();
+  return { ok: true, skipped: pl.items.filter((x) => x.kind === "file").length };
+}
+
+/** Put a saved playlist in place of this one. Refused while a song is on its way in. */
+export function loadPlaylist(name) {
+  const saved = readSaved()[name];
+  if (!saved) return false;
+  if (run.deck || run.loading) { setStatus("a song is on its way in: let it land, or switch automix off, first", true); return false; }
+  pl.items = readItems(saved.items);
+  pl.next = 0; run.cur = -1;
+  readOptions(saved);
+  pl.name = name;
+  if (run.phase === "playing") measure();
+  save(); announce();
+  return true;
+}
+
+/** Forget a saved playlist. The playlist open keeps its songs. */
+export function deletePlaylist(name) {
+  const all = readSaved();
+  if (!(name in all)) return;
+  delete all[name];
+  writeSaved(all);
+  if (pl.name === name) pl.name = "";
+  save(); announce();
 }
 
 /** Add a song to the end. @param {Omit<PlaylistItem, "uid">} entry */
@@ -193,7 +279,7 @@ export function movePlaylistItem(i, to) {
 
 export function clearPlaylist() {
   if (run.deck || run.loading) { setStatus("a song is on its way in: let it land, or switch automix off, first", true); return; }
-  pl.items = []; pl.next = 0; run.cur = -1;
+  pl.items = []; pl.next = 0; run.cur = -1; pl.name = "";
   save(); announce();
 }
 
@@ -205,10 +291,11 @@ export function setPlaylistNext(i) {
   save(); announce();
 }
 
-/** loop / length / fade / ride. */
+/** loop / length / fade / ride / lock. */
 export function setPlaylistOption(k, v) {
   if (k === "loop") pl.loop = !!v;
   else if (k === "ride") pl.ride = !!v;
+  else if (k === "lock") { pl.lock = !!v; if (pl.lock) holdTempo(); }
   else if (k === "length") { const n = v === "song" ? "song" : Number(v); if (AUTOMIX_LENGTHS.includes(n)) pl.length = n; }
   else if (k === "fade") { const n = Number(v); if (AUTOMIX_FADES.includes(n)) pl.fade = n; }
   else return;
@@ -301,6 +388,7 @@ async function loadNext() {
     const ok = await p;
     if (!ok && run.deck && !getDeck(run.deck)) run.deck = null;
     run.fails = 0;
+    if (run.deck) holdTempo();
   } catch (err) {
     console.error("automix: a song did not load", err);
     restoreLookAhead();
@@ -316,13 +404,26 @@ async function loadNext() {
 }
 
 /** The fade to the next song's deck, beginning on the bar line this is called on. */
+/**
+ * Tempo lock: the tempo playing stays. The crossfader stops pulling it, and
+ * the next song's deck is put at it, so a landing keeps it too.
+ */
+function holdTempo() {
+  const m = state.mix;
+  if (!pl.lock || !m) return;
+  if (m.tempoLink) setTempoLink(false);
+  const d = run.deck && getDeck(run.deck);
+  if (d && !d.loading && Math.abs((Number(d.bpm) || 0) - mixTempo()) > 0.01) matchDeckTempo(d.id);
+}
+
 function beginFade() {
   const m = state.mix;
   const d = getDeck(run.deck);
   if (!m || !d || d.loading) return false;
   if (m.xfOff) setXfadeOn(true);
   const side = deckSide(d.id) || (deckSide("a") === "r" ? "l" : "r");
-  if (pl.ride && Math.abs((Number(d.bpm) || 0) - (Number(document.getElementById("bpm")?.value) || 0)) > 0.01) {
+  if (pl.lock) holdTempo();
+  else if (pl.ride && Math.abs((Number(d.bpm) || 0) - (Number(document.getElementById("bpm")?.value) || 0)) > 0.01) {
     if (m.focus !== d.id) setTempoDeck(d.id);
     if (!m.tempoLink) setTempoLink(true);
   }

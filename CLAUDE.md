@@ -3722,6 +3722,16 @@ else: no new audio path.
   hand is loaded again; a song opened by hand starts its count over.
 - **Past the last song** automix switches off and that song plays on, unless
   `loop`. A song that fails to load is skipped.
+- **Lock tempo** (`lock`): every song plays at the tempo playing. The
+  crossfader stops pulling the tempo (`setTempoLink(false)`) and the next
+  song's deck is matched to it (`matchDeckTempo`) once it has loaded and
+  again as its fade begins, so a landing keeps it. Overrides `tempo glides`.
+- **Saved playlists** (`seqbaby.playlists.v1`, `{name: {items, loop, length,
+  fade, ride, lock}}`): the panel's top row opens one in place of the list
+  (refused while a song is on its way in), saves over it, saves it as a new
+  name, or deletes it. `pl.name` is the one open; `changed` compares the list
+  with it. A song from a file is left out of a saved one. `clear` starts an
+  unsaved list. `window.seqbaby.playlist` adds `saved`, `save`, `open`, `delete`.
 - **This browser's** (`seqbaby.playlist.v1`): entries name where a song comes
   from (`loadEntry`: local, account, share; the picker's own reader), never
   the song's data. A song added from a file is kept for the page only. Not

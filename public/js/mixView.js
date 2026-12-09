@@ -37,7 +37,8 @@ import {
   mixSource, mixTempo, requestDeckScene, requestSongScene, setDeckChain, setDeckPlaying, setDeckRepeat, setDeckXfade, setMixTempo,
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
 } from "./mix.js";
-import { addToPlaylist, automixNow, clearPlaylist, loadEntry, movePlaylistItem, playlist, removeFromPlaylist, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
+import { addToPlaylist, automixNow, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, savePlaylist, savedPlaylists, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
+import { showConfirmDialog, showInputDialog } from "./dialogs.js";
 import { AUTOMIX_FADES, AUTOMIX_LENGTHS, FADE_BARS, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
 import { trackControl } from "./paramTargets.js";
 import { loadSetsMap } from "./session.js";
@@ -729,7 +730,18 @@ function playlistPanel() {
       </span>
     </li>`;
   }).join("");
+  const saved = savedPlaylists();
+  const savedOpts = saved.map((x) => opt(esc(x.name), `${esc(x.name)} (${x.count})`, x.name === p.name)).join("");
   return `<div class="sq-mix__pl" role="region" aria-label="playlist">
+    <div class="sq-mix__pl-saved">
+      <select data-act="pl-open" aria-label="open a saved playlist" title="open a saved playlist in place of this one" ${saved.length ? "" : "disabled"}>
+        ${opt("", saved.length ? (p.name ? "open…" : "unsaved playlist") : "no saved playlists", !p.name)}${savedOpts}
+      </select>
+      ${p.name && p.changed ? `<span class="sq-mix__pl-dirty" title="changed since it was saved">changed</span>` : ""}
+      <button type="button" data-act="pl-save" ${n ? "" : "disabled"} title="${p.name ? `save over "${esc(p.name)}"` : "save this playlist under a name"}">save</button>
+      <button type="button" class="sq-btn--ghost" data-act="pl-saveas" ${n ? "" : "disabled"} title="save this playlist under a new name">save as…</button>
+      <button type="button" class="sq-btn--ghost" data-act="pl-delete" ${p.name ? "" : "disabled"} title="forget this saved playlist (its songs stay in the list)">delete</button>
+    </div>
     <div class="sq-mix__pl-head">
       <b>playlist</b>
       <button type="button" class="sq-mix__pl-auto${p.on ? " is-on" : ""}" data-act="pl-auto" aria-pressed="${p.on}" ${n ? "" : "disabled"} title="automix: the song open plays, then the playlist's next song is mixed in over the fade, lands as the song, and the one after it follows. Off: the song open plays on">automix ${p.on ? "on" : "off"}</button>
@@ -738,7 +750,8 @@ function playlistPanel() {
       <span class="sq-mix__grow"></span>
       <label class="sq-mix__check" title="how long each song plays before the next comes in. As long as the song: its arrangement in arrange mode, one pass of its chain (at least 16 bars) in chain mode, 32 bars of a song looping one pattern">each <select data-act="pl-length" aria-label="how long each song plays">${lengths}</select></label>
       <label class="sq-mix__check" title="how long the fade from one song to the next takes. It ends where the song does">fade <select data-act="pl-fade" aria-label="fade length">${fades}</select></label>
-      <label class="sq-mix__check" title="the tempo moves with the crossfader from one song's to the next's, so each song lands at its own tempo"><input type="checkbox" data-act="pl-ride" ${p.ride ? "checked" : ""} /> tempo glides</label>
+      <label class="sq-mix__check" title="the tempo moves with the crossfader from one song's to the next's, so each song lands at its own tempo"><input type="checkbox" data-act="pl-ride" ${p.ride ? "checked" : ""} ${p.lock ? "disabled" : ""} /> tempo glides</label>
+      <label class="sq-mix__check" title="every song plays at the tempo playing now: the tempo never moves, and a song lands at it. Set it with the bpm field"><input type="checkbox" data-act="pl-lock" ${p.lock ? "checked" : ""} /> lock tempo</label>
       <label class="sq-mix__check" title="after the last song, back to the first"><input type="checkbox" data-act="pl-loop" ${p.loop ? "checked" : ""} /> loop</label>
       <button type="button" data-act="pl-add" title="add songs to the end of the playlist">+ add songs…</button>
       <button type="button" class="sq-btn--ghost" data-act="pl-clear" ${n ? "" : "disabled"} title="empty the playlist">clear</button>
@@ -887,7 +900,8 @@ function onChange(e) {
     return;
   }
   if (act === "pl-length" || act === "pl-fade") { setPlaylistOption(act.slice(3), el.value); return; }
-  if (act === "pl-ride" || act === "pl-loop") { setPlaylistOption(act.slice(3), el.checked); return; }
+  if (act === "pl-ride" || act === "pl-loop" || act === "pl-lock") { setPlaylistOption(act.slice(3), el.checked); return; }
+  if (act === "pl-open") { if (el.value && !loadPlaylist(el.value)) render(); return; }
   if (act === "chain-a") { setPatternMode(el.checked ? "chain" : "repeat"); scheduleMixPaint(); return; }
   if (act?.startsWith("chain-")) { setDeckChain(el.checked, act.slice(6)); return; }
   if (act === "deck-xf") { setDeckXfade(el.checked, el.closest(".sq-mix__deck")?.dataset.deck); return; }
@@ -1019,11 +1033,30 @@ function playlistClick(act, e) {
   if (act === "pl-now") { automixNow(); if (!state.playing) document.getElementById("play")?.click(); return; }
   if (act === "pl-add") { openPicker({ heading: "add songs to the playlist", onPick: addToPlaylist }); return; }
   if (act === "pl-clear") { clearPlaylist(); return; }
+  if (act === "pl-save" || act === "pl-saveas") { savePlaylistAs(act === "pl-save" ? playlist().name : ""); return; }
+  if (act === "pl-delete") {
+    const name = playlist().name;
+    if (name) showConfirmDialog({ title: `delete the saved playlist "${name}"?`, body: "its songs stay in the list open here", confirmLabel: "delete" }).then((ok) => { if (ok) deletePlaylist(name); });
+    return;
+  }
   if (!Number.isInteger(i)) return;
   if (act === "pl-next") setPlaylistNext(i);
   else if (act === "pl-left") movePlaylistItem(i, i - 1);
   else if (act === "pl-right") movePlaylistItem(i, i + 2);
   else if (act === "pl-remove") removeFromPlaylist(i);
+}
+
+/** Save under `name`, or ask for one. */
+async function savePlaylistAs(name) {
+  if (!name) {
+    const p = playlist();
+    name = (await showInputDialog({ title: "save playlist as", defaultValue: p.name || "", placeholder: "a name for this playlist" }) || "").trim();
+    if (!name) return;
+    if (name !== p.name && savedPlaylists().some((x) => x.name === name)
+      && !(await showConfirmDialog({ title: `replace the saved playlist "${name}"?`, confirmLabel: "replace" }))) return;
+  }
+  const r = savePlaylist(name);
+  if (r.ok) setStatus(`saved playlist "${name}"${r.skipped ? ` (${r.skipped} song${r.skipped === 1 ? "" : "s"} from a file left out: a file is kept for this page only)` : ""}`);
 }
 
 // ---- the picker: a song for a new deck ------------------------------------------------
