@@ -5083,7 +5083,7 @@ page.
   `lib/plans.js` (free, pro), validated in code so a new level needs no
   migration. `effectivePlan` lapses a plan past its `plan_until` back to free.
   No payment flow yet: plans are granted by hand. What a plan unlocks is its
-  entry in `PLANS`: `free` is `turns: 50` a rolling 30 days (`PLAN_WINDOW_MS`)
+  entry in `PLANS`: `free` is `turns: 25` a rolling 30 days (`PLAN_WINDOW_MS`)
   on `model: HAIKU`, counted in the account's own `ComposeLimits` object
   (`users/<id>`, `takeFree`, beside its in-flight record) by the compose
   route, which answers `pro: true` when they run out; `pro` has no monthly cap

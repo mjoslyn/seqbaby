@@ -191,7 +191,7 @@ export async function POST(req: Request) {
     undo.push(() => site.dropDay(tookSite.day as string));
   }
 
-  // A plan's monthly allowance (free: 50 a rolling 30 days), counted in the
+  // A plan's monthly allowance (free: 25 a rolling 30 days), counted in the
   // account's own limits object beside its in-flight record.
   let planLeft: number | null = null;
   if (userId && plan?.turns && !exempt) {
