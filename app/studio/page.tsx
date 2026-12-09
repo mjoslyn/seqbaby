@@ -20,7 +20,7 @@ import { first } from "@/lib/data/db.js";
 import { SITE_DESCRIPTION, SITE_URL, shareCard } from "@/app/shareCard";
 import { linkedSong, linkedSongCard, jamHostName } from "@/app/songs/linkedSongTitle";
 import { songShareTitle, jamShareTitle } from "@/app/shareCopy";
-import { DEFAULT_COMPOSE_MODEL, allowedModels, canPickModel } from "@/lib/composeModels.js";
+import { DEFAULT_COMPOSE_MODEL, allowedCritics, allowedModels, allowedPlanners, canPickModel } from "@/lib/composeModels.js";
 import { UNLOCK_COOKIE, readUnlock } from "@/lib/unlock.js";
 import { FREE_COOKIE, freeBuckets, freeConfig, readFree } from "@/lib/freeCompose.js";
 import { PLAN_WINDOW_MS, effectivePlan, isAdminEmail } from "@/lib/plans.js";
@@ -146,8 +146,10 @@ async function AccountBarSlot({ searchParams }: { searchParams: SearchParams }) 
   let name: string | null = null;
   let username: string | null = null;
   let avatarGrid: string | null = null;
-  // A paid plan (lib/plans.js) gets the model menu an unlock link gives.
-  let paidModels = false;
+  // A paid plan (lib/plans.js) adds its builders and planners to the menus.
+  let paidModels: string[] = [];
+  let paidPlanners: string[] = [];
+  let paidCritics: string[] = [];
   // A plan with a monthly allowance (free: 50), as the compose panel shows it.
   let accountPlan: { turns: number; left: number | null } | null = null;
   if (user) {
@@ -158,7 +160,9 @@ async function AccountBarSlot({ searchParams }: { searchParams: SearchParams }) 
     ).catch(() => null);
     avatarGrid = profile?.avatar_grid ?? null;
     const plan = effectivePlan(await planRow(env, user.id));
-    paidModels = plan.models.length > 0;
+    paidModels = plan.models;
+    paidPlanners = plan.planners;
+    paidCritics = plan.critics;
     const exempt = canPickModel(user.email, env.COMPOSE_MODEL_PICKERS) || isAdminEmail(user.email, env.ADMIN_EMAILS);
     if (plan.turns && !exempt) {
       let left: number | null = null;
@@ -178,7 +182,10 @@ async function AccountBarSlot({ searchParams }: { searchParams: SearchParams }) 
   // sonnet and opus on the menu.
   const unlocked = !!(await readUnlock((await cookies()).get(UNLOCK_COOKIE)?.value, env.COMPOSE_UNLOCK_CODE));
   const defaultModel = env.ANTHROPIC_MODEL || DEFAULT_COMPOSE_MODEL;
-  const models = allowedModels({ picker: canPickModel(user?.email, env.COMPOSE_MODEL_PICKERS) || isAdminEmail(user?.email, env.ADMIN_EMAILS), unlocked: unlocked || paidModels, defaultModel });
+  const picker = canPickModel(user?.email, env.COMPOSE_MODEL_PICKERS) || isAdminEmail(user?.email, env.ADMIN_EMAILS);
+  const models = allowedModels({ picker, unlocked, extra: paidModels, defaultModel });
+  const planners = allowedPlanners({ picker, extra: paidPlanners });
+  const critics = allowedCritics({ picker, extra: paidCritics });
 
   // Free compose (lib/freeCompose.js): a few turns on Haiku with no account.
   // How many are left is asked of the visitor's limits object only when they
@@ -213,6 +220,8 @@ async function AccountBarSlot({ searchParams }: { searchParams: SearchParams }) 
       serverKey={!!env.ANTHROPIC_API_KEY}
       budgetOut={budgetOut}
       models={models}
+      planners={planners}
+      critics={critics}
       unlocked={unlocked}
       free={free}
       accountPlan={accountPlan}

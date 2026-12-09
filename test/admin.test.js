@@ -46,10 +46,13 @@ test("a plan lapses to free after its until, and an unknown plan reads as free",
   assert.equal(PLANS[0].id, "free", "free is first: the fallback");
 });
 
-test("pro adds sonnet and opus to the compose menu, as an unlock does", () => {
-  assert.deepEqual(planById("pro").models, ["claude-sonnet-5-5", "claude-opus-5-5"]);
-  const ids = allowedModels({ unlocked: planById("pro").models.length > 0, defaultModel: "claude-haiku-5-5" }).map((m) => m.id);
-  assert.deepEqual(ids, ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
+test("pro builds on haiku, sonnet or opus; an unlock adds sonnet and opus", () => {
+  assert.deepEqual(planById("pro").models, ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
+  const ids = allowedModels({ extra: planById("pro").models, defaultModel: "claude-sonnet-5-5" }).map((m) => m.id);
+  assert.deepEqual(ids, ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"]);
+  const un = allowedModels({ unlocked: true, defaultModel: "claude-haiku-5-5" }).map((m) => m.id);
+  assert.deepEqual(un, ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
+  assert.deepEqual(allowedModels({ extra: planById("free").models }), []);
   assert.equal(allowedModels({ picker: true }).length, 4, "an admin picks from all four");
 });
 

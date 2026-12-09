@@ -6430,10 +6430,19 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   octaves until the top note is C5 or under. It is the one thing the polish
   takes down instead of filling in; an in-range line is left as written
   (tested). The guide and the turn's prompt give the same ranges.
-- **The planner** (`mcp/planner.mjs`, off unless the deploy sets
-  `COMPOSE_PLANNER`: `on` is Fable, or a model id). A whole-song turn
-  (`wantsSong`) is planned on that model before the loop starts, and built
-  on the turn's own (the dropdown's pick is always the builder). One request,
+- **The planner** (`mcp/planner.mjs`). A whole-song turn (`wantsSong`) is
+  planned on one model before the loop starts and built on the turn's own.
+  **Who gets what** (`lib/composeModels.js`, `lib/plans.js`): without a
+  menu (free accounts, free visitors, an unlock) it is an opus plan and a
+  haiku build, the deploy's `COMPOSE_PLANNER` able to override the planner
+  (`off`, or a model id; `plannerSetting`). Pro (and the pickers) get three
+  menus in the compose panel's head, `plan / build / review`
+  (`allowedPlanners`, `allowedModels`' `extra`, `allowedCritics`, from the
+  plan's `planners`, `models`, `critics`): plan is no plan, opus (the
+  default) or fable; build is haiku, sonnet or opus; review is no review or
+  any model (unpicked, criticModelFor's rule). The picks are remembered per
+  browser (`seqbaby.composePlanner.v1`, `seqbaby.composeCritic.v1`) and the
+  route checks each against the same lists. One request,
   no tools: the compose guide, the engine catalog and the request in, a JSON
   plan out (title, tempo, scale, groove, hook, harmony, each track's engine,
   preset and sound in knob terms, each section's pattern, bars and every

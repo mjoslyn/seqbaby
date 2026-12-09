@@ -4,7 +4,7 @@ import { cfEnv } from "@/lib/cf";
 import { MAX_MESSAGE_CHARS, bucketFor, newJobId, newSecret, siteOutOfBudget } from "@/lib/composeJobs.js";
 import { newCtx } from "@/mcp/composeTurn.mjs";
 import { SITE_OUT_OF_BUDGET } from "@/lib/composeKey.js";
-import { DEFAULT_COMPOSE_MODEL, allowedModels, canPickModel, pickedModel } from "@/lib/composeModels.js";
+import { DEFAULT_COMPOSE_MODEL, allowedModels, allowedCritics, allowedPlanners, canPickModel, criticSetting, pickedModel, plannerSetting } from "@/lib/composeModels.js";
 import { UNLOCK_COOKIE, readUnlock } from "@/lib/unlock.js";
 import { cookies } from "next/headers";
 import { hearWhy, turnMeta } from "@/lib/data/composeTurns.js";
@@ -44,6 +44,10 @@ export async function POST(req: Request) {
     history?: ChatTurn[];
     session?: unknown;
     model?: string;
+    /** The planner picked from the menu (a model id, or "off"). */
+    planner?: string;
+    /** The critic picked from the menu (a model id, or "off"). */
+    critic?: string;
     /** The song has never been saved, so the turn should name it. */
     unnamed?: boolean;
     /** The panel can play the turn's song back in a hidden engine and report
@@ -111,11 +115,18 @@ export async function POST(req: Request) {
   const exempt = canPickModel(user?.email, env.COMPOSE_MODEL_PICKERS) || isAdminEmail(user?.email, env.ADMIN_EMAILS);
   const picked = pickedModel(body.model, allowedModels({
     picker: exempt,
-    unlocked: !!unlockId || (plan?.models.length ?? 0) > 0,
+    unlocked: !!unlockId,
+    extra: plan?.models ?? [],
     defaultModel: env.ANTHROPIC_MODEL || DEFAULT_COMPOSE_MODEL,
   }));
   // A plan that names a model (free: Haiku) runs every turn on it.
   const model = plan?.model && !exempt ? plan.model : picked;
+  // Which model plans a whole song first (mcp/planner.mjs): the pick, for
+  // those with a planner menu (pro, the pickers); opus for everyone else,
+  // unless the deploy's COMPOSE_PLANNER says otherwise.
+  const planner = plannerSetting(body.planner, allowedPlanners({ picker: exempt, extra: plan?.planners ?? [] }), env.COMPOSE_PLANNER);
+  // And which reviews it (mcp/critic.mjs): the pick, else the deploy's rule.
+  const critic = criticSetting(body.critic, allowedCritics({ picker: exempt, extra: plan?.critics ?? [] }));
 
   const id = newJobId();
   const viewToken = newSecret();
@@ -218,7 +229,7 @@ export async function POST(req: Request) {
   try {
     const job = env.COMPOSE_JOB.get(env.COMPOSE_JOB.idFromName(id));
     await job.start(
-      { id, userId, keyHash: null, bucket, viewToken, message, history, session: body.session, model: free ? FREE_MODEL : model, unnamed: body.unnamed === true, canHear: body.canHear === true, hearOff: body.canHear === true ? null : hearWhy(body.hearOff), meta: turnMeta(body.meta), origin: new URL(req.url).origin },
+      { id, userId, keyHash: null, bucket, viewToken, message, history, session: body.session, model: free ? FREE_MODEL : model, planner, critic, unnamed: body.unnamed === true, canHear: body.canHear === true, hearOff: body.canHear === true ? null : hearWhy(body.hearOff), meta: turnMeta(body.meta), origin: new URL(req.url).origin },
     );
   } catch (e) {
     console.error("[compose] could not start the job", e);

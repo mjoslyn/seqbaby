@@ -13,11 +13,15 @@ import { composeModelLabel } from "@/lib/composeModels.js";
 import { signupHref } from "@/lib/safeNext.js";
 import { SITE_OUT_OF_BUDGET } from "@/lib/composeKey.js";
 import { DEFAULT_COMPOSE_MODEL } from "@/lib/composeModels.js";
-import { MODEL_EVENT, readModelPref, writeModelPref } from "@/app/composeModelPref";
+import { MODEL_EVENT, readModelPref, readRolePref, writeModelPref, writeRolePref, type PickRole } from "@/app/composeModelPref";
 import { diffHeadline, diffSessions } from "@/app/songs/sessionDiff.js";
 import { canHear, hearForJob, hearOff, reportOutcome } from "@/app/composeHear";
 import { TURNSTILE_SITE_KEY, loadTurnstile } from "@/app/turnstile";
 import styles from "@/app/ui.module.css";
+
+// What the plan and review menus start on: opus (lib/composeModels.js's
+// PLANNER_MODEL and CRITIC_MODEL).
+const ROLE_DEFAULT = "claude-opus-5-5";
 
 /** One tool call of a turn: what it did in a few words, and whether it worked. */
 type Step = { t: string; ok: boolean };
@@ -427,6 +431,8 @@ export default function ComposeChat({
   serverKey,
   budgetOut,
   models = [],
+  planners = [],
+  critics = [],
   unlocked = false,
   free = null,
   accountPlan = null,
@@ -440,6 +446,11 @@ export default function ComposeChat({
    *  or more is a menu. The route checks the same rule, so the menu is only
    *  ever a request. */
   models?: { id: string; label: string }[];
+  /** The planners this visitor may pick (allowedPlanners: pro and the
+   *  pickers), "no plan" first. Empty: no menu, the route decides (opus). */
+  planners?: { id: string; label: string }[];
+  /** The critics this visitor may pick (allowedCritics), "no review" first. */
+  critics?: { id: string; label: string }[];
   /** Opened an unlock link (lib/unlock.js): compose without an account. */
   unlocked?: boolean;
   /** Free turns with no account (lib/freeCompose.js), when offered. */
@@ -487,6 +498,20 @@ export default function ComposeChat({
   const pickModel = (id: string) => {
     setModel(id);
     writeModelPref(id);
+  };
+  // What plans a whole song and what reviews it (pro and the pickers): opus
+  // for both until picked, which is also what the route does unasked.
+  const plannerIds = planners.map((m) => m.id).join(",");
+  const criticIds = critics.map((m) => m.id).join(",");
+  const [planner, setPlanner] = useState(ROLE_DEFAULT);
+  const [critic, setCritic] = useState(ROLE_DEFAULT);
+  useEffect(() => {
+    if (plannerIds) setPlanner(readRolePref("planner", ROLE_DEFAULT, plannerIds.split(",")));
+    if (criticIds) setCritic(readRolePref("critic", ROLE_DEFAULT, criticIds.split(",")));
+  }, [plannerIds, criticIds]);
+  const pickRole = (role: PickRole, id: string) => {
+    (role === "planner" ? setPlanner : setCritic)(id);
+    writeRolePref(role, id);
   };
   const [ready, setReady] = useState(false);
   // The site's key is out of budget: known from the page, or learned from a
@@ -821,6 +846,8 @@ export default function ComposeChat({
           message: sent, history, session,
           unnamed: toB ? freshB : !getOpenSong().id || getOpenSong().isTemplate,
           ...(canPickModel ? { model: modelOverride || model } : {}),
+          ...(planners.length ? { planner } : {}),
+          ...(critics.length ? { critic } : {}),
           // This browser will play the turn's song back when asked.
           canHear: canHear(),
           hearOff: hearOff(),
@@ -874,7 +901,7 @@ export default function ComposeChat({
       setSending(false);
       setLive([]);
     }
-  }, [input, sending, messages, canCompose, canPickModel, model, deck, letGo, checkToken, onFreeReply, freeBlocked, planOut]);
+  }, [input, sending, messages, canCompose, canPickModel, model, planner, critic, planners.length, critics.length, deck, letGo, checkToken, onFreeReply, freeBlocked, planOut]);
 
   // ---- the review bar ------------------------------------------------------
   //
@@ -1216,21 +1243,33 @@ export default function ComposeChat({
                 genre
               </button>
             </div>
-            {canPickModel && (
-              <select
-                className={styles.chatModelSelect}
-                value={model}
-                onChange={(e) => pickModel(e.target.value)}
-                disabled={sending}
-                aria-label="model"
-                title="the model the next turn runs on"
-              >
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+            {(canPickModel || planners.length > 0 || critics.length > 0) && (
+              <div className={styles.chatModelGroup}>
+                {planners.length > 0 && (
+                  <label title="the model that plans a whole song before it is built (edits and loops are not planned)">
+                    plan
+                    <select className={styles.chatModelSelect} value={planner} onChange={(e) => pickRole("planner", e.target.value)} disabled={sending} aria-label="planner">
+                      {planners.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                    </select>
+                  </label>
+                )}
+                {canPickModel && (
+                  <label title="the model that builds the song: every tool call of the turn">
+                    {planners.length || critics.length ? "build" : null}
+                    <select className={styles.chatModelSelect} value={model} onChange={(e) => pickModel(e.target.value)} disabled={sending} aria-label="model">
+                      {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                    </select>
+                  </label>
+                )}
+                {critics.length > 0 && (
+                  <label title="the model that reviews a finished song and sends back notes (only when a turn wrote a good deal)">
+                    review
+                    <select className={styles.chatModelSelect} value={critic} onChange={(e) => pickRole("critic", e.target.value)} disabled={sending} aria-label="critic">
+                      {critics.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                    </select>
+                  </label>
+                )}
+              </div>
             )}
             <button className={styles.panelClose} onClick={() => setOpen(false)} aria-label="close" title="close (a turn in flight carries on)">
               ×

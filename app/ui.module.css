@@ -544,6 +544,9 @@ a.bylineLike { text-decoration: none; }
   padding: 4px 6px;
 }
 .chatModelSelect:focus { outline: none; border-color: #6ee7b7; }
+/* plan / build / review: the three model menus, one line, labels in front */
+.chatModelGroup { display: flex; gap: 6px; align-items: center; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.chatModelGroup label { display: flex; gap: 3px; align-items: center; font-size: 10px; color: #8b8f99; }
 .chatTextarea {
   flex: 1;
   min-width: 0;
