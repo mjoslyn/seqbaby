@@ -32,7 +32,7 @@ const newSeed = (id: string, built: Built) => {
   const g = genreById(id);
   return g ? freshSeed(g, built[id] || []) : 1 + Math.floor(Math.random() * 0x7fffffff);
 };
-type Saved = { query: string; family: string; picked: string; extra: string; recent: Recent[]; detail: boolean; built: Built };
+type Saved = { query: string; family: string; picked: string; extra: string; recent: Recent[]; built: Built };
 function readSaved(): Partial<Saved> {
   try {
     const v = JSON.parse(window.localStorage.getItem(STORE) || "{}");
@@ -68,10 +68,6 @@ export default function GroovePicker({
   // first render would differ between the server's and the browser's).
   const [seed, setSeed] = useState(1);
   const [loaded, setLoaded] = useState(false);
-  // Whether the picked genre's brief is spelled out
-  // under its name. It is a third of a phone's drawer, taken from the
-  // list, so there they start folded; the choice is kept either way.
-  const [detail, setDetail] = useState(true);
   const [built, setBuilt] = useState<Built>({});
   // Put back what the panel held last time, once, then keep it written.
   useEffect(() => {
@@ -80,7 +76,6 @@ export default function GroovePicker({
     if (typeof s.family === "string" && (s.family === "" || GENRE_FAMILIES.some((f) => f.id === s.family))) setFamily(s.family);
     if (typeof s.picked === "string" && genreById(s.picked)) setPicked(s.picked);
     if (typeof s.extra === "string") setExtra(s.extra);
-    setDetail(typeof s.detail === "boolean" ? s.detail : !window.matchMedia("(max-width: 768px)").matches);
     if (Array.isArray(s.recent)) {
       setRecent(s.recent.filter((r) => r && typeof r.id === "string" && genreById(r.id)).slice(0, MAX_RECENT));
     }
@@ -95,8 +90,8 @@ export default function GroovePicker({
     setLoaded(true);
   }, []);
   useEffect(() => {
-    if (loaded) writeSaved({ query, family, picked, extra, recent, detail, built });
-  }, [loaded, query, family, picked, extra, recent, detail, built]);
+    if (loaded) writeSaved({ query, family, picked, extra, recent, built });
+  }, [loaded, query, family, picked, extra, recent, built]);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -253,21 +248,7 @@ export default function GroovePicker({
               <span className={styles.grooveDetailName}>
                 {genre.name} <span className={styles.grooveMeta}>{genre.bpm[0]}-{genre.bpm[1]} bpm</span>
               </span>
-              <button
-                className={`${styles.grooveChip} ${detail ? styles.grooveChipOn : ""}`}
-                onClick={() => setDetail((v) => !v)}
-                aria-expanded={detail}
-                aria-controls="groove-detail"
-                title={detail ? "hide the genre's brief" : "show the genre's brief"}
-              >
-                {detail ? "hide brief" : "show brief"}
-              </button>
             </div>
-            {detail && (
-              <div id="groove-detail" className={styles.grooveDetailBody}>
-                <div className={styles.grooveBrief}>{genre.brief}</div>
-              </div>
-            )}
           </div>
         ) : (
           <div className={styles.grooveBrief}>pick a genre from the list, or let it surprise you.</div>

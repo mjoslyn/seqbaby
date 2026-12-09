@@ -6602,10 +6602,8 @@ nothing is lost between. The review bar shows under either tab (its head and
 buttons only under the picker). The picker's foot (the picked genre and its
 roll, the note, `surprise me` and `build <genre>`) is pinned: the LIST
 scrolls (`.grooveBody` / `.grooveFoot`), so the buttons are never below it. The
-picked genre's brief folds behind `show brief` / `hide brief` on its name
-line (`detail`, kept in `seqbaby.groove.v1`): open by default on desktop,
-folded on a phone, where it took a third of the drawer from the list. The
-roll is not shown: a planned build follows the planner's plan. `genres.js` is pure and
+picked genre shows its name and tempo range only: neither its brief nor
+the roll is shown, since a planned build follows the planner's plan. `genres.js` is pure and
 tested (`test/genres.test.js`).
 
 **The choices are rolled in code, from a seed** (`rollGenre(g, seed)`),
