@@ -391,6 +391,17 @@ export function setPlaylistSpan(i, which, v) {
   save(); announce();
 }
 
+/**
+ * The mix bar's fade pattern select, handed in by the mix view: while it says
+ * `auto: playing` or `auto: queued`, automix's fades are planned by it
+ * (`plan(side)`: {bars, at, bar, ref}, the fade waiting for its pattern) as
+ * soon as the next song is on its deck, instead of at the song's length.
+ * @type {{auto: () => boolean, plan: (side: "l"|"r") => any} | null}
+ */
+let fadePlanner = null;
+export function setFadePlanner(p) { fadePlanner = p; }
+const plannedFade = () => !!fadePlanner?.auto();
+
 /** The fade length the mix bar's select sets (bars, "intro" or "outro"), shared with automix. */
 export const fadeSetting = () => pl.fade;
 
@@ -605,8 +616,14 @@ function beginFade() {
     if (m.focus !== d.id) setTempoDeck(d.id);
     if (!m.tempoLink) setTempoLink(true);
   }
-  run.fadeBars = automixFadeBars(pl.fade, { outroBars: run.outro, introBars: introBars() });
-  fadeToDeck(side, run.fadeBars, { at: "bar" });
+  const plan = plannedFade() ? fadePlanner.plan(side) : null;
+  if (plan) {
+    run.fadeBars = plan.bars;
+    fadeToDeck(side, plan.bars, { at: plan.at, bar: plan.bar, ref: plan.ref });
+  } else {
+    run.fadeBars = automixFadeBars(pl.fade, { outroBars: run.outro, introBars: introBars() });
+    fadeToDeck(side, run.fadeBars, { at: "bar" });
+  }
   if (!m.fade && Math.abs(m.x - (side === "l" ? 0 : 1)) > 0.01) return false;
   run.phase = "fading";
   run.lastX = null;
@@ -655,13 +672,13 @@ export function automixStep(barLine) {
   if (run.phase === "playing") {
     run.bars = songPosition(run.bars + 1);
     if (!run.deck && !run.loading) { later(loadNext); return; }
-    if (run.bars >= run.at && run.deck && !getDeck(run.deck)?.loading) beginFade();
+    if ((plannedFade() || run.bars >= run.at) && run.deck && !getDeck(run.deck)?.loading) beginFade();
     else if (run.bars % 4 === 0) announce();
     return;
   }
   if (run.phase !== "fading") return;
-  run.inBars++;
   const m = state.mix;
+  if (!m?.fade?.wait) run.inBars++;
   if (!m) { run.phase = "playing"; return; }
   if (m.fade) { run.lastX = m.x; if (run.inBars % 4 === 0) announce(); return; }
   const side = deckSide(run.deck);

@@ -38,7 +38,7 @@ import {
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
   xfadePrefs,
 } from "./mix.js";
-import { addToPlaylist, automixNow, fadeSetting, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
+import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
 import { showConfirmDialog, showInputDialog } from "./dialogs.js";
 import { AUTOMIX_FADES, AUTOMIX_LENGTHS, AUTOMIX_SPANS, automixFadeBars, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
 import { trackControl } from "./paramTargets.js";
@@ -150,6 +150,8 @@ function autoFade(side, match = "playing") {
 }
 
 const isAuto = (p) => p === "auto" || p === "autoq";
+// automix plans its fades by the same select while it says auto
+setFadePlanner({ auto: () => isAuto(fadeAt.pat), plan: (side) => autoFade(side, fadeAt.pat === "autoq" ? "queued" : "playing") });
 
 /**
  * The fade length in bars, from the length select (shared with automix,

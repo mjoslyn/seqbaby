@@ -3721,6 +3721,13 @@ else: no new audio path.
   undo step brings the old song back), playing or not, and the second song
   loads onto a deck behind it. Otherwise the first song goes onto the next
   free deck and comes in after the song open, as any next song does.
+- **The mix bar's `auto: playing` / `auto: queued` plan automix's fades
+  too** (`setFadePlanner`, registered by mixView.js): while the fade's
+  pattern select says either, each next song's fade is queued as soon as it
+  is on its deck, planned by `autoFade` against the song open (its last
+  pattern, the next song's first), and waits for its pattern there; the
+  song length setting is not used. Otherwise the fade begins where the
+  song's outro does.
 - **With the song's own length, where the song IS is the count**
   (`songPosition`): in chain mode the bars of every filled pattern before the
   one playing plus the bars of it played, in arrange mode the ruler's bar, so
