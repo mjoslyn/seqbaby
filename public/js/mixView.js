@@ -150,8 +150,14 @@ function autoFade(side, match = "playing") {
 }
 
 const isAuto = (p) => p === "auto" || p === "autoq";
-// automix plans its fades by the same select while it says auto
-setFadePlanner({ auto: () => isAuto(fadeAt.pat), plan: (side) => autoFade(side, fadeAt.pat === "autoq" ? "queued" : "playing") });
+// automix plans its fades by the same selects while the pattern one names
+// a pattern (auto, or a pattern number with its bar)
+setFadePlanner({
+  auto: () => isAuto(fadeAt.pat) || (typeof fadeAt.pat === "number" && slotsOf(fadeDeck()).includes(fadeAt.pat)),
+  plan: (side) => isAuto(fadeAt.pat) ? autoFade(side, fadeAt.pat === "autoq" ? "queued" : "playing")
+    : typeof fadeAt.pat === "number" && slotsOf(fadeDeck()).includes(fadeAt.pat) ? { bars: fadeLengthBars(side), at: fadeAt.pat, bar: fadeAt.bar, ref: fadeDeck() }
+    : null,
+});
 
 /**
  * The fade length in bars, from the length select (shared with automix,

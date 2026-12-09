@@ -393,7 +393,8 @@ export function setPlaylistSpan(i, which, v) {
 
 /**
  * The mix bar's fade pattern select, handed in by the mix view: while it says
- * `auto: playing` or `auto: queued`, automix's fades are planned by it
+ * `auto: playing`, `auto: queued` or a pattern number (with the bar select),
+ * automix's fades are planned by it
  * (`plan(side)`: {bars, at, bar, ref}, the fade waiting for its pattern) as
  * soon as the next song is on its deck, instead of at the song's length.
  * @type {{auto: () => boolean, plan: (side: "l"|"r") => any} | null}
