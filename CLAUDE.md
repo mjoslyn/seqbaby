@@ -3711,7 +3711,8 @@ else: no new audio path.
   songs…` (the deck picker in add mode: `openPicker({onPick})` stays open and
   marks what it added), and a card per song (`next`, ‹ ›, ×).
 - **A song's length** is `automixSongBars` (mixPlan.js, pure, tested in
-  `test/automix.test.js`): a fixed count of bars, or "song": its arrangement
+  `test/automix.test.js`), always "song" (the `each` select is gone and a
+  stored length is not read; `pl.length` stays "song"): its arrangement
   in arrange mode, one pass of its chain (16 bars at least) in chain mode, 32
   bars of a song looping one pattern. The fade ENDS there (`automixFadeAt`,
   never before bar 4).
@@ -3749,12 +3750,17 @@ else: no new audio path.
   there lands it too. A crossfader left still short of it (a stop cleared the
   fade) fades on from where it is at the next bar line. A deck ejected by
   hand is loaded again; a song opened by hand starts its count over.
-- **Past the last song** automix switches off and that song plays on, unless
-  `loop`. A song that fails to load is skipped.
+- **Past the last song** that song plays on with automix still on
+  (`run.atEnd`), unless `loop`: the next song added (`addToPlaylist`), a
+  card's `next`, or switching `loop` on is what comes in next, loaded at
+  once and faded in by the usual rules. A song that fails to load is
+  skipped.
+- **A card's `next` queues it** (`queuePlaylistNext`): the song is moved to
+  come straight after the song playing (after the one on its way in, when
+  one is) and is the next, so the songs after it keep their order.
 - **One fade length, the mix bar's** (`pl.fade`, `fadeSetting()`): the
   length select beside the crossfader's shape and bands is the one automix
-  uses too, and so is the song length (`each`, the playlist's `length`,
-  in the same row before it; the playlist panel only says what both are). Bars
+  uses too. Bars
   (`AUTOMIX_FADES`), `outro` or `intro` (`normalizeFade`, which reads the
   old `end` / `start`). By hand (`fadeLengthBars`, mixView.js) the outro is
   the last pattern of the deck faded away from and the intro the first

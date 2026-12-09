@@ -38,7 +38,7 @@ import { patternMeter, stepsPerBarForMeter } from "./meter.js";
 import {
   deckATracks, deckBTracks, deckSide, ejectDeckB, fadeToDeck, getDeck, loadDeckB, mixDecks, mixSource, matchDeckTempo, mixTempo, promoteDeckById, setMixTempo, setTempoDeck, setTempoLink, setXfadeOn,
 } from "./mix.js";
-import { AUTOMIX_LENGTHS, automixFadeAt, automixFadeBars, automixSongBars, normalizeFade, normalizeSpan, playlistNext } from "./mixPlan.js";
+import { automixFadeAt, automixFadeBars, automixSongBars, normalizeFade, normalizeSpan, playlistNext } from "./mixPlan.js";
 import { loadSetsMap } from "./session.js";
 import { hasUnsavedChanges } from "./history.js";
 import { isPatternNonEmpty, state } from "./state.js";
@@ -68,6 +68,7 @@ let uid = 1;
 /** What automix is doing. Never saved. */
 const run = {
   on: false,
+  atEnd: false,     // on the playlist's last song: the next song added comes in
   phase: /** @type {"idle"|"playing"|"fading"|"landing"} */ ("idle"),
   bars: 0,          // bar lines since the song open started counting
   len: 0,           // how long it plays, in bars
@@ -168,7 +169,7 @@ function readItems(list) {
 
 function readOptions(s) {
   pl.loop = !!s.loop;
-  if (AUTOMIX_LENGTHS.includes(s.length)) pl.length = s.length;
+  // every song plays its own length: a stored length is not read
   const f = normalizeFade(s.fade);
   if (f != null) pl.fade = f;
   // written before the one setting: ride off or lock on held the tempo
@@ -250,7 +251,7 @@ export function playlistChanged() {
   const saved = readSaved()[pl.name];
   if (!saved) return true;
   const items = readItems(saved.items).map(({ uid: _u, ...r }) => r);
-  const was = { items, loop: !!saved.loop, length: saved.length ?? "song", fade: normalizeFade(saved.fade) ?? 8, tempo: saved.tempo === "hold" ? "hold" : "glide" };
+  const was = { items, loop: !!saved.loop, length: "song", fade: normalizeFade(saved.fade) ?? 8, tempo: saved.tempo === "hold" ? "hold" : "glide" };
   return JSON.stringify(snapshot()) !== JSON.stringify(was);
 }
 
@@ -273,7 +274,7 @@ export function loadPlaylist(name) {
   if (!saved) return false;
   if (run.deck || run.loading) { setStatus("a song is on its way in: let it land, or switch automix off, first", true); return false; }
   pl.items = readItems(saved.items);
-  pl.next = 0; run.cur = -1;
+  pl.next = 0; run.cur = -1; run.atEnd = false;
   readOptions(saved);
   pl.name = name;
   if (run.phase === "playing") measure();
@@ -295,7 +296,7 @@ function startFromTop() {
   if (run.deck) dropDeck();
   if (!run.on) setAutomix(true);
   if (!run.on) return;
-  run.cur = -1; run.phase = "playing"; run.bars = 0;
+  run.cur = -1; run.phase = "playing"; run.bars = 0; run.atEnd = false;
   run.cue = deckAEmpty();
   measure();
   if (!run.loading) later(loadNext);
@@ -336,6 +337,13 @@ export function addToPlaylist(entry) {
     ...(entry.kind === "file" ? { session: entry.session } : {}),
   });
   if (pl.items.length === 1) pl.next = 0;
+  // automix on the playlist's last song: the song added is the next one
+  if (run.on && run.atEnd) {
+    run.atEnd = false;
+    pl.next = pl.items.length - 1;
+    setStatus(`automix: "${pl.items[pl.next].title}" is next`);
+    if (!run.deck && !run.loading) later(loadNext);
+  }
   save(); announce();
   return true;
 }
@@ -371,9 +379,24 @@ export function movePlaylistItem(i, to) {
   save(); announce();
 }
 
+/**
+ * A card's `next`: the song is moved to come straight after the song playing
+ * (after the one already on its way in, when one is) and is the next one.
+ */
+export function queuePlaylistNext(i) {
+  if (!(i >= 0 && i < pl.items.length) || i === run.cur) return;
+  const incoming = (run.deck || run.loading) && run.item >= 0 && run.phase !== "playing" ? run.item : -1;
+  if (i === incoming) return;
+  const uid = pl.items[i].uid;
+  const after = incoming >= 0 ? incoming : run.cur;
+  movePlaylistItem(i, after + 1);
+  setPlaylistNext(pl.items.findIndex((x) => x.uid === uid));
+  setStatus(`automix: "${pl.items[pl.next].title}" is next`);
+}
+
 export function clearPlaylist() {
   if (run.deck || run.loading) { setStatus("a song is on its way in: let it land, or switch automix off, first", true); return; }
-  pl.items = []; pl.next = 0; run.cur = -1; pl.name = "";
+  pl.items = []; pl.next = 0; run.cur = -1; pl.name = ""; run.atEnd = false;
   save(); announce();
 }
 
@@ -409,15 +432,20 @@ export const fadeSetting = () => pl.fade;
 export function setPlaylistNext(i) {
   if (!(i >= 0 && i < pl.items.length)) return;
   pl.next = i;
+  // picked by hand on the last song: that one comes in next
+  if (run.atEnd) { run.atEnd = false; if (!run.deck && !run.loading) later(loadNext); }
   if (run.deck && run.item !== i && run.phase === "playing") dropDeck();
   save(); announce();
 }
 
 /** loop / length / fade / tempo ("glide" | "hold"). */
 export function setPlaylistOption(k, v) {
-  if (k === "loop") pl.loop = !!v;
+  if (k === "loop") {
+    pl.loop = !!v;
+    // looped on the last song: the first comes in next
+    if (pl.loop && run.atEnd && pl.items.length) { run.atEnd = false; pl.next = 0; if (!run.deck && !run.loading) later(loadNext); }
+  }
   else if (k === "tempo" && (v === "glide" || v === "hold")) { pl.tempo = v; holdTempo(); }
-  else if (k === "length") { const n = v === "song" ? "song" : Number(v); if (AUTOMIX_LENGTHS.includes(n)) pl.length = n; }
   else if (k === "fade") {
     const f = normalizeFade(v);
     if (f == null) return;
@@ -514,6 +542,7 @@ export function setAutomix(on) {
   if (on === run.on) return;
   if (on && !pl.items.length) { setStatus("add songs to the playlist first", true); return; }
   run.on = on;
+  run.atEnd = false;
   if (on) {
     run.phase = "playing";
     run.bars = 0; run.fails = 0;
@@ -534,6 +563,7 @@ export function automixNow() {
   if (!pl.items.length) { setStatus("the playlist is empty", true); return; }
   if (!run.on) setAutomix(true);
   if (run.phase !== "playing") return;
+  if (run.atEnd) { setStatus("automix: this is the playlist's last song. Add a song to mix it in", true); return; }
   run.at = Math.min(run.at, run.bars);
   if (!run.deck && !run.loading) later(loadNext);
   setStatus(`automix: "${pl.items[pl.next]?.title}" comes in ${run.deck && !getDeck(run.deck)?.loading ? "on the next bar" : "once it has loaded"}${state.playing ? "" : ". Press play"}`);
@@ -541,7 +571,7 @@ export function automixNow() {
 }
 
 async function loadNext() {
-  if (!run.on || run.deck || run.loading || run.phase !== "playing") return;
+  if (!run.on || run.atEnd || run.deck || run.loading || run.phase !== "playing") return;
   const i = pl.next;
   const it = pl.items[i];
   if (!it) { setAutomix(false); return; }
@@ -650,8 +680,9 @@ async function land() {
   measure();
   const nx = playlistNext(item, pl.items.length, pl.loop);
   if (nx < 0) {
-    run.on = false; run.phase = "idle";
-    setStatus(`automix: "${pl.items[item]?.title}" is the last song in the playlist, and plays on`);
+    // the last song: it plays on, and automix waits for a song to be added
+    run.atEnd = true; run.phase = "playing";
+    setStatus(`automix: "${pl.items[item]?.title}" is the last song in the playlist, and plays on. A song added now comes in next`);
   } else {
     pl.next = nx;
     run.phase = "playing";
