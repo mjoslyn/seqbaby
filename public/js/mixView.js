@@ -37,7 +37,7 @@ import {
   mixSource, mixTempo, requestDeckScene, requestSongScene, setDeckChain, setDeckPlaying, setDeckRepeat, setDeckXfade, setMixTempo,
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
 } from "./mix.js";
-import { addToPlaylist, automixNow, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, savePlaylist, savedPlaylists, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
+import { addToPlaylist, automixNow, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
 import { showConfirmDialog, showInputDialog } from "./dialogs.js";
 import { AUTOMIX_FADES, AUTOMIX_LENGTHS, FADE_BARS, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
 import { trackControl } from "./paramTargets.js";
@@ -735,7 +735,7 @@ function playlistPanel() {
   const savedOpts = saved.map((x) => opt(esc(x.name), `${esc(x.name)} (${x.count})`, x.name === p.name)).join("");
   return `<div class="sq-mix__pl" role="region" aria-label="playlist">
     <div class="sq-mix__pl-saved">
-      <select data-act="pl-open" aria-label="open a saved playlist" title="open a saved playlist in place of this one" ${saved.length ? "" : "disabled"}>
+      <select data-act="pl-open" aria-label="open a saved playlist" title="open a saved playlist in place of this one. Saved ${playlistsInAccount() ? "in your account" : "in this browser (sign in to keep them in your account)"}" ${saved.length ? "" : "disabled"}>
         ${opt("", saved.length ? (p.name ? "open…" : "unsaved playlist") : "no saved playlists", !p.name)}${savedOpts}
       </select>
       ${p.name && p.changed ? `<span class="sq-mix__pl-dirty" title="changed since it was saved">changed</span>` : ""}
@@ -1057,7 +1057,7 @@ async function savePlaylistAs(name) {
       && !(await showConfirmDialog({ title: `replace the saved playlist "${name}"?`, confirmLabel: "replace" }))) return;
   }
   const r = savePlaylist(name);
-  if (r.ok) setStatus(`saved playlist "${name}"${r.skipped ? ` (${r.skipped} song${r.skipped === 1 ? "" : "s"} from a file left out: a file is kept for this page only)` : ""}`);
+  if (r.ok) setStatus(`saved playlist "${name}" ${playlistsInAccount() ? "in your account" : "in this browser"}${r.skipped ? ` (${r.skipped} song${r.skipped === 1 ? "" : "s"} from a file left out: a file is kept for this page only)` : ""}`);
 }
 
 // ---- the picker: a song for a new deck ------------------------------------------------

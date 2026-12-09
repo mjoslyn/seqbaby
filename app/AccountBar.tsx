@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/auth/actions";
 import PatchBay from "@/app/PatchBay";
+import PlaylistBay from "@/app/PlaylistBay";
 import MixSongs from "@/app/MixSongs";
 import SongsMenu from "@/app/SongsMenu";
 import SaveButton from "@/app/SaveButton";
@@ -231,6 +232,7 @@ export function AccountBar({
         {name ? (
           <>
             <PatchBay />
+            <PlaylistBay />
             <SongsMenu />
             {/* Your face and name ARE the way into your settings; the page
                 you show other people is one link further, from there. */}

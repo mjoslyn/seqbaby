@@ -16,6 +16,7 @@ import * as sets from "../lib/data/sets.js";
 import { SET_MAX_BYTES, SET_MAX_PER_ACCOUNT } from "../lib/setRecording.js";
 import * as admin from "../lib/data/admin.js";
 import * as proRequests from "../lib/data/proRequests.js";
+import * as playlists from "../lib/data/playlists.js";
 
 async function user(env, id, email) {
   env.DB.sqlite
@@ -488,4 +489,25 @@ test("pro requests: an account reads only its own request", async () => {
   assert.equal(await proRequests.myProRequest(env, bob), null);
   assert.equal(await proRequests.myProRequest(env, null), null);
   assert.equal((await proRequests.requestPro(env, null, "x")).error, "sign in first");
+});
+
+test("a playlist is its owner's alone: saved by name, read and deleted only by them", async () => {
+  const { env, alice, bob } = await world();
+  const data = { items: [{ kind: "account", id: "s1", title: "one", bpm: 120, session: { big: 1 } }, { kind: "file", id: "x" }], loop: true, fade: "end", length: "song", tempo: "hold" };
+  assert.deepEqual(await playlists.putPlaylist(env, alice, "friday", data), { ok: true });
+  const mine = await playlists.listPlaylists(env, alice);
+  assert.deepEqual(Object.keys(mine), ["friday"]);
+  assert.equal(mine.friday.items.length, 1, "a file entry is not kept");
+  assert.equal(mine.friday.items[0].session, undefined, "a song's session is never stored");
+  assert.equal(mine.friday.tempo, "hold");
+  assert.deepEqual(await playlists.listPlaylists(env, bob), {}, "bob sees none of alice's");
+  await playlists.putPlaylist(env, bob, "friday", { items: [] });
+  await playlists.putPlaylist(env, alice, "friday", { items: [] });
+  assert.equal((await playlists.listPlaylists(env, alice)).friday.items.length, 0, "saving again replaces");
+  await playlists.deletePlaylist(env, bob, "friday");
+  assert.ok((await playlists.listPlaylists(env, alice)).friday, "bob's delete does not reach alice's");
+  await playlists.deletePlaylist(env, alice, "friday");
+  assert.deepEqual(await playlists.listPlaylists(env, alice), {});
+  assert.ok((await playlists.putPlaylist(env, null, "x", { items: [] })).error);
+  assert.ok((await playlists.putPlaylist(env, alice, " ", { items: [] })).error);
 });

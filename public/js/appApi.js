@@ -28,7 +28,7 @@ import {
   serializeTrackPatch,
 } from "./session.js";
 import { SET_VERSION, validateSet } from "./sessionFormat.js";
-import { addToPlaylist, automixNow, clearPlaylist, deletePlaylist, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, savePlaylist, savedPlaylists, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
+import { addToPlaylist, automixNow, clearPlaylist, deletePlaylist, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, savePlaylist, savedPlaylists, setAutomix, setPlaylistBackend, setPlaylistNext, setPlaylistOption } from "./automix.js";
 import { addMasterBus, removeMasterBus, loadDeckA, setDeckAPlaying, setXfadeOn, ejectClipSong, ejectDeckA, ejectDeckB, ejectDeckTrack, matchDeckTempo, fadeToDeck, getDeck, keepBothDecks, landDeckB, loadDeckB, mergeDeckB, mixDecks, requestDeckScene, serializeDeckB, setDeckPlaying, setDeckXfade, setMixSource, setMixTempo, setTempoDeck, setXfade } from "./mix.js";
 import { requestPatternSwitch, state } from "./state.js";
 import { measureSet } from "./measure.js";
@@ -180,6 +180,8 @@ export function installAppApi() {
     playlist: {
       state: playlist, add: addToPlaylist, remove: removeFromPlaylist, move: movePlaylistItem, clear: clearPlaylist,
       saved: savedPlaylists, save: savePlaylist, open: loadPlaylist, delete: deletePlaylist,
+      // the account's saved playlists (app/PlaylistBay.tsx); null signs out
+      setBackend: setPlaylistBackend,
       next: setPlaylistNext, option: setPlaylistOption, automix: setAutomix, now: automixNow,
     },
     mix: {

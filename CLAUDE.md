@@ -117,7 +117,8 @@ env / fx / eq / comp / mod / automation per track.
                              0009_turn_cost.sql: tokens and cost per compose turn;
                              0010_turn_diagnostics.sql: why a listen was skipped, which tools failed;
                              0011_turn_ears.sql: effort, the critic's model and cost, listens;
-                             0012_turn_planner.sql: the planner's model and cost, whether a plan was used)
+                             0012_turn_planner.sql: the planner's model and cost, whether a plan was used;
+                             0013_playlists.sql: saved playlists)
 ├── worker.ts                  the Worker's entry: OpenNext's handler + the jam socket route + the Durable Objects
 ├── workers/                   jamRoom.ts (a jam room), composeJob.ts (a compose turn, and the usage limits)
 ├── wrangler.jsonc  open-next.config.ts  cloudflare-env.d.ts (generated)  cloudflare-secrets.d.ts
@@ -3732,14 +3733,25 @@ else: no new audio path.
   (`setTempoLink`), so each song lands at its own bpm. `hold` keeps the
   tempo playing: the crossfader stops pulling it (`setTempoLink(false)`)
   and the next song's deck is matched to it (`matchDeckTempo`) once it has
-  loaded and again as its fade begins, so a landing keeps it. Set it with
-  the bpm field. Replaces the `ride` and `lock` flags (`readOptions` reads
+  loaded and again as its fade begins, and the tempo slider is put at deck
+  A's end (`setMixTempo(0)`), so the bpm field drives the tempo mid-song and
+  mid-fade, and a landing keeps it. Replaces the `ride` and `lock` flags (`readOptions` reads
   them as `hold` when ride was off or lock on).
 - **Saved playlists** (`seqbaby.playlists.v1`, `{name: {items, loop, length,
   fade, tempo}}`): the panel's top row opens one in place of the list
   (refused while a song is on its way in), saves over it, saves it as a new
   name, or deletes it. `pl.name` is the one open; `changed` compares the list
-  with it. A song from a file is left out of a saved one. `clear` starts an
+  with it. A song from a file is left out of a saved one. **Signed in, they
+  are the account's** (`playlists` table, migration 0013,
+  `lib/data/playlists.js`, owner-only both ways, no public read, held by
+  `test/data.test.js`; `app/api/playlists`): `app/PlaylistBay.tsx`, mounted
+  with PatchBay, hands them over with `setPlaylistBackend(backend, saved)`
+  and again when the tab comes back into view. The engine keeps them in
+  memory and writes through the backend; the ones saved in this browser
+  are moved into the account once (a name taken with other songs gets
+  ` 2`) and removed here. Signed out (`setBackend(null)`), this browser's.
+  Stored as `cleanPlaylist` makes them: entries naming a song (never its
+  session), at most 500, 64KB, 200 an account. `clear` starts an
   unsaved list. `window.seqbaby.playlist` adds `saved`, `save`, `open`, `delete`.
 - **This browser's** (`seqbaby.playlist.v1`): entries name where a song comes
   from (`loadEntry`: local, account, share; the picker's own reader), never

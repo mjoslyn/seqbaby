@@ -36,7 +36,7 @@ import { setStatus } from "./dom.js";
 import { restoreLookAhead, stretchLookAhead } from "./lookahead.js";
 import { patternMeter, stepsPerBarForMeter } from "./meter.js";
 import {
-  deckATracks, deckBTracks, deckSide, ejectDeckB, fadeToDeck, getDeck, loadDeckB, mixDecks, mixSource, matchDeckTempo, mixTempo, promoteDeckById, setTempoDeck, setTempoLink, setXfadeOn,
+  deckATracks, deckBTracks, deckSide, ejectDeckB, fadeToDeck, getDeck, loadDeckB, mixDecks, mixSource, matchDeckTempo, mixTempo, promoteDeckById, setMixTempo, setTempoDeck, setTempoLink, setXfadeOn,
 } from "./mix.js";
 import { AUTOMIX_FADES, AUTOMIX_LENGTHS, automixFadeAt, automixFadeBars, automixSongBars, playlistNext } from "./mixPlan.js";
 import { loadSetsMap } from "./session.js";
@@ -98,14 +98,62 @@ function snapshot() {
   };
 }
 
-function readSaved() {
+/**
+ * Where saved playlists live: the account's when the shell has handed one
+ * over (app/PlaylistBay.tsx, signed in), else this browser's.
+ * @type {{backend: {save(name: string, data: any): Promise<void>, remove(name: string): Promise<void>}, saved: Record<string, any>} | null}
+ */
+let remote = null;
+
+function readLocal() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVED_KEY) || "null");
     return s && typeof s === "object" && !Array.isArray(s) ? s : {};
   } catch { return {}; }
 }
-function writeSaved(all) {
+function readSaved() { return remote ? remote.saved : readLocal(); }
+function writeLocal(all) {
   try { localStorage.setItem(SAVED_KEY, JSON.stringify(all)); return true; } catch { return false; }
+}
+
+/**
+ * The account's saved playlists, and the way to write them. Playlists saved
+ * in this browser before are moved into the account once (a name the account
+ * already holds with other songs is saved beside it as "name 2"), then
+ * removed here. Null: signed out, back to this browser's.
+ */
+export async function setPlaylistBackend(backend, saved) {
+  remote = backend ? { backend, saved: { ...(saved || {}) } } : null;
+  announce();
+  if (!remote) return;
+  const local = readLocal();
+  const left = {};
+  for (const [name, data] of Object.entries(local)) {
+    const same = (a, b) => JSON.stringify(a?.items ?? []) === JSON.stringify(b?.items ?? []);
+    let to = name;
+    for (let k = 2; remote.saved[to] && !same(remote.saved[to], data); k++) to = `${name} ${k}`;
+    if (remote.saved[to]) continue;
+    try { await backend.save(to, data); remote.saved[to] = data; if (pl.name === name) pl.name = to; }
+    catch { left[name] = data; }
+  }
+  if (Object.keys(local).length) {
+    try { Object.keys(left).length ? writeLocal(left) : localStorage.removeItem(SAVED_KEY); } catch {}
+    save(); announce();
+  }
+}
+
+/** Write one saved playlist (null: delete it) to wherever they live. */
+function storeSaved(name, data) {
+  if (remote) {
+    const r = remote;
+    if (data) r.saved[name] = data; else delete r.saved[name];
+    (data ? r.backend.save(name, data) : r.backend.remove(name))
+      .catch((e) => setStatus(`the playlist did not ${data ? "save" : "delete"} in your account: ${e?.message || "error"}`, true));
+    return true;
+  }
+  const all = readLocal();
+  if (data) all[name] = data; else delete all[name];
+  return writeLocal(all);
 }
 
 /** Entries read back from storage, kept only where they still name a song. */
@@ -130,7 +178,7 @@ function restore() {
     if (Array.isArray(s.items)) pl.items = readItems(s.items);
     pl.next = Math.max(0, Math.min(pl.items.length - 1, Number(s.next) | 0));
     readOptions(s);
-    if (typeof s.name === "string" && readSaved()[s.name]) pl.name = s.name;
+    if (typeof s.name === "string") pl.name = s.name;
   } catch {}
 }
 
@@ -182,6 +230,9 @@ export function playlist() {
 
 // ---- saved playlists (this browser's) ---------------------------------------------
 
+/** Whether saved playlists are the account's (signed in) or this browser's. */
+export const playlistsInAccount = () => !!remote;
+
 /** The saved playlists, by name, with how many songs each holds. */
 export function savedPlaylists() {
   return Object.entries(readSaved())
@@ -203,9 +254,7 @@ export function playlistChanged() {
 export function savePlaylist(name) {
   const n = String(name || "").trim().slice(0, 80);
   if (!n) return { ok: false, skipped: 0 };
-  const all = readSaved();
-  all[n] = snapshot();
-  if (!writeSaved(all)) { setStatus("the playlist did not save: this browser's storage is full", true); return { ok: false, skipped: 0 }; }
+  if (!storeSaved(n, snapshot())) { setStatus("the playlist did not save: this browser's storage is full", true); return { ok: false, skipped: 0 }; }
   pl.name = n;
   save(); announce();
   return { ok: true, skipped: pl.items.filter((x) => x.kind === "file").length };
@@ -227,10 +276,8 @@ export function loadPlaylist(name) {
 
 /** Forget a saved playlist. The playlist open keeps its songs. */
 export function deletePlaylist(name) {
-  const all = readSaved();
-  if (!(name in all)) return;
-  delete all[name];
-  writeSaved(all);
+  if (!(name in readSaved())) return;
+  storeSaved(name, null);
   if (pl.name === name) pl.name = "";
   save(); announce();
 }
@@ -449,6 +496,9 @@ function holdTempo() {
   if (m.tempoLink) setTempoLink(false);
   const d = run.deck && getDeck(run.deck);
   if (d && !d.loading && Math.abs((Number(d.bpm) || 0) - mixTempo()) > 0.01) matchDeckTempo(d.id);
+  // the slider at deck A's end: the tempo is the bpm field's, so changing
+  // the field changes it, mid-song and mid-fade alike
+  if (m.tempoX !== 0) setMixTempo(0);
 }
 
 function beginFade() {

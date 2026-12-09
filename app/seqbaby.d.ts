@@ -137,6 +137,13 @@ declare global {
           load: (id: string) => Promise<{ session: unknown; title?: string; versionId?: string | null; owned?: boolean }>;
         } | null,
       ) => void;
+      /** The playlist and automix (public/js/automix.js); only what the shell calls is typed. */
+      playlist?: {
+        setBackend?: (
+          backend: { save(name: string, data: unknown): Promise<void>; remove(name: string): Promise<void> } | null,
+          saved?: Record<string, unknown>,
+        ) => Promise<void>;
+      };
       mix?: {
         /** Loads onto a NEW deck (`replace`: a deck id to take off first). */
         load: (session: unknown, info?: { title?: string; source?: unknown; replace?: string }) => Promise<boolean>;
