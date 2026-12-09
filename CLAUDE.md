@@ -6435,7 +6435,8 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   planned on one model before the loop starts, then built on `PLAN_BUILDER`
   (haiku) and reviewed on the critic's (haiku). A plan that fails leaves the
   song to the turn's own model. **Who gets what** (`lib/composeModels.js`,
-  `lib/plans.js`): without a menu (free accounts, free visitors) opus plans,
+  `lib/plans.js`): without a menu (free accounts, free visitors) sonnet plans
+  (`FREE_PLANNER`),
   the deploy's `COMPOSE_PLANNER` able to override it (`off`, or a model id;
   `plannerSetting`). With a menu (pro: haiku, sonnet, opus, fable; the
   pickers; an unlock) there is ONE choice, in a card the compose head's

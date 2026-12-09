@@ -115,8 +115,8 @@ test("which model plans, and which reviews a planned turn", () => {
   assert.equal(criticModelFor("claude-haiku-5-5", "", { planned: false, plannedOverride: "claude-sonnet-5-5" }), "claude-haiku-5-5");
 });
 
-test("without a menu opus plans; with one the pick plans, haiku builds", () => {
-  assert.equal(plannerSetting("claude-fable-5-2", false, ""), "claude-opus-5-5");
+test("without a menu sonnet plans; with one the pick plans, haiku builds", () => {
+  assert.equal(plannerSetting("claude-fable-5-2", false, ""), "claude-sonnet-5-5");
   assert.equal(plannerSetting(null, false, "off"), "off");
   assert.equal(plannerSetting("claude-fable-5-2", true, "off"), "claude-fable-5-2");
   assert.equal(plannerSetting(null, true), "claude-opus-5-5");

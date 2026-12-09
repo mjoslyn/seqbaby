@@ -120,7 +120,7 @@ export async function POST(req: Request) {
   const model = plan?.model && !exempt ? plan.model : picked;
   // One choice (lib/composeModels.js): with a menu, the pick plans a whole
   // song (built and reviewed on haiku) and does an edit or a question itself.
-  // Without one, opus plans, unless the deploy's COMPOSE_PLANNER says otherwise.
+  // Without one, sonnet plans, unless the deploy's COMPOSE_PLANNER says otherwise.
   const planner = plannerSetting(picked, menu.length > 1, env.COMPOSE_PLANNER);
 
   const id = newJobId();
