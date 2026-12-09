@@ -74,6 +74,7 @@ const run = {
   deck: /** @type {string|null} */ (null), // the deck the next song is on
   item: -1,         // the playlist index on that deck
   cur: -1,          // the playlist index of the song open, when it came from the playlist
+  cue: false,       // a playlist just opened with the transport stopped: its first song lands as soon as it has loaded
   loading: false,
   fadeBars: 8,      // the fade's length, resolved
   outro: 8,         // the song open's outro, where the fade begins
@@ -276,7 +277,26 @@ export function loadPlaylist(name) {
   pl.name = name;
   if (run.phase === "playing") measure();
   save(); announce();
+  startFromTop();
   return true;
+}
+
+/**
+ * A playlist opened plays from its first song. Stopped, that song lands as
+ * the song open once it has loaded (one undo step brings the old one back)
+ * and the second is loaded onto a deck behind it, so play plays the playlist.
+ * Playing, the first song comes in on the next bar line, as `mix next now`.
+ */
+function startFromTop() {
+  if (!pl.items.length) return;
+  pl.next = 0;
+  if (run.deck) dropDeck();
+  if (!run.on) setAutomix(true);
+  if (!run.on) return;
+  run.cur = -1; run.phase = "playing"; run.bars = 0;
+  if (state.playing) { automixNow(); return; }
+  run.cue = true;
+  if (!run.loading) later(loadNext);
 }
 
 /** Forget a saved playlist. The playlist open keeps its songs. */
@@ -496,6 +516,15 @@ async function loadNext() {
     if (!ok && run.deck && !getDeck(run.deck)) run.deck = null;
     run.fails = 0;
     if (run.deck) holdTempo();
+    // a playlist opened while stopped: its first song is the song open now
+    if (run.cue && run.deck && getDeck(run.deck) && !state.playing) {
+      run.cue = false; run.phase = "landing";
+      // tempo glides: the song lands at its own tempo, not the one it replaces
+      if (pl.tempo !== "hold") { setTempoDeck(run.deck); setMixTempo(1); }
+      await land();
+      return;
+    }
+    run.cue = false;
     // the fade's length may be the next song's intro: known now it is loaded
     if (run.deck && run.phase === "playing") { measure(); announce(); }
   } catch (err) {

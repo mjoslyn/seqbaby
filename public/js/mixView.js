@@ -36,6 +36,7 @@ import {
   addMasterBus, masterBus, removeMasterBus, deckATracks, deckBTracks, deckLabel, ejectDeckA, setDeckAPlaying, deckSide, deskDecks, matchDeckTempo, setXfadeOn, ejectDeckB, ejectDeckTrack, fadeToDeck, fadeRefDeck, deckPlaying, setFadeLength, deckSceneOf, focusDeck, moveTrack, keepBothDecks, loadDeckA, loadDeckB, 
   mixSource, mixTempo, requestDeckScene, requestSongScene, setDeckChain, setDeckPlaying, setDeckRepeat, setDeckXfade, setMixTempo,
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
+  xfadePrefs,
 } from "./mix.js";
 import { addToPlaylist, automixNow, fadeSetting, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
 import { showConfirmDialog, showInputDialog } from "./dialogs.js";
@@ -275,6 +276,8 @@ function paintSwitchDot() {
 
 /** The mix as the desk sees it: null with no deck loaded HERE (the clip view's songs are its own). */
 const deskMix = () => (deskDecks().length ? state.mix : null);
+/** The crossfader to draw: the desk's, or with no deck loaded its kept settings, idle. */
+const xfMix = () => deskMix() || { x: 0, fade: null, idle: true, ...xfadePrefs() };
 
 /** Repaint on the next frame, if this is the open view. */
 export function scheduleMixPaint() {
@@ -560,7 +563,8 @@ function bar() {
   const m = deskMix();
   if (!m) {
     return `<div class="sq-mix__bar">
-      <span class="sq-mix__hint">a fader, a pan, mute and solo per track. Select a strip to edit that track below.</span>
+      <span class="sq-mix__hint">a fader, a pan, mute and solo per track.</span>
+      ${xfadeRow()}
     </div>`;
   }
   const a = Number(document.getElementById("bpm")?.value) || 120;
@@ -602,7 +606,7 @@ function sideNames(side) {
 
 /** The crossfader's own controls: the slider, the fades either way, the curve. */
 function xfadeParts() {
-  const m = deskMix();
+  const m = xfMix();
   const L = sideNames("l"), R = sideNames("r");
   const off = !!m.xfOff;
   const any = !off && (L !== "none" || R !== "none");
@@ -634,6 +638,7 @@ function xfadeParts() {
     const f = m.fade;
     const mine = f && f.to === to;
     const name = side === "l" ? L : R;
+    if (m.idle) return `<button type="button" class="sq-mix__fadebtn" disabled title="load a song onto a deck (or a playlist) to fade to it">${side === "l" ? "◂" : "▸"}</button>`;
     return `<button type="button" class="sq-mix__fadebtn${mine ? (f.wait ? " is-armed" : " is-on") : ""}" data-act="fade-${side === "l" ? "a" : "b"}" title="fade to the ${side === "l" ? "left" : "right"} side (${esc(name)}) over the length picked, starting ${esc(when)}. Starts the transport when it is stopped. Double-click starts the fade now">${side === "l" ? "◂" : "▸"}</button>`;
   };
   const opt = (val, label, sel) => `<option value="${val}"${sel ? " selected" : ""}>${label}</option>`;
@@ -677,12 +682,13 @@ function center() {
  * takes it off the crossfader, to play at its own fader.
  */
 function xfadeRow() {
-  const m = deskMix();
-  if (!m || deskDecks().length < 1) return "";
+  // always drawn, deck or none, so it never comes and goes under the hand
+  const m = xfMix();
   const x = xfadeParts();
   const ids = ["a", ...deskDecks().map((d) => d.id)];
   const chips = (side) => `<div class="sq-mix__assign" role="group" aria-label="decks on the crossfader's ${side === "l" ? "left" : "right"}">${ids.map((id) => {
-    const on = deckSide(id) === side;
+    const on = m.idle ? side === "l" : deckSide(id) === side;
+    if (m.idle) return `<button type="button" class="sq-mix__side${on ? " is-on" : ""} is-a" disabled aria-pressed="${on}" title="deck A, the song open. Load a song onto a deck to put it on the other side">${deckLabel(id)}</button>`;
     return `<button type="button" class="sq-mix__side${on ? " is-on" : ""}${id === "a" ? " is-a" : ""}" data-act="side" data-deck-id="${id}" data-side="${side}" aria-pressed="${on}" title="deck ${deckLabel(id)}: ${on ? "on this side of the crossfader. Click to take it off: it then plays at its own fader" : `put it on the crossfader's ${side === "l" ? "left" : "right"}`}">${deckLabel(id)}</button>`;
   }).join("")}</div>`;
   const off = !!m.xfOff;

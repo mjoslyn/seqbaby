@@ -3264,7 +3264,7 @@ deck B tracks ─▶ deck B bus ─┘              buses' output gains
   every deck, A included, is on one or on neither (`xf`: "l" / "r" / null,
   `mix.sideA` for deck A; `deckSide`, `setDeckXfade(side, id)`): deck A
   starts on the left, a loaded deck on the right, and a deck on neither
-  plays at its own fader. The crossfader is always in the mix bar across the top, on the
+  plays at its own fader. The crossfader is always in the mix bar across the top, with or without a deck loaded (`xfMix`: with none it is drawn idle, slider and arrows greyed, from the settings mix.js keeps between mixes, `xfadePrefs`: shape, bands and on / off, which a mix starts with), on the
   line the tempo and `follow` are on (`xfadeRow`; ONE line: nothing in the
   bar wraps, the slider is what gives, and a window too narrow for all of it
   scrolls the bar sideways. The bar has no load button once a deck is
@@ -3711,6 +3711,12 @@ else: no new audio path.
   in arrange mode, one pass of its chain (16 bars at least) in chain mode, 32
   bars of a song looping one pattern. The fade ENDS there (`automixFadeAt`,
   never before bar 4).
+- **Opening a saved playlist plays it from the top** (`startFromTop`):
+  automix switches on and the first song is loaded. Stopped, it lands as the
+  song open as soon as it has loaded (`run.cue`; at its own tempo unless the
+  tempo is held; one undo step brings the old song back) and the second song
+  loads onto a deck behind it, so play plays the playlist. Playing, the first
+  song comes in on the next bar line, as `mix next now`.
 - **Counted on the transport's bar lines**: `automixStep` runs every step
   before `mixStep` (transport.js), so `fadeToDeck(side, bars, {at: "bar"})`
   asked for on a bar line begins on it, and the deck comes in with it

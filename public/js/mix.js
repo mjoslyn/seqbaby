@@ -284,7 +284,7 @@ function loadDeckBInner(blob, info = {}) {
   if (!m) {
     m = state.mix = {
       decks: [], busA: null,
-      x: 0, curve: "blend", bands: "together", fade: null,
+      x: 0, curve: xfPrefs.curve, bands: xfPrefs.bands, xfOff: xfPrefs.xfOff, fade: null,
       tempoX: 0, tempoLink: false,
       focus: null, landing: false,
       sideA: "l",
@@ -1030,6 +1030,14 @@ function glide(prm, v, at) {
 }
 
 /** A deck's side of the crossfader: "l", "r" or null. `id` "a" is deck A. */
+/**
+ * The crossfader's own settings, kept between mixes: the row is always in the
+ * mix bar, so a shape or band split picked with no deck loaded (or before the
+ * last deck landed) is what the next mix starts with.
+ */
+const xfPrefs = { curve: "blend", bands: "together", xfOff: false };
+export const xfadePrefs = () => ({ ...xfPrefs });
+
 export function deckSide(id) {
   const m = state.mix;
   if (!m) return null;
@@ -1079,7 +1087,9 @@ function applyXfade(at) {
 /** How the crossfader moves the bass, mids and highs (XFADE_BANDS). */
 export function setXfadeBands(bands) {
   const m = state.mix;
-  if (!m || !XFADE_BANDS.includes(bands)) return;
+  if (!XFADE_BANDS.includes(bands)) return;
+  xfPrefs.bands = bands;
+  if (!m) { setStatus(`crossfader bands: ${bands}. ${XFADE_BAND_TIPS[bands]}`); announce(); return; }
   m.bands = bands;
   setStatus(`crossfader bands: ${bands}. ${XFADE_BAND_TIPS[bands]}`);
   applyXfade();
@@ -1109,7 +1119,8 @@ export function setXfade(x) {
  */
 export function setXfadeOn(on) {
   const m = state.mix;
-  if (!m) return;
+  xfPrefs.xfOff = !on;
+  if (!m) { setStatus(on ? "crossfader on" : "crossfader off: every deck plays at its own fader"); announce(); return; }
   m.xfOff = !on;
   if (m.xfOff) m.fade = null;
   applyXfade();
@@ -1119,7 +1130,9 @@ export function setXfadeOn(on) {
 
 export function setXfadeCurve(curve) {
   const m = state.mix;
-  if (!m || !XFADE_CURVES.includes(curve)) return;
+  if (!XFADE_CURVES.includes(curve)) return;
+  xfPrefs.curve = curve;
+  if (!m) { setStatus(`crossfader: ${curve}. ${XFADE_CURVE_TIPS[curve]}`); announce(); return; }
   m.curve = curve;
   setStatus(`crossfader: ${curve}. ${XFADE_CURVE_TIPS[curve]}${m.fade ? (m.fade.wait ? " (the fade waiting takes it)" : " (the fade under way goes on in it)") : ""}`);
   applyXfade();
