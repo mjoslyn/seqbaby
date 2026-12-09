@@ -46,10 +46,10 @@ test("a plan lapses to free after its until, and an unknown plan reads as free",
   assert.equal(PLANS[0].id, "free", "free is first: the fallback");
 });
 
-test("pro builds on haiku, sonnet or opus; an unlock adds sonnet and opus", () => {
-  assert.deepEqual(planById("pro").models, ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
+test("pro picks haiku, sonnet, opus or fable; an unlock adds sonnet and opus", () => {
+  assert.deepEqual(planById("pro").models, ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"]);
   const ids = allowedModels({ extra: planById("pro").models, defaultModel: "claude-sonnet-5-5" }).map((m) => m.id);
-  assert.deepEqual(ids, ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"]);
+  assert.deepEqual(ids, ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5", "claude-fable-5-2"]);
   const un = allowedModels({ unlocked: true, defaultModel: "claude-haiku-5-5" }).map((m) => m.id);
   assert.deepEqual(un, ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
   assert.deepEqual(allowedModels({ extra: planById("free").models }), []);

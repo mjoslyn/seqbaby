@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as sb from "../public/js/songBuilder.js";
 import { checkPlan, extractPlan, makePlan, planGaps, plannedMessage, planText } from "../mcp/planner.mjs";
-import { allowedCritics, allowedPlanners, criticModelFor, criticSetting, plannerModelFor, plannerSetting } from "../lib/composeModels.js";
+import { PLAN_BUILDER, criticModelFor, plannerModelFor, plannerSetting } from "../lib/composeModels.js";
 import { planById } from "../lib/plans.js";
 import { turnSpend } from "../lib/data/composeTurns.js";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
@@ -115,26 +115,16 @@ test("which model plans, and which reviews a planned turn", () => {
   assert.equal(criticModelFor("claude-haiku-5-5", "", { planned: false, plannedOverride: "claude-sonnet-5-5" }), "claude-haiku-5-5");
 });
 
-test("non-pro plans on opus; pro picks its planner and critic", () => {
-  // no menu: opus, unless the deploy says otherwise
-  assert.equal(plannerSetting("claude-fable-5-2", [], ""), "claude-opus-5-5");
-  assert.equal(plannerSetting(undefined, [], "off"), "off");
-  const pro = planById("pro");
-  const free = planById("free");
-  assert.deepEqual(allowedPlanners({ extra: free.planners }), []);
-  const menu = allowedPlanners({ extra: pro.planners });
-  assert.deepEqual(menu.map((m) => m.id), ["off", "claude-opus-5-5", "claude-fable-5-2"]);
-  assert.equal(plannerSetting("claude-fable-5-2", menu), "claude-fable-5-2");
-  assert.equal(plannerSetting("off", menu), "off");
-  // unpicked, or something not on the menu: opus
-  assert.equal(plannerSetting(undefined, menu), "claude-opus-5-5");
-  assert.equal(plannerSetting("claude-haiku-5-5", menu), "claude-opus-5-5");
-  const critics = allowedCritics({ extra: pro.critics });
-  assert.equal(critics[0].id, "off");
-  assert.equal(criticSetting("claude-fable-5-2", critics), "claude-fable-5-2");
-  assert.equal(criticSetting("nope", critics), null);
-  assert.deepEqual(allowedCritics({ extra: free.critics }), []);
-  assert.equal(allowedPlanners({ picker: true }).length, 3);
+test("without a menu opus plans; with one the pick plans, haiku builds", () => {
+  assert.equal(plannerSetting("claude-fable-5-2", false, ""), "claude-opus-5-5");
+  assert.equal(plannerSetting(null, false, "off"), "off");
+  assert.equal(plannerSetting("claude-fable-5-2", true, "off"), "claude-fable-5-2");
+  assert.equal(plannerSetting(null, true), "claude-opus-5-5");
+  assert.equal(PLAN_BUILDER, "claude-haiku-5-5");
+  assert.equal(plannerModelFor(PLAN_BUILDER, "claude-sonnet-5-5"), "claude-sonnet-5-5");
+  // haiku picked: nothing to plan for, the turn just runs on haiku
+  assert.equal(plannerModelFor(PLAN_BUILDER, "claude-haiku-5-5"), null);
+  assert.deepEqual(planById("free").models, []);
 });
 
 test("the plan is priced at its own model", () => {
@@ -195,8 +185,11 @@ test("a planned turn: planned on one model, built on another, sent back for a ga
     ] },
     text("Built it."),
   ]);
-  const out = await runComposeTurn({ client, model: "claude-haiku-5-5", planner: "on", message: SONG, critic: false });
+  // opus picked: it plans, haiku builds
+  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG, critic: false });
   assert.equal(client.seen[0].model, "claude-opus-5-5");
+  assert.ok(client.seen.slice(1).every((r) => r.model === "claude-haiku-5-5"));
+  assert.equal(out.model, "claude-haiku-5-5");
   assert.equal(client.seen[1].model, "claude-haiku-5-5");
   assert.match(client.seen[1].messages.at(-1).content, /<plan>/);
   assert.match(client.seen[3].messages.at(-1).content, /does not follow the plan/);
@@ -208,9 +201,11 @@ test("a planned turn: planned on one model, built on another, sent back for a ga
 });
 
 test("an edit is not planned, nor is a turn with the planner off", async () => {
+  // an edit or a question runs on the model picked
   const client = scripted([text("Nothing to do.")]);
-  const out = await runComposeTurn({ client, model: "claude-haiku-5-5", planner: "on", message: "what key is this in?", critic: false });
-  assert.equal(client.seen[0].model, "claude-haiku-5-5");
+  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: "what key is this in?", critic: false });
+  assert.equal(client.seen[0].model, "claude-opus-5-5");
+  assert.equal(client.seen.length, 1);
   assert.equal(out.stats.planned, null);
   const off = scripted([text("ok")]);
   await runComposeTurn({ client: off, model: "claude-haiku-5-5", planner: "", message: SONG, critic: false });

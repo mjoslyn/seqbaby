@@ -19,7 +19,7 @@
 // compare a set with and without it.
 //
 // --planner plans each whole-song case on another model first
-// (mcp/planner.mjs): "on" for Fable, a model id, or "off". Unset, the deploy's
+// (mcp/planner.mjs, built on haiku): "on" for opus, a model id, or "off". Unset, the deploy's
 // COMPOSE_PLANNER. The three-way comparison is --model haiku, --model haiku
 // --planner on, and --model fable.
 //

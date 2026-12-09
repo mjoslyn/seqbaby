@@ -5087,7 +5087,7 @@ page.
   on `model: HAIKU`, counted in the account's own `ComposeLimits` object
   (`users/<id>`, `takeFree`, beside its in-flight record) by the compose
   route, which answers `pro: true` when they run out; `pro` has no monthly cap
-  and adds sonnet and opus to the compose menu (passed to `allowedModels` as
+  and adds sonnet, opus and fable to the compose menu (passed to `allowedModels` as
   an unlock does). The panel shows a free account its turns left with a link
   to `/pro`. Admins and accounts on `COMPOSE_MODEL_PICKERS` are exempt from a
   plan's model and allowance and get every model on `COMPOSE_MODELS`. A
@@ -6335,8 +6335,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   power in 200-500Hz), harsh, dull in every full section, a thin bottom under
   a kick or bass, and a bass or sub with nothing above 200Hz.
 - **The critic is Haiku** (`criticModelFor`, lib/composeModels.js;
-  `COMPOSE_CRITIC_MODEL` overrides, `same` is the turn's own model, and pro
-  picks one in the `models` card). It was Opus; a whole song is planned on a
+  `COMPOSE_CRITIC_MODEL` overrides, `same` is the turn's own model). It was Opus; a whole song is planned on a
   strong model and checked against the plan in code, so the review is a
   cheap second look. Its tokens are `usage.critic`, priced at its own model
   (`turnSpend`), and after its notes are acted on `productionRecheck` lists
@@ -6433,18 +6432,16 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   takes down instead of filling in; an in-range line is left as written
   (tested). The guide and the turn's prompt give the same ranges.
 - **The planner** (`mcp/planner.mjs`). A whole-song turn (`wantsSong`) is
-  planned on one model before the loop starts and built on the turn's own.
-  **Who gets what** (`lib/composeModels.js`, `lib/plans.js`): without a
-  menu (free accounts, free visitors, an unlock) it is an opus plan and a
-  haiku build, the deploy's `COMPOSE_PLANNER` able to override the planner
-  (`off`, or a model id; `plannerSetting`). Pro (and the pickers) get three
-  menus, `plan / build / review`, in a card the compose head's `models` button opens
-  (`allowedPlanners`, `allowedModels`' `extra`, `allowedCritics`, from the
-  plan's `planners`, `models`, `critics`): plan is no plan, opus (the
-  default) or fable; build is haiku, sonnet or opus; review is no review or
-  any model (unpicked, criticModelFor's rule). The picks are remembered per
-  browser (`seqbaby.composePlanner.v1`, `seqbaby.composeCritic.v1`) and the
-  route checks each against the same lists. One request,
+  planned on one model before the loop starts, then built on `PLAN_BUILDER`
+  (haiku) and reviewed on the critic's (haiku). A plan that fails leaves the
+  song to the turn's own model. **Who gets what** (`lib/composeModels.js`,
+  `lib/plans.js`): without a menu (free accounts, free visitors) opus plans,
+  the deploy's `COMPOSE_PLANNER` able to override it (`off`, or a model id;
+  `plannerSetting`). With a menu (pro: haiku, sonnet, opus, fable; the
+  pickers; an unlock) there is ONE choice, in a card the compose head's
+  `model` button opens: the pick plans a whole song, and does an edit or a
+  question itself. Opus to start (`menuDefault`, studio/page.tsx); haiku
+  picked plans nothing. One request,
   no tools: the compose guide, the engine catalog and the request in, a JSON
   plan out (title, tempo, scale, groove, hook, harmony, each track's engine,
   preset and sound in knob terms, each section's pattern, bars and every

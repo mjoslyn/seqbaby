@@ -39,8 +39,6 @@ export function AccountBar({
   serverKey = false,
   budgetOut = false,
   models = [],
-  planners = [],
-  critics = [],
   unlocked = false,
   free = null,
   accountPlan = null,
@@ -64,10 +62,6 @@ export function AccountBar({
   /** The compose models this visitor may pick (lib/composeModels.js's
    *  allowedModels); empty means no menu. */
   models?: { id: string; label: string }[];
-  /** The planners this visitor may pick (allowedPlanners); empty, no menu. */
-  planners?: { id: string; label: string }[];
-  /** The critics this visitor may pick (allowedCritics); empty, no menu. */
-  critics?: { id: string; label: string }[];
   /** Opened an unlock link (lib/unlock.js): compose without an account. */
   unlocked?: boolean;
   /** Free compose with no account (lib/freeCompose.js), when offered. */
@@ -214,8 +208,6 @@ export function AccountBar({
           serverKey={serverKey}
           budgetOut={budgetOut}
           models={models}
-          planners={planners}
-          critics={critics}
           unlocked={unlocked}
           free={free}
           accountPlan={accountPlan}

@@ -48,9 +48,6 @@ export type ComposeJobInput = {
   /** What plans a whole song first (lib/composeModels.js's plannerSetting,
    *  decided by the route): a model id, or "off". */
   planner?: string | null;
-  /** Who reviews the finished song: a model id, "off", or null for the
-   *  deploy's rule (decided by the route). */
-  critic?: string | null;
   /** The song has never been saved: the turn names it. */
   unnamed?: boolean;
   /** The panel will play the song back when asked (see `listen`). */
@@ -297,7 +294,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
     try {
       const obj = await this.env.BLOBS.get(inputKey(id));
       if (!obj) throw new Error("that job's details were no longer on the server.");
-      const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; planner?: string | null; critic?: string | null; unnamed?: boolean; canHear?: boolean; hearOff?: string | null; origin?: string | null };
+      const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; planner?: string | null; unnamed?: boolean; canHear?: boolean; hearOff?: string | null; origin?: string | null };
       // Something can listen: the job's own browser, or the visitor's panel.
       // The listen is off unless the deploy asks for it (COMPOSE_LISTEN=on):
       // songs came back well mixed from the loudness table alone, and each
@@ -318,7 +315,6 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
         // A whole song planned on another model first (mcp/planner.mjs).
         // A job started before the route decided this falls back to the deploy's.
         planner: job.planner ?? this.env.COMPOSE_PLANNER ?? "",
-        ...(job.critic === "off" ? { critic: false } : job.critic ? { criticModel: job.critic } : {}),
         ...(panelEars || serverEars ? { listen: (session: unknown) => this.listen(id, job, session) } : {}),
         // Persisted as it happens: the point of a job that runs for minutes is
         // being able to watch it.

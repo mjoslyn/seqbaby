@@ -15,7 +15,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import * as sb from "../public/js/songBuilder.js";
 import { TOOLS, TOOLS_BY_NAME, FORMAT_NOTES, GUIDE_RELATIVE, guideText } from "./tools.mjs";
-import { DEFAULT_COMPOSE_MODEL, criticModelFor, effortFor, plannerModelFor, wantsSong } from "../lib/composeModels.js";
+import { DEFAULT_COMPOSE_MODEL, PLAN_BUILDER, criticModelFor, effortFor, plannerModelFor, wantsSong } from "../lib/composeModels.js";
 import { polishSong, wantsMechanical, wasLevelled } from "./polish.mjs";
 import { hearingNotes, hearingNudge, sanitizeReport } from "./hearing.mjs";
 import { balanceFromReport } from "./loudness.mjs";
@@ -355,9 +355,10 @@ export async function runComposeTurn({
   critic = CRITIC_ON,
   // The model the critic runs on: a strong one whatever wrote the song.
   criticModel = /** @type {string | null} */ (null),
-  // The planner (mcp/planner.mjs): the deploy's COMPOSE_PLANNER, "on" for
-  // Fable or a model id. A whole-song turn is then planned on that model and
-  // built on this turn's. Unset or "off", no plan.
+  // The planner (mcp/planner.mjs): "on" for opus, or a model id. A whole-song
+  // turn is then planned on that model and built on PLAN_BUILDER (haiku);
+  // `model` is what an edit or a question runs on, and what a song is built
+  // on when its plan fails. Unset or "off", no plan.
   planner = process.env.COMPOSE_PLANNER || "",
   // A freesound.org API key: with one, the turn can search for recorded
   // sounds and put them on sampler tracks (search_sounds, add_sound_track).
@@ -378,13 +379,15 @@ export async function runComposeTurn({
   const anthropic = client || new Anthropic({ apiKey });
   // The plan, made first and fresh: a whole song only, on the planner's
   // model. A plan that fails or does not check out leaves the turn as it was.
-  const plannerModel = wantsSong(message) ? plannerModelFor(model, planner) : null;
+  const plannerModel = wantsSong(message) ? plannerModelFor(PLAN_BUILDER, planner) : null;
   let plan = null;
   if (plannerModel) {
     await onEvent({ type: "tool", name: "plan", ok: true, summary: "planning the song" });
     const pu = usage.planner = { model: plannerModel, in: 0, out: 0, cacheRead: 0, cacheWrite: 0 };
     plan = (await makePlan({ anthropic, model: plannerModel, message, session, guide: composeGuide(), usage: pu }))?.plan ?? null;
     await onEvent({ type: "tool", name: "plan", ok: !!plan, summary: plan ? `planned: ${plan.tracks.length} tracks, ${plan.sections.length} section${plan.sections.length === 1 ? "" : "s"}` : "couldn't plan it this time, building without a plan" });
+    // Planned, the song is built on haiku; unplanned, on the turn's model.
+    if (plan) model = PLAN_BUILDER;
   }
   const reviewer = criticModel || criticModelFor(model, process.env.COMPOSE_CRITIC_MODEL, { planned: !!plan, plannedOverride: process.env.COMPOSE_PLANNED_CRITIC_MODEL });
   const tools = anthropicTools({ sounds: !!soundsKey });
