@@ -719,17 +719,6 @@ function seatMaster(on) {
 
 // ---- the playlist (automix.js) ---------------------------------------------------
 
-/** Where automix is in the song open, in a line. */
-function playlistProgress(p = playlist()) {
-  if (!p.on) return p.items.length ? "automix is off: the songs play only when you load them" : "";
-  const next = p.items[p.next]?.title || "";
-  if (p.phase === "landing") return `"${next}" is landing`;
-  if (p.phase === "fading") return `fading into "${p.items[p.loadingItem]?.title || next}": bar ${p.inBars + 1} of ${p.fadeBars}`;
-  const left = Math.max(0, p.at - p.bars);
-  const coming = p.loadingItem >= 0 && !p.deck ? " (loading it)" : "";
-  return `bar ${Math.min(p.bars + 1, p.len)} of ${p.len} · "${next}" comes in ${left ? `in ${left} bar${left === 1 ? "" : "s"}` : "on the next bar"}${coming}${state.playing ? "" : " · press play"}`;
-}
-
 function playlistPanel() {
   const p = playlist();
   const opt = (v, label, sel) => `<option value="${v}"${sel ? " selected" : ""}>${label}</option>`;
@@ -770,10 +759,7 @@ function playlistPanel() {
       <b>playlist</b>
       <button type="button" class="sq-mix__pl-auto${p.on ? " is-on" : ""}" data-act="pl-auto" aria-pressed="${p.on}" ${n ? "" : "disabled"} title="automix: the song open plays, then the playlist's next song is mixed in over the fade, lands as the song, and the one after it follows. Off: the song open plays on">automix ${p.on ? "on" : "off"}</button>
       <button type="button" data-act="pl-now" ${n && p.phase !== "fading" && p.phase !== "landing" ? "" : "disabled"} title="mix the next song in now: on the next bar line, or once it has loaded">mix next now</button>
-      <span class="sq-mix__pl-prog" data-plprog>${esc(playlistProgress(p))}</span>
       <span class="sq-mix__grow"></span>
-      <span class="sq-mix__pl-fade" title="how long each song plays and how long each fade takes are set in the mix bar, beside the crossfader">each: ${p.length === "song" ? "as long as the song" : `${p.length} bars`} · </span>
-      <span class="sq-mix__pl-fade" title="how long each fade takes is the mix bar's fade length, beside its shape and bands: bars, the outro of the song going out, or the intro of the song coming in. Each fade begins where the song's outro does">fade: ${p.fade === "intro" || p.fade === "outro" ? `the ${p.fade}` : `${p.fade} bars`}${p.on ? ` (${p.fadeBars})` : ""}</span>
       <label class="sq-mix__check" title="glides: the tempo moves with the crossfader from one song's to the next's, so each song lands at its own tempo. held: every song plays at the tempo playing now, which never moves (set it with the bpm field)">tempo <select data-act="pl-tempo" aria-label="tempo between songs">${opt("glide", "glides", p.tempo === "glide")}${opt("hold", "held", p.tempo === "hold")}</select></label>
       <label class="sq-mix__check" title="after the last song, back to the first"><input type="checkbox" data-act="pl-loop" ${p.loop ? "checked" : ""} /> loop</label>
       <button type="button" data-act="pl-add" title="add songs to the end of the playlist">+ add songs…</button>
@@ -781,14 +767,6 @@ function playlistPanel() {
     </div>
     ${n ? `<ol class="sq-mix__pl-list">${cards}</ol>` : `<div class="sq-mix__hint">no songs yet. Add some, switch automix on and press play: the song open plays first, then each song in the list is mixed into the next as it ends.</div>`}
   </div>`;
-}
-
-/** The progress line, kept current on the meters' tick without a rebuild. */
-function paintPlaylist() {
-  const el = desk?.querySelector("[data-plprog]");
-  if (!el) return;
-  const t = playlistProgress();
-  if (el.textContent !== t) el.textContent = t;
 }
 
 function render() {
@@ -807,7 +785,7 @@ function render() {
   // the footer drawer: the two sheets' toggles and the way to another deck
   const pls = playlist();
   if (foot) foot.innerHTML = `${masterBtn()}<button type="button" class="sq-mix__sheetbtn${pls.on ? " is-on" : ""}" data-act="pl-show" aria-pressed="${!!sheets.playlist}" title="the playlist: songs in an order, and automix, which mixes each into the next as it ends">playlist${pls.on ? " · automix" : ""}</button><span class="sq-mix__grow"></span><button type="button" data-act="load" title="load another song onto a new deck, to mix it with this one or move over to it">+ load a deck…</button>`;
-  desk.innerHTML = `${bar()}${sheets.playlist ? playlistPanel() : ""}<div class="sq-mix__body"><div class="sq-mix__decks${deskMix() ? " is-two" : ""}">${deckA(shown)}${center()}${otherDecks(shown)}</div></div>`;
+  desk.innerHTML = `${bar()}<div class="sq-mix__body"><div class="sq-mix__decks${deskMix() ? " is-two" : ""}">${deckA(shown)}${center()}${otherDecks(shown)}</div></div>${sheets.playlist ? playlistPanel() : ""}`;
   seatMaster(!!mb && sheets.master);
   upgradeKnobs(desk);
   desk.querySelectorAll(".sq-mix__strips").forEach((el, i) => { if (scroll[i]) el.scrollLeft = scroll[i]; });
@@ -834,7 +812,6 @@ function tickMeters() {
     }
   }
   paintProgress();
-  paintPlaylist();
   const m = deskMix();
   if (m && !holding) {
     const x = /** @type {HTMLInputElement|null} */ (desk.querySelector(".sq-mix__xfade"));

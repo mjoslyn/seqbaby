@@ -3700,9 +3700,8 @@ lands it as the song. Then the next. Built on the mix (mix.js) and nothing
 else: no new audio path.
 
 - **The panel is the mix view's** (`playlist` in its footer drawer, a panel
-  over the desk, `playlistPanel` in mixView.js): automix on / off (on starts
-  the transport), `mix next now`, a progress line (painted on the meters'
-  tick), each song's length and the fade's, the tempo (glides or held), `loop`, `+ add
+  under the decks, `playlistPanel` in mixView.js): automix on / off (on starts
+  the transport), `mix next now`, the tempo (glides or held), `loop`, `+ add
   songs…` (the deck picker in add mode: `openPicker({onPick})` stays open and
   marks what it added), and a card per song (`next`, ‹ ›, ×).
 - **A song's length** is `automixSongBars` (mixPlan.js, pure, tested in
