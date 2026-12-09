@@ -54,7 +54,7 @@ export default function GroovePicker({
   busy = false,
 }: {
   /** The brief for the picked genre and this roll: the panel sends it. */
-  onBuild: (prompt: string, meta?: { genre: string; seed: number }) => void;
+  onBuild: (prompt: string, meta?: { genre: string; seed: number; shown?: string }) => void;
   /** A turn is running: nothing can be built until it is done. */
   busy?: boolean;
 }) {
@@ -134,10 +134,10 @@ export default function GroovePicker({
 
   const build = () => {
     if (!genre || busy) return;
-    onBuild(genrePrompt(genre, extra, seed), { genre: genre.id, seed });
+    const note = extra.trim();
+    onBuild(genrePrompt(genre, extra, seed), { genre: genre.id, seed, shown: `build a ${genre.name} song${note ? `: ${note}` : ""}` });
     // The note stays (it is the history), and the build goes to the front of
     // the recent row, a repeat moved up rather than listed twice.
-    const note = extra.trim();
     setRecent((r) => [{ id: genre.id, extra: note, seed }, ...r.filter((x) => !(x.id === genre.id && x.extra === note))].slice(0, MAX_RECENT));
     // The next build of the same genre is a different song.
     const next = { ...built, [genre.id]: [seed, ...(built[genre.id] || []).filter((n) => n !== seed)].slice(0, MAX_BUILT) };

@@ -24,8 +24,11 @@ import styles from "@/app/ui.module.css";
 type Step = { t: string; ok: boolean };
 type Diff = ReturnType<typeof diffSessions>;
 
+/** A genre build's: which genre and seed, and the short line the log shows for its prompt. */
+type BuildMeta = { genre: string; seed: number; shown?: string };
+
 type Msg =
-  | { role: "user"; text: string; /** the deck the turn was about, when not the open song ("new": a new deck) */ deck?: string }
+  | { role: "user"; text: string; /** what the log shows in place of `text` (a genre build's short line; the model still gets `text`) */ shown?: string; /** the deck the turn was about, when not the open song ("new": a new deck) */ deck?: string }
   | {
       role: "assistant";
       text: string;
@@ -742,7 +745,7 @@ export default function ComposeChat({
 
   // `prompt` is sent in place of the box: the groove button's brief.
   // `meta` is what kind of turn it is, for its record: the genre and roll.
-  const send = useCallback(async (prompt?: string, modelOverride?: string, meta?: { genre: string; seed: number }) => {
+  const send = useCallback(async (prompt?: string, modelOverride?: string, meta?: BuildMeta) => {
     const text = (prompt ?? input).trim();
     if (!text || sending || !window.seqbaby) return;
     if (!canCompose || freeBlocked || planOut) return;
@@ -775,7 +778,7 @@ export default function ComposeChat({
     // The transcript is tracked as a value as well as in state, because the
     // turn that ends this one has to be PERSISTED, and setMessages callbacks
     // can't hand anything back to do that with.
-    const withUser: Msg[] = [...messages, { role: "user", text, ...(toB ? { deck: deckId } : {}) }];
+    const withUser: Msg[] = [...messages, { role: "user", text, ...(meta?.shown ? { shown: meta.shown } : {}), ...(toB ? { deck: deckId } : {}) }];
     setMessages(withUser);
     setInput("");
     setSending(true);
@@ -1084,7 +1087,7 @@ export default function ComposeChat({
   // goes in the box and is sent as an ordinary turn, so it lands in the
   // review bar like any other and stays in the box if the turn cannot run.
   const startBuild = useCallback(
-    (prompt: string, meta?: { genre: string; seed: number }) => {
+    (prompt: string, meta?: BuildMeta) => {
       setTab("chat");
       setInput(prompt);
       send(prompt, undefined, meta);
@@ -1094,10 +1097,10 @@ export default function ComposeChat({
   // A genre build writes a new song over the open one. When that is a song of
   // the account's with changes not saved yet, it asks first (a card in the
   // drawer, not a dialog: an engine modal sits under the drawer).
-  const [pendingBuild, setPendingBuild] = useState<{ prompt: string; meta?: { genre: string; seed: number } } | null>(null);
+  const [pendingBuild, setPendingBuild] = useState<{ prompt: string; meta?: BuildMeta } | null>(null);
   const [savingFirst, setSavingFirst] = useState(false);
   const buildGroove = useCallback(
-    (prompt: string, meta?: { genre: string; seed: number }) => {
+    (prompt: string, meta?: BuildMeta) => {
       const now = getOpenSong();
       const dirty = signedIn && deck === "a" && !!now.id && !now.isTemplate && !!window.seqbaby?.hasUnsavedChanges?.();
       if (dirty) return setPendingBuild({ prompt, meta });
@@ -1288,7 +1291,7 @@ export default function ComposeChat({
               m.role === "user" ? (
                 <div key={i} className={styles.cxAsk}>
                   {m.deck && <span className={styles.cxAskTag}>{m.deck === "new" ? "new deck" : `deck ${m.deck.toUpperCase()}`}</span>}
-                  {m.text}
+                  {m.shown ?? m.text}
                 </div>
               ) : m.role === "error" ? (
                 <div key={i} className={styles.cxError} role="alert">
