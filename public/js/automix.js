@@ -661,6 +661,9 @@ export function setAutomix(on) {
     run.phase = "playing";
     run.bars = 0; run.fails = 0;
     if (pl.next >= pl.items.length) pl.next = 0;
+    // each fade starts out as long as the next song's intro (the length
+    // select beside the crossfader changes it from there)
+    pl.fade = "intro";
     // over an empty deck A (a starter or template nobody has touched) the
     // next song lands as the song open, as when a playlist is opened
     run.cue = deckAEmpty();

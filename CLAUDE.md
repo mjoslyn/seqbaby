@@ -3728,6 +3728,9 @@ else: no new audio path.
   brings the old song back), and the song after it loads onto a deck
   behind it. Otherwise it goes onto the next free deck and comes in after
   the song open. Neither presses play.
+  Switching it on sets the fade length to `intro` (`pl.fade`), so each
+  fade lasts as long as the next song's intro until the length select says
+  otherwise.
 - **A row's `▶ cue` plays that song in the cue output alone** (shown only
   while a cue output is on, `cueActive`; `cuePreview` / `stopCuePreview`,
   automix.js). The song is loaded onto a deck of its own, off the crossfader
