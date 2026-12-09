@@ -563,7 +563,6 @@ function bar() {
   const m = deskMix();
   if (!m) {
     return `<div class="sq-mix__bar">
-      <span class="sq-mix__hint">a fader, a pan, mute and solo per track.</span>
       ${xfadeRow()}
     </div>`;
   }

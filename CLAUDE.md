@@ -3712,11 +3712,12 @@ else: no new audio path.
   bars of a song looping one pattern. The fade ENDS there (`automixFadeAt`,
   never before bar 4).
 - **Opening a saved playlist plays it from the top** (`startFromTop`):
-  automix switches on and the first song is loaded. Stopped, it lands as the
-  song open as soon as it has loaded (`run.cue`; at its own tempo unless the
-  tempo is held; one undo step brings the old song back) and the second song
-  loads onto a deck behind it, so play plays the playlist. Playing, the first
-  song comes in on the next bar line, as `mix next now`.
+  automix switches on and the first song is loaded. With deck A empty (no
+  notes in the song open, `deckAEmpty`), it lands as the song open as soon
+  as it has loaded (`run.cue`; at its own tempo unless the tempo is held; one
+  undo step brings the old song back), playing or not, and the second song
+  loads onto a deck behind it. Otherwise the first song goes onto the next
+  free deck and comes in after the song open, as any next song does.
 - **Counted on the transport's bar lines**: `automixStep` runs every step
   before `mixStep` (transport.js), so `fadeToDeck(side, bars, {at: "bar"})`
   asked for on a bar line begins on it, and the deck comes in with it

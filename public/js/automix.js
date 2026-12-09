@@ -282,10 +282,11 @@ export function loadPlaylist(name) {
 }
 
 /**
- * A playlist opened plays from its first song. Stopped, that song lands as
- * the song open once it has loaded (one undo step brings the old one back)
- * and the second is loaded onto a deck behind it, so play plays the playlist.
- * Playing, the first song comes in on the next bar line, as `mix next now`.
+ * A playlist opened plays from its first song. With deck A empty (no notes in
+ * the song open), that song lands as the song open once it has loaded (one
+ * undo step brings the old one back) and the second is loaded onto a deck
+ * behind it. Otherwise the first song is loaded onto the next free deck, to
+ * come in after the song open as any next song does.
  */
 function startFromTop() {
   if (!pl.items.length) return;
@@ -294,9 +295,14 @@ function startFromTop() {
   if (!run.on) setAutomix(true);
   if (!run.on) return;
   run.cur = -1; run.phase = "playing"; run.bars = 0;
-  if (state.playing) { automixNow(); return; }
-  run.cue = true;
+  run.cue = deckAEmpty();
+  measure();
   if (!run.loading) later(loadNext);
+}
+
+/** Whether the song open has nothing written in it. */
+function deckAEmpty() {
+  return !deckATracks().some((t) => t.engineKey !== "bus" && (t.patterns || []).some((p) => p?.steps?.some(Boolean)));
 }
 
 /** Forget a saved playlist. The playlist open keeps its songs. */
@@ -516,8 +522,8 @@ async function loadNext() {
     if (!ok && run.deck && !getDeck(run.deck)) run.deck = null;
     run.fails = 0;
     if (run.deck) holdTempo();
-    // a playlist opened while stopped: its first song is the song open now
-    if (run.cue && run.deck && getDeck(run.deck) && !state.playing) {
+    // a playlist opened over an empty deck A: its first song is the song open now
+    if (run.cue && run.deck && getDeck(run.deck) && deckAEmpty()) {
       run.cue = false; run.phase = "landing";
       // tempo glides: the song lands at its own tempo, not the one it replaces
       if (pl.tempo !== "hold") { setTempoDeck(run.deck); setMixTempo(1); }
