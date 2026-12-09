@@ -60,6 +60,16 @@ let holding = false;  // a control in the desk is held: no rebuild under the poi
 let stale = false;    // a repaint was asked for meanwhile
 /** Where a fade to each side begins: the pattern ("bar": any, the next bar line; "playing"; or a slot) and the bar of it. */
 const fadeAt = { pat: "playing", bar: 0, deck: null };
+// the pattern and bar are this browser's, kept until changed (the deck is not)
+const FADE_AT_KEY = "seqbaby.xfadeAt.v1";
+try {
+  const v = JSON.parse(localStorage.getItem(FADE_AT_KEY) || "{}") || {};
+  if (["bar", "auto", "autoq", "playing"].includes(v.pat) || (Number.isInteger(v.pat) && v.pat >= 0 && v.pat < 32)) fadeAt.pat = v.pat;
+  if (Number.isInteger(v.bar) && v.bar >= 0 && v.bar < 16) fadeAt.bar = v.bar;
+} catch {}
+const saveFadeAt = () => { try { localStorage.setItem(FADE_AT_KEY, JSON.stringify({ pat: fadeAt.pat, bar: fadeAt.bar })); } catch {} };
+/** The pattern a fade waits for: a picked number the deck has no notes in counts as the one playing, and is kept for a song that has it. */
+const usablePat = (ref) => typeof fadeAt.pat === "number" && !slotsOf(ref).includes(fadeAt.pat) ? "playing" : fadeAt.pat;
 let fadeHad = false;
 /** The deck the fade selects go by: the one picked while it plays, else the nearest playing. */
 function fadeDeck() {
@@ -185,7 +195,8 @@ function queueFade(side, now = false) {
     if (now) return fadeToDeck(to, fadeLengthBars(side), { now: true });
     const auto = isAuto(fadeAt.pat) ? autoFade(side, fadeAt.pat === "autoq" ? "queued" : "playing") : null;
     if (auto) return fadeToDeck(to, auto.bars, { at: auto.at, bar: auto.bar, ref: auto.ref });
-    return fadeToDeck(to, fadeLengthBars(side), { at: isAuto(fadeAt.pat) ? "playing" : fadeAt.pat, bar: fadeAt.bar, ref: fadeDeck() });
+    const ref = fadeDeck();
+    return fadeToDeck(to, fadeLengthBars(side), { at: usablePat(ref), bar: fadeAt.bar, ref });
   };
   if (state.playing) { pendingFade = null; run(); return; }
   const starting = !!pendingFade;
@@ -632,13 +643,14 @@ function xfadeParts() {
   // every playing deck's patterns, the deck the fade goes by first
   const playing = ["a", ...deskDecks().map((d) => d.id)].filter((id) => deckPlaying(id));
   const listed = [ref, ...playing.filter((id) => id !== ref)];
-  if (typeof fadeAt.pat === "number" && !slotsOf(ref).includes(fadeAt.pat)) fadeAt.pat = "playing";
+  // a picked pattern number stays picked through songs that lack it (shown,
+  // marked empty), and is used again by the first one that has it
   const { pat, bar } = fadeAt;
   const bt = bar ? `bar ${bar + 1} of ` : "";
   const when = pat === "auto" ? `on deck ${RL}'s last pattern, for as long as that pattern lasts, with the decks coming in put on their first`
     : pat === "autoq" ? `for as long as the first pattern of the deck coming in lasts, ending where deck ${RL}'s last pattern ends (so it can begin before that pattern), with the decks coming in put on their first`
     : pat === "bar" ? (bar ? `${bar} bar${bar === 1 ? "" : "s"} after the next bar line` : "on the next bar line")
-    : pat === "playing" ? `on ${bt || "the start of "}the pattern deck ${RL} is playing, when it comes round`
+    : usablePat(ref) === "playing" ? `on ${bt || "the start of "}the pattern deck ${RL} is playing, when it comes round${pat !== "playing" ? ` (deck ${RL} has nothing in pattern ${pat + 1})` : ""}`
     : `on ${bt || "the start of "}deck ${RL}'s pattern ${pat + 1}`;
   const arrow = (side) => {
     const to = side === "l" ? 0 : 1;
@@ -651,7 +663,7 @@ function xfadeParts() {
   const opt = (val, label, sel) => `<option value="${val}"${sel ? " selected" : ""}>${label}</option>`;
   const groups = listed.map((id) => {
     const L2 = esc(deckLabel(id)), mine = id === ref;
-    return `<optgroup label="deck ${L2}">${opt(`${id}:playing`, `${L2} pat (${deckSceneOf(id) + 1})`, mine && pat === "playing")}${slotsOf(id).map((i) => opt(`${id}:${i}`, `${L2} pat ${i + 1}`, mine && pat === i)).join("")}</optgroup>`;
+    return `<optgroup label="deck ${L2}">${opt(`${id}:playing`, `${L2} pat (${deckSceneOf(id) + 1})`, mine && pat === "playing")}${slotsOf(id).map((i) => opt(`${id}:${i}`, `${L2} pat ${i + 1}`, mine && pat === i)).join("")}${mine && typeof pat === "number" && !slotsOf(id).includes(pat) ? opt(`${id}:${pat}`, `${L2} pat ${pat + 1} (empty: pat)`, true) : ""}</optgroup>`;
   }).join("");
   const patSel = `<select data-act="fade-pat" aria-label="the pattern a fade begins in" title="the pattern a fade (either way) begins in. any: the next bar line. auto: playing and auto: queued both go out over the last pattern of the deck playing and in on the first pattern of the decks coming in; playing: the fade is as long as the playing deck's last pattern. queued: as long as the incoming deck's first, ending where the playing deck's last pattern ends, so it can begin in an earlier pattern of a chain. The bar and length selects are not used. A deck's pat (N): the pattern that deck is playing, when it comes round; a number: that pattern of that deck (one holding one pattern is sent to it, a chain arrives by itself). Every playing deck is listed; left alone it follows the deck nearest the crossfader, deck ${esc(RL)} now">${opt("bar", "any", pat === "bar")}${opt("auto", "auto: playing", pat === "auto")}${opt("autoq", "auto: queued", pat === "autoq")}${groups}</select>`;
   const barSel = `<select data-act="fade-bar" aria-label="the bar a fade begins on" ${isAuto(pat) ? "disabled" : ""} title="the bar of that pattern a fade begins on: bar 1 is where it comes round, a later bar can fall inside the pass under way, a shorter pattern wraps. With any pattern, how many bar lines on from the next">${Array.from({ length: 16 }, (_, i) => `<option value="${i}"${i === bar ? " selected" : ""}>${pat === "bar" ? "" : `${esc(RL)} `}bar ${i + 1}</option>`).join("")}</select>`;
@@ -941,6 +953,7 @@ function onChange(e) {
       else { fadeAt.deck = id; fadeAt.pat = v === "playing" ? v : Number(v); }
     }
     else fadeAt.bar = Number(el.value) || 0;
+    saveFadeAt();
     // a fade still waiting is queued again where the selects now say
     const f = state.mix?.fade;
     if (f?.wait) queueFade(f.to === 1 ? "r" : "l");

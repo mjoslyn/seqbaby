@@ -3454,7 +3454,11 @@ deck B tracks ─▶ deck B bus ─┘              buses' output gains
   pattern round, then `bar` more bar lines, `fade.left`) remain for other
   callers. The decks the fade started carry `armFade` and come in on the bar
   line the fade begins on, not on their own start line. Deck A in arrange
-  mode has no pattern to wait for and ignores the target.
+  mode has no pattern to wait for and ignores the target. **The pattern and bar picked stay picked** (`fadeAt`, kept per browser
+  as `seqbaby.xfadeAt.v1`, the deck not): through landings, ejects, songs
+  and reloads. A pattern number the deck has nothing in is shown as
+  `pat N (empty: pat)` and fades as `pat` (`usablePat`) until a song that
+  has it is playing.
 - **`auto: playing` / `auto: queued` in the fade's pattern select**
   (`autoFade(side, match)`, mixView.js; values `auto` / `autoq`): out over
   the playing deck's LAST filled pattern, in on the FIRST of the decks
