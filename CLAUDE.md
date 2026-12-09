@@ -3721,6 +3721,11 @@ else: no new audio path.
   undo step brings the old song back), playing or not, and the second song
   loads onto a deck behind it. Otherwise the first song goes onto the next
   free deck and comes in after the song open, as any next song does.
+- **With the song's own length, where the song IS is the count**
+  (`songPosition`): in chain mode the bars of every filled pattern before the
+  one playing plus the bars of it played, in arrange mode the ruler's bar, so
+  a skip to a later pattern brings the fade closer. A fixed length (or repeat
+  mode) counts the bar lines since the song started.
 - **Counted on the transport's bar lines**: `automixStep` runs every step
   before `mixStep` (transport.js), so `fadeToDeck(side, bars, {at: "bar"})`
   asked for on a bar line begins on it, and the deck comes in with it

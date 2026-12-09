@@ -438,6 +438,24 @@ function measure() {
   run.at = automixFadeAt(run.len, run.outro);
 }
 
+/**
+ * How far through the song open is, in bars, at this bar line (automixStep
+ * runs before the chain moves on). With the song's own length, it is where
+ * the song IS, so a skip to a later pattern brings the fade closer: in chain
+ * mode the bars of every filled pattern before the one playing plus the bars
+ * of it played; in arrange mode the ruler's bar. Otherwise, or with a fixed
+ * length, the bar lines counted since the song started (`counted`).
+ */
+function songPosition(counted) {
+  if (pl.length !== "song") return counted;
+  if (state.patternMode === "arrange") return (Number(state.arrBar) || 0) + 1;
+  if (state.patternMode !== "chain") return counted;
+  const tracks = deckATracks().filter((t) => t.engineKey !== "bus");
+  let pos = 0;
+  for (let s = 0; s < state.activePattern; s++) if (isPatternNonEmpty(s)) pos += patternBars(tracks, s);
+  return pos + (Number(state.chainBarCount) || 0) + 1;
+}
+
 /** Filled pattern slots of some tracks, in order. */
 function filled(tracks) {
   const out = [];
@@ -635,7 +653,7 @@ export function automixStep(barLine) {
   // the next song's deck went (ejected by hand, a song opened): load it again
   if (run.deck && !getDeck(run.deck)) { run.deck = null; if (run.phase === "fading") run.phase = "playing"; }
   if (run.phase === "playing") {
-    run.bars++;
+    run.bars = songPosition(run.bars + 1);
     if (!run.deck && !run.loading) { later(loadNext); return; }
     if (run.bars >= run.at && run.deck && !getDeck(run.deck)?.loading) beginFade();
     else if (run.bars % 4 === 0) announce();
