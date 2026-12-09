@@ -209,7 +209,6 @@ test("an ordinary acid line is left exactly as written", () => {
 // ---- groove: one feel every part shares ------------------------------------
 
 import { GROOVES, GROOVE_NAMES, grooveFall, grooveOffset, grooveSong, normalizeGroove } from "../mcp/groove.mjs";
-import { FAMILY_GROOVES, GENRE_FAMILIES as FAMS } from "../app/songs/genres.js";
 
 const band = () => {
   const song = sb.newSong({ bpm: 120 });
@@ -226,14 +225,13 @@ const band = () => {
   return song;
 };
 
-test("groove: every feel is a whole table, and every family draws only real ones", () => {
+test("groove: every feel is a whole table", () => {
   for (const n of GROOVE_NAMES) {
     const G = GROOVES[n];
     for (const k of ["keep", "low", "top", "acc"]) assert.equal(G[k].length, 4, `${n}.${k}`);
     assert.equal(G.keep[0], 0, `${n}: the beat itself stays on the grid`);
     assert.ok(G.tip && G.swing >= 0 && G.swing < 0.5);
   }
-  for (const f of FAMS) assert.ok(FAMILY_GROOVES[f.id]?.every((n) => GROOVES[n]), f.id);
   assert.deepEqual(normalizeGroove({ feel: "nope", amount: 9 }), { feel: "pocket", amount: 1 });
 });
 

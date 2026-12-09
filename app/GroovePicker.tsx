@@ -2,14 +2,14 @@
 
 // The compose panel's `genre` tab (the feature is still called groove in
 // the code, the storage key and the docs): browse or search a genre, pick one, and
-// a compose turn writes a whole song in it. The genres, their plans and the
-// dice are app/songs/genres.js; this is the picker, and it is only the
-// picker: ComposeChat renders it inside its own drawer and is handed the
-// brief (`onBuild`), which it sends as an ordinary turn. Same model, same
+// a compose turn writes a whole song in it. The genre list is
+// app/songs/genres.js; this is the picker, and it is only the picker:
+// ComposeChat renders it inside its own drawer and is handed the request
+// (`onBuild`, genreAsk: the genre by name), which it sends as an ordinary turn. Same model, same
 // limits, and it lands in the review bar to be auditioned or kept.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GENRES, GENRE_FAMILIES, genreById, freshSeed, genreAsk, searchGenres } from "@/app/songs/genres.js";
+import { GENRES, GENRE_FAMILIES, genreById, genreAsk, searchGenres } from "@/app/songs/genres.js";
 import styles from "@/app/ui.module.css";
 
 type Genre = (typeof GENRES)[number];
@@ -20,19 +20,8 @@ const familyName = (id: string) => GENRE_FAMILIES.find((f) => f.id === id)?.name
 // the pick, the note, and the last few builds. Per browser, best effort.
 const STORE = "seqbaby.groove.v1";
 const MAX_RECENT = 8;
-// A build's seed is its dice (rollGenre): kept with the build, so a recent
-// one can be built again exactly as it was.
-type Recent = { id: string; extra: string; seed?: number };
-// The seeds each genre was last built with, newest first: the next roll of a
-// genre is the one least like them (freshSeed), so three builds of one genre
-// do not share a drum bar, a bass line and a progression by chance.
-type Built = Record<string, number[]>;
-const MAX_BUILT = 6;
-const newSeed = (id: string, built: Built) => {
-  const g = genreById(id);
-  return g ? freshSeed(g, built[id] || []) : 1 + Math.floor(Math.random() * 0x7fffffff);
-};
-type Saved = { query: string; family: string; picked: string; extra: string; recent: Recent[]; built: Built };
+type Recent = { id: string; extra: string };
+type Saved = { query: string; family: string; picked: string; extra: string; recent: Recent[] };
 function readSaved(): Partial<Saved> {
   try {
     const v = JSON.parse(window.localStorage.getItem(STORE) || "{}");
@@ -53,8 +42,8 @@ export default function GroovePicker({
   onBuild,
   busy = false,
 }: {
-  /** The brief for the picked genre and this roll: the panel sends it. */
-  onBuild: (prompt: string, meta?: { genre: string; seed: number; shown?: string }) => void;
+  /** The request for the picked genre: the panel sends it. */
+  onBuild: (prompt: string, meta?: { genre: string; shown?: string }) => void;
   /** A turn is running: nothing can be built until it is done. */
   busy?: boolean;
 }) {
@@ -64,11 +53,7 @@ export default function GroovePicker({
   const [active, setActive] = useState(0);
   const [extra, setExtra] = useState("");
   const [recent, setRecent] = useState<Recent[]>([]);
-  // The dice for the next build. Drawn after mount (a random number in the
-  // first render would differ between the server's and the browser's).
-  const [seed, setSeed] = useState(1);
   const [loaded, setLoaded] = useState(false);
-  const [built, setBuilt] = useState<Built>({});
   // Put back what the panel held last time, once, then keep it written.
   useEffect(() => {
     const s = readSaved();
@@ -79,19 +64,11 @@ export default function GroovePicker({
     if (Array.isArray(s.recent)) {
       setRecent(s.recent.filter((r) => r && typeof r.id === "string" && genreById(r.id)).slice(0, MAX_RECENT));
     }
-    const was: Built = {};
-    if (s.built && typeof s.built === "object") {
-      for (const [id, seeds] of Object.entries(s.built)) {
-        if (genreById(id) && Array.isArray(seeds)) was[id] = seeds.filter((n) => typeof n === "number").slice(0, MAX_BUILT);
-      }
-    }
-    setBuilt(was);
-    setSeed(newSeed(typeof s.picked === "string" ? s.picked : "", was));
     setLoaded(true);
   }, []);
   useEffect(() => {
-    if (loaded) writeSaved({ query, family, picked, extra, recent, built });
-  }, [loaded, query, family, picked, extra, recent, built]);
+    if (loaded) writeSaved({ query, family, picked, extra, recent });
+  }, [loaded, query, family, picked, extra, recent]);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -109,9 +86,7 @@ export default function GroovePicker({
     listRef.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
   // Picking leaves the search as it was, so the list stays to pick again.
-  // A fresh pick is a fresh roll.
   const pick = (g: Genre) => {
-    if (g.id !== picked) setSeed(newSeed(g.id, built));
     setPicked(g.id);
   };
 
@@ -135,14 +110,10 @@ export default function GroovePicker({
   const build = () => {
     if (!genre || busy) return;
     const note = extra.trim();
-    onBuild(genreAsk(genre, extra), { genre: genre.id, seed, shown: `build a ${genre.name} song${note ? `: ${note}` : ""}` });
+    onBuild(genreAsk(genre, extra), { genre: genre.id, shown: `build a ${genre.name} song${note ? `: ${note}` : ""}` });
     // The note stays (it is the history), and the build goes to the front of
     // the recent row, a repeat moved up rather than listed twice.
-    setRecent((r) => [{ id: genre.id, extra: note, seed }, ...r.filter((x) => !(x.id === genre.id && x.extra === note))].slice(0, MAX_RECENT));
-    // The next build of the same genre is a different song.
-    const next = { ...built, [genre.id]: [seed, ...(built[genre.id] || []).filter((n) => n !== seed)].slice(0, MAX_BUILT) };
-    setBuilt(next);
-    setSeed(newSeed(genre.id, next));
+    setRecent((r) => [{ id: genre.id, extra: note }, ...r.filter((x) => !(x.id === genre.id && x.extra === note))].slice(0, MAX_RECENT));
   };
 
   const surprise = () => {
@@ -205,7 +176,6 @@ export default function GroovePicker({
                     onClick={() => {
                       setPicked(r.id);
                       setExtra(r.extra);
-                      setSeed(typeof r.seed === "number" ? r.seed : newSeed(r.id, built));
                       setTimeout(() => listRef.current?.querySelector(`#groove-${r.id}`)?.scrollIntoView({ block: "nearest" }), 0);
                     }}
                   >

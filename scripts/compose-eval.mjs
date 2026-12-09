@@ -28,7 +28,7 @@
 import fs from "node:fs";
 import * as sb from "../public/js/songBuilder.js";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
-import { genreById, genrePrompt } from "../app/songs/genres.js";
+import { genreAsk, genreById } from "../app/songs/genres.js";
 import { turnSpend } from "../lib/data/composeTurns.js";
 
 const args = process.argv.slice(2);
@@ -50,11 +50,13 @@ const ASK_CASES = [
 ];
 
 const cases = [];
-for (const [id, seed] of GENRE_CASES) {
+// The genre tab's request (the genre by name; the planner decides the rest).
+// The second number was a dice seed once; a genre listed twice is run twice.
+GENRE_CASES.forEach(([id], i) => {
   const g = genreById(id);
-  if (!g) { console.error(`(no genre ${id}: skipped)`); continue; }
-  cases.push({ name: `genre: ${id} #${seed}`, message: genrePrompt(g, "", seed) });
-}
+  if (!g) return console.error(`(no genre ${id}: skipped)`);
+  cases.push({ name: `genre: ${id} #${i + 1}`, message: genreAsk(g) });
+});
 for (const [name, message] of ASK_CASES) cases.push({ name, message });
 
 const only = flag("only");

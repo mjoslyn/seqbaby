@@ -71,10 +71,6 @@ test("the big lookups are sent tighter than they are returned, with nothing drop
   const lines = resultText("list_engines", engines).split("\n");
   assert.equal(lines.length, engines.length);
   assert.ok(lines.some(l => l.startsWith("dm:breath ") && l.includes("tuba")));
-  const genres = runTool(ctx, "list_genres", {}).result;
-  const g = resultText("list_genres", genres);
-  assert.ok(g.length < JSON.stringify(genres).length / 2);
-  for (const x of genres) assert.ok(g.includes(x.id), x.id);
   // everything else is the result as it is
   assert.equal(resultText("add_track", { index: 0 }), '{"index":0}');
   assert.equal(resultText("x", "plain"), "plain");

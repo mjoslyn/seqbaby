@@ -69,7 +69,7 @@ env / fx / eq / comp / mod / automation per track.
 │   ├── Preloader.tsx + preloaderMarkup.ts  loading overlay: markup + inline driver
 │   ├── login/ settings/ u/[username]/       auth, account settings, public profiles
 │   ├── set/[id]/              the set player: a recorded live set replayed in the studio (SetPlayer.tsx, forkStore.ts)
-│   ├── GroovePicker.tsx + songs/genres.js (+ genrePlansMore.js, the second half of the plans)  the compose panel's `genre` tab: search 170 genres by name / alias / family, pick one, and a compose turn builds a whole song in it
+│   ├── GroovePicker.tsx + songs/genres.js  the compose panel's `genre` tab: search 170 genres by name / alias / family, pick one, and a compose turn builds a whole song in it
 │   ├── ComposeChat.tsx        the in-studio compose panel: ask for a song, in words; a turn's changes land in a review bar (audition / keep), never straight in
 │   ├── JamPanel.tsx           the jam room: who is in it, the connection (a WebSocket to workers/jamRoom.ts), the invite link. The engine half is public/js/jam.js
 │   ├── shareCard.ts + shareCopy.js  the link preview, and its sentences (who shared what)
@@ -5946,13 +5946,11 @@ agent ──▶ mcp/server.mjs ──▶ songBuilder.js ──▶ { _version, bp
   a shorter string tiling a longer pattern. `describePattern` reads one back
   the same way, so `get_song` shows an agent what it wrote in the notation
   it wrote it in.
-- **The MCP server holds one song** and keeps the tool list short (45 tools on stdio, 43 of them shared with the compose panel, which lacks
+- **The MCP server holds one song** and keeps the tool list short (43 tools on stdio, 41 of them shared with the compose panel, which lacks
   `share_song` and `audition_song`; two more, `search_sounds` and
   `add_sound_track`, where there is a freesound key:
-  song / engines / genres / tracks / steps / sound / modulation / generators / code /
-  out). `list_genres` / `genre_brief` are the groove picker for an agent:
-  the same table and the same dice (`genrePrompt`, a random seed unless one
-  is passed, which is returned so a brief can be had again), read only. `write_code` takes Strudel code (strudel.js, the same reader as
+  song / engines / tracks / steps / sound / modulation / generators / code /
+  out). `write_code` takes Strudel code (strudel.js, the same reader as
   the studio's code drawer), which is the tersest way an agent has to spell a
   part; `song_as_code` writes the song back out as Strudel.
   What an agent needs to KNOW is served as resources rather than packed into
@@ -6409,11 +6407,9 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   polish puts it on what the turn wrote, and on the stdio server, which has
   no polish, `grooveSong` puts it on the whole song at once. A swung feel
   sets the song's swing only when it has none. With no choice the polish
-  uses `DEFAULT_GROOVE` (pocket, 0.6). A genre build rolls the feel
-  (`roll.groove`, `FAMILY_GROOVES` by family, never a swing feel on an
-  eighth-note plan) and how the parts lock (`roll.lock`, `LOCKS`), and the
-  prompt asks for both; the guide's "one groove for the whole song" says the
-  same for an ordinary ask. `productionNotes` adds one note: three pitched
+  uses `DEFAULT_GROOVE` (pocket, 0.6). A planned song names its groove in
+  the plan; the guide's "one groove for the whole song" says the same for
+  an ordinary ask. `productionNotes` adds one note: three pitched
   parts that each play on three quarters of a pattern's steps are loops
   stacked up. Reasoned feels, not measurements of any machine. Tests in
   `test/composePolish.test.js`.
@@ -6585,116 +6581,32 @@ The drawer is laid out around the turn's RESULT, not around a chat log:
 
 Groove is a TAB of the compose drawer (`ask | genre` in its head; the tab
 says `genre` because `groove` is already the name of the track-list view), not a
-button of its own: it was one, beside `compose`, with a second drawer, a
-second model menu and an event between the two. The tab holds the picker: a
-search box with autocomplete over 170 genres (by name,
-alias, family, then brief: `searchGenres`), family filter chips
-(`GENRE_FAMILIES`), the picked genre's tempo and brief, an optional "anything
-else" box, `surprise me` and `build`. A genre is a short brief in
-the compose guide's own terms (tempo range, which engines, what makes it the
-genre). **The tab sends none of that any more**: `genreAsk` asks for a
-complete song in the genre BY NAME (plus the note), and the planner decides
-tempo, key, form, instruments and parts from its own knowledge. The log
-shows `build a <genre> song` (`shown`) in place of the request. The briefs,
-plans and roll below are kept for the MCP's `genre_brief` and the eval, and
-are not maintained. Building does not call the route itself:
-`GroovePicker` hands the prompt to ComposeChat (`onBuild`), which switches
-back to the `ask` tab and sends it as an ordinary turn, so the model, the
-limits, the transcript and the review bar are compose's. The picker is
-mounted only while its tab is up and keeps its state in localStorage, so
-nothing is lost between. The review bar shows under either tab (its head and
-buttons only under the picker). The picker's foot (the picked genre and its
-roll, the note, `surprise me` and `build <genre>`) is pinned: the LIST
-scrolls (`.grooveBody` / `.grooveFoot`), so the buttons are never below it. The
-picked genre shows its name and tempo range only: neither its brief nor
-the roll is shown, since a planned build follows the planner's plan. `genres.js` is pure and
-tested (`test/genres.test.js`).
+button of its own. The tab holds the picker: a search box with autocomplete
+over 170 genres (by name, alias, then family: `searchGenres`), family filter
+chips (`GENRE_FAMILIES`), the picked genre's name and usual tempo, an
+optional "anything else" box, `surprise me` and `build`.
 
-**The choices are rolled in code, from a seed** (`rollGenre(g, seed)`),
-because the same sentence sent twice gets the same song back: given a tempo
-range and a list of instruments a model takes the middle of one and the first
-of the other. Every genre has its exact bpm, root note, form (`FAMILY_PLANS`,
-two to four per family, bars per section as chain mode plays them), angle and
-what the second main section adds drawn. A genre with a `plan` (every one
-of the 170: `PLANS` in genres.js and `MORE_PLANS` in genrePlansMore.js, the
-same shape, split only for size) also has its drum kit and starting bar (step
-strings), an engine and preset per part, which optional parts exist at all,
-how the bass plays, the progression (which carries its scale, `scale: chords`,
-since notes snap to the scale and a progression only fits its own; `chromatic`
-where a style lives on passing notes, as bebop does), two signature moves and
-the genre's `avoid` list. **Each part is also moved off its preset**
-(`v.shape`, from `LOW_SHAPES` for a bass or sub and `VOICE_SHAPES` for the
-rest): one direction per part per build (darker, tighter, dirtier, wider
-...), since a preset is the same patch in every song that rolls it and a
-model that cannot hear is a poor judge of one built from nothing. The moves
-name only knobs whose effect is predictable blind (cutoff or tone, envelope
-times, drive, detune), and the prompt says to leave what a preset tuned by
-ear alone (FM ratios, formants, amp and cab); the compose guide's sound step
-says the same for an ordinary ask. Not on chiptune. **A build loads no presets**
-(`roll.patches`, every plan; `patches: false` on a plan goes back): the roll
-still draws each part's engine and preset, but the prompt names the preset
-only as a character to aim for, asks for every sound to be built from the engine's
-controls (`describe_engine`, then `set_params` / `set_filter` / `set_fx`)
-and says not to call `apply_preset`; the part's move is then a lean, not a
-move off a preset. **Three more things came from reading
-built songs** (nine industrial techno songs shared a kick bar, a percussion
-line, two engines and the words of their titles). A drum bar keeps its
-backbone (kick, snare, clap: `roll.drumsBase` is the bar they are from) and
-takes each other line from any bar of the pool that has it, plus, half the
-time, one line the base lacks. The tune is rolled (`roll.hook`: which part,
-a rhythm laid out A B A C from half-beat cells, a contour from `CONTOURS`, a
-phrase from `PHRASES`; a struck part gets the rhythm alone, a held part and
-the bass none), and so is the shared space (`ROOMS`). And with a plan the
-brief is sent as feel only: its backticked step strings are cut and its
-instruments called examples, since the same literal bar in every build was
-the same bar in every song; the prompt also asks for a name from this build
-and not from the brief's images. **No literal pattern is sent at all**
-(`rhythmWords`, `noSteps`): the roll still draws a drum bar and a hook
-rhythm as step strings, and the plans still hold them, but the prompt says
-each in words (`on beats 2 and 4`, `on every offbeat`, `about five hits a
-bar, syncopated, starting on the one, with accents`), and the step strings
-inside a part's `how`, a move, the harmony and the brief are cut. A model
-shown `x...x...x...x...` writes exactly that; shown where it sits, it writes
-its own bar. A hit on the beat is named (a snare on 3 is the genre); a busy
-line is said by density alone. **The next seed is not just random**:
-`freshSeed(g, recent)` draws 24 and keeps the one whose roll is least like
-the genre's last builds (`rollLikeness`), and the picker keeps six seeds a
-genre (`built` in `seqbaby.groove.v1`). The MCP's `genre_brief` has no
-history and still draws one. **How a section changes while it
-repeats is rolled too** (`EVOLVES`: trig conditions, step probability,
-two-bar drum patterns, a lane per section, a part on its own length), and a
-two- or four-bar phrase says its pattern is that long: of 25 built songs
-none used a probability and half had no pattern over a bar. **A part's pool is wider than its plan
-wrote** (`KIN`, `widenPool`): a plan names two or three voices a part, often
-on one engine, so each pool takes in the kin of what it names, 31 small groups
-of sounds a producer would swap without the genre changing (the clean subs,
-the dirty ones, the fingered basses, the dark drones with the ladder's noise
-pad, the saxes ...). A voice is in one group at most, a voice in none (the
-silverbox, a nylon guitar) widens nothing, and chiptune's pools stay as
-written. Across the plans that is 2231 choices become 4485. A move that needs an optional part is written
-`[role] ...` and only drawn in a build that has the part; a plan with no
-`drums` (ambient, ragtime, gypsy jazz) rolls no kit and says so.
-**A plan may have a grid of its own.** `eighths: true` writes the song a step
-to an EIGHTH note, every track at speed 0.5: master swing delays a track's
-odd steps by a fraction of ITS step, so at half speed it lands on the offbeat
-eighths, which is the only way jazz, blues and a shuffle swing (0.33 is a
-triplet), and the tempo stays the one heard. Its step strings are then two
-bars each. `meter` is the song's when it is not 4/4 and `steps` how long the
-plan's step strings are (`7/8` and 14 for math rock and balkan, `3/4` in
-eighths and 12 for a jazz waltz, `12/8` in eighths and 12 for flamenco's
-compás). The prompt says how to set either up (`set_track` speed,
-`set_meter`), and the test holds each plan's strings to whole bars of its
-grid. Each decision is a hash of
-(seed, genre, which), `chanceGen.js`'s bargain, so adding a pool does not
-reshuffle the rest. The test holds every engine key, preset, scale, sampler
-kit and backticked step string in a plan to the engine's tables through
-songBuilder, and builds each roll's tracks. A build takes a new seed
-afterwards, and a `recent` chip carries its seed. The typed note wins over
-the roll. The panel keeps what it held between openings and reloads
-(`seqbaby.groove.v1`: the search, the family, the pick, the "anything else"
-note, which a build no longer clears) and a `recent` row of the last eight
-builds (genre and note, a repeat moved to the front), one tap putting both
-back.
+- **A genre is a name, nothing more**: `{id, name, family, bpm, tags}`. There
+  are no descriptions to keep up. `genreAsk` sends "build a complete <genre>
+  song from scratch", that the tempo, key, form, instruments and parts are
+  the model's to decide, and the note as `Also: ...`. The planner
+  (mcp/planner.mjs) then decides the song from its own knowledge of the
+  genre. The log shows `build a <genre> song` (`shown`) in place of the
+  request. (There used to be a brief per genre, a plan per genre and dice
+  that rolled each build; all gone, with the MCP's `list_genres` and
+  `genre_brief`.)
+- **Building does not call the route itself**: `GroovePicker` hands the
+  request to ComposeChat (`onBuild`), which switches back to the `ask` tab
+  and sends it as an ordinary turn, so the model, the limits, the transcript
+  and the review bar are compose's. The picker is mounted only while its tab
+  is up and keeps its state in localStorage (`seqbaby.groove.v1`: the
+  search, the family, the pick, the note, and a `recent` row of the last
+  eight builds, genre and note, one tap putting both back). The review bar
+  shows under either tab. The picker's foot (the pick, the note, `surprise
+  me` and `build <genre>`) is pinned and the LIST scrolls (`.grooveBody` /
+  `.grooveFoot`).
+- `test/genres.test.js` holds the table (ids unique, families known, tempos
+  sane), the search, and the request.
 
 ## A session onto a RUNNING engine (`liveSet.js`) — and the audition
 

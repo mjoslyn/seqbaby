@@ -24,8 +24,8 @@ import styles from "@/app/ui.module.css";
 type Step = { t: string; ok: boolean };
 type Diff = ReturnType<typeof diffSessions>;
 
-/** A genre build's: which genre and seed, and the short line the log shows for its prompt. */
-type BuildMeta = { genre: string; seed: number; shown?: string };
+/** A genre build's: which genre, and the short line the log shows for its prompt. */
+type BuildMeta = { genre: string; shown?: string };
 
 type Msg =
   | { role: "user"; text: string; /** what the log shows in place of `text` (a genre build's short line; the model still gets `text`) */ shown?: string; /** the deck the turn was about, when not the open song ("new": a new deck) */ deck?: string }

@@ -299,9 +299,6 @@ export function resultText(name, result) {
   if (name === "list_engines" && Array.isArray(result)) {
     return result.map(e => `${e.key} [${e.kind ?? e.group}] ${e.sound ?? e.label}${e.presets?.length ? ` | presets: ${e.presets.join(", ")}` : ""}`).join("\n");
   }
-  if (name === "list_genres" && Array.isArray(result)) {
-    return result.map(g => `${g.id} (${g.family}, ${Array.isArray(g.bpm) ? g.bpm.join("-") : g.bpm} bpm)`).join("; ");
-  }
   if (name === "set_steps" && result.detail) {
     const { detail, ...rest } = result;
     return JSON.stringify(rest);
