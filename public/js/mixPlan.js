@@ -224,3 +224,45 @@ export function startSlot(session) {
 export function bakeLevel(vol, gain) {
   return Math.round(clamp01((Number(vol) || 0) * Math.max(0, Number(gain) || 0)) * 100) / 100;
 }
+
+// ---- the playlist's automix (automix.js) -------------------------------------
+
+/** How long each song plays before the next comes in: "song" reads it off the song. */
+export const AUTOMIX_LENGTHS = ["song", 16, 32, 64, 128];
+/** How long the fade from one song to the next takes, in bars. */
+export const AUTOMIX_FADES = [4, 8, 16, 32];
+
+/**
+ * How many bars a song plays for in an automix, from its first bar to the end
+ * of the fade out of it. A number set on the playlist wins. Otherwise the song
+ * says: its arrangement in arrange mode, one pass of its chain in chain mode
+ * (at least 16 bars, so a short chain goes round again), and 32 bars of a
+ * song that loops one pattern, since nothing in it says when it ends.
+ * @param {{mode?: string, passBars?: number, arrBars?: number}} song
+ * @param {"song"|number} setting
+ */
+export function automixSongBars(song, setting = "song") {
+  const n = Math.round(Number(setting));
+  if (n > 0) return n;
+  const { mode, passBars = 0, arrBars = 0 } = song || {};
+  if (mode === "arrange" && arrBars > 0) return Math.round(arrBars);
+  if (mode === "chain" && passBars > 0) return Math.max(16, Math.round(passBars));
+  return 32;
+}
+
+/**
+ * The bar (counted from 0, the song's first) the fade to the next song
+ * begins on: it ends where the song does, but never begins before bar
+ * `min`, so a song shorter than its fade still gets played first.
+ */
+export function automixFadeAt(songBars, fadeBars, min = 4) {
+  const len = Math.max(1, Math.round(Number(songBars) || 1));
+  return Math.max(Math.min(min, len), len - Math.max(1, Math.round(Number(fadeBars) || 1)));
+}
+
+/** The playlist index after `i` of `n`: wrapping when it loops, -1 past the end. */
+export function playlistNext(i, n, loop = false) {
+  if (!(n > 0)) return -1;
+  const j = (Number.isInteger(i) ? i : -1) + 1;
+  return j < n ? j : loop ? 0 : -1;
+}

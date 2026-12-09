@@ -37,7 +37,8 @@ import {
   mixSource, mixTempo, requestDeckScene, requestSongScene, setDeckChain, setDeckPlaying, setDeckRepeat, setDeckXfade, setMixTempo,
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
 } from "./mix.js";
-import { FADE_BARS, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
+import { addToPlaylist, automixNow, clearPlaylist, loadEntry, movePlaylistItem, playlist, removeFromPlaylist, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
+import { AUTOMIX_FADES, AUTOMIX_LENGTHS, FADE_BARS, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
 import { trackControl } from "./paramTargets.js";
 import { loadSetsMap } from "./session.js";
 import { patternMeter, stepsPerBarForMeter } from "./meter.js";
@@ -177,14 +178,15 @@ const isOpen = () => state.view === "mix" && !!root;
 // (`master`, from the bottom too, in the same place: one at a time). Each is toggled from the mix bar and remembered
 // per browser; the desk under them has the whole view.
 const SHEETS_KEY = "seqbaby.mixSheets.v1";
-const sheets = { inst: false, master: true };
+const sheets = { inst: false, master: true, playlist: false };
 try { Object.assign(sheets, JSON.parse(localStorage.getItem(SHEETS_KEY) || "{}") || {}); } catch {}
 if (sheets.inst && sheets.master) sheets.inst = false;
 function setSheet(k, on) {
   sheets[k] = !!on;
+  if (k === "playlist") { try { localStorage.setItem(SHEETS_KEY, JSON.stringify({ inst: !!sheets.inst, master: !!sheets.master, playlist: !!sheets.playlist })); } catch {} scheduleMixPaint(); return; }
   // both come up from the bottom at full width, so one at a time
   if (on) sheets[k === "inst" ? "master" : "inst"] = false;
-  try { localStorage.setItem(SHEETS_KEY, JSON.stringify({ inst: !!sheets.inst, master: !!sheets.master })); } catch {}
+  try { localStorage.setItem(SHEETS_KEY, JSON.stringify({ inst: !!sheets.inst, master: !!sheets.master, playlist: !!sheets.playlist })); } catch {}
   root?.classList.toggle("has-inst", !!sheets.inst);
   scheduleMixPaint();
 }
@@ -240,7 +242,7 @@ export function installMixView() {
     if (v === "mix") { render(); startMeters(); }
     else { detail.release(); seatMaster(false); stopMeters(); }
   });
-  for (const ev of ["seqbaby:mix", "seqbaby:clips", "seqbaby:songedited", "seqbaby:setapplied", "seqbaby:newset", "seqbaby:transport"]) {
+  for (const ev of ["seqbaby:mix", "seqbaby:playlist", "seqbaby:clips", "seqbaby:songedited", "seqbaby:setapplied", "seqbaby:newset", "seqbaby:transport"]) {
     window.addEventListener(ev, () => { scheduleMixPaint(); paintSwitchDot(); });
   }
 }
@@ -692,6 +694,67 @@ function seatMaster(on) {
   if (on && mb?.el && mb.el.parentElement !== slot) slot.appendChild(mb.el);
 }
 
+// ---- the playlist (automix.js) ---------------------------------------------------
+
+/** Where automix is in the song open, in a line. */
+function playlistProgress(p = playlist()) {
+  if (!p.on) return p.items.length ? "automix is off: the songs play only when you load them" : "";
+  const next = p.items[p.next]?.title || "";
+  if (p.phase === "landing") return `"${next}" is landing`;
+  if (p.phase === "fading") return `fading into "${p.items[p.loadingItem]?.title || next}": bar ${p.inBars + 1} of ${p.fade}`;
+  const left = Math.max(0, p.at - p.bars);
+  const coming = p.loadingItem >= 0 && !p.deck ? " (loading it)" : "";
+  return `bar ${Math.min(p.bars + 1, p.len)} of ${p.len} · "${next}" comes in ${left ? `in ${left} bar${left === 1 ? "" : "s"}` : "on the next bar"}${coming}${state.playing ? "" : " · press play"}`;
+}
+
+function playlistPanel() {
+  const p = playlist();
+  const opt = (v, label, sel) => `<option value="${v}"${sel ? " selected" : ""}>${label}</option>`;
+  const lengths = AUTOMIX_LENGTHS.map((v) => opt(v, v === "song" ? "as long as the song" : `${v} bars`, p.length === v)).join("");
+  const fades = AUTOMIX_FADES.map((v) => opt(v, `${v} bars`, p.fade === v)).join("");
+  const n = p.items.length;
+  const cards = p.items.map((it, i) => {
+    const cur = i === p.cur, next = p.on && i === p.next, coming = i === p.loadingItem;
+    const tag = cur ? "playing" : coming ? (p.phase === "fading" ? "coming in" : p.deck ? `on deck ${deckLabel(p.deck)}` : "loading…") : next ? "next" : "";
+    return `<li class="sq-mix__pl-item${cur ? " is-cur" : ""}${next ? " is-next" : ""}${coming ? " is-coming" : ""}" data-pl="${i}">
+      <span class="sq-mix__pl-num">${i + 1}</span>
+      <b title="${esc(it.title)}">${esc(it.title)}</b>
+      <span class="sq-mix__pl-facts">${it.bpm ? `${Math.round(it.bpm)} bpm` : ""}${it.key ? ` · ${esc(it.key)}` : ""}${it.kind === "file" ? " · file (this page only)" : ""}</span>
+      <span class="sq-mix__pl-tag">${tag}</span>
+      <span class="sq-mix__pl-btns">
+        <button type="button" class="sq-btn--ghost" data-act="pl-next" ${next || cur || coming ? "disabled" : ""} title="mix this song in next">next</button>
+        <button type="button" class="sq-btn--ghost" data-act="pl-left" ${i === 0 ? "disabled" : ""} title="earlier in the playlist" aria-label="move earlier">‹</button>
+        <button type="button" class="sq-btn--ghost" data-act="pl-right" ${i === n - 1 ? "disabled" : ""} title="later in the playlist" aria-label="move later">›</button>
+        <button type="button" class="sq-btn--ghost" data-act="pl-remove" ${coming ? "disabled" : ""} title="take it off the playlist" aria-label="remove">×</button>
+      </span>
+    </li>`;
+  }).join("");
+  return `<div class="sq-mix__pl" role="region" aria-label="playlist">
+    <div class="sq-mix__pl-head">
+      <b>playlist</b>
+      <button type="button" class="sq-mix__pl-auto${p.on ? " is-on" : ""}" data-act="pl-auto" aria-pressed="${p.on}" ${n ? "" : "disabled"} title="automix: the song open plays, then the playlist's next song is mixed in over the fade, lands as the song, and the one after it follows. Off: the song open plays on">automix ${p.on ? "on" : "off"}</button>
+      <button type="button" data-act="pl-now" ${n && p.phase !== "fading" && p.phase !== "landing" ? "" : "disabled"} title="mix the next song in now: on the next bar line, or once it has loaded">mix next now</button>
+      <span class="sq-mix__pl-prog" data-plprog>${esc(playlistProgress(p))}</span>
+      <span class="sq-mix__grow"></span>
+      <label class="sq-mix__check" title="how long each song plays before the next comes in. As long as the song: its arrangement in arrange mode, one pass of its chain (at least 16 bars) in chain mode, 32 bars of a song looping one pattern">each <select data-act="pl-length" aria-label="how long each song plays">${lengths}</select></label>
+      <label class="sq-mix__check" title="how long the fade from one song to the next takes. It ends where the song does">fade <select data-act="pl-fade" aria-label="fade length">${fades}</select></label>
+      <label class="sq-mix__check" title="the tempo moves with the crossfader from one song's to the next's, so each song lands at its own tempo"><input type="checkbox" data-act="pl-ride" ${p.ride ? "checked" : ""} /> tempo glides</label>
+      <label class="sq-mix__check" title="after the last song, back to the first"><input type="checkbox" data-act="pl-loop" ${p.loop ? "checked" : ""} /> loop</label>
+      <button type="button" data-act="pl-add" title="add songs to the end of the playlist">+ add songs…</button>
+      <button type="button" class="sq-btn--ghost" data-act="pl-clear" ${n ? "" : "disabled"} title="empty the playlist">clear</button>
+    </div>
+    ${n ? `<ol class="sq-mix__pl-list">${cards}</ol>` : `<div class="sq-mix__hint">no songs yet. Add some, switch automix on and press play: the song open plays first, then each song in the list is mixed into the next as it ends.</div>`}
+  </div>`;
+}
+
+/** The progress line, kept current on the meters' tick without a rebuild. */
+function paintPlaylist() {
+  const el = desk?.querySelector("[data-plprog]");
+  if (!el) return;
+  const t = playlistProgress();
+  if (el.textContent !== t) el.textContent = t;
+}
+
 function render() {
   if (!desk || !isOpen()) return;
   if (holding) { stale = true; return; }
@@ -706,8 +769,9 @@ function render() {
   const scroll = [...sc].map((el) => el.scrollLeft);
   const mb = masterBus();
   // the footer drawer: the two sheets' toggles and the way to another deck
-  if (foot) foot.innerHTML = `${masterBtn()}<span class="sq-mix__grow"></span><button type="button" data-act="load" title="load another song onto a new deck, to mix it with this one or move over to it">+ load a deck…</button>`;
-  desk.innerHTML = `${bar()}<div class="sq-mix__body"><div class="sq-mix__decks${deskMix() ? " is-two" : ""}">${deckA(shown)}${center()}${otherDecks(shown)}</div></div>`;
+  const pls = playlist();
+  if (foot) foot.innerHTML = `${masterBtn()}<button type="button" class="sq-mix__sheetbtn${pls.on ? " is-on" : ""}" data-act="pl-show" aria-pressed="${!!sheets.playlist}" title="the playlist: songs in an order, and automix, which mixes each into the next as it ends">playlist${pls.on ? " · automix" : ""}</button><span class="sq-mix__grow"></span><button type="button" data-act="load" title="load another song onto a new deck, to mix it with this one or move over to it">+ load a deck…</button>`;
+  desk.innerHTML = `${bar()}${sheets.playlist ? playlistPanel() : ""}<div class="sq-mix__body"><div class="sq-mix__decks${deskMix() ? " is-two" : ""}">${deckA(shown)}${center()}${otherDecks(shown)}</div></div>`;
   seatMaster(!!mb && sheets.master);
   upgradeKnobs(desk);
   desk.querySelectorAll(".sq-mix__strips").forEach((el, i) => { if (scroll[i]) el.scrollLeft = scroll[i]; });
@@ -734,6 +798,7 @@ function tickMeters() {
     }
   }
   paintProgress();
+  paintPlaylist();
   const m = deskMix();
   if (m && !holding) {
     const x = /** @type {HTMLInputElement|null} */ (desk.querySelector(".sq-mix__xfade"));
@@ -821,6 +886,8 @@ function onChange(e) {
     scheduleMixPaint();
     return;
   }
+  if (act === "pl-length" || act === "pl-fade") { setPlaylistOption(act.slice(3), el.value); return; }
+  if (act === "pl-ride" || act === "pl-loop") { setPlaylistOption(act.slice(3), el.checked); return; }
   if (act === "chain-a") { setPatternMode(el.checked ? "chain" : "repeat"); scheduleMixPaint(); return; }
   if (act?.startsWith("chain-")) { setDeckChain(el.checked, act.slice(6)); return; }
   if (act === "deck-xf") { setDeckXfade(el.checked, el.closest(".sq-mix__deck")?.dataset.deck); return; }
@@ -881,6 +948,8 @@ async function onClick(e) {
   const act = e.target.closest?.("[data-act]")?.dataset.act;
   if (!act) return;
   if (act === "load") { openPicker(); return; }
+  if (act === "pl-show") { setSheet("playlist", !sheets.playlist); return; }
+  if (act?.startsWith("pl-")) { playlistClick(act, e); return; }
   const deckId = e.target.closest(".sq-mix__deck")?.dataset.deck || undefined;
   if (act === "deck-play" || act === "deck-stop") {
     const go = act === "deck-play";
@@ -938,6 +1007,25 @@ async function onClick(e) {
   if (act === "select") { detail.select(t); if (!sheets.inst) setSheet("inst", true); }
 }
 
+function playlistClick(act, e) {
+  const i = Number(e.target.closest("[data-pl]")?.dataset.pl);
+  if (act === "pl-auto") {
+    const on = !playlist().on;
+    setAutomix(on);
+    // switched on stopped: the transport's own play button starts it
+    if (on && playlist().on && !state.playing) document.getElementById("play")?.click();
+    return;
+  }
+  if (act === "pl-now") { automixNow(); if (!state.playing) document.getElementById("play")?.click(); return; }
+  if (act === "pl-add") { openPicker({ heading: "add songs to the playlist", onPick: addToPlaylist }); return; }
+  if (act === "pl-clear") { clearPlaylist(); return; }
+  if (!Number.isInteger(i)) return;
+  if (act === "pl-next") setPlaylistNext(i);
+  else if (act === "pl-left") movePlaylistItem(i, i - 1);
+  else if (act === "pl-right") movePlaylistItem(i, i + 2);
+  else if (act === "pl-remove") removeFromPlaylist(i);
+}
+
 // ---- the picker: a song for a new deck ------------------------------------------------
 
 /** Read a share link or deep link: `{slug}` for ?s=, `{id}` for ?open=, else null. */
@@ -952,25 +1040,17 @@ function readLink(text) {
   return null;
 }
 
-async function loadFrom(entry) {
-  if (entry.kind === "local") return { session: loadSetsMap()[entry.id], title: entry.title, source: { kind: "local", name: entry.id } };
-  if (entry.kind === "account") {
-    const r = await mixSource().load(entry.id);
-    return { session: r.session, title: r.title || entry.title, source: { kind: "account", id: entry.id, versionId: r.versionId ?? null, owned: r.owned !== false } };
-  }
-  if (entry.kind === "share") {
-    const r = await fetch(`/api/share?id=${encodeURIComponent(entry.id)}`);
-    if (!r.ok) throw new Error("that share link did not load");
-    const { session } = await r.json();
-    return { session, title: entry.title || `shared ${entry.id}`, source: { kind: "share", slug: entry.id } };
-  }
-  throw new Error("unknown source");
-}
+const loadFrom = loadEntry;
 
 /** The song picker, for another view to load a deck with (the clip view). */
 export function openDeckPicker(info = {}) { return openPicker(info); }
 
-async function openPicker({ asA = false, heading = "", ...extra } = {}) {
+/**
+ * @param {{asA?: boolean, heading?: string, onPick?: (entry: any) => any, [k: string]: any}} [opts]
+ * `onPick`: the picker adds rather than loads (the playlist): each pick is
+ * handed over as an entry and the picker stays open for the next.
+ */
+async function openPicker({ asA = false, heading = "", onPick = null, ...extra } = {}) {
   const overlay = document.createElement("div");
   overlay.className = "sq-modal-overlay";
   overlay.innerHTML = `<div class="sq-modal sq-mix__picker" role="dialog" aria-modal="true" aria-label="load a song onto a deck">
@@ -979,7 +1059,7 @@ async function openPicker({ asA = false, heading = "", ...extra } = {}) {
       <div class="sq-mix__list" role="listbox"><div class="sq-mix__hint">looking for songs…</div></div>
       <div class="sq-modal__actions">
         <button type="button" class="sq-btn--ghost" data-pick="file">from a file…</button>
-        <button type="button" class="modal-cancel sq-btn--ghost">cancel</button>
+        <button type="button" class="modal-cancel sq-btn--ghost">${onPick ? "done" : "cancel"}</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -1008,8 +1088,8 @@ async function openPicker({ asA = false, heading = "", ...extra } = {}) {
     // a search reads the title, who made it, its tags, its tempo ("148") and its key
     const hay = (x) => `${x.title} ${x.note} ${(x.tags || []).join(" ")} ${x.bpm ? `${Math.round(x.bpm)} bpm` : ""} ${x.key || ""}`.toLowerCase();
     const hits = entries.filter((x) => !q || hay(x).includes(q));
-    const rows = hits.map((x) => `<button type="button" class="sq-mix__pick" data-i="${entries.indexOf(x)}">
-        <b>${esc(x.title)}</b>
+    const rows = hits.map((x) => `<button type="button" class="sq-mix__pick${x._added ? " is-added" : ""}" data-i="${entries.indexOf(x)}">
+        <b>${x._added ? "✓ " : ""}${esc(x.title)}</b>
         <span class="sq-mix__pick-bpm">${x.bpm ? `${Math.round(x.bpm)} bpm` : ""}</span>
         <span class="sq-mix__pick-key"${x.key ? ` title="the song's key: ${esc(x.key)}"` : ""}>${esc(x.key || "")}</span>
         <span class="sq-mix__pick-tags">${(x.tags || []).slice(0, 3).map((g) => `<i>${esc(g)}</i>`).join("")}</span>
@@ -1042,6 +1122,13 @@ async function openPicker({ asA = false, heading = "", ...extra } = {}) {
   };
   fetchList();
 
+  /** Add mode: hand the entry over, mark it, and stay open. */
+  const add = (entry) => {
+    if (!onPick(entry)) return;
+    entry._added = true;
+    setStatus(`playlist: "${entry.title}" added`);
+    draw();
+  };
   const go = async (get) => {
     list.innerHTML = `<div class="sq-mix__hint">loading…</div>`;
     // The song arrives as megabytes (its samples inside it), and reading it
@@ -1065,6 +1152,14 @@ async function openPicker({ asA = false, heading = "", ...extra } = {}) {
   const goLink = () => {
     const link = readLink(input.value);
     if (!link) return false;
+    if (onPick) {
+      if (link.slug) add({ kind: "share", id: link.slug, title: `shared ${link.slug}` });
+      else if (mixSource()) add({ kind: "account", id: link.id, title: "a linked song" });
+      else setStatus("sign in to add a song by its link", true);
+      input.value = "";
+      draw();
+      return true;
+    }
     if (link.slug) go(() => loadFrom({ kind: "share", id: link.slug, title: "" }));
     else if (mixSource()) go(() => loadFrom({ kind: "account", id: link.id, title: "" }));
     else setStatus("sign in to load a song by its link", true);
@@ -1083,7 +1178,8 @@ async function openPicker({ asA = false, heading = "", ...extra } = {}) {
     if (!b) return;
     if (b.dataset.link) { goLink(); return; }
     const entry = entries[Number(b.dataset.i)];
-    if (entry) go(() => loadFrom(entry));
+    if (entry && onPick) add(entry);
+    else if (entry) go(() => loadFrom(entry));
   });
   overlay.querySelector('[data-pick="file"]').addEventListener("click", () => {
     const inp = document.createElement("input");
@@ -1092,6 +1188,11 @@ async function openPicker({ asA = false, heading = "", ...extra } = {}) {
     inp.addEventListener("change", () => {
       const file = inp.files?.[0];
       if (!file) return;
+      if (onPick) {
+        file.text().then((t) => add({ kind: "file", id: file.name, title: file.name.replace(/\.json$/i, ""), session: JSON.parse(t) }))
+          .catch(() => setStatus("that file is not a seqbaby song", true));
+        return;
+      }
       go(async () => ({ session: JSON.parse(await file.text()), title: file.name.replace(/\.json$/i, ""), source: { kind: "file" } }));
     });
     inp.click();

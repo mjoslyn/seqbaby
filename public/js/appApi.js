@@ -28,6 +28,7 @@ import {
   serializeTrackPatch,
 } from "./session.js";
 import { SET_VERSION, validateSet } from "./sessionFormat.js";
+import { addToPlaylist, automixNow, clearPlaylist, movePlaylistItem, playlist, removeFromPlaylist, setAutomix, setPlaylistNext, setPlaylistOption } from "./automix.js";
 import { addMasterBus, removeMasterBus, loadDeckA, setDeckAPlaying, setXfadeOn, ejectClipSong, ejectDeckA, ejectDeckB, ejectDeckTrack, matchDeckTempo, fadeToDeck, getDeck, keepBothDecks, landDeckB, loadDeckB, mergeDeckB, mixDecks, requestDeckScene, serializeDeckB, setDeckPlaying, setDeckXfade, setMixSource, setMixTempo, setTempoDeck, setXfade } from "./mix.js";
 import { requestPatternSwitch, state } from "./state.js";
 import { measureSet } from "./measure.js";
@@ -175,6 +176,11 @@ export function installAppApi() {
     // hands over the patch bay; the rest is for a caller with no mix view (the
     // verify skill, a headless audition).
     setMixSource,
+    // The playlist and its automix (automix.js): songs mixed one into the next.
+    playlist: {
+      state: playlist, add: addToPlaylist, remove: removeFromPlaylist, move: movePlaylistItem, clear: clearPlaylist,
+      next: setPlaylistNext, option: setPlaylistOption, automix: setAutomix, now: automixNow,
+    },
     mix: {
       load: loadDeckB,
       eject: ejectDeckB,

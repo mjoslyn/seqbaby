@@ -5575,3 +5575,24 @@ body.view-mix #add-bus { display: none; }
 /* A vox step's syllable (the step editor's `sings`) in place of its pitch. */
 .sq-step__note.is-word { font-style: italic; text-transform: none; }
 .sq-se__word-row[hidden] { display: none !important; }
+
+/* ---- the playlist and automix (mixView.js, automix.js) ---- */
+.sq-mix__pl { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; font-size: 12px; }
+.sq-mix__pl-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sq-mix__pl-head button { padding: 3px 10px; font-size: 12px; }
+.sq-mix__pl-auto.is-on { border-color: var(--accent); color: var(--accent); }
+.sq-mix__pl-prog { color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.sq-mix__pl-list { list-style: none; display: flex; gap: 6px; overflow-x: auto; margin: 6px 0 0; padding: 0 0 4px; }
+.sq-mix__pl-item { flex: 0 0 190px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 6px; align-items: baseline;
+  border: 1px solid var(--border); border-radius: 5px; padding: 5px 6px; }
+.sq-mix__pl-item b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sq-mix__pl-num { color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.sq-mix__pl-facts, .sq-mix__pl-tag { grid-column: 2; color: var(--fg-dim); font-size: 11px; min-height: 1em; }
+.sq-mix__pl-btns { grid-column: 1 / -1; display: flex; gap: 2px; justify-content: flex-end; }
+.sq-mix__pl-btns button { padding: 1px 6px; font-size: 11px; }
+.sq-mix__pl-item.is-cur { border-color: var(--accent); }
+.sq-mix__pl-item.is-cur .sq-mix__pl-tag { color: var(--accent); }
+.sq-mix__pl-item.is-next, .sq-mix__pl-item.is-coming { border-color: color-mix(in oklab, var(--accent-2, var(--accent)) 60%, var(--border)); }
+.sq-mix__pl-item.is-coming .sq-mix__pl-tag, .sq-mix__pl-item.is-next .sq-mix__pl-tag { color: var(--accent-2, var(--accent)); }
+.sq-mix__sheetbtn.is-on:not([aria-pressed="true"]) { border-color: color-mix(in oklab, var(--accent) 45%, var(--border)); }
+.sq-mix__pick.is-added b { color: var(--accent); }

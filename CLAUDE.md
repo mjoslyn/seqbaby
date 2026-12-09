@@ -311,6 +311,8 @@ env / fx / eq / comp / mod / automation per track.
   B, its scene and chain, the crossfader, the tempo, land / keep / eject),
   `mixView.js` the desk, `mixPlan.js` the arithmetic, **no imports**, tested
   in `test/mixPlan.test.js`. See the mix section.
+- `automix.js` — the playlist and automix: songs in an order, each mixed
+  into the next as it ends, on the mix's own decks. See the playlist section.
 - `viewSplit.js` — the clip, arrangement, piano and mix views as two panes, one
   over the other: the view on top, the selected track's card (trackDetail.js)
   below, a handle between them dragged (or arrowed, double-click resets) to
@@ -3688,6 +3690,46 @@ deck B tracks ─▶ deck B bus ─┘              buses' output gains
 - Known limits: one bar line and one swing for both decks; synced delays and
   LFOs stay on the song's tempo while mixing; deck B plays scenes, not its
   arrangement. (A headphone cue: see the cue section.)
+
+## The playlist and automix (`automix.js`)
+
+Songs in an order, and automix, which plays the song open, loads the next
+song onto a mix deck while it plays, fades over to it as the song ends and
+lands it as the song. Then the next. Built on the mix (mix.js) and nothing
+else: no new audio path.
+
+- **The panel is the mix view's** (`playlist` in its footer drawer, a panel
+  over the desk, `playlistPanel` in mixView.js): automix on / off (on starts
+  the transport), `mix next now`, a progress line (painted on the meters'
+  tick), each song's length and the fade's, `tempo glides`, `loop`, `+ add
+  songs…` (the deck picker in add mode: `openPicker({onPick})` stays open and
+  marks what it added), and a card per song (`next`, ‹ ›, ×).
+- **A song's length** is `automixSongBars` (mixPlan.js, pure, tested in
+  `test/automix.test.js`): a fixed count of bars, or "song": its arrangement
+  in arrange mode, one pass of its chain (16 bars at least) in chain mode, 32
+  bars of a song looping one pattern. The fade ENDS there (`automixFadeAt`,
+  never before bar 4).
+- **Counted on the transport's bar lines**: `automixStep` runs every step
+  before `mixStep` (transport.js), so `fadeToDeck(side, bars, {at: "bar"})`
+  asked for on a bar line begins on it, and the deck comes in with it
+  (`startSide`). Loading and landing go to their own tasks. With `tempo
+  glides` the deck is the tempo deck and the tempo follows the crossfader
+  (`setTempoLink`), so each song lands at its own bpm.
+- **Landing is `promoteDeckById`**, run once the crossfader is at the next
+  song's side and no fade is running, so a hand that takes the crossfader
+  there lands it too. A crossfader left still short of it (a stop cleared the
+  fade) fades on from where it is at the next bar line. A deck ejected by
+  hand is loaded again; a song opened by hand starts its count over.
+- **Past the last song** automix switches off and that song plays on, unless
+  `loop`. A song that fails to load is skipped.
+- **This browser's** (`seqbaby.playlist.v1`): entries name where a song comes
+  from (`loadEntry`: local, account, share; the picker's own reader), never
+  the song's data. A song added from a file is kept for the page only. Not
+  saved with a song, not undone, not in a jam or a recorded set.
+- `window.seqbaby.playlist` (`state`, `add`, `remove`, `move`, `clear`,
+  `next`, `option`, `automix`, `now`).
+- Known limits: the song open is not itself a playlist entry; a fade's shape
+  and bands are the crossfader's own settings; desktop only, as the mix is.
 
 ## The piano roll (`pianoEditor.js` + `pianoView.js` + `pianoRoll.js` + `rollNotes.js`)
 

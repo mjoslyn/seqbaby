@@ -17,6 +17,7 @@ import { installArrangeView } from "./arrangeView.js";
 import { installPianoView } from "./pianoView.js";
 import { installMixView } from "./mixView.js";
 import { installMix } from "./mix.js";
+import { installAutomix } from "./automix.js";
 import { announceClips } from "./clips.js";
 import { applySampleSpeed, attachBpmDrag, lfoRateLabel, retuneSyncedLFOs } from "./lfo.js";
 import { captureSequence, initComputerKeyboard, isDesktopKeyboard, resetKbdKeys, setKbdRecord } from "./keyboard.js";
@@ -903,6 +904,7 @@ export function init() {
   installPianoView();
   installMixView();
   installMix();
+  installAutomix();
   installSetRecorder();
   installViews();
   // The master swing slider has no listener on purpose: the transport loop reads

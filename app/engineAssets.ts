@@ -54,6 +54,7 @@ export const ENGINE_MODULES = [
   "appApi.js",
   "arrangeView.js",
   "arrangement.js",
+  "automix.js",
   "automation.js",
   "bass.js",
   "beat.js",

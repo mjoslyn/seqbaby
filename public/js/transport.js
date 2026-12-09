@@ -39,6 +39,7 @@ import { loadSilverboxWorklet } from "./silverbox.js";
 import { loadContagionWorklet } from "./contagion.js";
 import { applyScale, chordNotes, nameToMidi } from "./theory.js";
 import { mixStep, patternLine } from "./mix.js";
+import { automixStep } from "./automix.js";
 import { strumOffsets } from "./theoryData.js";
 import { buildVoiceForEngine, wosc } from "./voices.js";
 
@@ -789,6 +790,9 @@ export async function startPlayback(opts = {}) {
     if (barLine && state.arrRecord) recordArrangementBar();
     // Deck B of a mix (mix.js): its start, its queued scene and its own
     // chain, on the same bar line.
+    // The playlist's automix (automix.js): counts the song's bars and asks
+    // for the fade to the next one on a bar line, before mixStep reads it.
+    automixStep(barLine);
     if (state.mix) mixStep(time + baseStepDur, barLine);
     // A view opened while playing takes the transport with it here (views.js
     // raised the flag): into arrange mode, the arrangement is seeded from the

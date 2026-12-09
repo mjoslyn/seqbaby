@@ -1,0 +1,410 @@
+/**
+ * The playlist, and automix: songs in an order, mixed one into the next.
+ *
+ * Built on the mix's decks (mix.js) and nothing else. The song open is the
+ * one playing. Automix loads the playlist's next song onto a deck while it
+ * plays, fades over to it as the song ends (the crossfader's own automatic
+ * fade, `fadeToDeck`, on a bar line), and once the fade is done the deck
+ * takes deck A's place (`promoteDeckById`, a landing with one deck loaded),
+ * so the song open is the new one, its tempo the one heard. Then the next.
+ *
+ * **When a song ends** is the playlist's `length`: "song" reads it off the
+ * song (its arrangement in arrange mode, one pass of its chain in chain
+ * mode, 32 bars of a song looping one pattern; `automixSongBars`, mixPlan.js)
+ * or a fixed count of bars. The fade ends there (`automixFadeAt`). Bars are
+ * counted on the transport's bar lines (`automixStep`, called by the
+ * transport before `mixStep`, so a fade asked for on a bar line begins on
+ * it), and only while it plays.
+ *
+ * **The hand wins.** A deck ejected by hand is loaded again; a crossfader
+ * moved by hand while the fade runs ends that fade, and the song lands when
+ * the crossfader gets to the next one's side, whoever takes it there; left
+ * still short of it, the fade goes on from where it is at the next bar line
+ * (which is also what happens after a stop). Opening another song starts
+ * that song's count from its first bar.
+ *
+ * The playlist is this browser's (`seqbaby.playlist.v1`), never the song's:
+ * not saved with a song, not undone, not shared in a jam. A song picked from
+ * a file is kept for the page only. Each entry names where a song comes from
+ * (`loadEntry`): this browser's saved sessions, the account's songs or
+ * everybody's published ones (the shell's mix source), or a share link.
+ */
+
+import { PATTERN_COUNT } from "./constants.js";
+import { arrangementBars } from "./arrangement.js";
+import { setStatus } from "./dom.js";
+import { restoreLookAhead, stretchLookAhead } from "./lookahead.js";
+import { patternMeter, stepsPerBarForMeter } from "./meter.js";
+import {
+  deckATracks, deckSide, ejectDeckB, fadeToDeck, getDeck, loadDeckB, mixDecks, mixSource, promoteDeckById, setTempoDeck, setTempoLink, setXfadeOn,
+} from "./mix.js";
+import { AUTOMIX_FADES, AUTOMIX_LENGTHS, automixFadeAt, automixSongBars, playlistNext } from "./mixPlan.js";
+import { loadSetsMap } from "./session.js";
+import { isPatternNonEmpty, state } from "./state.js";
+
+const KEY = "seqbaby.playlist.v1";
+
+/**
+ * @typedef {{uid: number, kind: "local"|"account"|"share"|"file", id: string, title: string, bpm?: number|null, key?: string, session?: any}} PlaylistItem
+ */
+
+/** The playlist and its settings: what is saved per browser. */
+const pl = {
+  /** @type {PlaylistItem[]} */
+  items: [],
+  next: 0,         // the index of the song to mix in next
+  loop: false,     // past the last song, back to the first
+  length: /** @type {"song"|number} */ ("song"),
+  fade: 8,         // bars
+  ride: true,      // the tempo rides the crossfader from one song's to the next's
+};
+let uid = 1;
+
+/** What automix is doing. Never saved. */
+const run = {
+  on: false,
+  phase: /** @type {"idle"|"playing"|"fading"|"landing"} */ ("idle"),
+  bars: 0,          // bar lines since the song open started counting
+  len: 0,           // how long it plays, in bars
+  at: 0,            // the bar the fade to the next begins on
+  deck: /** @type {string|null} */ (null), // the deck the next song is on
+  item: -1,         // the playlist index on that deck
+  cur: -1,          // the playlist index of the song open, when it came from the playlist
+  loading: false,
+  inBars: 0,        // bars of the fade gone (the next song's first bars)
+  lastX: /** @type {number|null} */ (null),
+  fails: 0,
+};
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({
+      items: pl.items.filter((x) => x.kind !== "file").map(({ session, uid: _u, ...r }) => r),
+      next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride,
+    }));
+  } catch {}
+}
+
+function restore() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (!s || typeof s !== "object") return;
+    if (Array.isArray(s.items)) {
+      pl.items = s.items
+        .filter((x) => x && ["local", "account", "share"].includes(x.kind) && typeof x.id === "string")
+        .map((x) => ({ uid: uid++, kind: x.kind, id: x.id, title: String(x.title || "untitled"), bpm: Number(x.bpm) || null, key: typeof x.key === "string" ? x.key : "" }));
+    }
+    pl.next = Math.max(0, Math.min(pl.items.length - 1, Number(s.next) | 0));
+    pl.loop = !!s.loop;
+    if (AUTOMIX_LENGTHS.includes(s.length)) pl.length = s.length;
+    if (AUTOMIX_FADES.includes(s.fade)) pl.fade = s.fade;
+    if (typeof s.ride === "boolean") pl.ride = s.ride;
+  } catch {}
+}
+
+/** Something about the playlist changed: the view repaints (never from inside the scheduler). */
+function announce() {
+  setTimeout(() => { try { window.dispatchEvent(new CustomEvent("seqbaby:playlist")); } catch {} }, 0);
+}
+const later = (fn) => setTimeout(fn, 0);
+
+// ---- reading a song from where an entry says ------------------------------------
+
+/**
+ * A playlist entry (or a picker's) read into a session.
+ * @returns {Promise<{session: any, title: string, source: any}>}
+ */
+export async function loadEntry(entry) {
+  if (entry.kind === "file") return { session: entry.session, title: entry.title, source: { kind: "file" } };
+  if (entry.kind === "local") {
+    const session = loadSetsMap()[entry.id];
+    if (!session) throw new Error(`"${entry.title}" is no longer saved in this browser`);
+    return { session, title: entry.title, source: { kind: "local", name: entry.id } };
+  }
+  if (entry.kind === "account") {
+    const src = mixSource();
+    if (!src) throw new Error("songs from an account need the studio's song list (sign in, or reload)");
+    const r = await src.load(entry.id);
+    return { session: r.session, title: r.title || entry.title, source: { kind: "account", id: entry.id, versionId: r.versionId ?? null, owned: r.owned !== false } };
+  }
+  if (entry.kind === "share") {
+    const r = await fetch(`/api/share?id=${encodeURIComponent(entry.id)}`);
+    if (!r.ok) throw new Error("that share link did not load");
+    const { session } = await r.json();
+    return { session, title: entry.title || `shared ${entry.id}`, source: { kind: "share", slug: entry.id } };
+  }
+  throw new Error("unknown source");
+}
+
+// ---- the playlist -----------------------------------------------------------------
+
+/** The playlist and what automix is doing, for the view. */
+export function playlist() {
+  return {
+    items: pl.items.slice(), next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride,
+    on: run.on, phase: run.phase, bars: run.bars, len: run.len, at: run.at, cur: run.cur,
+    loadingItem: run.deck || run.loading ? run.item : -1, deck: run.deck, inBars: run.inBars,
+  };
+}
+
+/** Add a song to the end. @param {Omit<PlaylistItem, "uid">} entry */
+export function addToPlaylist(entry) {
+  if (!entry || !["local", "account", "share", "file"].includes(entry.kind)) return false;
+  pl.items.push({
+    uid: uid++, kind: entry.kind, id: String(entry.id ?? ""), title: String(entry.title || "untitled"),
+    bpm: Number(entry.bpm) || null, key: typeof entry.key === "string" ? entry.key : "",
+    ...(entry.kind === "file" ? { session: entry.session } : {}),
+  });
+  if (pl.items.length === 1) pl.next = 0;
+  save(); announce();
+  return true;
+}
+
+/** An index's place moved by the removal or move of another. */
+function remap(i, fn) { return i < 0 ? i : fn(i); }
+
+export function removeFromPlaylist(i) {
+  if (!(i >= 0 && i < pl.items.length)) return;
+  // the song loading or loaded on a deck stays where it is; only its index moves
+  if (i === run.item && (run.deck || run.loading)) { setStatus("that song is on its way in: it can go once it is playing", true); return; }
+  pl.items.splice(i, 1);
+  const shift = (j) => (j > i ? j - 1 : j === i ? -1 : j);
+  run.cur = remap(run.cur, shift);
+  run.item = remap(run.item, shift);
+  if (pl.next > i) pl.next--;
+  if (pl.next >= pl.items.length) pl.next = pl.loop ? 0 : Math.max(0, pl.items.length - 1);
+  save(); announce();
+}
+
+/** Move a song from `i` to before the song now at `to` (`to` = length: the end). */
+export function movePlaylistItem(i, to) {
+  const n = pl.items.length;
+  if (!(i >= 0 && i < n) || !(to >= 0 && to <= n) || to === i || to === i + 1) return;
+  const ids = pl.items.map((x) => x.uid);
+  const keep = { next: ids[pl.next], cur: ids[run.cur], item: ids[run.item] };
+  const [it] = pl.items.splice(i, 1);
+  pl.items.splice(to > i ? to - 1 : to, 0, it);
+  const at = (u) => (u == null ? -1 : pl.items.findIndex((x) => x.uid === u));
+  pl.next = Math.max(0, at(keep.next));
+  run.cur = at(keep.cur);
+  run.item = at(keep.item);
+  save(); announce();
+}
+
+export function clearPlaylist() {
+  if (run.deck || run.loading) { setStatus("a song is on its way in: let it land, or switch automix off, first", true); return; }
+  pl.items = []; pl.next = 0; run.cur = -1;
+  save(); announce();
+}
+
+/** Which song comes in next. Changing it drops a next song already loaded for another. */
+export function setPlaylistNext(i) {
+  if (!(i >= 0 && i < pl.items.length)) return;
+  pl.next = i;
+  if (run.deck && run.item !== i && run.phase === "playing") dropDeck();
+  save(); announce();
+}
+
+/** loop / length / fade / ride. */
+export function setPlaylistOption(k, v) {
+  if (k === "loop") pl.loop = !!v;
+  else if (k === "ride") pl.ride = !!v;
+  else if (k === "length") { const n = v === "song" ? "song" : Number(v); if (AUTOMIX_LENGTHS.includes(n)) pl.length = n; }
+  else if (k === "fade") { const n = Number(v); if (AUTOMIX_FADES.includes(n)) pl.fade = n; }
+  else return;
+  if (run.phase === "playing") measure();
+  save(); announce();
+}
+
+// ---- automix ------------------------------------------------------------------------
+
+/** How many bars the song open plays one pattern for: its repeat count, or its own length when longer. */
+function patternBars(tracks, slot) {
+  const perBar = Math.max(1, stepsPerBarForMeter(patternMeter(slot)));
+  const own = Math.max(1, ...tracks.map((t) => Math.ceil(((t.patterns?.[slot]?.steps?.length || 0) / (Number(t.speed) || 1)) / perBar)));
+  return Math.max(1, Math.min(64, Math.max(own, Number(state.patternRepeats?.[slot]) || 1)));
+}
+
+/** How long the song open plays, and where the fade out of it begins. */
+function measure() {
+  const tracks = deckATracks().filter((t) => t.engineKey !== "bus");
+  let pass = 0;
+  for (let s = 0; s < PATTERN_COUNT; s++) if (isPatternNonEmpty(s)) pass += patternBars(tracks, s);
+  run.len = automixSongBars({ mode: state.patternMode, passBars: pass, arrBars: arrangementBars(tracks) }, pl.length);
+  run.at = automixFadeAt(run.len, pl.fade);
+}
+
+/** Take the next song's deck back off (a different next was picked, or automix stopped). */
+function dropDeck() {
+  const id = run.deck;
+  run.deck = null;
+  if (id && getDeck(id)) ejectDeckB({ id, quiet: true });
+}
+
+/**
+ * Switch automix on or off. On, the song open is the first, counted from now;
+ * the playlist's next song is loaded onto a deck while it plays. Off, a deck
+ * loaded for the next song is taken off again unless its fade has begun.
+ */
+export function setAutomix(on) {
+  on = !!on;
+  if (on === run.on) return;
+  if (on && !pl.items.length) { setStatus("add songs to the playlist first", true); return; }
+  run.on = on;
+  if (on) {
+    run.phase = "playing";
+    run.bars = 0; run.fails = 0;
+    if (pl.next >= pl.items.length) pl.next = 0;
+    measure();
+    setStatus(`automix: this song plays ${run.len} bars, then "${pl.items[pl.next]?.title}" comes in over ${pl.fade}${state.playing ? "" : ". Press play"}`);
+    if (!run.deck && !run.loading) later(loadNext);
+  } else {
+    if (run.phase !== "fading" && run.phase !== "landing") dropDeck();
+    run.phase = "idle";
+    setStatus("automix off: the song open plays on");
+  }
+  announce();
+}
+
+/** Mix to the next song now: on the next bar line, or as soon as it has loaded. */
+export function automixNow() {
+  if (!pl.items.length) { setStatus("the playlist is empty", true); return; }
+  if (!run.on) setAutomix(true);
+  if (run.phase !== "playing") return;
+  run.at = Math.min(run.at, run.bars);
+  if (!run.deck && !run.loading) later(loadNext);
+  setStatus(`automix: "${pl.items[pl.next]?.title}" comes in ${run.deck && !getDeck(run.deck)?.loading ? "on the next bar" : "once it has loaded"}${state.playing ? "" : ". Press play"}`);
+  announce();
+}
+
+async function loadNext() {
+  if (!run.on || run.deck || run.loading || run.phase !== "playing") return;
+  const i = pl.next;
+  const it = pl.items[i];
+  if (!it) { setAutomix(false); return; }
+  run.loading = true; run.item = i;
+  announce();
+  // a song arrives as megabytes: the lookahead stretched before reading it,
+  // as the picker does, so the steps playing are scheduled past the work
+  if (state.playing) stretchLookAhead();
+  try {
+    const got = await loadEntry(it);
+    if (!got?.session) throw new Error("that song is empty");
+    if (!run.on || pl.items[i]?.uid !== it.uid) { restoreLookAhead(); return; }
+    // on the side of the crossfader deck A is not on
+    const side = state.mix && deckSide("a") === "r" ? "l" : "r";
+    const before = new Set(mixDecks());
+    const p = loadDeckB(got.session, { title: got.title, source: got.source, xf: side });
+    run.deck = mixDecks().find((d) => !before.has(d))?.id ?? null;
+    run.loading = false;
+    announce();
+    const ok = await p;
+    if (!ok && run.deck && !getDeck(run.deck)) run.deck = null;
+    run.fails = 0;
+  } catch (err) {
+    console.error("automix: a song did not load", err);
+    restoreLookAhead();
+    run.fails++;
+    setStatus(`automix: "${it.title}" did not load (${err?.message || "error"}), so it is skipped`, true);
+    const nx = playlistNext(i, pl.items.length, pl.loop);
+    if (nx < 0 || run.fails >= pl.items.length) setAutomix(false);
+    else { pl.next = nx; save(); }
+  } finally {
+    run.loading = false;
+    announce();
+  }
+}
+
+/** The fade to the next song's deck, beginning on the bar line this is called on. */
+function beginFade() {
+  const m = state.mix;
+  const d = getDeck(run.deck);
+  if (!m || !d || d.loading) return false;
+  if (m.xfOff) setXfadeOn(true);
+  const side = deckSide(d.id) || (deckSide("a") === "r" ? "l" : "r");
+  if (pl.ride && Math.abs((Number(d.bpm) || 0) - (Number(document.getElementById("bpm")?.value) || 0)) > 0.01) {
+    if (m.focus !== d.id) setTempoDeck(d.id);
+    if (!m.tempoLink) setTempoLink(true);
+  }
+  fadeToDeck(side, pl.fade, { at: "bar" });
+  if (!m.fade && Math.abs(m.x - (side === "l" ? 0 : 1)) > 0.01) return false;
+  run.phase = "fading";
+  run.lastX = null;
+  announce();
+  return true;
+}
+
+async function land() {
+  const id = run.deck;
+  const item = run.item;
+  let ok = false;
+  try { ok = await promoteDeckById(id); } catch (e) { console.error("automix: the landing failed", e); }
+  run.deck = null;
+  if (!ok) {
+    // still where it was: wait for the crossfader at the next bar line
+    if (getDeck(id)) { run.deck = id; run.phase = "fading"; } else run.phase = "playing";
+    announce();
+    return;
+  }
+  run.cur = item;
+  run.item = -1;
+  run.bars = run.inBars;
+  measure();
+  const nx = playlistNext(item, pl.items.length, pl.loop);
+  if (nx < 0) {
+    run.on = false; run.phase = "idle";
+    setStatus(`automix: "${pl.items[item]?.title}" is the last song in the playlist, and plays on`);
+  } else {
+    pl.next = nx;
+    run.phase = "playing";
+    setStatus(`automix: "${pl.items[item]?.title}" for ${run.len} bars, then "${pl.items[nx]?.title}"`);
+    later(loadNext);
+  }
+  save(); announce();
+}
+
+/**
+ * The transport's every step (before `mixStep`). Does nothing but on a bar
+ * line, and nothing heavy there: loading and landing go to their own tasks.
+ * @param {boolean} barLine
+ */
+export function automixStep(barLine) {
+  if (!run.on || !barLine) return;
+  // the next song's deck went (ejected by hand, a song opened): load it again
+  if (run.deck && !getDeck(run.deck)) { run.deck = null; if (run.phase === "fading") run.phase = "playing"; }
+  if (run.phase === "playing") {
+    run.bars++;
+    if (!run.deck && !run.loading) { later(loadNext); return; }
+    if (run.bars >= run.at && run.deck && !getDeck(run.deck)?.loading) beginFade();
+    else if (run.bars % 4 === 0) announce();
+    return;
+  }
+  if (run.phase !== "fading") return;
+  run.inBars++;
+  const m = state.mix;
+  if (!m) { run.phase = "playing"; return; }
+  if (m.fade) { run.lastX = m.x; if (run.inBars % 4 === 0) announce(); return; }
+  const side = deckSide(run.deck);
+  const target = side === "l" ? 0 : 1;
+  if (side && Math.abs(m.x - target) < 0.01) { run.phase = "landing"; announce(); later(land); return; }
+  // no fade running and the crossfader short of the next song: a hand on it
+  // (wait while it moves), or a stop that cleared the fade (go on from here)
+  if (run.lastX != null && Math.abs(m.x - run.lastX) > 1e-4) { run.lastX = m.x; return; }
+  beginFade();
+}
+
+export function installAutomix() {
+  restore();
+  // a song opened by hand (or `new`): its count starts from its first bar,
+  // and any deck loaded for the next song went with the old one
+  const arrived = () => {
+    if (!run.on) return;
+    run.deck = null; run.cur = -1;
+    if (run.phase !== "landing") { run.phase = "playing"; run.bars = 0; measure(); }
+    announce();
+  };
+  window.addEventListener("seqbaby:setapplied", arrived);
+  window.addEventListener("seqbaby:newset", arrived);
+  // the song's own edits can change how long it is
+  window.addEventListener("seqbaby:songedited", () => { if (run.on && run.phase === "playing") measure(); });
+}
