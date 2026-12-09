@@ -42,6 +42,7 @@ export default function MixSongs({ signedIn = false }: { signedIn?: boolean }) {
             bpm: s.bpm ?? null,
             tags: s.tags || [],
             key: s.key ?? null,
+            preview: s.preview ?? null,
           })),
           ...(pub.status === "fulfilled" ? pub.value : []).filter((s) => !seen.has(s.id)).map((s) => ({
             id: s.id,
@@ -50,6 +51,7 @@ export default function MixSongs({ signedIn = false }: { signedIn?: boolean }) {
             bpm: s.bpm ?? null,
             tags: s.tags || [],
             key: s.key ?? null,
+            preview: s.preview ?? null,
           })),
         ];
       },

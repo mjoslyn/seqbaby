@@ -3709,23 +3709,31 @@ else: no new audio path.
   under the decks, `playlistPanel` in mixView.js): automix on / off (on loads the next song, and over an empty deck A lands it
   as the song open; neither it nor `mix next now` presses play), `mix next now`, the tempo (glides or held), `loop`, `+ add
   songs…` (the deck picker in add mode: `openPicker({onPick})` stays open and
-  marks what it added), and a card per song (`next`, ‹ ›, ×).
+  marks what it added), and a row per song, in a list
+  (its steps, intro / outro, `next`, ↑ ↓, ×).
 - **A song's length** is `automixSongBars` (mixPlan.js, pure, tested in
   `test/automix.test.js`), always "song" (the `each` select is gone and a
   stored length is not read; `pl.length` stays "song"): its arrangement
   in arrange mode, one pass of its chain (16 bars at least) in chain mode, 32
   bars of a song looping one pattern. The fade ENDS there (`automixFadeAt`,
   never before bar 4).
-- **Opening a saved playlist plays it from the top** (`startFromTop`):
-  automix switches on and the first song is loaded. With deck A empty (no
-  notes in the song open, or a starting point nobody has edited since it
-  arrived: the starter tracks, `new`, or a template, which the shell marks
-  through `setOpenSong`'s `isTemplate` and `playlist.markStarter`;
-  `deckAEmpty`, `starter`), it lands as the song open as soon
-  as it has loaded (`run.cue`; at its own tempo unless the tempo is held; one
-  undo step brings the old song back), playing or not, and the second song
-  loads onto a deck behind it. Otherwise the first song goes onto the next
-  free deck and comes in after the song open, as any next song does.
+- **Opening a saved playlist only shows it**: its songs replace the list,
+  automix is switched off and nothing is loaded or played. **Switching
+  automix on starts from the next song**: with deck A empty (no notes in
+  the song open, or a starting point nobody has edited since it arrived:
+  the starter tracks, `new`, or a template, which the shell marks through
+  `setOpenSong`'s `isTemplate` and `playlist.markStarter`; `deckAEmpty`,
+  `starter`), it lands as the song open as soon as it has loaded
+  (`run.cue`; at its own tempo unless the tempo is held; one undo step
+  brings the old song back), and the song after it loads onto a deck
+  behind it. Otherwise it goes onto the next free deck and comes in after
+  the song open. Neither presses play.
+- **Each row draws the song's steps** (`songThumb.js`, a copy of
+  app/songs/songPreview.js held to it by `test/songThumb.test.js`, since
+  the engine cannot import app/; `playlistThumb`, this page's only, never
+  saved): an account's or published song's `preview` from the shell's song
+  list (`fillPlaylistThumbs`, asked once a page), a session in this browser
+  read in place, any other song once automix has loaded it.
 - **The crossfader's selects plan automix's fades too** (`setFadePlanner`,
   registered by mixView.js). Shape, bands and length always apply. While
   the pattern select says `auto: playing` / `auto: queued` (planned by
@@ -7560,7 +7568,7 @@ through a 6ms fade on its gain).
   place the dispatch lives, or the second one has to import the first.
 - **`engineData.js`, `soundDefaults.js`, `theoryData.js`, `constants.js`,
   `chanceGen.js`, `sessionFormat.js`, `historyStore.js`, `songBuilder.js`,
-  `miniNotation.js`, `strudel.js`, `arrangement.js`, `mixPlan.js`, `patternPicture.js`, `rollNotes.js`, `eqDraw.js` and `voxPhonetic.js` must stay importable from Node** — no DOM, no Tone, no `window`. The tests
+  `miniNotation.js`, `strudel.js`, `arrangement.js`, `mixPlan.js`, `songThumb.js`, `patternPicture.js`, `rollNotes.js`, `eqDraw.js` and `voxPhonetic.js` must stay importable from Node** — no DOM, no Tone, no `window`. The tests
   and the MCP server run them; an import of state.js or catalog.js in any of
   them breaks `npm test` at load, which is the guard.
 - **React must never re-set the studio's `innerHTML`** (`app/StudioBody.tsx`).

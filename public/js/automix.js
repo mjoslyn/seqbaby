@@ -40,6 +40,7 @@ import {
 } from "./mix.js";
 import { automixFadeAt, automixFadeBars, automixSongBars, normalizeFade, normalizeSpan, playlistNext } from "./mixPlan.js";
 import { loadSetsMap } from "./session.js";
+import { previewFromSession } from "./songThumb.js";
 import { hasUnsavedChanges } from "./history.js";
 import { isPatternNonEmpty, state } from "./state.js";
 
@@ -277,29 +278,10 @@ export function loadPlaylist(name) {
   pl.next = 0; run.cur = -1; run.atEnd = false;
   readOptions(saved);
   pl.name = name;
-  if (run.phase === "playing") measure();
+  // shown, not started: automix (and play) are the next presses
+  if (run.on) setAutomix(false);
   save(); announce();
-  startFromTop();
   return true;
-}
-
-/**
- * A playlist opened plays from its first song. With deck A empty (no notes in
- * the song open), that song lands as the song open once it has loaded (one
- * undo step brings the old one back) and the second is loaded onto a deck
- * behind it. Otherwise the first song is loaded onto the next free deck, to
- * come in after the song open as any next song does.
- */
-function startFromTop() {
-  if (!pl.items.length) return;
-  pl.next = 0;
-  if (run.deck) dropDeck();
-  if (!run.on) setAutomix(true);
-  if (!run.on) return;
-  run.cur = -1; run.phase = "playing"; run.bars = 0; run.atEnd = false;
-  run.cue = deckAEmpty();
-  measure();
-  if (!run.loading) later(loadNext);
 }
 
 /**
@@ -336,6 +318,8 @@ export function addToPlaylist(entry) {
     intro: normalizeSpan(entry.intro), outro: normalizeSpan(entry.outro),
     ...(entry.kind === "file" ? { session: entry.session } : {}),
   });
+  if (entry.preview) setPlaylistThumb(entry, entry.preview);
+  else if (entry.session) thumbFrom(entry, entry.session);
   if (pl.items.length === 1) pl.next = 0;
   // automix on the playlist's last song: the song added is the next one
   if (run.on && run.atEnd) {
@@ -346,6 +330,43 @@ export function addToPlaylist(entry) {
   }
   save(); announce();
   return true;
+}
+
+/**
+ * Each entry's step preview, this page's only (never saved with a playlist):
+ * from the song list (an account's or a published song's `preview`), from a
+ * session in this browser, or from the session once automix has loaded it.
+ * Keyed by where the song comes from, so a song listed twice shares one.
+ */
+const thumbs = new Map();
+const thumbKey = (it) => `${it.kind}:${it.id}`;
+export function playlistThumb(it) { return it ? thumbs.get(thumbKey(it)) ?? null : null; }
+export function setPlaylistThumb(it, raw) { if (it && raw && !thumbs.has(thumbKey(it))) { thumbs.set(thumbKey(it), raw); announce(); } }
+/** From a session: a file's, a local one's, or a song just loaded. */
+function thumbFrom(it, session) { if (it && session && !thumbs.has(thumbKey(it))) setPlaylistThumb(it, previewFromSession(session)); }
+
+/**
+ * Previews for the entries that have none yet: this browser's sessions read
+ * here, the account's and published songs from the song list (`list`, the
+ * shell's, asked once a page for the songs it has not been asked about).
+ * @param {{list?: () => Promise<any[]>} | null} source
+ */
+const thumbAsked = new Set();
+export function fillPlaylistThumbs(source) {
+  let sets = null;
+  const want = [];
+  for (const it of pl.items) {
+    if (thumbs.has(thumbKey(it))) continue;
+    if (it.kind === "local") { sets ??= loadSetsMap(); thumbFrom(it, sets?.[it.id]); }
+    else if (it.kind === "file") thumbFrom(it, it.session);
+    else if (it.kind === "account" && !thumbAsked.has(it.id)) want.push(it);
+  }
+  if (!want.length || !source?.list) return;
+  for (const it of want) thumbAsked.add(it.id);
+  source.list().then((rows) => {
+    const by = new Map((rows || []).map((r) => [String(r.id), r.preview]));
+    for (const it of pl.items) if (it.kind === "account" && by.get(it.id)) setPlaylistThumb(it, by.get(it.id));
+  }).catch(() => { for (const it of want) thumbAsked.delete(it.id); });
 }
 
 /** An index's place moved by the removal or move of another. */
@@ -586,6 +607,7 @@ async function loadNext() {
   try {
     const got = await loadEntry(it);
     if (!got?.session) throw new Error("that song is empty");
+    thumbFrom(it, got.session);
     if (!run.on || pl.items[i]?.uid !== it.uid) { restoreLookAhead(); return; }
     // on the side of the crossfader deck A is not on
     const side = state.mix && deckSide("a") === "r" ? "l" : "r";

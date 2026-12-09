@@ -38,7 +38,8 @@ import {
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
   xfadePrefs,
 } from "./mix.js";
-import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistOption, queuePlaylistNext } from "./automix.js";
+import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistOption, queuePlaylistNext, playlistThumb, fillPlaylistThumbs } from "./automix.js";
+import { thumbSvg } from "./songThumb.js";
 import { showConfirmDialog, showInputDialog } from "./dialogs.js";
 import { AUTOMIX_FADES, AUTOMIX_SPANS, automixFadeBars, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
 import { trackControl } from "./paramTargets.js";
@@ -749,19 +750,21 @@ function playlistPanel() {
     ? "this song's intro: how long a fade into it lasts when the mix bar's fade length is the intro. auto: its first pattern"
     : "this song's outro: where the fade out of it begins, this many bars before it ends (and how long it lasts when the mix bar's fade length is the outro). auto: its last pattern"}">${which} <select data-act="pl-${which}" aria-label="${which} of song ${i + 1}">${AUTOMIX_SPANS.map((s) => opt(s, s === "auto" ? (auto ? `auto (${auto})` : "auto") : `${s}`, v === s)).join("")}</select></label>`;
   const n = p.items.length;
+  fillPlaylistThumbs(mixSource());
   const cards = p.items.map((it, i) => {
     const cur = i === p.cur, next = p.on && i === p.next, coming = i === p.loadingItem;
     const tag = cur ? "playing" : coming ? (p.phase === "fading" ? "coming in" : p.deck ? `on deck ${deckLabel(p.deck)}` : "loading…") : next ? "next" : "";
     return `<li class="sq-mix__pl-item${cur ? " is-cur" : ""}${next ? " is-next" : ""}${coming ? " is-coming" : ""}" data-pl="${i}">
       <span class="sq-mix__pl-num">${i + 1}</span>
-      <b title="${esc(it.title)}">${esc(it.title)}</b>
-      <span class="sq-mix__pl-facts">${it.bpm ? `${Math.round(it.bpm)} bpm` : ""}${it.key ? ` · ${esc(it.key)}` : ""}${it.kind === "file" ? " · file (this page only)" : ""}</span>
+      <span class="sq-mix__pl-name"><b title="${esc(it.title)}">${esc(it.title)}</b>
+      <span class="sq-mix__pl-facts">${it.bpm ? `${Math.round(it.bpm)} bpm` : ""}${it.key ? ` · ${esc(it.key)}` : ""}${it.kind === "file" ? " · file (this page only)" : ""}</span></span>
+      <span class="sq-mix__pl-thumb" title="the song's steps">${thumbSvg(playlistThumb(it))}</span>
       <span class="sq-mix__pl-spans">${span(i, "intro", it.intro, coming && p.deck && p.fade === "intro" && it.intro === "auto" ? p.fadeBars : 0)}${span(i, "outro", it.outro, cur && it.outro === "auto" ? p.outro : 0)}</span>
       <span class="sq-mix__pl-tag">${tag}</span>
       <span class="sq-mix__pl-btns">
         <button type="button" class="sq-btn--ghost" data-act="pl-next" ${next || cur || coming ? "disabled" : ""} title="queue this song to come in next, after the song playing">next</button>
-        <button type="button" class="sq-btn--ghost" data-act="pl-left" ${i === 0 ? "disabled" : ""} title="earlier in the playlist" aria-label="move earlier">‹</button>
-        <button type="button" class="sq-btn--ghost" data-act="pl-right" ${i === n - 1 ? "disabled" : ""} title="later in the playlist" aria-label="move later">›</button>
+        <button type="button" class="sq-btn--ghost" data-act="pl-left" ${i === 0 ? "disabled" : ""} title="earlier in the playlist" aria-label="move earlier">↑</button>
+        <button type="button" class="sq-btn--ghost" data-act="pl-right" ${i === n - 1 ? "disabled" : ""} title="later in the playlist" aria-label="move later">↓</button>
         <button type="button" class="sq-btn--ghost" data-act="pl-remove" ${coming ? "disabled" : ""} title="take it off the playlist" aria-label="remove">×</button>
       </span>
     </li>`;
@@ -1176,7 +1179,7 @@ async function openPicker({ asA = false, heading = "", onPick = null, ...extra }
     // a list that never answers is a failure too, not a spinner for ever
     const slow = new Promise((_, no) => setTimeout(() => no(new Error("the song list is taking too long")), 20000));
     Promise.race([src.list(), slow]).then((songs) => {
-      const got = (songs || []).map((s) => ({ kind: "account", id: String(s.id), title: s.title || "untitled", note: s.note || "your songs", bpm: Number(s.bpm) || null, key: typeof s.key === "string" ? s.key : "", tags: Array.isArray(s.tags) ? s.tags : [] }));
+      const got = (songs || []).map((s) => ({ kind: "account", id: String(s.id), title: s.title || "untitled", note: s.note || "your songs", bpm: Number(s.bpm) || null, key: typeof s.key === "string" ? s.key : "", tags: Array.isArray(s.tags) ? s.tags : [], preview: s.preview ?? null }));
       entries = [...got, ...locals];
       remote = "ready";
     }).catch((err) => {

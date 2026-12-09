@@ -130,10 +130,10 @@ export async function listSongs(): Promise<{ songs: SongListItem[]; error?: stri
  * title and who made them. Never `data`: one is loaded (`loadSong`, which
  * reads any public song) only when it is picked. Empty when the feed is.
  */
-export async function listPublicSongs(): Promise<{ id: string; title: string; by: string | null; bpm: number | null; tags: string[]; key: string | null }[]> {
+export async function listPublicSongs(): Promise<{ id: string; title: string; by: string | null; bpm: number | null; tags: string[]; key: string | null; preview: unknown }[]> {
   try {
     const { songs: list } = await loadExplore();
-    return list.slice(0, 300).map((s) => ({ id: s.id, title: s.title, by: s.owner?.handle || s.owner?.name || null, bpm: s.bpm, tags: s.tags || [], key: s.key ?? null }));
+    return list.slice(0, 300).map((s) => ({ id: s.id, title: s.title, by: s.owner?.handle || s.owner?.name || null, bpm: s.bpm, tags: s.tags || [], key: s.key ?? null, preview: s.preview ?? null }));
   } catch {
     return [];
   }

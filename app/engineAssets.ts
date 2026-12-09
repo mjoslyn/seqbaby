@@ -142,6 +142,7 @@ export const ENGINE_MODULES = [
   "siege.js",
   "signal.js",
   "silverbox.js",
+  "songThumb.js",
   "soundDefaults.js",
   "state.js",
   "stepEditor.js",
