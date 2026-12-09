@@ -21,6 +21,7 @@
 // runs everything here but the call itself.
 
 import * as sb from "../public/js/songBuilder.js";
+import { planText } from "./planner.mjs";
 
 /** How many parts (a track's pattern) a turn must have written to be reviewed. */
 export const CRITIC_MIN_PARTS = 3;
@@ -81,14 +82,18 @@ export function songForCritic(song) {
   return { ...s, tracks };
 }
 
-/** What the critic is sent. `before` is the song the turn started from. */
-export function criticBrief(song, message, before) {
+/** What the critic is sent. `before` is the song the turn started from;
+ *  `plan`, the plan it was built from (mcp/planner.mjs), when it had one. */
+export function criticBrief(song, message, before, plan = null) {
   const was = parse(before);
   const hadMusic = (was?.tracks || []).some((t) => (t.patterns || []).some((p) => p?.steps?.some(Boolean)));
   const context = hadMusic
     ? `The song already had music in it before this turn, and ${partsWritten(was, song)} parts (a track's pattern) were written or changed. Judge what the turn did.`
     : "The song was empty before this turn: all of it was written for this request.";
-  return `What the person asked for:\n<request>\n${String(message || "").slice(0, 6000)}\n</request>\n\n${context}\n\nThe song as it stands:\n${JSON.stringify(songForCritic(song))}`;
+  const planned = plan
+    ? `\n\nThe song was built from this plan, written by a producer before any of it was made:\n<plan>\n${planText(plan)}\n</plan>\nThe builder was told to follow it exactly. First read the song against the plan: a part missing, written differently from the plan in a way a listener would hear, a section not differing as planned. Then against the request, where the plan itself fell short. Each note says which.`
+    : "";
+  return `What the person asked for:\n<request>\n${String(message || "").slice(0, 6000)}\n</request>\n\n${context}${planned}\n\nThe song as it stands:\n${JSON.stringify(songForCritic(song))}`;
 }
 
 /**
@@ -120,7 +125,7 @@ export function criticNudge(notes) {
  * Never throws: a review that fails costs the review, not the turn.
  * @returns {Promise<{ pass: boolean, notes: string[], usage: object | null } | null>}
  */
-export async function critique({ anthropic, model, song, message, before, effort = CRITIC_EFFORT }) {
+export async function critique({ anthropic, model, song, message, before, plan = null, effort = CRITIC_EFFORT }) {
   try {
     const res = await anthropic.messages
       .stream({
@@ -130,7 +135,7 @@ export async function critique({ anthropic, model, song, message, before, effort
         max_tokens: 16000,
         output_config: { effort },
         system: CRITIC_SYSTEM,
-        messages: [{ role: "user", content: criticBrief(song, message, before) }],
+        messages: [{ role: "user", content: criticBrief(song, message, before, plan) }],
       })
       .finalMessage();
     // A refusal or a reply cut off before its verdict reads as no review.

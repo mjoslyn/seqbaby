@@ -3,7 +3,7 @@
 // genre plan, the checks or the model can be compared with what came before.
 //
 //   ANTHROPIC_API_KEY=... node scripts/compose-eval.mjs [--out eval.json]
-//        [--only acid] [--model <id>] [--audition [url]] [--no-critic]
+//        [--only acid] [--model <id>] [--planner on|<id>|off] [--audition [url]] [--no-critic]
 //
 // Each case is a whole turn through mcp/composeTurn.mjs, the loop the studio's
 // panel runs, from an empty song. Genre cases use the picker's own prompt with
@@ -17,6 +17,11 @@
 //
 // --no-critic runs the turns without the critic turn (mcp/critic.mjs), to
 // compare a set with and without it.
+//
+// --planner plans each whole-song case on another model first
+// (mcp/planner.mjs): "on" for Fable, a model id, or "off". Unset, the deploy's
+// COMPOSE_PLANNER. The three-way comparison is --model haiku, --model haiku
+// --planner on, and --model fable.
 //
 // It spends real tokens: about a song's worth per case.
 
@@ -70,12 +75,13 @@ for (const c of picked) {
       session: JSON.parse(JSON.stringify(sb.newSong())),
       unnamed: true,
       ...(flag("no-critic") ? { critic: false } : {}),
+      ...(typeof flag("planner") === "string" ? { planner: flag("planner") } : {}),
     });
     const song = sb.fromBlob(out.session);
     const notes = sb.productionNotes(song);
     const spend = turnSpend(out.model, out.usage);
     Object.assign(row, {
-      usd: spend.usd, criticUsd: spend.criticUsd,
+      usd: spend.usd, criticUsd: spend.criticUsd, plannerUsd: spend.plannerUsd,
       model: out.model, seconds: Math.round(out.ms / 1000), title: out.title, changed: out.changed,
       ...out.stats, production: notes, warnings: out.warnings, bpm: song.bpm, session: out.session,
     });
@@ -101,7 +107,8 @@ const summary = {
   reviewed: ok.filter((r) => r.critic != null).length, criticNotes: mean("criticNotes"),
   notesFirst: mean("lintFirst"), notesLeft: ok.length ? Math.round((ok.reduce((a, r) => a + r.production.length, 0) / ok.length) * 100) / 100 : null,
   tracks: mean("tracks"), sections: mean("sections"),
-  usd: mean("usd"), criticUsd: mean("criticUsd"),
+  planned: ok.filter((r) => r.planned).length, planChecks: mean("planChecks"),
+  usd: mean("usd"), criticUsd: mean("criticUsd"), plannerUsd: mean("plannerUsd"),
   ...(audition ? { withSilentTracks: ok.filter((r) => r.silent?.length).length } : {}),
 };
 console.log(JSON.stringify(summary, null, 2));

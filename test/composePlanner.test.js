@@ -1,0 +1,168 @@
+// The planner (mcp/planner.mjs): a plan checked against the engine's tables,
+// handed to the composing model, and the turn sent back for what it left out.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as sb from "../public/js/songBuilder.js";
+import { checkPlan, extractPlan, makePlan, planGaps, plannedMessage, planText } from "../mcp/planner.mjs";
+import { criticModelFor, plannerModelFor } from "../lib/composeModels.js";
+import { turnSpend } from "../lib/data/composeTurns.js";
+import { runComposeTurn } from "../mcp/composeTurn.mjs";
+import { criticBrief } from "../mcp/critic.mjs";
+
+const PLAN = {
+  title: "cold squelch", genre: "acid techno", bpm: 132, swing: 0,
+  scale: { root: "A", mode: "Minor" }, groove: "pocket",
+  hook: "the acid line's rising A2 C3 E3 in the drop", harmony: "Am for 8 bars",
+  tracks: [
+    { name: "kick", engine: "dm:808-kick", preset: null, role: "kick", sound: "decay short" },
+    { name: "acid", engine: "dm:silverbox", preset: null, role: "bass", sound: "cutoff low, env mod high" },
+  ],
+  sections: [
+    { name: "intro", pattern: 0, bars: 8, length: 16, parts: { kick: "steps 1 5 9 13" }, change: "" },
+    { name: "drop", pattern: 1, bars: 16, length: 16, parts: { kick: "same as intro", acid: "A1 sixteenths, accents on 3 and 11" }, change: "the acid enters" },
+  ],
+};
+
+test("a good plan checks out, its scale mode read in lower case", () => {
+  const { plan, errors } = checkPlan(PLAN);
+  assert.deepEqual(errors, []);
+  assert.equal(plan.scale.mode, "minor");
+  assert.equal(plan.tracks.length, 2);
+  assert.match(planText(plan), /0\. kick: dm:808-kick/);
+  assert.match(planText(plan), /drop: pattern 1, 16 steps, plays 16 bars/);
+  assert.match(plannedMessage("make acid", plan), /<plan>[\s\S]*acid: A1 sixteenths/);
+});
+
+test("an engine, a preset, a slot and a part that do not exist are errors", () => {
+  const bad = structuredClone(PLAN);
+  bad.tracks[0].engine = "dm:moog-taurus";
+  bad.tracks[1].preset = "no such preset";
+  bad.sections[1].pattern = 0;
+  bad.sections[1].parts.ghost = "x";
+  const { plan, errors } = checkPlan(bad);
+  const all = errors.join("\n");
+  assert.match(all, /unknown engine/);
+  assert.match(all, /no preset "no such preset"/);
+  assert.match(all, /pattern 0 is used by another section/);
+  assert.match(all, /"ghost", which is not a track/);
+  assert.equal(plan.tracks[1].preset, null);
+});
+
+test("a real preset passes", () => {
+  const presets = sb.describeEngine("dm:siege").presets.map((p) => p.name);
+  const p = structuredClone(PLAN);
+  p.tracks[0] = { name: "kick", engine: "dm:siege", preset: presets[0], role: "kick", sound: "" };
+  assert.deepEqual(checkPlan(p).errors, []);
+});
+
+test("the JSON is found in a reply with words around it", () => {
+  assert.deepEqual(extractPlan(`here:\n${JSON.stringify({ a: 1 })}\nthanks`), { a: 1 });
+  assert.equal(extractPlan("no json"), null);
+});
+
+test("gaps: missing tracks, empty sections, not chaining", () => {
+  const { plan } = checkPlan(PLAN);
+  const song = sb.newSong();
+  sb.addTrack(song, { engine: "dm:808-kick", name: "kick" });
+  sb.setSteps(song, 0, { pattern: 0, steps: "x...x...x...x..." });
+  const gap = planGaps(song, plan);
+  assert.match(gap, /acid/);
+  assert.match(gap, /drop \(pattern 1\)/);
+  assert.match(gap, /chain mode/);
+  sb.addTrack(song, { engine: "dm:silverbox", name: "acid" });
+  sb.setSteps(song, 1, { pattern: 1, steps: "xxxxxxxxxxxxxxxx" });
+  sb.setArrangement(song, { mode: "chain" });
+  assert.equal(planGaps(song, plan), null);
+  assert.equal(planGaps(song, null), null);
+});
+
+test("which model plans, and which reviews a planned turn", () => {
+  assert.equal(plannerModelFor("claude-haiku-5-5", ""), null);
+  assert.equal(plannerModelFor("claude-haiku-5-5", "off"), null);
+  assert.equal(plannerModelFor("claude-haiku-5-5", "on"), "claude-fable-5-2");
+  assert.equal(plannerModelFor("claude-haiku-5-5", "claude-opus-5-5"), "claude-opus-5-5");
+  // a turn already on the planner's model plans for itself
+  assert.equal(plannerModelFor("claude-fable-5-2", "on"), null);
+  assert.equal(criticModelFor("claude-haiku-5-5", "", { planned: true, plannedOverride: "claude-sonnet-5-5" }), "claude-sonnet-5-5");
+  assert.equal(criticModelFor("claude-haiku-5-5", "", { planned: false, plannedOverride: "claude-sonnet-5-5" }), "claude-opus-5-5");
+});
+
+test("the plan is priced at its own model", () => {
+  const s = turnSpend("claude-haiku-5-5", { in: 1e6, out: 0, cacheRead: 0, cacheWrite: 0, planner: { model: "claude-fable-5-2", in: 1e6, out: 0, cacheRead: 0, cacheWrite: 0 } });
+  assert.equal(s.plannerUsd, 8);
+  assert.equal(s.usd, 8.1);
+  assert.equal(s.in, 2e6);
+});
+
+test("the critic reads a planned song against its plan", () => {
+  const { plan } = checkPlan(PLAN);
+  assert.match(criticBrief(sb.newSong(), "make acid", null, plan), /<plan>[\s\S]*read the song against the plan/);
+  assert.doesNotMatch(criticBrief(sb.newSong(), "make acid", null), /<plan>/);
+});
+
+// ---- the turn, on a scripted client ----------------------------------------
+
+const scripted = (replies) => {
+  const seen = [];
+  return {
+    seen,
+    messages: {
+      stream: (params) => {
+        seen.push({ model: params.model, messages: JSON.parse(JSON.stringify(params.messages)) });
+        const r = replies[Math.min(seen.length - 1, replies.length - 1)];
+        return { finalMessage: async () => ({ stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 }, ...r }) };
+      },
+    },
+  };
+};
+const text = (t) => ({ content: [{ type: "text", text: t }] });
+const call = (id, name, input) => ({ type: "tool_use", id, name, input });
+const SONG = "write me a whole song: acid techno with an intro and a drop";
+
+test("a bad plan goes back once, with what was wrong", async () => {
+  const bad = { ...PLAN, bpm: 900 };
+  const client = scripted([text(JSON.stringify(bad)), text(JSON.stringify(PLAN))]);
+  const out = await makePlan({ anthropic: client, model: "claude-fable-5-2", message: SONG, guide: "g" });
+  assert.equal(out.plan.bpm, 132);
+  assert.match(client.seen[1].messages.at(-1).content, /bpm 900/);
+  assert.equal(out.usage.in, 20);
+});
+
+test("a planned turn: planned on one model, built on another, sent back for a gap", async () => {
+  const client = scripted([
+    text(JSON.stringify(PLAN)),
+    { stop_reason: "tool_use", content: [
+      call("a", "new_song", { bpm: 132 }),
+      call("b", "add_track", { engine: "dm:808-kick", name: "kick" }),
+      call("c", "set_steps", { track: 0, pattern: 0, steps: "x...x...x...x..." }),
+    ] },
+    text("Done."),
+    { stop_reason: "tool_use", content: [
+      call("d", "add_track", { engine: "dm:silverbox", name: "acid" }),
+      call("e", "set_steps", { track: 1, pattern: 1, steps: "X.x.x.X.x.x.X.x." }),
+      call("f", "set_steps", { track: 0, pattern: 1, steps: "x...x...x...x..." }),
+      call("g", "set_arrangement", { mode: "chain" }),
+    ] },
+    text("Built it."),
+  ]);
+  const out = await runComposeTurn({ client, model: "claude-haiku-5-5", planner: "on", message: SONG, critic: false });
+  assert.equal(client.seen[0].model, "claude-fable-5-2");
+  assert.equal(client.seen[1].model, "claude-haiku-5-5");
+  assert.match(client.seen[1].messages.at(-1).content, /<plan>/);
+  assert.match(client.seen[3].messages.at(-1).content, /does not follow the plan/);
+  assert.equal(out.stats.planned, true);
+  assert.equal(out.stats.plannerModel, "claude-fable-5-2");
+  assert.equal(out.stats.planChecks, 1);
+  assert.equal(out.usage.planner.model, "claude-fable-5-2");
+  assert.deepEqual(out.session.tracks.filter((t) => t.engineKey !== "bus").map((t) => t.name), ["kick", "acid"]);
+});
+
+test("an edit is not planned, nor is a turn with the planner off", async () => {
+  const client = scripted([text("Nothing to do.")]);
+  const out = await runComposeTurn({ client, model: "claude-haiku-5-5", planner: "on", message: "what key is this in?", critic: false });
+  assert.equal(client.seen[0].model, "claude-haiku-5-5");
+  assert.equal(out.stats.planned, null);
+  const off = scripted([text("ok")]);
+  await runComposeTurn({ client: off, model: "claude-haiku-5-5", planner: "", message: SONG, critic: false });
+  assert.equal(off.seen[0].model, "claude-haiku-5-5");
+});

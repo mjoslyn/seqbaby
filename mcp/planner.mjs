@@ -1,0 +1,256 @@
+// The planner: a strong model writes the song, a cheaper one builds it.
+//
+// A whole song is two kinds of work. Deciding what it is (which instruments,
+// what each part plays in each section, the hook, how the sections differ) is
+// a few thousand tokens of judgement. Building it is dozens of rounds of tool
+// calls, re-reading the whole conversation every round, where most of a
+// turn's tokens go. So a whole-song turn can make one request first, on the
+// planner's model (Fable by default), with no tools and none of the loop's
+// conversation: the request, the compose guide, the engine catalog. It
+// replies with a plan as JSON, which is checked against the engine's own
+// tables here (every engine and preset exists, every pattern is a slot, every
+// part names a track), sent back once with what was wrong, and then handed to
+// the composing model as part of its request: build exactly this.
+//
+// The plan is made fresh for every turn and never kept: a plan is the song,
+// not the genre, and two builds of one genre should not share one.
+//
+// Never throws: a plan that fails or cannot be read costs the plan, and the
+// turn runs as it would have without one. Plain JS and no SDK import, for
+// critic.mjs's reasons.
+
+import * as sb from "../public/js/songBuilder.js";
+import { GROOVE_NAMES } from "./groove.mjs";
+
+export const PLANNER_EFFORT = process.env.COMPOSE_PLANNER_EFFORT || "high";
+const MAX_TRACKS = 14;
+const MAX_SECTIONS = 12;
+const MAX_TEXT = 600;
+
+/** The engine catalog as the planner reads it: one line an engine. */
+export function catalogText() {
+  return sb.describeEngines()
+    .filter((e) => e.type !== "midi" && e.type !== "custom" && e.type !== "saved")
+    .map((e) => `${e.key} [${e.character?.kind ?? e.group}] ${e.character?.sound ?? e.label}${e.presets.length ? ` | presets: ${e.presets.map((p) => p.name).join(", ")}` : ""}`)
+    .join("\n");
+}
+
+export function plannerSystem(guide) {
+  return `You plan songs for seqbaby, a browser step sequencer. You do not build them: a smaller model will, by calling tools that add tracks, write step patterns, set sounds and chain patterns into sections. It follows your plan literally and has little taste of its own, so every musical decision is yours, made concretely enough to type in. It cannot hear, and neither can you: decide in terms of notes, rhythms and knobs.
+
+The studio's compose guide follows. It is written for the model that builds, and it is your reference for which engine suits which role, how sections are laid out (patterns 0..31 played in chain mode), and what makes a sequenced song sound produced.
+
+<guide>
+${guide}
+</guide>
+
+The engines (key [kind] what it sounds like | presets):
+${catalogText()}
+
+Reply with ONE JSON object and nothing else (no prose, no code fence), in this shape:
+{
+  "title": "a two- or three-word name for this song",
+  "genre": "the genre, a few words",
+  "bpm": 124, "swing": 0.0,
+  "scale": { "root": "A", "mode": "minor" } or null,
+  "groove": one of ${GROOVE_NAMES.map((g) => JSON.stringify(g)).join(", ")},
+  "hook": "the one thing a listener remembers, which track carries it, and its notes and rhythm",
+  "harmony": "the progression, chord by chord with roots and how many bars each",
+  "tracks": [
+    { "name": "bass", "engine": "dm:bass", "preset": "a preset name from the list, or null",
+      "role": "kick | snare | hat | perc | bass | sub | chords | pad | keys | lead | vox | texture | fx bus",
+      "sound": "the sound in knob terms: which sliders, filter, envelope and fx to set and roughly where (e.g. cutoff low, decay short, a little drive, delay 3/16 at 0.2 wet)" }
+  ],
+  "sections": [
+    { "name": "intro", "pattern": 0, "bars": 8, "length": 16,
+      "parts": { "<track name>": "what it plays here: rhythm (which steps, sixteen to a bar), notes with octaves, velocities and accents, ties; or 'same as <section>'; tracks left out are silent" },
+      "change": "what is different from the section before, and the fill or transition at its end" }
+  ]
+}
+
+Rules:
+- Use only engine keys and preset names from the list above. A preset is a starting point; say in "sound" how to move it.
+- 4 to ${MAX_TRACKS} tracks, each with a distinct job and register. At most one reverb bus, as a track with engine "bus" and role "fx bus".
+- "pattern" is a slot 0..31, each section its own slot, in play order. "length" is the pattern's steps (16 a bar, up to 64). "bars" is how many bars chain mode plays it for.
+- For a loop or a beat, one section is the answer. For a song, the sections the request or the genre asks for, and they must differ in ways a listener hears: parts entering and leaving, a part changing, tension and release.
+- Every part in every section is written out or points at an earlier section's: "same as drop". Spell rhythms by step (e.g. "kick on steps 1 5 9 13", "hat on the offbeats, accent step 15") and pitches with octaves (A1, C4). A bass follows the harmony's roots; chords and lead agree with it.
+- Keep each text field under ${MAX_TEXT} characters. The builder reads all of it, so say what to do, not why.`;
+}
+
+/** What the planner is sent: the request, and the song when it has music. */
+export function planBrief(message, session) {
+  const song = session && typeof session === "object" ? sb.fromBlob(session) : null;
+  const has = (song?.tracks || []).some((t) => (t.patterns || []).some((p) => p?.steps?.some(Boolean)));
+  const context = has
+    ? `\n\nThe song open now (the request may build on it or replace it):\n${JSON.stringify(sb.summarize(song))}`
+    : "";
+  return `Plan a song for this request:\n<request>\n${String(message || "").slice(0, 12000)}\n</request>${context}`;
+}
+
+const str = (v, max = MAX_TEXT) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** The first JSON object in a reply, or null. */
+export function extractPlan(text) {
+  const t = String(text || "");
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try {
+    const v = JSON.parse(t.slice(a, b + 1));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A plan checked against the engine's tables, and what was wrong with it.
+ * What is wrong and can be put right here is (a preset that does not exist
+ * is dropped, a text cut to length); what cannot is an error, and a plan with
+ * errors goes back to the planner once.
+ * @returns {{ plan: any, errors: string[] }}
+ */
+export function checkPlan(raw) {
+  const errors = [];
+  if (!raw || typeof raw !== "object") return { plan: null, errors: ["the reply was not a JSON object"] };
+  const plan = {
+    title: str(raw.title, 60), genre: str(raw.genre, 60),
+    bpm: Number(raw.bpm), swing: Number(raw.swing) || 0,
+    scale: raw.scale && typeof raw.scale === "object" ? { root: str(raw.scale.root, 3), mode: str(raw.scale.mode, 24).toLowerCase() } : null,
+    groove: GROOVE_NAMES.includes(raw.groove) ? raw.groove : null,
+    hook: str(raw.hook), harmony: str(raw.harmony),
+    tracks: [], sections: [],
+  };
+  if (!(plan.bpm >= 40 && plan.bpm <= 300)) errors.push(`bpm ${JSON.stringify(raw.bpm)} is not a tempo (40..300)`);
+  if (plan.scale && !sb.SCALE_NAMES.includes(plan.scale.mode)) errors.push(`scale mode ${JSON.stringify(plan.scale.mode)} is not one of: ${sb.SCALE_NAMES.join(", ")}`);
+  const tracks = Array.isArray(raw.tracks) ? raw.tracks : [];
+  if (tracks.length < 1) errors.push("no tracks");
+  if (tracks.length > MAX_TRACKS) errors.push(`${tracks.length} tracks; at most ${MAX_TRACKS}`);
+  const names = new Set();
+  for (const t of tracks.slice(0, MAX_TRACKS)) {
+    const name = str(t?.name, 40);
+    if (!name) { errors.push("a track has no name"); continue; }
+    if (names.has(name.toLowerCase())) errors.push(`two tracks are called ${name}`);
+    names.add(name.toLowerCase());
+    let engine = null;
+    try {
+      engine = sb.resolveEngine(t.engine).key;
+    } catch (e) {
+      errors.push(`track ${name}: ${e?.message || "unknown engine"}`);
+    }
+    let preset = t.preset == null || t.preset === "" ? null : String(t.preset);
+    if (engine && preset) {
+      const presets = sb.describeEngine(engine).presets.map((p) => p.name);
+      if (!presets.includes(preset)) {
+        errors.push(`track ${name}: ${engine} has no preset ${JSON.stringify(preset)}${presets.length ? ` (its presets: ${presets.join(", ")})` : " (it has none)"}`);
+        preset = null;
+      }
+    }
+    plan.tracks.push({ name, engine: engine || str(t.engine, 40), preset, role: str(t.role, 24), sound: str(t.sound) });
+  }
+  const sections = Array.isArray(raw.sections) ? raw.sections : [];
+  if (sections.length < 1) errors.push("no sections");
+  if (sections.length > MAX_SECTIONS) errors.push(`${sections.length} sections; at most ${MAX_SECTIONS}`);
+  const slots = new Set();
+  for (const s of sections.slice(0, MAX_SECTIONS)) {
+    const name = str(s?.name, 40) || "section";
+    const pattern = Number(s?.pattern);
+    if (!Number.isInteger(pattern) || pattern < 0 || pattern > 31) errors.push(`section ${name}: pattern ${JSON.stringify(s?.pattern)} is not a slot 0..31`);
+    else if (slots.has(pattern)) errors.push(`section ${name}: pattern ${pattern} is used by another section; each section is its own slot`);
+    slots.add(pattern);
+    const length = Number(s?.length) || 16;
+    if (!(length >= 1 && length <= 64)) errors.push(`section ${name}: length ${length} is not 1..64 steps`);
+    const parts = {};
+    for (const [k, v] of Object.entries(s?.parts && typeof s.parts === "object" ? s.parts : {})) {
+      if (!names.has(k.toLowerCase())) { errors.push(`section ${name}: part for ${JSON.stringify(k)}, which is not a track`); continue; }
+      parts[k] = str(v);
+    }
+    if (!Object.keys(parts).length) errors.push(`section ${name}: no parts`);
+    plan.sections.push({ name, pattern, bars: Math.max(1, Math.min(64, Number(s?.bars) || 1)), length, parts, change: str(s?.change) });
+  }
+  return { plan, errors };
+}
+
+/** The plan as the composing model reads it: plain lines, in build order. */
+export function planText(plan) {
+  const out = [];
+  out.push(`Song: ${plan.title || "untitled"}${plan.genre ? ` (${plan.genre})` : ""}, ${plan.bpm} bpm${plan.swing ? `, swing ${plan.swing}` : ""}${plan.scale ? `, scale ${plan.scale.root} ${plan.scale.mode}` : ""}${plan.groove ? `, groove ${plan.groove}` : ""}.`);
+  if (plan.harmony) out.push(`Harmony: ${plan.harmony}`);
+  if (plan.hook) out.push(`Hook: ${plan.hook}`);
+  out.push("", "Tracks (add them in this order; track N is the Nth below, counting from 0):");
+  plan.tracks.forEach((t, i) => {
+    out.push(`${i}. ${t.name}: ${t.engine}${t.preset ? `, preset ${t.preset}` : ""}${t.role ? ` (${t.role})` : ""}${t.sound ? `. Sound: ${t.sound}` : ""}`);
+  });
+  out.push("", `Sections (chain mode, in this order):`);
+  for (const s of plan.sections) {
+    out.push(`- ${s.name}: pattern ${s.pattern}, ${s.length} steps, plays ${s.bars} bar${s.bars === 1 ? "" : "s"}.${s.change ? ` ${s.change}` : ""}`);
+    for (const [k, v] of Object.entries(s.parts)) out.push(`    ${k}: ${v}`);
+  }
+  return out.join("\n");
+}
+
+/** The composing model's request, with the plan in it. */
+export function plannedMessage(message, plan) {
+  return `${message}
+
+A producer has already planned this song. Build exactly this plan with the tools: the tracks with these engines, presets and sounds, every part as written in every section, the sections chained in this order for these bars. Where a part says "same as" another section, copy that pattern (copy_section or copy_pattern) rather than rewriting it. Do not change the instruments, the tempo, the scale or the form. Where the plan leaves a detail open, choose what fits it. Work through it section by section, a few tracks per reply.
+
+<plan>
+${planText(plan)}
+</plan>`;
+}
+
+/**
+ * What the song still lacks of the plan, as a message to send the composing
+ * model back with, or null. Checked by name and count only: what a part plays
+ * is the critic's to read.
+ */
+export function planGaps(song, plan) {
+  if (!plan) return null;
+  const have = new Set((song.tracks || []).map((t) => String(t.name || "").toLowerCase()));
+  const missing = plan.tracks.filter((t) => !have.has(t.name.toLowerCase())).map((t) => t.name);
+  const gaps = [];
+  if (missing.length) gaps.push(`the plan's tracks ${missing.join(", ")} are not in the song (by name)`);
+  const empty = [];
+  for (const s of plan.sections) {
+    const written = (song.tracks || []).some((t) => t.patterns?.[s.pattern]?.steps?.some(Boolean));
+    if (!written) empty.push(`${s.name} (pattern ${s.pattern})`);
+  }
+  if (empty.length) gaps.push(`nothing is written in ${empty.join(", ")}`);
+  if (plan.sections.length > 1 && song.patternMode === "repeat") gaps.push("the song is not in chain mode");
+  if (!gaps.length) return null;
+  return `The song does not follow the plan yet: ${gaps.join("; ")}. Build the rest of the plan now, then reply.`;
+}
+
+/**
+ * Ask for a plan: one request, checked, sent back once with its errors.
+ * @returns {Promise<{ plan: any, usage: { in: number, out: number, cacheRead: number, cacheWrite: number } } | null>}
+ */
+export async function makePlan({ anthropic, model, message, session, guide, effort = PLANNER_EFFORT, usage = null }) {
+  const spent = usage || { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 };
+  const add = (u) => {
+    if (!u) return;
+    spent.in += u.input_tokens || 0; spent.out += u.output_tokens || 0;
+    spent.cacheRead += u.cache_read_input_tokens || 0; spent.cacheWrite += u.cache_creation_input_tokens || 0;
+  };
+  const system = plannerSystem(guide);
+  const messages = [{ role: "user", content: planBrief(message, session) }];
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await anthropic.messages
+        .stream({ model, max_tokens: 32000, output_config: { effort }, system, messages })
+        .finalMessage();
+      add(res.usage);
+      if (res.stop_reason === "refusal") return null;
+      const text = res.content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
+      const { plan, errors } = checkPlan(extractPlan(text));
+      if (!errors.length) return { plan, usage: spent };
+      console.log(`[compose] plan attempt ${attempt} had ${errors.length} problems`);
+      if (attempt === 1) return null;
+      messages.push({ role: "assistant", content: text || "{}" });
+      messages.push({ role: "user", content: `That plan does not check out against the studio:\n- ${errors.join("\n- ")}\nReply with the whole plan again, corrected, as one JSON object and nothing else.` });
+    }
+  } catch (e) {
+    console.error("[compose] planner failed", e);
+  }
+  return null;
+}

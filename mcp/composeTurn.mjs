@@ -15,11 +15,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import * as sb from "../public/js/songBuilder.js";
 import { TOOLS, TOOLS_BY_NAME, FORMAT_NOTES, GUIDE_RELATIVE, guideText } from "./tools.mjs";
-import { DEFAULT_COMPOSE_MODEL, criticModelFor, effortFor } from "../lib/composeModels.js";
+import { DEFAULT_COMPOSE_MODEL, criticModelFor, effortFor, plannerModelFor, wantsSong } from "../lib/composeModels.js";
 import { polishSong, wantsMechanical, wasLevelled } from "./polish.mjs";
 import { hearingNotes, hearingNudge, sanitizeReport } from "./hearing.mjs";
 import { balanceFromReport } from "./loudness.mjs";
 import { criticNudge, criticWanted, critique } from "./critic.mjs";
+import { makePlan, planGaps, plannedMessage } from "./planner.mjs";
 
 // What a turn runs on when its caller doesn't say, which is every compose
 // chat turn: the deploy's ANTHROPIC_MODEL, else the shared default.
@@ -51,6 +52,8 @@ const MAX_NUDGES = 3;
 const MAX_REPLY_TOKENS = Number(process.env.COMPOSE_MAX_REPLY_TOKENS || 32000);
 // How many cut-off replies a turn is sent back from.
 const MAX_CUTOFFS = 3;
+// How many times a planned turn is sent back for what of the plan is missing.
+const MAX_PLAN_CHECKS = 2;
 const CUT_OFF = "Your last reply hit the length limit and was cut off before it finished, so nothing in it ran. Carry on from where the song stands, in shorter replies: plan briefly, and write a few tracks' worth of tool calls per reply.";
 const CUT_OFF_CALL = "This call was cut off by the reply's length limit before it was complete, so it did not run. Send it again, and keep each reply shorter: a few tracks' worth of calls at a time.";
 // A request to empty the song, the one make-request an empty song answers.
@@ -352,6 +355,10 @@ export async function runComposeTurn({
   critic = CRITIC_ON,
   // The model the critic runs on: a strong one whatever wrote the song.
   criticModel = /** @type {string | null} */ (null),
+  // The planner (mcp/planner.mjs): the deploy's COMPOSE_PLANNER, "on" for
+  // Fable or a model id. A whole-song turn is then planned on that model and
+  // built on this turn's. Unset or "off", no plan.
+  planner = process.env.COMPOSE_PLANNER || "",
   // A freesound.org API key: with one, the turn can search for recorded
   // sounds and put them on sampler tracks (search_sounds, add_sound_track).
   soundsKey = /** @type {string | null} */ (null),
@@ -366,10 +373,20 @@ export async function runComposeTurn({
 }) {
   const ctx = newCtx(session, { soundsKey });
   effort = effort || turnEffort(message);
-  const reviewer = criticModel || criticModelFor(model, process.env.COMPOSE_CRITIC_MODEL);
   // set_groove's choice lands in the polish pass, on what this turn wrote.
   ctx.deferGroove = true;
   const anthropic = client || new Anthropic({ apiKey });
+  // The plan, made first and fresh: a whole song only, on the planner's
+  // model. A plan that fails or does not check out leaves the turn as it was.
+  const plannerModel = wantsSong(message) ? plannerModelFor(model, planner) : null;
+  let plan = null;
+  if (plannerModel) {
+    await onEvent({ type: "tool", name: "plan", ok: true, summary: "planning the song" });
+    const pu = usage.planner = { model: plannerModel, in: 0, out: 0, cacheRead: 0, cacheWrite: 0 };
+    plan = (await makePlan({ anthropic, model: plannerModel, message, session, guide: composeGuide(), usage: pu }))?.plan ?? null;
+    await onEvent({ type: "tool", name: "plan", ok: !!plan, summary: plan ? `planned: ${plan.tracks.length} tracks, ${plan.sections.length} section${plan.sections.length === 1 ? "" : "s"}` : "couldn't plan it this time, building without a plan" });
+  }
+  const reviewer = criticModel || criticModelFor(model, process.env.COMPOSE_CRITIC_MODEL, { planned: !!plan, plannedOverride: process.env.COMPOSE_PLANNED_CRITIC_MODEL });
   const tools = anthropicTools({ sounds: !!soundsKey });
   const startedAt = Date.now();
   // What the song looked like before the turn. Loading a song back into the
@@ -393,7 +410,7 @@ export async function runComposeTurn({
 
   const messages = [
     ...recent.map((h) => ({ role: h.role, content: h.text })),
-    { role: "user", content: unnamed ? `${message}\n\n(This song has no name yet. Once you know what it is, give it one with name_song, and say its genre there too.)` : message },
+    { role: "user", content: unnamed ? `${plan ? plannedMessage(message, plan) : message}\n\n(This song has no name yet. ${plan?.title ? `Name it ${JSON.stringify(plan.title)} with name_song, genre ${JSON.stringify(plan.genre || "")}.` : "Once you know what it is, give it one with name_song, and say its genre there too."})` : plan ? plannedMessage(message, plan) : message },
   ];
 
   let reply = "";
@@ -404,6 +421,8 @@ export async function runComposeTurn({
   const toolFails = {};
   let nudges = 0;
   let cutoffs = 0;
+  // How many times a planned turn was sent back for parts of the plan it left out.
+  let planChecks = 0;
   let rounds = 0;
   // What the production check found the first time the turn stopped, and how
   // the listen went: both are kept with the turn's record (compose_turns).
@@ -506,7 +525,16 @@ export async function runComposeTurn({
         await onEvent({ type: "tool", name: "check", ok: false, summary: what });
         messages.push({ role: "user", content: text });
       };
-      const notDone = incomplete(ctx, before, toolCalls, message);
+      // A planned turn is also sent back for what of the plan it left out,
+      // twice at most, on its own count.
+      const short = incomplete(ctx, before, toolCalls, message);
+      const gap = !short && planChecks < MAX_PLAN_CHECKS && canGoOn ? planGaps(ctx.song, plan) : null;
+      if (gap) {
+        planChecks++;
+        await sendBack(gap, "following the plan, carrying on");
+        continue;
+      }
+      const notDone = short;
       if (notDone && nudges < MAX_NUDGES && canGoOn) {
         nudges++;
         await sendBack(notDone, "not finished yet, carrying on");
@@ -529,7 +557,7 @@ export async function runComposeTurn({
       // and the listen should be of the song that lands.
       if (changedNow && critic && reviewed == null && canGoOn && criticWanted(before, ctx.song)) {
         await onEvent({ type: "tool", name: "critic", ok: true, summary: "a second listener is reading it" });
-        const review = await critique({ anthropic, model: reviewer, song: ctx.song, message, before });
+        const review = await critique({ anthropic, model: reviewer, song: ctx.song, message, before, plan });
         reviewed = !!review;
         if (review?.usage) {
           const cu = review.usage;
@@ -667,6 +695,7 @@ export async function runComposeTurn({
       heard, hearNotes, hearWhy, listens, hearLeft, balanced, heardAs,
       critic: reviewed, criticNotes: reviewed == null ? null : criticNotes, criticModel: reviewed == null ? null : reviewer,
       effort, polished: polished.length,
+      planned: plannerModel ? !!plan : null, plannerModel, planChecks,
       tracks: ctx.song.tracks?.length ?? 0, sections: sb.songSections(ctx.song).length,
     },
     usage,

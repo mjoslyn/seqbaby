@@ -309,6 +309,8 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
         session: job.session,
         unnamed: !!job.unnamed,
         soundsKey: this.env.FREESOUND_API_KEY || null,
+        // A whole song planned on another model first (mcp/planner.mjs).
+        planner: this.env.COMPOSE_PLANNER || "",
         ...(panelEars || serverEars ? { listen: (session: unknown) => this.listen(id, job, session) } : {}),
         // Persisted as it happens: the point of a job that runs for minutes is
         // being able to watch it.

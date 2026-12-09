@@ -116,7 +116,8 @@ env / fx / eq / comp / mod / automation per track.
                              0008_pro_requests.sql: requests for pro;
                              0009_turn_cost.sql: tokens and cost per compose turn;
                              0010_turn_diagnostics.sql: why a listen was skipped, which tools failed;
-                             0011_turn_ears.sql: effort, the critic's model and cost, listens)
+                             0011_turn_ears.sql: effort, the critic's model and cost, listens;
+                             0012_turn_planner.sql: the planner's model and cost, whether a plan was used)
 ├── worker.ts                  the Worker's entry: OpenNext's handler + the jam socket route + the Durable Objects
 ├── workers/                   jamRoom.ts (a jam room), composeJob.ts (a compose turn, and the usage limits)
 ├── wrangler.jsonc  open-next.config.ts  cloudflare-env.d.ts (generated)  cloudflare-secrets.d.ts
@@ -6429,6 +6430,26 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   octaves until the top note is C5 or under. It is the one thing the polish
   takes down instead of filling in; an in-range line is left as written
   (tested). The guide and the turn's prompt give the same ranges.
+- **The planner** (`mcp/planner.mjs`, off unless the deploy sets
+  `COMPOSE_PLANNER`: `on` is Fable, or a model id). A whole-song turn
+  (`wantsSong`) is planned on that model before the loop starts, and built
+  on the turn's own (the dropdown's pick is always the builder). One request,
+  no tools: the compose guide, the engine catalog and the request in, a JSON
+  plan out (title, tempo, scale, groove, hook, harmony, each track's engine,
+  preset and sound in knob terms, each section's pattern, bars and every
+  part). `checkPlan` holds it to the engine's tables (engines, presets,
+  slots, part names) and a plan with errors goes back once; one that still
+  fails, or a failed request, leaves the turn unplanned. The plan is sent
+  inside the request (`plannedMessage`), `planGaps` sends the builder back
+  (twice at most, `planChecks`) for planned tracks or sections it left out,
+  and the critic reads the song against the plan (`criticBrief`'s `plan`;
+  `COMPOSE_PLANNED_CRITIC_MODEL` may name a cheaper critic for those). A turn
+  already on the planner's model gets no plan. **Made fresh every turn, never
+  cached**: a plan is the song, not the genre. Its tokens are
+  `usage.planner`, priced at its own model (`turnSpend`'s `plannerUsd`);
+  `composeReport(db, {by: "planner"})` compares composer / planner pairs and
+  `compose:eval --planner on` runs a set with it. `COMPOSE_PLANNER_EFFORT`
+  (high). `test/composePlanner.test.js`.
 - **The critic turn** (`mcp/critic.mjs`). Code can say a velocity is flat;
   it cannot say the bass is in another key than the chords, that nothing is
   a hook, or that the breakdown asked for is missing, and the model that
