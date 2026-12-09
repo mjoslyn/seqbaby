@@ -5091,7 +5091,7 @@ page.
   an unlock does). The panel shows a free account its turns left with a link
   to `/pro`. Admins and accounts on `COMPOSE_MODEL_PICKERS` are exempt from a
   plan's model and allowance and get every model on `COMPOSE_MODELS`. A
-  visitor with no account is not a plan: lib/freeCompose.js, 10 a month.
+  visitor with no account is not a plan: lib/freeCompose.js, 5 a month.
 - **Asking for pro** (`/pro`, `app/pro/`, `lib/data/proRequests.js`,
   migration 0008): a signed-in free account sends one optional line about
   what it makes; at most one request waits per account (a partial unique
@@ -6213,7 +6213,7 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
   the robot check a new visitor cookie is free for the asking;
   `COMPOSE_FREE_NO_CHECK=1` runs it without one for local dev;
   `COMPOSE_FREE_TURNS=0` turns it off). A
-  signed-out visitor without an unlock gets `COMPOSE_FREE_TURNS` (10) turns per
+  signed-out visitor without an unlock gets `COMPOSE_FREE_TURNS` (5) turns per
   `COMPOSE_FREE_WINDOW_DAYS` (30), always on `FREE_MODEL` (Haiku), whatever
   the browser asks for. Three limits, each a `ComposeLimits` object, taken in
   order and given back if a later one refuses: the visitor (`free/<id>`, a
