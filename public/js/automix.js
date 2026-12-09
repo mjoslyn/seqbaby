@@ -40,6 +40,7 @@ import {
 } from "./mix.js";
 import { AUTOMIX_LENGTHS, automixFadeAt, automixFadeBars, automixSongBars, normalizeFade, normalizeSpan, playlistNext } from "./mixPlan.js";
 import { loadSetsMap } from "./session.js";
+import { hasUnsavedChanges } from "./history.js";
 import { isPatternNonEmpty, state } from "./state.js";
 
 const KEY = "seqbaby.playlist.v1";
@@ -300,10 +301,22 @@ function startFromTop() {
   if (!run.loading) later(loadNext);
 }
 
-/** Whether the song open has nothing written in it. */
+/**
+ * Whether deck A holds nothing worth keeping: no notes, or a starting point
+ * (the starter tracks, `new`, a template) nobody has edited since it arrived.
+ */
 function deckAEmpty() {
+  if (starter && !hasUnsavedChanges()) return true;
   return !deckATracks().some((t) => t.engineKey !== "bus" && (t.patterns || []).some((p) => p?.steps?.some(Boolean)));
 }
+
+/**
+ * The session open is a starting point rather than a song: true at boot and on
+ * `new`, false once a song arrives, and set again by the shell when what
+ * arrived is a template (`markPlaylistStarter`, from app/songs/openSong.ts).
+ */
+let starter = true;
+export function markPlaylistStarter() { starter = true; }
 
 /** Forget a saved playlist. The playlist open keeps its songs. */
 export function deletePlaylist(name) {
@@ -652,7 +665,8 @@ export function installAutomix() {
     if (run.phase !== "landing") { run.phase = "playing"; run.bars = 0; measure(); }
     announce();
   };
-  window.addEventListener("seqbaby:setapplied", arrived);
+  window.addEventListener("seqbaby:setapplied", () => { starter = false; arrived(); });
+  window.addEventListener("seqbaby:newset", () => { starter = true; });
   window.addEventListener("seqbaby:newset", arrived);
   // the song's own edits can change how long it is
   window.addEventListener("seqbaby:songedited", () => { if (run.on && run.phase === "playing") measure(); });

@@ -143,6 +143,8 @@ declare global {
           backend: { save(name: string, data: unknown): Promise<void>; remove(name: string): Promise<void> } | null,
           saved?: Record<string, unknown>,
         ) => Promise<void>;
+        /** The session open is a template, which a playlist opened over it may replace. */
+        markStarter?: () => void;
       };
       mix?: {
         /** Loads onto a NEW deck (`replace`: a deck id to take off first). */

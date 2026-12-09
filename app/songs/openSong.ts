@@ -44,6 +44,9 @@ export function getOpenSong(): OpenSong {
 
 export function setOpenSong(next: Partial<OpenSong>): void {
   current = { ...current, ...next };
+  // a template is a starting point, which a playlist opened over it may
+  // replace (public/js/automix.js's deckAEmpty)
+  if (next.isTemplate) window.seqbaby?.playlist?.markStarter?.();
   for (const fn of subscribers) fn();
 }
 

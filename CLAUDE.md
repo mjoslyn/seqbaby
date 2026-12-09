@@ -3713,7 +3713,10 @@ else: no new audio path.
   never before bar 4).
 - **Opening a saved playlist plays it from the top** (`startFromTop`):
   automix switches on and the first song is loaded. With deck A empty (no
-  notes in the song open, `deckAEmpty`), it lands as the song open as soon
+  notes in the song open, or a starting point nobody has edited since it
+  arrived: the starter tracks, `new`, or a template, which the shell marks
+  through `setOpenSong`'s `isTemplate` and `playlist.markStarter`;
+  `deckAEmpty`, `starter`), it lands as the song open as soon
   as it has loaded (`run.cue`; at its own tempo unless the tempo is held; one
   undo step brings the old song back), playing or not, and the second song
   loads onto a deck behind it. Otherwise the first song goes onto the next
