@@ -1059,12 +1059,10 @@ function playlistClick(act, e) {
   const i = Number(e.target.closest("[data-pl]")?.dataset.pl);
   if (act === "pl-auto") {
     const on = !playlist().on;
-    setAutomix(on);
-    // switched on stopped: the transport's own play button starts it
-    if (on && playlist().on && !state.playing) document.getElementById("play")?.click();
+    setAutomix(on); // loads the next song; play is the transport's
     return;
   }
-  if (act === "pl-now") { automixNow(); if (!state.playing) document.getElementById("play")?.click(); return; }
+  if (act === "pl-now") { automixNow(); return; }
   if (act === "pl-add") { openPicker({ heading: "add songs to the playlist", onPick: addToPlaylist }); return; }
   if (act === "pl-clear") { clearPlaylist(); return; }
   if (act === "pl-save" || act === "pl-saveas") { savePlaylistAs(act === "pl-save" ? playlist().name : ""); return; }

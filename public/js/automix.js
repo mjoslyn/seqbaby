@@ -547,6 +547,9 @@ export function setAutomix(on) {
     run.phase = "playing";
     run.bars = 0; run.fails = 0;
     if (pl.next >= pl.items.length) pl.next = 0;
+    // over an empty deck A (a starter or template nobody has touched) the
+    // next song lands as the song open, as when a playlist is opened
+    run.cue = deckAEmpty();
     measure();
     setStatus(`automix: this song plays ${run.len} bars, then "${pl.items[pl.next]?.title}" comes in over ${run.fadeBars} bars${state.playing ? "" : ". Press play"}`);
     if (!run.deck && !run.loading) later(loadNext);
