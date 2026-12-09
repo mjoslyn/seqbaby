@@ -402,3 +402,14 @@ test("every build asks for hand-built sounds and names no preset to load", () =>
     assert.doesNotMatch(p, /than the preset/, g.id);
   }
 });
+
+test("the genre tab asks for the genre by name only, the rest the planner's", async () => {
+  const { genreAsk, genreById } = await import("../app/songs/genres.js");
+  const { wantsSong } = await import("../lib/composeModels.js");
+  const g = genreById("dub-techno") || (await import("../app/songs/genres.js")).GENRES[0];
+  const ask = genreAsk(g, "in D minor");
+  assert.ok(wantsSong(ask), "a whole song, so it is planned");
+  assert.match(ask, new RegExp(`complete ${g.name} song`));
+  assert.match(ask, /Also: in D minor/);
+  assert.ok(!ask.includes(g.brief.slice(0, 30)), "no brief");
+});

@@ -2111,6 +2111,21 @@ function rollGrid(roll) {
  * @param {string} [extra] anything typed in the box, as further wishes
  * @param {number} [seed]
  */
+/**
+ * The genre tab's request: the genre's name and nothing else, with every
+ * choice (tempo, key, form, instruments, parts) left to the planner
+ * (mcp/planner.mjs), which brings its own knowledge of the genre. No brief
+ * and no roll: neither is kept up to date any more.
+ */
+export function genreAsk(g, extra = "") {
+  const more = String(extra || "").trim();
+  return [
+    `Build a complete ${g.name} song from scratch, replacing the tracks that are here.`,
+    "Decide the tempo, key, form, instruments and every part yourself, and make it a song of its own rather than the most typical one.",
+    ...(more ? [`Also: ${more}`] : []),
+  ].join("\n");
+}
+
 export function genrePrompt(g, extra = "", seed = 0) {
   const more = String(extra || "").trim();
   const roll = rollGenre(g, seed);

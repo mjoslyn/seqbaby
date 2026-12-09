@@ -9,7 +9,7 @@
 // limits, and it lands in the review bar to be auditioned or kept.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GENRES, GENRE_FAMILIES, genreById, freshSeed, genrePrompt, searchGenres } from "@/app/songs/genres.js";
+import { GENRES, GENRE_FAMILIES, genreById, freshSeed, genreAsk, searchGenres } from "@/app/songs/genres.js";
 import styles from "@/app/ui.module.css";
 
 type Genre = (typeof GENRES)[number];
@@ -135,7 +135,7 @@ export default function GroovePicker({
   const build = () => {
     if (!genre || busy) return;
     const note = extra.trim();
-    onBuild(genrePrompt(genre, extra, seed), { genre: genre.id, seed, shown: `build a ${genre.name} song${note ? `: ${note}` : ""}` });
+    onBuild(genreAsk(genre, extra), { genre: genre.id, seed, shown: `build a ${genre.name} song${note ? `: ${note}` : ""}` });
     // The note stays (it is the history), and the build goes to the front of
     // the recent row, a repeat moved up rather than listed twice.
     setRecent((r) => [{ id: genre.id, extra: note, seed }, ...r.filter((x) => !(x.id === genre.id && x.extra === note))].slice(0, MAX_RECENT));

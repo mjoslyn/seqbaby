@@ -6592,8 +6592,12 @@ alias, family, then brief: `searchGenres`), family filter chips
 (`GENRE_FAMILIES`), the picked genre's tempo and brief, an optional "anything
 else" box, `surprise me` and `build`. A genre is a short brief in
 the compose guide's own terms (tempo range, which engines, what makes it the
-genre), and `genrePrompt` turns it into a message asking for a complete song
-from scratch in chain mode. Building does not call the route itself:
+genre). **The tab sends none of that any more**: `genreAsk` asks for a
+complete song in the genre BY NAME (plus the note), and the planner decides
+tempo, key, form, instruments and parts from its own knowledge. The log
+shows `build a <genre> song` (`shown`) in place of the request. The briefs,
+plans and roll below are kept for the MCP's `genre_brief` and the eval, and
+are not maintained. Building does not call the route itself:
 `GroovePicker` hands the prompt to ComposeChat (`onBuild`), which switches
 back to the `ask` tab and sends it as an ordinary turn, so the model, the
 limits, the transcript and the review bar are compose's. The picker is
