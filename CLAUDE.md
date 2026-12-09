@@ -3701,7 +3701,7 @@ else: no new audio path.
 - **The panel is the mix view's** (`playlist` in its footer drawer, a panel
   over the desk, `playlistPanel` in mixView.js): automix on / off (on starts
   the transport), `mix next now`, a progress line (painted on the meters'
-  tick), each song's length and the fade's, `tempo glides`, `loop`, `+ add
+  tick), each song's length and the fade's, the tempo (glides or held), `loop`, `+ add
   songs…` (the deck picker in add mode: `openPicker({onPick})` stays open and
   marks what it added), and a card per song (`next`, ‹ ›, ×).
 - **A song's length** is `automixSongBars` (mixPlan.js, pure, tested in
@@ -3727,12 +3727,16 @@ else: no new audio path.
   count when more), or the next song's first, read off its deck once it has
   loaded (8 bars until then, re-measured on load). Resolved into
   `run.fadeBars`, which the fade and the progress line use.
-- **Lock tempo** (`lock`): every song plays at the tempo playing. The
-  crossfader stops pulling the tempo (`setTempoLink(false)`) and the next
-  song's deck is matched to it (`matchDeckTempo`) once it has loaded and
-  again as its fade begins, so a landing keeps it. Overrides `tempo glides`.
+- **Tempo** (`tempo`, the panel's `tempo` select): `glide` makes the next
+  song's deck the tempo deck and ties the tempo to the crossfader
+  (`setTempoLink`), so each song lands at its own bpm. `hold` keeps the
+  tempo playing: the crossfader stops pulling it (`setTempoLink(false)`)
+  and the next song's deck is matched to it (`matchDeckTempo`) once it has
+  loaded and again as its fade begins, so a landing keeps it. Set it with
+  the bpm field. Replaces the `ride` and `lock` flags (`readOptions` reads
+  them as `hold` when ride was off or lock on).
 - **Saved playlists** (`seqbaby.playlists.v1`, `{name: {items, loop, length,
-  fade, ride, lock}}`): the panel's top row opens one in place of the list
+  fade, tempo}}`): the panel's top row opens one in place of the list
   (refused while a song is on its way in), saves over it, saves it as a new
   name, or deletes it. `pl.name` is the one open; `changed` compares the list
   with it. A song from a file is left out of a saved one. `clear` starts an

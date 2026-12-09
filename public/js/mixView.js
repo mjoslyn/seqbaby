@@ -751,8 +751,7 @@ function playlistPanel() {
       <span class="sq-mix__grow"></span>
       <label class="sq-mix__check" title="how long each song plays before the next comes in. As long as the song: its arrangement in arrange mode, one pass of its chain (at least 16 bars) in chain mode, 32 bars of a song looping one pattern">each <select data-act="pl-length" aria-label="how long each song plays">${lengths}</select></label>
       <label class="sq-mix__check" title="how long the fade from one song to the next takes. It ends where the song does. auto: the ending is as long as this song's last pattern, auto: the intro as long as the next song's first (8 bars until it has loaded)">fade <select data-act="pl-fade" aria-label="fade length">${fades}</select></label>
-      <label class="sq-mix__check" title="the tempo moves with the crossfader from one song's to the next's, so each song lands at its own tempo"><input type="checkbox" data-act="pl-ride" ${p.ride ? "checked" : ""} ${p.lock ? "disabled" : ""} /> tempo glides</label>
-      <label class="sq-mix__check" title="every song plays at the tempo playing now: the tempo never moves, and a song lands at it. Set it with the bpm field"><input type="checkbox" data-act="pl-lock" ${p.lock ? "checked" : ""} /> lock tempo</label>
+      <label class="sq-mix__check" title="glides: the tempo moves with the crossfader from one song's to the next's, so each song lands at its own tempo. held: every song plays at the tempo playing now, which never moves (set it with the bpm field)">tempo <select data-act="pl-tempo" aria-label="tempo between songs">${opt("glide", "glides", p.tempo === "glide")}${opt("hold", "held", p.tempo === "hold")}</select></label>
       <label class="sq-mix__check" title="after the last song, back to the first"><input type="checkbox" data-act="pl-loop" ${p.loop ? "checked" : ""} /> loop</label>
       <button type="button" data-act="pl-add" title="add songs to the end of the playlist">+ add songs…</button>
       <button type="button" class="sq-btn--ghost" data-act="pl-clear" ${n ? "" : "disabled"} title="empty the playlist">clear</button>
@@ -901,7 +900,8 @@ function onChange(e) {
     return;
   }
   if (act === "pl-length" || act === "pl-fade") { setPlaylistOption(act.slice(3), el.value); return; }
-  if (act === "pl-ride" || act === "pl-loop" || act === "pl-lock") { setPlaylistOption(act.slice(3), el.checked); return; }
+  if (act === "pl-loop") { setPlaylistOption("loop", el.checked); return; }
+  if (act === "pl-tempo") { setPlaylistOption("tempo", el.value); return; }
   if (act === "pl-open") { if (el.value && !loadPlaylist(el.value)) render(); return; }
   if (act === "chain-a") { setPatternMode(el.checked ? "chain" : "repeat"); scheduleMixPaint(); return; }
   if (act?.startsWith("chain-")) { setDeckChain(el.checked, act.slice(6)); return; }

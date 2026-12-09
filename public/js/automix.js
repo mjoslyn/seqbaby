@@ -57,8 +57,9 @@ const pl = {
   loop: false,     // past the last song, back to the first
   length: /** @type {"song"|number} */ ("song"),
   fade: 8,         // bars
-  ride: true,      // the tempo rides the crossfader from one song's to the next's
-  lock: false,     // every song plays at the tempo playing: the tempo never moves
+  // "glide": the tempo rides the crossfader from one song's to the next's;
+  // "hold": every song plays at the tempo playing, which never moves
+  tempo: /** @type {"glide"|"hold"} */ ("glide"),
   name: "",        // the saved playlist this one was loaded from or last saved as
 };
 let uid = 1;
@@ -84,7 +85,7 @@ function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify({
       items: pl.items.filter((x) => x.kind !== "file").map(({ session, uid: _u, ...r }) => r),
-      next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride, lock: pl.lock, name: pl.name,
+      next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, tempo: pl.tempo, name: pl.name,
     }));
   } catch {}
 }
@@ -93,7 +94,7 @@ function save() {
 function snapshot() {
   return {
     items: pl.items.filter((x) => x.kind !== "file").map(({ session, uid: _u, ...r }) => r),
-    loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride, lock: pl.lock,
+    loop: pl.loop, length: pl.length, fade: pl.fade, tempo: pl.tempo,
   };
 }
 
@@ -118,8 +119,8 @@ function readOptions(s) {
   pl.loop = !!s.loop;
   if (AUTOMIX_LENGTHS.includes(s.length)) pl.length = s.length;
   if (AUTOMIX_FADES.includes(s.fade)) pl.fade = s.fade;
-  if (typeof s.ride === "boolean") pl.ride = s.ride;
-  pl.lock = !!s.lock;
+  // written before the one setting: ride off or lock on held the tempo
+  pl.tempo = s.tempo === "hold" || s.tempo === "glide" ? s.tempo : s.lock || s.ride === false ? "hold" : "glide";
 }
 
 function restore() {
@@ -172,7 +173,7 @@ export async function loadEntry(entry) {
 /** The playlist and what automix is doing, for the view. */
 export function playlist() {
   return {
-    items: pl.items.slice(), next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, ride: pl.ride, lock: pl.lock,
+    items: pl.items.slice(), next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, tempo: pl.tempo,
     on: run.on, phase: run.phase, bars: run.bars, len: run.len, at: run.at, cur: run.cur,
     loadingItem: run.deck || run.loading ? run.item : -1, deck: run.deck, inBars: run.inBars, fadeBars: run.fadeBars,
     name: pl.name, changed: playlistChanged(),
@@ -192,7 +193,7 @@ export function savedPlaylists() {
 export function playlistChanged() {
   if (!pl.name) return pl.items.length > 0;
   const saved = readSaved()[pl.name];
-  return !saved || JSON.stringify(snapshot()) !== JSON.stringify({ items: saved.items, loop: !!saved.loop, length: saved.length, fade: saved.fade, ride: saved.ride, lock: !!saved.lock });
+  return !saved || JSON.stringify(snapshot()) !== JSON.stringify({ items: saved.items, loop: !!saved.loop, length: saved.length, fade: saved.fade, tempo: saved.tempo });
 }
 
 /**
@@ -292,11 +293,10 @@ export function setPlaylistNext(i) {
   save(); announce();
 }
 
-/** loop / length / fade / ride / lock. */
+/** loop / length / fade / tempo ("glide" | "hold"). */
 export function setPlaylistOption(k, v) {
   if (k === "loop") pl.loop = !!v;
-  else if (k === "ride") pl.ride = !!v;
-  else if (k === "lock") { pl.lock = !!v; if (pl.lock) holdTempo(); }
+  else if (k === "tempo" && (v === "glide" || v === "hold")) { pl.tempo = v; holdTempo(); }
   else if (k === "length") { const n = v === "song" ? "song" : Number(v); if (AUTOMIX_LENGTHS.includes(n)) pl.length = n; }
   else if (k === "fade") { const n = v === "end" || v === "start" ? v : Number(v); if (AUTOMIX_FADES.includes(n)) pl.fade = n; }
   else return;
@@ -440,12 +440,12 @@ async function loadNext() {
 
 /** The fade to the next song's deck, beginning on the bar line this is called on. */
 /**
- * Tempo lock: the tempo playing stays. The crossfader stops pulling it, and
+ * Tempo held: the tempo playing stays. The crossfader stops pulling it, and
  * the next song's deck is put at it, so a landing keeps it too.
  */
 function holdTempo() {
   const m = state.mix;
-  if (!pl.lock || !m) return;
+  if (pl.tempo !== "hold" || !m) return;
   if (m.tempoLink) setTempoLink(false);
   const d = run.deck && getDeck(run.deck);
   if (d && !d.loading && Math.abs((Number(d.bpm) || 0) - mixTempo()) > 0.01) matchDeckTempo(d.id);
@@ -457,8 +457,8 @@ function beginFade() {
   if (!m || !d || d.loading) return false;
   if (m.xfOff) setXfadeOn(true);
   const side = deckSide(d.id) || (deckSide("a") === "r" ? "l" : "r");
-  if (pl.lock) holdTempo();
-  else if (pl.ride && Math.abs((Number(d.bpm) || 0) - (Number(document.getElementById("bpm")?.value) || 0)) > 0.01) {
+  if (pl.tempo === "hold") holdTempo();
+  else if (Math.abs((Number(d.bpm) || 0) - (Number(document.getElementById("bpm")?.value) || 0)) > 0.01) {
     if (m.focus !== d.id) setTempoDeck(d.id);
     if (!m.tempoLink) setTempoLink(true);
   }
