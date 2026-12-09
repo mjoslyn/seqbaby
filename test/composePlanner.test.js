@@ -112,7 +112,7 @@ test("which model plans, and which reviews a planned turn", () => {
   // a turn already on the planner's model plans for itself
   assert.equal(plannerModelFor("claude-opus-5-5", "on"), null);
   assert.equal(criticModelFor("claude-haiku-5-5", "", { planned: true, plannedOverride: "claude-sonnet-5-5" }), "claude-sonnet-5-5");
-  assert.equal(criticModelFor("claude-haiku-5-5", "", { planned: false, plannedOverride: "claude-sonnet-5-5" }), "claude-opus-5-5");
+  assert.equal(criticModelFor("claude-haiku-5-5", "", { planned: false, plannedOverride: "claude-sonnet-5-5" }), "claude-haiku-5-5");
 });
 
 test("non-pro plans on opus; pro picks its planner and critic", () => {

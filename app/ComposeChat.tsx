@@ -22,6 +22,7 @@ import styles from "@/app/ui.module.css";
 // What the plan and review menus start on: opus (lib/composeModels.js's
 // PLANNER_MODEL and CRITIC_MODEL).
 const ROLE_DEFAULT = "claude-opus-5-5";
+const CRITIC_DEFAULT = "claude-haiku-5-5";
 
 /** One tool call of a turn: what it did in a few words, and whether it worked. */
 type Step = { t: string; ok: boolean };
@@ -500,14 +501,15 @@ export default function ComposeChat({
     writeModelPref(id);
   };
   // What plans a whole song and what reviews it (pro and the pickers): opus
-  // for both until picked, which is also what the route does unasked.
+  // plans and haiku reviews until picked, which is also what the route does
+  // unasked.
   const plannerIds = planners.map((m) => m.id).join(",");
   const criticIds = critics.map((m) => m.id).join(",");
   const [planner, setPlanner] = useState(ROLE_DEFAULT);
-  const [critic, setCritic] = useState(ROLE_DEFAULT);
+  const [critic, setCritic] = useState(CRITIC_DEFAULT);
   useEffect(() => {
     if (plannerIds) setPlanner(readRolePref("planner", ROLE_DEFAULT, plannerIds.split(",")));
-    if (criticIds) setCritic(readRolePref("critic", ROLE_DEFAULT, criticIds.split(",")));
+    if (criticIds) setCritic(readRolePref("critic", CRITIC_DEFAULT, criticIds.split(",")));
   }, [plannerIds, criticIds]);
   const [modelsOpen, setModelsOpen] = useState(false);
   const hasModelMenu = canPickModel || planners.length > 0 || critics.length > 0;

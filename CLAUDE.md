@@ -6334,9 +6334,11 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   each the share of power in dB). `hearingNotes` adds: boxy (over half the
   power in 200-500Hz), harsh, dull in every full section, a thin bottom under
   a kick or bass, and a bass or sub with nothing above 200Hz.
-- **The critic is Opus, and Fable only on a Fable turn** (`criticModelFor`,
-  lib/composeModels.js; `COMPOSE_CRITIC_MODEL` overrides, `same` is the old
-  behaviour). Its tokens are `usage.critic`, priced at its own model
+- **The critic is Haiku** (`criticModelFor`, lib/composeModels.js;
+  `COMPOSE_CRITIC_MODEL` overrides, `same` is the turn's own model, and pro
+  picks one in the `models` card). It was Opus; a whole song is planned on a
+  strong model and checked against the plan in code, so the review is a
+  cheap second look. Its tokens are `usage.critic`, priced at its own model
   (`turnSpend`), and after its notes are acted on `productionRecheck` lists
   only what the revision introduced.
 - **Every turn runs at medium effort**, whatever the model (`effortFor`).
@@ -6472,7 +6474,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   wrote the song has just said it is done. So once a turn, after the polish
   and BEFORE the listen (what the critic sends back gets rewritten, and the
   listen should be of the song that lands), `critique` makes one more
-  request on the critic's model (Opus, above): no tools, its own short system prompt
+  request on the critic's model (Haiku, above): no tools, its own short system prompt
   (`CRITIC_SYSTEM`), none of the turn's conversation, only the request and
   the song (`songForCritic`: the builder's summary with each track's role,
   without the per-step detail). It replies `VERDICT: pass` or `VERDICT:

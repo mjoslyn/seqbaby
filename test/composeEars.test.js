@@ -168,10 +168,9 @@ test("what code already moved is not also asked of the model", () => {
 
 // ---- the critic's model, the effort ------------------------------------------------
 
-test("the critic is Opus, and Fable only on a Fable turn", () => {
-  assert.equal(CRITIC_MODEL, "claude-opus-5-5");
-  for (const m of ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", null]) assert.equal(criticModelFor(m), "claude-opus-5-5");
-  assert.equal(criticModelFor("claude-fable-5-2"), "claude-fable-5-2");
+test("the critic is Haiku, whatever wrote the song", () => {
+  assert.equal(CRITIC_MODEL, "claude-haiku-5-5");
+  for (const m of ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2", null]) assert.equal(criticModelFor(m), "claude-haiku-5-5");
   assert.equal(criticModelFor("claude-haiku-5-5", "same"), "claude-haiku-5-5");
   assert.equal(criticModelFor("claude-haiku-5-5", "claude-sonnet-5-5"), "claude-sonnet-5-5");
 });
@@ -313,13 +312,13 @@ test("the critic runs on its own model and is counted apart", async () => {
   const client = scripted([...SONG.slice(0, 1), { content: [{ type: "text", text: "Done." }] },
     (params) => (params.tools ? { content: [{ type: "text", text: "Done." }] } : { content: [{ type: "text", text: "VERDICT: pass" }] }),
   ]);
-  const out = await runComposeTurn({ client, model: "claude-haiku-5-5", message: "a house loop", session: blob(sb.newSong()) });
-  const critic = client.models.findIndex((m, i) => m === "claude-opus-5-5");
-  assert.ok(critic >= 0, "one request went to Opus");
-  assert.equal(client.models.filter((m) => m === "claude-opus-5-5").length, 1);
-  assert.equal(out.stats.criticModel, "claude-opus-5-5");
+  const out = await runComposeTurn({ client, model: "claude-sonnet-5-5", message: "a house loop", session: blob(sb.newSong()) });
+  const critic = client.models.findIndex((m, i) => m === "claude-haiku-5-5");
+  assert.ok(critic >= 0, "one request went to Haiku");
+  assert.equal(client.models.filter((m) => m === "claude-haiku-5-5").length, 1);
+  assert.equal(out.stats.criticModel, "claude-haiku-5-5");
   assert.equal(out.stats.critic, true);
-  assert.equal(out.usage.critic.model, "claude-opus-5-5");
+  assert.equal(out.usage.critic.model, "claude-haiku-5-5");
   assert.equal(out.usage.critic.in, 100);
   assert.equal(out.usage.in, 100 * (client.models.length - 1), "the composer's tokens do not include the critic's");
   assert.equal(out.stats.effort, "medium");
