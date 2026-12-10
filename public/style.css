@@ -5608,3 +5608,5 @@ body.view-mix #add-bus { display: none; }
 .sq-mix__pl-cue.is-on { border-color: var(--accent); color: var(--accent); }
 .sq-mix__pl-tags { display: flex; gap: 4px; margin-top: 2px; min-width: 0; overflow: hidden; font-size: 10px; }
 .sq-mix__pl-tags i { font-style: normal; padding: 0 5px; border: 1px dashed var(--border); border-radius: 8px; color: var(--accent-2); white-space: nowrap; }
+.sq-mix__pl-item { cursor: pointer; }
+.sq-mix__pl-item.is-sel { background: color-mix(in oklab, var(--accent) 12%, transparent); outline: 1px solid var(--accent); }

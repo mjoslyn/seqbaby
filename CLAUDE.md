@@ -3728,6 +3728,10 @@ else: no new audio path.
   brings the old song back), and the song after it loads onto a deck
   behind it. Otherwise it goes onto the next free deck and comes in after
   the song open. Neither presses play.
+  **It starts from the row selected in the list**, or from the first song
+  when none is: a click on a row (not on its controls) selects it, again
+  lets it go (`selectPlaylistItem`, `selUid`, this page's only, never
+  saved; `playlist().sel`).
   Switching it on sets the fade length to `intro` (`pl.fade`), so each
   fade lasts as long as the next song's intro until the length select says
   otherwise.

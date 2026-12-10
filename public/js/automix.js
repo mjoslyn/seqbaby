@@ -230,6 +230,7 @@ export function playlist() {
   return {
     items: pl.items.slice(), next: pl.next, loop: pl.loop, length: pl.length, fade: pl.fade, tempo: pl.tempo,
     on: run.on, phase: run.phase, bars: run.bars, len: run.len, at: run.at, cur: run.cur,
+    sel: pl.items.findIndex((x) => x.uid === selUid),
     cueing: livePrev()?.uid ?? null, cueLoading: !!prev?.loading,
     loadingItem: run.deck || run.loading ? run.item : -1, deck: run.deck, inBars: run.inBars, fadeBars: run.fadeBars, outro: run.outro,
     name: pl.name, changed: playlistChanged(),
@@ -384,6 +385,18 @@ export function fillPlaylistThumbs(source) {
       setTags(it, Array.isArray(r.tags) ? r.tags : []);
     }
   }).catch(() => { for (const it of want) thumbAsked.delete(it.id); });
+}
+
+// ---- the row selected in the list (where automix starts) --------------------------
+
+/** The selected entry's uid: this page's, never saved. */
+let selUid = null;
+/** Select playlist song `i`, or let it go when it is the one selected. */
+export function selectPlaylistItem(i) {
+  const it = pl.items[i];
+  if (!it) return;
+  selUid = selUid === it.uid ? null : it.uid;
+  announce();
 }
 
 // ---- a song heard in the cue (the headphones) before it is mixed in --------------
@@ -660,7 +673,10 @@ export function setAutomix(on) {
   if (on) {
     run.phase = "playing";
     run.bars = 0; run.fails = 0;
-    if (pl.next >= pl.items.length) pl.next = 0;
+    // it starts from the song selected in the list, or from the first
+    const s = pl.items.findIndex((x) => x.uid === selUid);
+    pl.next = s >= 0 ? s : 0;
+    run.cur = -1;
     // each fade starts out as long as the next song's intro (the length
     // select beside the crossfader changes it from there)
     pl.fade = "intro";

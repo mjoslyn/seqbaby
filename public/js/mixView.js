@@ -38,7 +38,7 @@ import {
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
   xfadePrefs,
 } from "./mix.js";
-import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistOption, queuePlaylistNext, playlistThumb, playlistTags, fillPlaylistThumbs, cuePreview } from "./automix.js";
+import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistOption, queuePlaylistNext, playlistThumb, playlistTags, fillPlaylistThumbs, cuePreview, selectPlaylistItem } from "./automix.js";
 import { thumbSvg } from "./songThumb.js";
 import { showConfirmDialog, showInputDialog } from "./dialogs.js";
 import { AUTOMIX_FADES, AUTOMIX_SPANS, automixFadeBars, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
@@ -755,7 +755,7 @@ function playlistPanel() {
   const cards = p.items.map((it, i) => {
     const cur = i === p.cur, next = p.on && i === p.next, coming = i === p.loadingItem;
     const tag = cur ? "playing" : coming ? (p.phase === "fading" ? "coming in" : p.deck ? `on deck ${deckLabel(p.deck)}` : "loading…") : next ? "next" : "";
-    return `<li class="sq-mix__pl-item${cur ? " is-cur" : ""}${next ? " is-next" : ""}${coming ? " is-coming" : ""}" data-pl="${i}">
+    return `<li class="sq-mix__pl-item${i === p.sel ? " is-sel" : ""}${cur ? " is-cur" : ""}${next ? " is-next" : ""}${coming ? " is-coming" : ""}" data-pl="${i}">
       <span class="sq-mix__pl-num">${i + 1}</span>
       <span class="sq-mix__pl-name"><b title="${esc(it.title)}">${esc(it.title)}</b>
       <span class="sq-mix__pl-facts">${it.bpm ? `${Math.round(it.bpm)} bpm` : ""}${it.key ? ` · ${esc(it.key)}` : ""}${it.kind === "file" ? " · file (this page only)" : ""}</span>
@@ -786,7 +786,7 @@ function playlistPanel() {
     </div>
     <div class="sq-mix__pl-head">
       <b>playlist</b>
-      <button type="button" class="sq-mix__pl-auto${p.on ? " is-on" : ""}" data-act="pl-auto" aria-pressed="${p.on}" ${n ? "" : "disabled"} title="automix: the song open plays, then the playlist's next song is mixed in over the fade, lands as the song, and the one after it follows. Off: the song open plays on">automix ${p.on ? "on" : "off"}</button>
+      <button type="button" class="sq-mix__pl-auto${p.on ? " is-on" : ""}" data-act="pl-auto" aria-pressed="${p.on}" ${n ? "" : "disabled"} title="automix: starts from the song selected in the list (click a row to select it), or from the first. The song open plays, then that song is mixed in over the fade, lands as the song, and the one after it follows. Off: the song open plays on">automix ${p.on ? "on" : "off"}</button>
       <button type="button" data-act="pl-now" ${n && p.phase !== "fading" && p.phase !== "landing" ? "" : "disabled"} title="mix the next song in now: on the next bar line, or once it has loaded">mix next now</button>
       <span class="sq-mix__grow"></span>
       <label class="sq-mix__check" title="glides: the tempo moves with the crossfader from one song's to the next's, so each song lands at its own tempo. held: every song plays at the tempo playing now, which never moves (set it with the bpm field)">tempo <select data-act="pl-tempo" aria-label="tempo between songs">${opt("glide", "glides", p.tempo === "glide")}${opt("hold", "held", p.tempo === "hold")}</select></label>
@@ -999,7 +999,13 @@ async function onClick(e) {
     return;
   }
   const act = e.target.closest?.("[data-act]")?.dataset.act;
-  if (!act) return;
+  // a click on a playlist row (not on one of its controls) selects it:
+  // automix switched on starts there
+  if (!act) {
+    const row = e.target.closest?.(".sq-mix__pl-item");
+    if (row && !e.target.closest("select, label, button, input")) selectPlaylistItem(Number(row.dataset.pl));
+    return;
+  }
   if (act === "add-track") { document.getElementById("add-track")?.click(); return; }
   if (act === "load") { openPicker(); return; }
   if (act === "pl-show") { setSheet("playlist", !sheets.playlist); return; }
