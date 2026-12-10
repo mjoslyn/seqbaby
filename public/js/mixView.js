@@ -38,7 +38,7 @@ import {
   setTempoDeck, setTempoLink, setXfade, setXfadeCurve, setXfadeBands,
   xfadePrefs,
 } from "./mix.js";
-import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistOption, queuePlaylistNext, playlistThumb, playlistTags, fillPlaylistThumbs, cuePreview, selectPlaylistItem } from "./automix.js";
+import { addToPlaylist, automixNow, fadeSetting, setFadePlanner, setPlaylistSpan, clearPlaylist, deletePlaylist, loadEntry, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, playlistsInAccount, savePlaylist, savedPlaylists, setAutomix, setPlaylistOption, queuePlaylistNext, playlistThumb, playlistTags, fillPlaylistThumbs, cuePreview, selectPlaylistItem, sharePlaylistLink, openSharedPlaylist, playAutomixed } from "./automix.js";
 import { thumbSvg } from "./songThumb.js";
 import { showConfirmDialog, showInputDialog } from "./dialogs.js";
 import { AUTOMIX_FADES, AUTOMIX_SPANS, automixFadeBars, XFADE_BANDS, XFADE_BAND_TIPS, XFADE_CURVES, XFADE_CURVE_TIPS, filledSlots, scaleLabel, tempoRelation } from "./mixPlan.js";
@@ -49,7 +49,7 @@ import { setPatternMode } from "./patternBar.js";
 import { isPatternNonEmpty, state, trackSlot } from "./state.js";
 import { makeTrackDetail, restoreTrackCard, trackHue } from "./trackDetail.js";
 import { makeViewSplit } from "./viewSplit.js";
-import { onViewChange } from "./views.js";
+import { isMobileLayout, onViewChange, setView } from "./views.js";
 
 let root = null;
 let desk = null;      // the rebuilt half
@@ -782,6 +782,7 @@ function playlistPanel() {
       ${p.name && p.changed ? `<span class="sq-mix__pl-dirty" title="changed since it was saved">changed</span>` : ""}
       <button type="button" data-act="pl-save" ${n ? "" : "disabled"} title="${p.name ? `save over "${esc(p.name)}"` : "save this playlist under a name"}">save</button>
       <button type="button" class="sq-btn--ghost" data-act="pl-saveas" ${n ? "" : "disabled"} title="save this playlist under a new name">save as…</button>
+      <button type="button" class="sq-btn--ghost" data-act="pl-share" ${p.name ? "" : "disabled"} title="${p.name ? (playlistsInAccount() ? `copy a link to "${esc(p.name)}": whoever opens it is offered the playlist, played automixed` : "sign in to share a playlist by a link") : "save the playlist to share it by a link"}">share</button>
       <button type="button" class="sq-btn--ghost" data-act="pl-delete" ${p.name ? "" : "disabled"} title="forget this saved playlist (its songs stay in the list)">delete</button>
     </div>
     <div class="sq-mix__pl-head">
@@ -1078,6 +1079,7 @@ function playlistClick(act, e) {
   if (act === "pl-add") { openPicker({ heading: "add songs to the playlist", onPick: addToPlaylist }); return; }
   if (act === "pl-clear") { clearPlaylist(); return; }
   if (act === "pl-save" || act === "pl-saveas") { savePlaylistAs(act === "pl-save" ? playlist().name : ""); return; }
+  if (act === "pl-share") { sharePlaylistNow(); return; }
   if (act === "pl-delete") {
     const name = playlist().name;
     if (name) showConfirmDialog({ title: `delete the saved playlist "${name}"?`, body: "its songs stay in the list open here", confirmLabel: "delete" }).then((ok) => { if (ok) deletePlaylist(name); });
@@ -1102,6 +1104,77 @@ async function savePlaylistAs(name) {
   }
   const r = savePlaylist(name);
   if (r.ok) setStatus(`saved playlist "${name}" ${playlistsInAccount() ? "in your account" : "in this browser"}${r.skipped ? ` (${r.skipped} song${r.skipped === 1 ? "" : "s"} from a file left out: a file is kept for this page only)` : ""}`);
+}
+
+/** Copy a link to the saved playlist open. A list changed since is saved first, if wanted. */
+async function sharePlaylistNow() {
+  const p = playlist();
+  if (!p.name) { setStatus("save the playlist first: a link shares a saved one", true); return; }
+  if (!playlistsInAccount()) { setStatus("sign in to share a playlist: a link needs it kept in your account", true); return; }
+  if (p.changed) {
+    const ok = await showConfirmDialog({ title: `save "${p.name}" before sharing it?`, body: "the link shows the playlist as last saved. Cancel shares it as it was", confirmLabel: "save, then share" });
+    if (ok) savePlaylist(p.name);
+  }
+  const r = await sharePlaylistLink(p.name);
+  if (r.error) { setStatus(r.error, true); return; }
+  const notes = [];
+  if (r.local) notes.push(`${r.local} song${r.local === 1 ? "" : "s"} saved in this browser ${r.local === 1 ? "is" : "are"} not in it`);
+  if (r.mine) notes.push("songs of yours play for others only once they are public");
+  const tail = notes.length ? ` (${notes.join("; ")})` : "";
+  try { await navigator.clipboard.writeText(r.url); setStatus(`playlist link copied: ${r.url}${tail}`); }
+  catch { setStatus(`playlist link: ${r.url}${tail}`); }
+}
+
+/**
+ * A playlist that arrived by a link (/studio?pl=, app/SharedPlaylistOnLoad.tsx):
+ * a modal naming it and its songs, offering to play it automixed, to open it
+ * in the playlist panel only, or to leave it.
+ * @param {{name?: string, by?: string | null, data: any}} shared
+ * @returns {Promise<"play" | "open" | null>}
+ */
+export function offerSharedPlaylist(shared) {
+  const items = (Array.isArray(shared?.data?.items) ? shared.data.items : []).filter((x) => x && x.kind !== "local");
+  if (!items.length) { setStatus("that playlist link has no songs in it", true); return Promise.resolve(null); }
+  const mine = playlist().items.length;
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "sq-modal-overlay";
+    const rows = items.slice(0, 12).map((x, i) => `<li><span>${i + 1}</span><b>${esc(x.title || "untitled")}</b>${x.bpm ? `<i>${Math.round(x.bpm)} bpm</i>` : ""}${x.key ? `<i>${esc(x.key)}</i>` : ""}</li>`).join("");
+    overlay.innerHTML = `
+      <div class="sq-modal sq-plshare" role="dialog" aria-modal="true" aria-label="a shared playlist">
+        <div class="sq-modal__title">${shared.by ? `${esc(shared.by)} shared a playlist` : "a shared playlist"}</div>
+        <div class="sq-plshare__name">${esc(shared.name || "untitled playlist")} <span>${items.length} song${items.length === 1 ? "" : "s"}</span></div>
+        <ol class="sq-plshare__list">${rows}</ol>
+        ${items.length > 12 ? `<div class="sq-modal__body">and ${items.length - 12} more</div>` : ""}
+        <div class="sq-modal__body">Automix plays the first song, then mixes each into the next as it ends.${mine ? " It replaces the playlist open here." : ""}</div>
+        <div class="sq-modal__actions">
+          <button type="button" class="modal-cancel sq-btn--ghost">not now</button>
+          <button type="button" class="sq-btn--ghost" data-choice="open">open the list only</button>
+          <button type="button" class="sq-modal__ok" data-choice="play">▶ play automixed</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = (v) => {
+      overlay.remove(); document.removeEventListener("keydown", onKey);
+      if (v) {
+        // inside the click, so the audio may start when play is pressed later
+        if (v === "play") { try { window.seqbaby?.unlock?.(); } catch {} }
+        if (!openSharedPlaylist(shared)) v = null;
+        else {
+          if (!isMobileLayout()) { setView("mix"); setSheet("playlist", true); }
+          if (v === "play") playAutomixed();
+          else setStatus(`opened the shared playlist "${shared.name || "untitled"}": automix plays it`);
+        }
+      }
+      resolve(v);
+    };
+    const onKey = (e) => { if (e.key === "Escape") close(null); };
+    document.addEventListener("keydown", onKey);
+    overlay.querySelector(".modal-cancel").addEventListener("click", () => close(null));
+    overlay.querySelectorAll("[data-choice]").forEach((b) => b.addEventListener("click", () => close(b.dataset.choice)));
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(null); });
+    setTimeout(() => overlay.querySelector(".sq-modal__ok")?.focus(), 0);
+  });
 }
 
 // ---- the picker: a song for a new deck ------------------------------------------------

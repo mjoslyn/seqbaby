@@ -8,6 +8,7 @@ import ScriptLoader from "@/app/ScriptLoader";
 import EnginePreload from "@/app/EnginePreload";
 import EngineScripts from "@/app/EngineScripts";
 import OpenSongOnLoad from "@/app/OpenSongOnLoad";
+import SharedPlaylistOnLoad from "@/app/SharedPlaylistOnLoad";
 import DefaultTemplate from "@/app/DefaultTemplate";
 import SetRecordPanel from "@/app/SetRecordPanel";
 import StudioBreadcrumb from "@/app/StudioBreadcrumb";
@@ -268,6 +269,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Searc
       <EngineScripts />
       <ScriptLoader />
       {!embed && <OpenSongOnLoad />}
+      {!embed && <SharedPlaylistOnLoad />}
       {!embed && <DefaultTemplate />}
       {!embed && <StudioBreadcrumb />}
       {!embed && <SetRecordPanel />}

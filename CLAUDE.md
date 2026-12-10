@@ -118,7 +118,8 @@ env / fx / eq / comp / mod / automation per track.
                              0010_turn_diagnostics.sql: why a listen was skipped, which tools failed;
                              0011_turn_ears.sql: effort, the critic's model and cost, listens;
                              0012_turn_planner.sql: the planner's model and cost, whether a plan was used;
-                             0013_playlists.sql: saved playlists)
+                             0013_playlists.sql: saved playlists;
+                             0014_playlist_share.sql: a saved playlist's share id)
 ├── worker.ts                  the Worker's entry: OpenNext's handler + the jam socket route + the Durable Objects
 ├── workers/                   jamRoom.ts (a jam room), composeJob.ts (a compose turn, and the usage limits)
 ├── wrangler.jsonc  open-next.config.ts  cloudflare-env.d.ts (generated)  cloudflare-secrets.d.ts
@@ -3827,6 +3828,31 @@ else: no new audio path.
   Stored as `cleanPlaylist` makes them: entries naming a song (never its
   session), at most 500, 64KB, 200 an account. `clear` starts an
   unsaved list. `window.seqbaby.playlist` adds `saved`, `save`, `open`, `delete`.
+- **A saved playlist is shared by a link** (the saved row's `share`, signed
+  in only; `sharePlaylistNow` in mixView.js, `sharePlaylistLink` in
+  automix.js, the backend's `share`, `POST /api/playlists/share`). The link
+  is `/studio?pl=<id>` (`/` with `?pl=` redirects there). The id is
+  `playlists.share_id` (migration 0014), made the first time and kept, so
+  the link always shows the playlist as last SAVED (a changed list is
+  offered a save first). `getSharedPlaylist` reads by that id and is the one
+  public read of the table, tested beside the owner-only rules; nothing
+  lists shared playlists. `unsharePlaylist` (`DELETE`) exists with no button
+  yet; deleting the playlist kills the link. Entries of kind `local` (the
+  sharer's browser) are left out, and an `account` entry plays for a visitor
+  only if that song is public (`loadSong`'s rule): a song that does not load
+  is skipped, as ever. The status line says both when the link is copied.
+- **Opening the link shows a modal** (`app/SharedPlaylistOnLoad.tsx` fetches
+  it once the engine is ready and the preloader has gone, then
+  `window.seqbaby.playlist.offerShared`, `offerSharedPlaylist` in
+  mixView.js): who shared it, its name and songs, and `▶ play automixed`,
+  `open the list only` or `not now`. Either yes is `openSharedPlaylist`: the
+  list replaces the visitor's, unsaved, and on desktop the mix view and its
+  playlist panel open. `play automixed` is `playAutomixed`: automix on, and
+  play pressed without a second click, once the first song has landed over
+  an empty deck A (`autoplay`, cleared when automix goes off), or at once
+  over a song with notes. `unlock` is called inside the click so the audio
+  may start later. The `pl` leaves the address bar once answered;
+  `DefaultTemplate` skips a `?pl=` load.
 - **This browser's** (`seqbaby.playlist.v1`): entries name where a song comes
   from (`loadEntry`: local, account, share; the picker's own reader), never
   the song's data. A song added from a file is kept for the page only. Not

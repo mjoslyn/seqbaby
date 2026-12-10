@@ -511,3 +511,34 @@ test("a playlist is its owner's alone: saved by name, read and deleted only by t
   assert.ok((await playlists.putPlaylist(env, null, "x", { items: [] })).error);
   assert.ok((await playlists.putPlaylist(env, alice, " ", { items: [] })).error);
 });
+
+test("a shared playlist is read by its share id and nothing else", async () => {
+  const { env, alice, bob } = await world();
+  const data = { items: [{ kind: "account", id: "s1", title: "one" }, { kind: "local", id: "mine", title: "here" }, { kind: "share", id: "abc", title: "two" }], loop: true };
+  await playlists.putPlaylist(env, alice, "friday", data);
+  assert.equal(await playlists.getSharedPlaylist(env, "0123456789abcd"), null, "not shared yet");
+  assert.ok((await playlists.sharePlaylist(env, bob, "friday")).error, "bob cannot share alice's");
+  assert.ok((await playlists.sharePlaylist(env, null, "friday")).error);
+  assert.ok((await playlists.sharePlaylist(env, alice, "nope")).error, "an unsaved one cannot be shared");
+  const { id } = await playlists.sharePlaylist(env, alice, "friday");
+  assert.match(id, /^[0-9a-f]{14}$/);
+  assert.equal((await playlists.sharePlaylist(env, alice, "friday")).id, id, "the link is stable");
+  const got = await playlists.getSharedPlaylist(env, id);
+  assert.equal(got.name, "friday");
+  assert.deepEqual(got.data.items.map((x) => x.id), ["s1", "abc"], "this browser's songs are left out");
+  assert.equal(got.data.loop, true);
+  assert.equal(await playlists.getSharedPlaylist(env, id + "0"), null);
+  assert.equal(await playlists.getSharedPlaylist(env, "' or 1=1 --"), null);
+  assert.equal(await playlists.getSharedPlaylist(env, null), null);
+  assert.deepEqual(await playlists.listPlaylists(env, bob), {}, "sharing puts it in nobody's list");
+  // saved again, the link shows the new list
+  await playlists.putPlaylist(env, alice, "friday", { items: [{ kind: "share", id: "zzz" }] });
+  assert.deepEqual((await playlists.getSharedPlaylist(env, id)).data.items.map((x) => x.id), ["zzz"]);
+  await playlists.unsharePlaylist(env, bob, "friday");
+  assert.ok(await playlists.getSharedPlaylist(env, id), "bob cannot unshare alice's");
+  await playlists.unsharePlaylist(env, alice, "friday");
+  assert.equal(await playlists.getSharedPlaylist(env, id), null, "unshared, the link is dead");
+  const again = await playlists.sharePlaylist(env, alice, "friday");
+  await playlists.deletePlaylist(env, alice, "friday");
+  assert.equal(await playlists.getSharedPlaylist(env, again.id), null, "deleted, the link is dead");
+});

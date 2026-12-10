@@ -31,6 +31,12 @@ const backend = {
     const body = await call<{ ok: boolean }>("/api/playlists", { method: "POST", body: JSON.stringify({ name, data }) });
     if (body.error) throw new Error(body.error);
   },
+  // a link to a saved playlist: /studio?pl=<id> (app/api/playlists/share)
+  share: async (name: string) => {
+    const body = await call<{ id?: string }>("/api/playlists/share", { method: "POST", body: JSON.stringify({ name }) });
+    if (body.error || !body.id) throw new Error(body.error || "the playlist could not be shared");
+    return body.id;
+  },
   remove: async (name: string) => {
     const body = await call<{ ok: boolean }>(`/api/playlists?name=${encodeURIComponent(name)}`, { method: "DELETE" });
     if (body.error) throw new Error(body.error);

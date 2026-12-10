@@ -5601,6 +5601,14 @@ body.view-mix #add-bus { display: none; }
 .sq-mix__pick.is-added b { color: var(--accent); }
 .sq-mix__pl-saved { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
 .sq-mix__pl-saved select { max-width: 260px; }
+/* a playlist that arrived by a link (offerSharedPlaylist, mixView.js) */
+.sq-plshare__name { font-size: 15px; color: var(--fg); }
+.sq-plshare__name span { font-size: 12px; color: var(--fg-dim); margin-left: 6px; }
+.sq-plshare__list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; font-size: 12px; }
+.sq-plshare__list li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.sq-plshare__list li span { color: var(--fg-dim); min-width: 1.6em; text-align: right; }
+.sq-plshare__list li b { font-weight: normal; color: var(--fg); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sq-plshare__list li i { font-style: normal; color: var(--fg-dim); }
 .sq-mix__pl-dirty { font-size: 11px; color: var(--accent-2, var(--accent)); }
 .sq-mix__pl-spans { display: flex; gap: 8px; font-size: 11px; color: var(--fg-dim); }
 .sq-mix__pl-span { display: inline-flex; align-items: center; gap: 3px; }

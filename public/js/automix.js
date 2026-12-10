@@ -304,6 +304,68 @@ function deckAEmpty() {
 let starter = true;
 export function markPlaylistStarter() { starter = true; }
 
+/**
+ * A link to a saved playlist (/studio?pl=<id>), made by the account
+ * (lib/data/playlists.js sharePlaylist). The link shows the playlist as last
+ * SAVED, so a list changed since is saved first by the caller or shared as
+ * it was. Songs saved in this browser are not in it, and a song of the
+ * account plays for a visitor only once it is public.
+ * @returns {Promise<{url: string, local: number, mine: number} | {error: string}>}
+ */
+export async function sharePlaylistLink(name) {
+  const saved = readSaved()[name];
+  if (!saved) return { error: "save the playlist first" };
+  if (!remote?.backend?.share) return { error: "sign in to share a playlist: a link needs it kept in your account" };
+  try {
+    const id = await remote.backend.share(name);
+    const items = Array.isArray(saved.items) ? saved.items : [];
+    return {
+      url: `${location.origin}/studio?pl=${encodeURIComponent(id)}`,
+      local: items.filter((x) => x.kind === "local").length,
+      mine: items.filter((x) => x.kind === "account").length,
+    };
+  } catch (e) { return { error: e?.message || "the playlist could not be shared" }; }
+}
+
+/**
+ * Put a playlist that arrived by a link in place of this one, unsaved (it is
+ * the visitor's to save under a name of their own). Shown, not started.
+ * @param {{name?: string, data: any}} shared
+ * @returns {number} how many songs it holds, 0 when it was refused or empty
+ */
+export function openSharedPlaylist(shared) {
+  const items = readItems(shared?.data?.items).filter((x) => x.kind !== "local");
+  if (!items.length) return 0;
+  if (run.deck || run.loading) { setStatus("a song is on its way in: let it land, or switch automix off, first", true); return 0; }
+  if (run.on) setAutomix(false);
+  pl.items = items;
+  pl.next = 0; run.cur = -1; run.atEnd = false;
+  selUid = null;
+  readOptions(shared.data);
+  pl.name = "";
+  save(); announce();
+  return items.length;
+}
+
+/** Press the transport's own play button, when it is not playing. */
+function pressPlay() { if (!state.playing) document.getElementById("play")?.click(); }
+
+/**
+ * Automix on, and playing without a second press: over an empty deck A the
+ * first song lands as the song open and play is pressed once it has; over a
+ * song, play is pressed now and the playlist comes in after it. Called from
+ * a click, so the audio may start.
+ */
+export function playAutomixed() {
+  if (!pl.items.length) return false;
+  if (run.on) setAutomix(false);
+  setAutomix(true);
+  if (!run.on) return false;
+  if (run.cue) autoplay = true; else pressPlay();
+  return true;
+}
+let autoplay = false;
+
 /** Forget a saved playlist. The playlist open keeps its songs. */
 export function deletePlaylist(name) {
   if (!(name in readSaved())) return;
@@ -688,6 +750,7 @@ export function setAutomix(on) {
     if (!run.deck && !run.loading) later(loadNext);
   } else {
     if (run.phase !== "fading" && run.phase !== "landing") dropDeck();
+    autoplay = false;
     run.phase = "idle";
     setStatus("automix off: the song open plays on");
   }
@@ -740,9 +803,11 @@ async function loadNext() {
       // tempo glides: the song lands at its own tempo, not the one it replaces
       if (pl.tempo !== "hold") { setTempoDeck(run.deck); setMixTempo(1); }
       await land();
+      if (autoplay) { autoplay = false; pressPlay(); }
       return;
     }
     run.cue = false;
+    if (autoplay) { autoplay = false; pressPlay(); }
     // the fade's length may be the next song's intro: known now it is loaded
     if (run.deck && run.phase === "playing") { measure(); announce(); }
   } catch (err) {

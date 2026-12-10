@@ -140,9 +140,11 @@ declare global {
       /** The playlist and automix (public/js/automix.js); only what the shell calls is typed. */
       playlist?: {
         setBackend?: (
-          backend: { save(name: string, data: unknown): Promise<void>; remove(name: string): Promise<void> } | null,
+          backend: { save(name: string, data: unknown): Promise<void>; remove(name: string): Promise<void>; share?(name: string): Promise<string> } | null,
           saved?: Record<string, unknown>,
         ) => Promise<void>;
+        /** A playlist that arrived by a link: the modal offering to play it automixed. */
+        offerShared?: (shared: { name?: string; by?: string | null; data: unknown }) => Promise<"play" | "open" | null>;
         /** The session open is a template, which a playlist opened over it may replace. */
         markStarter?: () => void;
       };

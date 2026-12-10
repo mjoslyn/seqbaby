@@ -30,6 +30,7 @@ import {
 import { SET_VERSION, validateSet } from "./sessionFormat.js";
 import { addToPlaylist, automixNow, clearPlaylist, deletePlaylist, setPlaylistSpan, loadPlaylist, movePlaylistItem, playlist, removeFromPlaylist, savePlaylist, savedPlaylists, setAutomix, setPlaylistBackend, setPlaylistNext, setPlaylistOption, markPlaylistStarter } from "./automix.js";
 import { addMasterBus, removeMasterBus, loadDeckA, setDeckAPlaying, setXfadeOn, ejectClipSong, ejectDeckA, ejectDeckB, ejectDeckTrack, matchDeckTempo, fadeToDeck, getDeck, keepBothDecks, landDeckB, loadDeckB, mergeDeckB, mixDecks, requestDeckScene, serializeDeckB, setDeckPlaying, setDeckXfade, setMixSource, setMixTempo, setTempoDeck, setXfade } from "./mix.js";
+import { offerSharedPlaylist } from "./mixView.js";
 import { requestPatternSwitch, state } from "./state.js";
 import { measureSet } from "./measure.js";
 import { captureStart, closeReplay, forkPoint, loadReplay, openFork, pauseReplay, playReplay, replayState, seekReplay, setRecordState, toggleSetRecord } from "./setRecorder.js";
@@ -187,6 +188,9 @@ export function installAppApi() {
       next: setPlaylistNext, option: setPlaylistOption, automix: setAutomix, now: automixNow,
       // a song's own intro / outro: (index, "intro" | "outro", "auto" | bars)
       span: setPlaylistSpan,
+      // a playlist that arrived by a link (app/SharedPlaylistOnLoad.tsx):
+      // the modal offering to play it automixed
+      offerShared: offerSharedPlaylist,
     },
     mix: {
       load: loadDeckB,

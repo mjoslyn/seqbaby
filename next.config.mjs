@@ -16,7 +16,7 @@ const nextConfig = {
   // instrument, not a visitor who wants to be told about one.
   async redirects() {
     return [
-      ...["s", "open", "jam"].map((key) => ({
+      ...["s", "open", "jam", "pl"].map((key) => ({
         source: "/",
         has: [{ type: "query", key }],
         destination: "/studio",
