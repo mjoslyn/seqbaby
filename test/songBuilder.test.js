@@ -137,6 +137,18 @@ test("params are checked against the engine's own ranges, and another engine's k
   assert.throws(() => sb.setParams(s, h.index, { d3rat: 40 }), /d3rat must be between 0 and 31/);
 });
 
+test("a track left on a stock preset is a production note, and moving a knob clears it", () => {
+  const s = song();
+  const b = sb.addTrack(s, { engine: "electric bass" });
+  sb.applyPreset(s, b.index, "dub");
+  sb.setSteps(s, b.index, { steps: "x.x.x.x.x.x.x.x.", notes: ["C2"] });
+  assert.equal(sb.stockPreset(s.tracks[0]), "dub");
+  assert.match(sb.productionNotes(s).join("\n"), /stock "dub" preset/);
+  sb.setParams(s, b.index, { harm: Math.min(1, s.tracks[0].params.harm + 0.1) });
+  assert.equal(sb.stockPreset(s.tracks[0]), null);
+  assert.doesNotMatch(sb.productionNotes(s).join("\n"), /stock/);
+});
+
 test("presets are complete and only offered where they exist", () => {
   const s = song();
   const b = sb.addTrack(s, { engine: "electric bass" });

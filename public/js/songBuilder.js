@@ -884,6 +884,20 @@ export function presetOf(t) {
   return bestScore >= 0.6 ? best : null;
 }
 
+/** The preset a track is EXACTLY on, every value of it untouched, or null.
+ *  A song wants its own sound: a stock preset is the same patch in every
+ *  song that picks it. */
+export function stockPreset(t) {
+  const p = PANELS[t?.engineKey];
+  if (!p?.tones || !t?.params) return null;
+  for (const name of p.tones) {
+    const tone = p.tone(name);
+    const keys = Object.keys(tone).filter((k) => typeof tone[k] === "number");
+    if (keys.length && keys.every((k) => Number(t.params[k]) === tone[k])) return name;
+  }
+  return null;
+}
+
 /** The track filter: its shape (`type`, one of FILTER_TYPES — the four plain
  *  BiquadFilterNode shapes plus eight analog-modeled characters, lowpass by
  *  default) and its envelope, the rest 0..1: cutoff, reson, env (how far the
@@ -1515,6 +1529,8 @@ export function productionNotes(song) {
     if (melodic && maxRun >= 16 && hits >= 16) notes.push(`${label}: plays ${maxRun} steps without a rest. Unless it is a rolling ostinato, leave space at phrase ends`);
     const swept = lanes.has("cutoff") || t.lfoConfig?.cutoff?.enabled;
     const open = (t.filter?.cutoff ?? 1) >= 0.9 && !(Number(t.filter?.env) > 0);
+    const stock = stockPreset(t);
+    if (stock) notes.push(`${label}: still the stock "${stock}" preset, so it is the same patch as every song that uses it. Make it this song's: move three or four knobs you can predict (tone or cutoff, resonance, attack, decay, drive, detune, the engine's own character knobs)`);
     if (char?.kind === "raw" && open && !swept) notes.push(`${label}: ${t.engineKey} is a bare oscillator with the filter open and still. It sounds like a video game unless that is the point: close the filter with an envelope or a lane, add chorus or drive, or use ${t.engineKey === "dm:pad" ? "dm:oracle (warm pad, strings)" : "dm:oracle, dm:ladder or dm:contagion"}`);
     // A synth up in octave 5 and above, through an open-ish filter, is a beep:
     // where a lead or a pad on one of these reads as a toy. A bell or a

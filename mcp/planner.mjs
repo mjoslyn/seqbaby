@@ -58,7 +58,7 @@ Reply with ONE JSON object and nothing else (no prose, no code fence), in this s
   "hook": "the one thing a listener remembers, which track carries it, and its notes and rhythm",
   "harmony": "the progression, chord by chord with roots and how many bars each",
   "tracks": [
-    { "name": "bass", "engine": "dm:bass", "preset": "a preset name from the list, or null",
+    { "name": "bass", "engine": "dm:bass", "preset": "a preset name from the list to start from, or null to build the patch from the engine's knobs",
       "role": "kick | snare | hat | perc | bass | sub | chords | pad | keys | lead | vox | texture | fx bus",
       "sound": "the sound in knob terms: which sliders, filter, envelope and fx to set and roughly where (e.g. cutoff low, decay short, a little drive, delay 3/16 at 0.2 wet)" }
   ],
@@ -73,7 +73,7 @@ Reply with ONE JSON object and nothing else (no prose, no code fence), in this s
 }
 
 Rules:
-- Use only engine keys and preset names from the list above. A preset is a starting point; say in "sound" how to move it.
+- Use only engine keys and preset names from the list above. A preset is only a starting point, never the finished sound: every song needs its own patches. With a preset, "sound" names three or four knobs to move away from it and which way; without one (preferred on the analog and drum synths), "sound" is the patch in knob terms. Never two tracks on the same preset.
 - 4 to ${MAX_TRACKS} tracks, each with a distinct job and register. At most one reverb bus, as a track with engine "bus" and role "fx bus".
 - "pattern" is a slot 0..31, each section its own slot, in play order. "length" is the pattern's steps (16 a bar, up to 64). "bars" is how many bars chain mode plays it for.
 - For a loop or a beat, one section is the answer. For a song, the sections the request or the genre asks for, and they must differ in ways a listener hears: parts entering and leaving, a part changing, tension and release.
