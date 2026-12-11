@@ -432,6 +432,11 @@ export async function runComposeTurn({
   // What the production check found the first time the turn stopped, and how
   // the listen went: both are kept with the turn's record (compose_turns).
   let lintFirst = null;
+  // The same, in words, for the run's review record (workers/composeJob.ts),
+  // with every tool call as it was made and the critic's notes.
+  let lintFirstNotes = null;
+  const trace = [];
+  const criticSaid = [];
   let heard = null;
   let hearNotes = 0;
   // How many times it was played back, how many things the last listen still
@@ -547,7 +552,10 @@ export async function runComposeTurn({
       }
       // What the production check finds on the song as the model left it: kept
       // with the turn's record, to tell one guide or model from another.
-      if (lintFirst == null && changedNow) lintFirst = sb.productionNotes(ctx.song).length;
+      if (lintFirst == null && changedNow) {
+        lintFirstNotes = sb.productionNotes(ctx.song);
+        lintFirst = lintFirstNotes.length;
+      }
       // It says it is done. The polish pass first, so that every check after
       // it reads the song that will land, and the model is only asked for
       // what code cannot do.
@@ -573,6 +581,7 @@ export async function runComposeTurn({
         const back = review ? criticNudge(review.notes) : null;
         if (back) {
           criticNotes = review.notes.length;
+          criticSaid.push(...review.notes);
           await onEvent({ type: "tool", name: "critic", ok: false, summary: `critic: ${criticNotes} note${criticNotes === 1 ? "" : "s"} to consider` });
           messages.push({ role: "user", content: back });
           continue;
@@ -653,6 +662,7 @@ export async function runComposeTurn({
         const k = tu === cutCall ? "cutoff" : TOOLS_BY_NAME.has(tu.name) ? tu.name : "unknown";
         toolFails[k] = (toolFails[k] || 0) + 1;
       }
+      if (trace.length < TRACE_MAX) trace.push({ round, name: tu.name, input: clip(tu.input), ok: r.ok, ...(r.ok ? {} : { error: String(r.error).slice(0, 500) }) });
       await onEvent({ type: "tool", name: tu.name, ok: r.ok, summary: r.ok ? summarize(tu.name, r.result) : r.error });
       const text = r.ok ? resultText(tu.name, r.result) : r.error;
       results.push({ type: "tool_result", tool_use_id: tu.id, content: text, is_error: !r.ok });
@@ -705,5 +715,23 @@ export async function runComposeTurn({
     },
     usage,
     ms: Date.now() - startedAt,
+    // What a person reviewing the run later needs and the numbers above
+    // cannot say: the plan, what each check said, and every call made.
+    review: {
+      plan,
+      productionFirst: lintFirstNotes,
+      productionLast: after !== before ? sb.productionNotes(ctx.song) : null,
+      critic: criticSaid,
+      polished,
+      trace,
+    },
   };
+}
+
+// A run's review record keeps every tool call, each input cut to a size
+// that still shows what was asked for.
+const TRACE_MAX = 600;
+function clip(input) {
+  const t = JSON.stringify(input ?? null);
+  return t.length <= 2000 ? input : { clipped: t.slice(0, 2000) };
 }

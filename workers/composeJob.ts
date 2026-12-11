@@ -31,6 +31,7 @@ import {
 import { describeTurnFailure, isOutOfCredit } from "../lib/composeKey.js";
 import { dropDaily, dropWindow, takeDaily, takeWindow, windowLeft } from "../lib/freeCompose.js";
 import { recordTurn } from "../lib/data/composeTurns.js";
+import { recordingOn, saveRun } from "../lib/data/composeRuns.js";
 
 setComposeGuide(guide);
 
@@ -291,6 +292,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
     // Shared with the turn so a turn that fails partway still records what it spent.
     const usage = { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 };
     let model: string | null = null;
+    let runInput: { message?: string; history?: unknown; session?: unknown; model?: string | null; planner?: string | null } | null = null;
     try {
       const obj = await this.env.BLOBS.get(inputKey(id));
       if (!obj) throw new Error("that job's details were no longer on the server.");
@@ -302,6 +304,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       const listenOn = /^(on|1|true|yes)$/i.test(this.env.COMPOSE_LISTEN || "");
       const serverEars = listenOn && !!(this.env as { BROWSER?: unknown }).BROWSER && !!job.origin && !LOCAL_RE.test(job.origin);
       const panelEars = listenOn && !!job.canHear;
+      runInput = job;
       model = job.model || DEFAULT_MODEL;
       const out = await runComposeTurn({
         apiKey,
@@ -346,6 +349,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       const none = [this.serverFail && serverEars ? `server:${this.serverFail}` : null, panelEars ? this.hearFail || "timeout" : job.hearOff || "off"].filter(Boolean).join("+");
       const why = !listenOn ? "off" : !panelEars && !serverEars ? job.hearOff || "off" : out.stats.hearWhy === "none" ? none : out.stats.hearWhy;
       await this.record(id, { status: "done", model: out.model, changed: out.changed, ms: out.ms, stats: { ...out.stats, hearWhy: why }, usage });
+      await this.keepRun(id, job, { status: "done", model: out.model, reply: out.reply, title: out.title ?? null, genre: out.genre ?? null, changed: out.changed, ms: out.ms, warnings: out.warnings, stats: { ...out.stats, hearWhy: why }, usage, ...out.review, after: out.session });
       await this.closeStudio();
     } catch (e) {
       console.error("[compose job]", e);
@@ -355,6 +359,32 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       if (!brought && isOutOfCredit(e)) await markSiteOutOfBudget(this.env.DB).catch(() => {});
       await this.finish(id, { status: "error", error: describeTurnFailure(e, brought) });
       await this.record(id, { status: "error", model: model ?? undefined, usage });
+      await this.keepRun(id, runInput, { status: "error", model, error: String((e as Error)?.message ?? e).slice(0, 2000), usage });
+    }
+  }
+
+  /** The turn kept whole for review (lib/data/composeRuns.js). Its failing
+   *  costs the record only. */
+  private async keepRun(id: string, job: { message?: string; history?: unknown; session?: unknown; model?: string | null; planner?: string | null } | null, run: Record<string, unknown>) {
+    if (!recordingOn(this.env)) return;
+    try {
+      const p = await this.ctx.storage.get<ComposeProgress>("progress");
+      await saveRun(this.env.BLOBS, id, {
+        id,
+        at: new Date().toISOString(),
+        startedAt: p?.createdAt ?? null,
+        userId: p?.userId ?? null,
+        bucket: p?.bucket ?? null,
+        meta: p?.meta ?? null,
+        message: job?.message ?? null,
+        history: job?.history ?? null,
+        asked: { model: job?.model ?? null, planner: job?.planner ?? null },
+        events: p?.events ?? [],
+        before: job?.session ?? null,
+        ...run,
+      });
+    } catch (e) {
+      console.error("[compose job] could not keep the run", e);
     }
   }
 

@@ -34,6 +34,8 @@ interface CloudflareEnv {
   /** "1": free compose without TURNSTILE_SECRET_KEY (local dev). Without
    *  either, free compose is off. */
   COMPOSE_FREE_NO_CHECK?: string;
+  /** `off` stops keeping each compose turn whole in R2 for review (compose-runs/, 30 days). */
+  COMPOSE_RECORD?: string;
   /** `on` plays a compose turn's song back and reads the meters; off by default. */
   COMPOSE_LISTEN?: string;
   /** Plan whole songs on another model first: "on" (Fable) or a model id. */

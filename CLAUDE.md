@@ -6705,9 +6705,23 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   another song arrived; a decision replaces the absence of one, then stands).
   Only the turn's starter may: the row's account, or the job's view token (its
   hash is on the row). **Never the words of a turn**, for `song_chats`'s
-  reason. Nothing serves it to a browser; `composeReport(db, {by})` is the
+  reason: those are in the run record below, admin-only and for 30 days. Nothing serves it to a browser; `composeReport(db, {by})` is the
   query, and so is `wrangler d1 execute seqbaby --remote --command "select
   model, count(*), avg(outcome = 'kept') from compose_turns group by 1"`.
+- **The run kept whole for review** (`lib/data/composeRuns.js`). Beside
+  the record's numbers, the job writes each turn to R2 at
+  `compose-runs/<YYYY-MM-DD>/<turn id>.json` (`keepRun`, composeJob.ts): the
+  request and the history sent, the plan, the production notes at first stop
+  and at the end, the critic's notes, what the polish did, every tool call
+  with its input (`review.trace`, each input cut at 2KB, 600 calls at most),
+  the activity events, the reply, the stats and usage, and the song before
+  and after; a failed turn keeps its error. Kept `RETENTION_DAYS` (30): each
+  write prunes the days past it. Read only by admins, through
+  `GET /api/admin/compose-runs` (the list, newest first, `?days=&limit=`) and
+  `GET /api/admin/compose-runs/<id>` (`?song=0` without the two songs); 404
+  for anyone else. This is the one place a turn's words are kept outside
+  `song_chats`, and there is no opt-in: it is a personal project for now.
+  `COMPOSE_RECORD=off` stops it. `test/composeRuns.test.js`.
 - **`npm run compose:eval`** (`scripts/compose-eval.mjs`) runs a fixed set of
   turns (fifteen genres with pinned seeds, four asks) through the same loop
   from an empty song and prints what the code can score: seconds, rounds,
