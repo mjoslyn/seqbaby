@@ -20,6 +20,7 @@ import { buildSiegeVoice, SIEGE_NUM_KEYS, SIEGE_SEL_KEYS } from "./siege.js";
 import { buildLadderWorkletVoice, LADDER_NUM_KEYS, LADDER_SEL_KEYS } from "./ladder.js";
 import { buildBreathVoice, BREATH_NUM_KEYS, BREATH_SEL_KEYS } from "./breath.js";
 import { buildOracleWorkletVoice, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS } from "./oracle.js";
+import { buildHellsineVoice, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS } from "./hellsine.js";
 import { buildHexopVoice, HEXOP_NUM_KEYS, HEXOP_SEL_KEYS } from "./hexop.js";
 import { buildGuitarVoice, GUITAR_NUM_KEYS, GUITAR_SEL_KEYS } from "./guitar.js";
 import { buildContagionVoice, CONTAGION_NUM_KEYS, CONTAGION_SEL_KEYS } from "./contagion.js";
@@ -844,6 +845,24 @@ export function buildDrumSynthNode(kind, output) {
       if (v) return v;
       return makePolyPool(6, () => buildOracleVoice(output));
     }
+    // Hellsine: sines through a fold, a drive, a crusher, feedback and a gate,
+    // in one AudioWorklet — see hellsine.js. The fallback is a sine PolySynth
+    // into a Tone distortion: the idea, without the chain.
+    case "hellsine": {
+      const v = buildHellsineVoice(output);
+      if (v) return v;
+      const dist = new Tone.Distortion({ distortion: 0.8, oversample: "2x" }).connect(output);
+      const s = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "sine" },
+        envelope: { attack: 0.005, decay: 0.3, sustain: 0.8, release: 0.2 },
+      }).connect(dist);
+      s.volume.value = -8;
+      return {
+        nodes: [s, dist],
+        trigger: (note, time, dur, vel) => s.triggerAttackRelease(Tone.Frequency(note, "midi"), dur, time, vel),
+        release: (time) => s.releaseAll(time),
+      };
+    }
   }
   throw new Error("unknown drum-synth kind: " + kind);
 }
@@ -1476,6 +1495,7 @@ export class DrumSynthVoice {
                      ...SIEGE_NUM_KEYS, ...SIEGE_SEL_KEYS,
                      ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS,
                      ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
+                     ...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS,
                      ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
                      ...LANCET_NUM_KEYS, ...LANCET_SEL_KEYS,
                      ...HALO_NUM_KEYS, ...HALO_SEL_KEYS]) {

@@ -206,6 +206,18 @@ export const ENGINE_MACRO_TIPS = {
       osc4: "level of the noise source",
     },
   },
+  "dm:hellsine": {
+    harm: "the drive: how hard the summed sines are pushed into the stage the panel picks (fuzz, clip or octave). Up to 44dB, the level held roughly steady",
+    timb: "the tone after the drive: a lowpass from 300Hz (dark, woolly) to wide open (fizz and all)",
+    morph: "the fold before the drive: each voice's sine wrapped back on itself, from none to a dense metallic tangle that the drive then flattens",
+    decay: "how long each note falls to its sustain, 50ms to 2s. The attack, sustain and release are the panel's",
+    osc: {
+      osc1: "level of the sine at the note",
+      osc2: "level of a sine an octave under: the weight",
+      osc3: "level of a sine an octave over: the bite once driven",
+      osc4: "level of noise into the chain",
+    },
+  },
   "wt:akwf": {
     harm: "position across the table, morphing between frames",
     timb: "a lowpass on each voice, on top of the track filter",
@@ -283,6 +295,9 @@ export const ANALOG_ENGINES = [
   // drive on the summed voices and a chorus, six voices in one AudioWorklet
   // (oracle.js).
   { key: "dm:oracle",    label: "oracle",          defaultNote: 60, poly: true, melodic: true },
+  // A sine torn through a pedal chain: fold, fuzz, crush, feedback, gate.
+  // Six voices into one drive, or mono with glide (hellsine.js).
+  { key: "dm:hellsine",  label: "hellsine",        defaultNote: 48, poly: true, melodic: true },
 ].map(e => ({ ...e, group: "Emulators", type: "drum-synth", poly: e.poly ?? false, melodic: e.melodic ?? false }))
   // Alphabetical by name, wherever an engine is added in the list above.
   .sort((a, b) => a.label.localeCompare(b.label));
@@ -510,6 +525,7 @@ export function engineSliderLabels(engineKey) {
     case "dm:halo":        return { harm: "tone",     timb: "size",   morph: "spread",    decay: "decay" };
     case "dm:tines":     return { harm: "tine",     timb: "bite",   morph: "chorus",    decay: "decay" };
     case "dm:oracle":    return { harm: "detune",   timb: "shape",  morph: "drive",     decay: "decay" };
+    case "dm:hellsine":  return { harm: "drive",    timb: "tone",   morph: "fold",      decay: "decay" };
     case "dm:granular":  return { harm: "grain",    timb: "dense",  morph: "pos",       decay: "spray" };
     case "inst:guitar-acoustic": case "inst:guitar-nylon": case "inst:guitar-electric": case "inst:bass-electric":
                          return { harm: null,       timb: "tone",   morph: null,        decay: "release" };
@@ -2540,6 +2556,139 @@ export function oracleTone(name) {
   return out;
 }
 
+// ---- hellsine (hellsine.js) -------------------------------------------------
+// A sine torn through a pedal chain: the industrial-metal synth sound, where a
+// plain sine wave is the source and everything that makes it huge is what it
+// is run through. The four track sliders are the drive, the tone, the fold
+// and the decay; the osc-mix row is the mixer (the sine, a sine an octave
+// under, a sine an octave over, noise); the panel is the rest of the chain:
+// the dive (a pitch drop into every note), the crush, the chaos (feedback
+// around the drive), the bias, the gate, the width, the envelope, the voice
+// mode and which drive stage. Keys are `hsn` + short key ->
+// `hellsine_<short>` / `hellsine.<short>`.
+
+/** Numeric panel controls: [short key, min, max, default, label]. */
+export const HELLSINE_NUM_CTLS = [
+  ["dive",  0, 1, 0,    "dive"],
+  ["divet", 0, 1, 0.3,  "dive time"],
+  ["crush", 0, 1, 0,    "crush"],
+  ["chaos", 0, 1, 0,    "chaos"],
+  ["bias",  0, 1, 0.2,  "bias"],
+  ["gate",  0, 1, 0,    "gate"],
+  ["width", 0, 1, 0.3,  "width"],
+  ["atk",   0, 1, 0.05, "attack"],
+  ["sus",   0, 1, 0.8,  "sustain"],
+  ["rel",   0, 1, 0.3,  "release"],
+];
+
+/** Select controls: [short key, default, [values]]. */
+export const HELLSINE_SEL_CTLS = [
+  ["mode",  "poly", ["poly", "mono"]],
+  ["stage", "fuzz", ["fuzz", "clip", "rectify"]],
+];
+
+/** What each drive stage does, for the status line and the builder. */
+export const HELLSINE_STAGE_TIPS = {
+  fuzz: "two fuzz stages stacked, asymmetric: thick, compressed, the bias starving it into sputter",
+  clip: "a hard clipper: a square almost at once, brittle and loud",
+  rectify: "an octave fuzz: the wave folded about zero, so the note doubles an octave up and snarls",
+};
+
+export const HELLSINE_MOD_KEYS = HELLSINE_NUM_CTLS.map(c => c[0]);
+export const HELLSINE_NUM_KEYS = HELLSINE_MOD_KEYS.map(k => `hsn${k}`);
+export const HELLSINE_SEL_KEYS = HELLSINE_SEL_CTLS.map(c => `hsn${c[0]}`);
+
+export const HELLSINE_MOD_RANGE = Object.fromEntries(HELLSINE_NUM_CTLS.map(c => [c[0], [c[1], c[2]]]));
+
+export const HELLSINE_MOD_LABELS = Object.fromEntries(
+  HELLSINE_NUM_CTLS.map(([k, , , , label]) => [k, `hellsine ${label}`]));
+
+export const HELLSINE_DEFAULTS = {
+  ...Object.fromEntries(HELLSINE_NUM_CTLS.map(c => [`hsn${c[0]}`, c[3]])),
+  ...Object.fromEntries(HELLSINE_SEL_CTLS.map(c => [`hsn${c[0]}`, c[1]])),
+};
+
+/** A 0..1 lane value in this control's own units. @param {string} k short key */
+export function hellsineFromUnit(k, u) {
+  const [lo, hi] = HELLSINE_MOD_RANGE[k] ?? [0, 1];
+  return lo + Math.max(0, Math.min(1, u)) * (hi - lo);
+}
+
+// ---- the patches ------------------------------------------------------------
+// Complete patches: the mixer, every panel control and the four track
+// sliders, so nothing of the last one survives a load.
+const HELLSINE_TONES = {
+  "sine bass": {
+    d: "a sine and its sub, mono and gliding, warmed by the fuzz and gated tight: the low end that is still a sine",
+    mix: { osc1: 0.7, osc2: 0.5, osc3: 0, osc4: 0 }, drive: 0.45, tone: 0.45, fold: 0.1, decay: 0.4,
+    p: { dive: 0.1, divet: 0.2, crush: 0, chaos: 0, bias: 0.2, gate: 0.25, width: 0.15, atk: 0.02, sus: 0.9, rel: 0.2 },
+    s: { mode: "mono", stage: "fuzz" },
+  },
+  "power chug": {
+    d: "folded and fuzzed to a wall, a short decay and the gate shut hard, so each step is a stab with silence after it",
+    mix: { osc1: 0.6, osc2: 0.55, osc3: 0.2, osc4: 0 }, drive: 0.85, tone: 0.5, fold: 0.35, decay: 0.15,
+    p: { dive: 0.05, divet: 0.1, crush: 0, chaos: 0.05, bias: 0.25, gate: 0.7, width: 0.35, atk: 0, sus: 0.5, rel: 0.05 },
+    s: { mode: "mono", stage: "fuzz" },
+  },
+  "ripsaw": {
+    d: "every pedal on: folded, fuzzed, a little crushed and feeding back, the octave over growling: the lead that tears",
+    mix: { osc1: 0.6, osc2: 0.4, osc3: 0.4, osc4: 0.05 }, drive: 0.9, tone: 0.65, fold: 0.5, decay: 0.4,
+    p: { dive: 0.15, divet: 0.15, crush: 0.15, chaos: 0.25, bias: 0.35, gate: 0.45, width: 0.5, atk: 0.01, sus: 0.85, rel: 0.2 },
+    s: { mode: "mono", stage: "fuzz" },
+  },
+  "octave snarl": {
+    d: "through the octave fuzz, so the note is doubled an octave up and spits: riffs that cut over a guitar",
+    mix: { osc1: 0.7, osc2: 0.3, osc3: 0, osc4: 0 }, drive: 0.75, tone: 0.6, fold: 0.2, decay: 0.35,
+    p: { dive: 0, divet: 0.3, crush: 0, chaos: 0.1, bias: 0.15, gate: 0.4, width: 0.3, atk: 0.01, sus: 0.8, rel: 0.15 },
+    s: { mode: "mono", stage: "rectify" },
+  },
+  "dive bomb": {
+    d: "each note dives two octaves into place, slowly, mono, the drive up: the drop that lands a section",
+    mix: { osc1: 0.65, osc2: 0.5, osc3: 0.15, osc4: 0 }, drive: 0.8, tone: 0.55, fold: 0.25, decay: 0.6,
+    p: { dive: 1, divet: 0.65, crush: 0, chaos: 0.15, bias: 0.2, gate: 0.2, width: 0.4, atk: 0, sus: 1, rel: 0.4 },
+    s: { mode: "mono", stage: "fuzz" },
+  },
+  "glitch grind": {
+    d: "a hard clipper into the crusher, the bias pushing it into sputter: digital rubble that still has a pitch",
+    mix: { osc1: 0.6, osc2: 0.45, osc3: 0.25, osc4: 0.1 }, drive: 0.7, tone: 0.6, fold: 0.4, decay: 0.3,
+    p: { dive: 0.05, divet: 0.1, crush: 0.6, chaos: 0.1, bias: 0.55, gate: 0.5, width: 0.3, atk: 0, sus: 0.7, rel: 0.1 },
+    s: { mode: "poly", stage: "clip" },
+  },
+  "feedback howl": {
+    d: "a held sine with the chaos turned up, the loop around the drive screaming on top of it: a drone that fights back",
+    mix: { osc1: 0.6, osc2: 0.45, osc3: 0.2, osc4: 0.05 }, drive: 0.85, tone: 0.55, fold: 0.3, decay: 0.7,
+    p: { dive: 0, divet: 0.3, crush: 0.05, chaos: 0.7, bias: 0.3, gate: 0, width: 0.6, atk: 0.3, sus: 1, rel: 0.6 },
+    s: { mode: "poly", stage: "fuzz" },
+  },
+  "clean sub": {
+    d: "the sine and its sub barely driven, tone low, no fold: a felt bottom under everything else",
+    mix: { osc1: 0.7, osc2: 0.6, osc3: 0, osc4: 0 }, drive: 0.15, tone: 0.3, fold: 0, decay: 0.5,
+    p: { dive: 0.05, divet: 0.15, crush: 0, chaos: 0, bias: 0.1, gate: 0, width: 0, atk: 0.02, sus: 0.9, rel: 0.25 },
+    s: { mode: "mono", stage: "fuzz" },
+  },
+};
+
+export const HELLSINE_TONE_NAMES = Object.keys(HELLSINE_TONES);
+
+/** One line saying what a patch is reaching for. @param {string} name */
+export function hellsineToneDescription(name) { return HELLSINE_TONES[name]?.d ?? ""; }
+
+/**
+ * A patch as a complete set of track params: the mixer, every panel control
+ * and the four track sliders.
+ * @param {string} name
+ * @returns {Record<string, number|string>|null}
+ */
+export function hellsineTone(name) {
+  const v = HELLSINE_TONES[name];
+  if (!v) return null;
+  const out = { ...HELLSINE_DEFAULTS, ...v.mix };
+  for (const [k, val] of Object.entries(v.p)) out[`hsn${k}`] = val;
+  for (const [k, val] of Object.entries(v.s)) out[`hsn${k}`] = val;
+  out.harm = v.drive; out.timb = v.tone; out.morph = v.fold; out.decay = v.decay;
+  return out;
+}
+
 // ---- breath (breath.js) ------------------------------------------------------
 // The wind instruments' panel. The four track sliders are the tone (where the
 // harmonics start to fall away), the air, the vibrato depth and the release;
@@ -2885,6 +3034,7 @@ export const ENGINE_CHARACTER = {
   "dm:hexop": { kind: "digital", sound: "a six-operator fm synth: electric piano, bass, bells, brass, marimba, organ, pads", use: "80s keys and basses, bells, mallets, organ, brass stabs", human: "a preset, velocity driving brightness (it does, through the modulators), chorus and reverb", cheap: "the init patch, or fm brass as a melody played dry" },
   "dm:ladder": { kind: "analog", sound: "a transistor-ladder monosynth after the minimoog: fat oscillators, the 24dB ladder, contours, drift", use: "fat basses, singing glide leads, g-funk whines, analog brass", human: "a preset first (model d bass, funk lead, vibrato lead), leads between C3 and C5, ldrmode mono with the track glide on tied notes, the filter half shut with the contour opening it a little (morph 0.2..0.4, timb under 0.4, ldrfsus 0.5 or more), ldrmod no higher than about 0.1 for vibrato, delay and reverb on a bus", cheap: "a lead in octave 5 or above with the filter open, which beeps like a toy; the wheel deep onto the oscillators (ldrmod 0.3 and up swings notes by semitones, a siren); poly mode with no glide; a bare square; a deep contour onto a resonant filter (morph and timb both 0.5 or more with ldrfsus low), which twangs on every long note and goes pew on every short one; the track glide up on a line of untied notes, which slides into each of them" },
   "dm:lancet": { kind: "drum", sound: "a snare synthesizer with seven models, from analog to physical to a granular rattle: tight, crushed, metallic or distorted hits", use: "the snare in any electronic kit, claps, rims, industrial metal hits", human: "lncdyn up so ghost notes are quieter and softer, lncrtimbre and lncrlevel around 0.2 so no two hits match", cheap: "one velocity and the randomizer off" },
+  "dm:hellsine": { kind: "digital", sound: "a sine wave torn through a pedal chain: folded, fuzzed, crushed, fed back and gated; from a clean sub to a screaming wall", use: "industrial and metal synth bass, djent-style chugs under guitars, aggressive game and film score riffs, dives into a drop", human: "a preset first, hsnmode mono with the track glide on tied notes, the gate up so stops are silent, hsndive on the first note of a phrase, velocity varied (it drives the chain harder)", cheap: "drive and fold at zero (a bare sine), or everything at full on every track at once: one wall of mush" },
   "dm:oracle": { kind: "analog", sound: "a poly analog after the prophet: two morphing VCOs with slop, a sub, drive and chorus", use: "warm pads, strings, brass, keys, chords in almost any genre", human: "orcslop up for analog drift, orcchorus for width, a preset, chords voiced between C3 and C5 with notes spread rather than stacked tight", cheap: "slop and chorus at zero; close triads up in octave 5, which sound like a toy organ" },
   "dm:siege": { kind: "drum", sound: "the bass drum synth: a sine with a pitch envelope and a drive after it, from a clean thud to a distorted industrial rumble", use: "techno, industrial, house, hard dance and trap kicks, rumbles", human: "tune it, sgefloor under 1 so velocity matters, a preset", cheap: "fine as it is" },
   "dm:silverbox": { kind: "analog", sound: "the acid box: a saw or square through a squelching diode ladder with accent and slide", use: "acid lines, techno basses, squelchy hooks", human: "accents (velocity over 0.6), slides (ties), lanes on cutoff and resonance that move every section", cheap: "no accents, no slides, a parked filter" },

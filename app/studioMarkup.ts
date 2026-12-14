@@ -454,6 +454,44 @@ const ORACLE_PANEL = `
           </div>
         </div>`;
 
+// The hellsine's panel: the chain after the four sliders (drive / tone /
+// fold / decay) and the mixer row. The patch dropdown ships empty and is
+// filled at runtime from HELLSINE_TONE_NAMES; the ranges, defaults and
+// option values must match HELLSINE_NUM_CTLS / HELLSINE_SEL_CTLS in
+// engineData.js (test/hellsine.test.js holds them to it). Classes are `p-hsn*`.
+const HELLSINE_PANEL = `
+        <div class="sq-param-group sq-param-group--hellsine" hidden>
+          <div class="sq-hellsine__row">
+            <span class="sq-hellsine__lbl">patch</span>
+            <select class="sq-hellsine__tone" title="load a patch: the mixer, the four sliders and the whole chain"></select>
+            <select class="p-hsnmode" title="poly: six voices into one drive, so a chord intermodulates. Mono: one voice, last note wins, a note arriving while another is held slides there (the track's glide) without a new envelope or dive">
+              <option value="poly" selected>poly</option><option value="mono">mono</option>
+            </select>
+            <select class="p-hsnstage" title="the drive stage. Fuzz: two asymmetric fuzzes stacked, thick and compressed. Clip: a hard clipper, a square almost at once. Rectify: an octave fuzz, the wave folded about zero so the note doubles an octave up">
+              <option value="fuzz" selected>fuzz</option><option value="clip">clip</option><option value="rectify">rectify</option>
+            </select>
+          </div>
+          <div class="sq-hellsine__row">
+            <span class="sq-hellsine__lbl">chain</span>
+            <label class="sq-hellsine__f"><span>crush</span><input class="p-hsncrush" type="range" min="0" max="1" step="0.01" value="0" title="after the drive: the sample rate down to a 64th and the bits from 16 to 4, together. Zero is out of the circuit" /></label>
+            <label class="sq-hellsine__f"><span>chaos</span><input class="p-hsnchaos" type="range" min="0" max="1" step="0.01" value="0" title="feedback around the drive: what came out, bandpassed, back in front. Past about half it screams. It only runs while a note is coming in, so it never howls on by itself" /></label>
+            <label class="sq-hellsine__f"><span>bias</span><input class="p-hsnbias" type="range" min="0" max="1" step="0.01" value="0.2" title="pushes the drive off centre: even harmonics at a little, a starved, sputtering fuzz at a lot" /></label>
+            <label class="sq-hellsine__f"><span>gate</span><input class="p-hsngate" type="range" min="0" max="1" step="0.01" value="0" title="a noise gate after everything: the higher, the sooner a fading note is cut to silence. Up, short steps are chugs with dead air between them. Zero is off" /></label>
+            <label class="sq-hellsine__f"><span>width</span><input class="p-hsnwidth" type="range" min="0" max="1" step="0.01" value="0.3" title="spreads the output across the stereo field with three short allpasses. Mono-safe: summed, it is the same sound" /></label>
+          </div>
+          <div class="sq-hellsine__row">
+            <span class="sq-hellsine__lbl">pitch</span>
+            <label class="sq-hellsine__f"><span>dive</span><input class="p-hsndive" type="range" min="0" max="1" step="0.01" value="0" title="each new note starts up to two octaves above and falls into place. Zero is none" /></label>
+            <label class="sq-hellsine__f"><span>dive time</span><input class="p-hsndivet" type="range" min="0" max="1" step="0.01" value="0.3" title="how long the dive takes to land, 5ms (a click) to a second (a bomb)" /></label>
+          </div>
+          <div class="sq-hellsine__row">
+            <span class="sq-hellsine__lbl">env</span>
+            <label class="sq-hellsine__f"><span>attack</span><input class="p-hsnatk" type="range" min="0" max="1" step="0.01" value="0.05" title="how long a note takes to reach full, 1ms to 1s" /></label>
+            <label class="sq-hellsine__f"><span>sustain</span><input class="p-hsnsus" type="range" min="0" max="1" step="0.01" value="0.8" title="the level a held note settles to after the decay" /></label>
+            <label class="sq-hellsine__f"><span>release</span><input class="p-hsnrel" type="range" min="0" max="1" step="0.01" value="0.3" title="how long a note takes to go once the step ends, 5ms to 2s. With the drive up a tail stays loud a long way down: the gate cuts it" /></label>
+          </div>
+        </div>`;
+
 const VOX_PANEL = `
         <div class="sq-param-group sq-param-group--vox" hidden>
           <div class="sq-vox__row">
@@ -972,6 +1010,7 @@ ${LANCET_PANEL}
 ${HALO_PANEL}
 ${SIEGE_PANEL}
 ${ORACLE_PANEL}
+${HELLSINE_PANEL}
 ${BREATH_PANEL}
         <div class="sq-param-group sq-param-group--silverbox" hidden>
           <div class="sq-field"><label>wave</label>

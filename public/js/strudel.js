@@ -407,6 +407,7 @@ const MELODIC_RULES = [
   [/^(sub|subbass|super808|808bass)$/, "dm:sub"],
   [/^(drone|grone|bytebeat)$/, "dm:drone"],
   [/^(siege|kickdrum|kicksynth)$/, "dm:siege"],
+  [/^(hellsine|distsine|sinefuzz)$/, "dm:hellsine"],
   [/(choir|voice|vox|vocal|aahs|oohs|sing)/, "dm:vox"],
   [/(piano|epiano|rhodes|wurli|clavinet|harpsichord)/, "dm:tines"],
   [/(nylon|classical_guitar|spanish_guitar)/, "inst:guitar-nylon"],
@@ -1626,6 +1627,8 @@ function soundForTrack(t, native = false) {
   }
   if (native && staticEngineByKey(t.engineKey)) return { s: nativeName(t.engineKey), drum: false };
   if (t.engineKey === "dm:breath") return { s: WIND_EXPORT[t.params?.brtkind] || WIND_EXPORT.reed, drum: false };
+  // The hellsine's source is a sine: the chain is seqbaby's own.
+  if (t.engineKey === "dm:hellsine") return { s: "sine", drum: false };
   if (EXPORT_SOUND[t.engineKey]) return { s: EXPORT_SOUND[t.engineKey], drum: false };
   if (t.engineKey === "plaits:9") return { s: "white", drum: false };
   if (String(t.engineKey).startsWith("plaits:")) return { s: "triangle", drum: false };

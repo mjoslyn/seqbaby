@@ -447,6 +447,10 @@ env / fx / eq / comp / mod / automation per track.
   morphing VCOs with slop, a sub, noise, an ADSR, a drive on the summed
   voices and a stereo chorus, six voices in one AudioWorklet. See the oracle
   section.
+- `hellsine.js` — **hellsine**, a sine torn through a pedal chain: sines
+  folded per voice, then on the sum a fuzz / clip / octave stage, a
+  crusher, feedback around the drive, a gate keyed on the input and a
+  mono-safe width, in one AudioWorklet. See the hellsine section.
 - `hexop.js` — the hexop, same shape again, plus the 32-algorithm
   table, the panel's generated key lists and the preset voices. See the hexop
   section below.
@@ -485,7 +489,7 @@ npm test               # node --test: the pure modules (session format, chance g
                        #   song previews, a compose turn's change summary, grid avatars, the songs and people explorers,
                        #   the Strudel bridge, the reverb, the filter models, the guitar, the contagion,
                        #   the vox and its phonetic reader, the breath, the lancet, the halo, the prism, the repeat, the vocoder,
-                       #   the ladder, the oracle, the nam stage, the arrangement, the piano view's notes,
+                       #   the ladder, the oracle, the hellsine, the nam stage, the arrangement, the piano view's notes,
                        #   the data layer's access rules, auth, the Supabase importer,
                        #   the compose turn's polish pass and hearing notes)
 npm run compose:eval   # a fixed set of compose turns, run and scored (real tokens; see the compose section)
@@ -1187,7 +1191,7 @@ Voice interface: `hit(midi, time, dur, vel, opts?)`, `setParam`,
 
 All engine type `drum-synth`. The three Tone.js analog-mono presets are each
 wrapped in `makePolyPool(size, buildOne)`; the silverbox, the contagion, the hexop, the
-guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder and the oracle are the odd ones out — AudioWorklet models that handle
+guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle and the hellsine are the odd ones out — AudioWorklet models that handle
 their own voicing (the silverbox, subby and the siege are mono, deliberately; the rest
 polyphonic, the ladder by a switch). See their
 sections below. The guitar, bass, ladder and oracle keep their old Tone builders in voices.js
@@ -1212,6 +1216,7 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:siege`       | `buildSiegeVoice`       | mono | the bass drum synth: sine, pitch envelope, fold / clip drive after the envelope, AudioWorklet (`siege.js`) |
 | `dm:tines`     | `buildTinesVoice`     | 6 | electric piano |
 | `dm:oracle`    | `buildOracleWorkletVoice` | 6 (internal) | the poly analog: morphing VCOs with slop, drive on the sum, chorus, AudioWorklet (`oracle.js`) |
+| `dm:hellsine`  | `buildHellsineVoice`  | 6 (internal), or mono | a sine through fold, fuzz, crush, feedback and a gate, AudioWorklet (`hellsine.js`) |
 
 ### The emulator names (`migrateLegacyNames`, sessionFormat.js)
 
@@ -1420,6 +1425,54 @@ NOISE ────────────────┘      Σ ─▶ DRIVE (
 - **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
   back to `buildOracleVoice` (the Tone pool this engine used to be, in
   voices.js), never a silent track.
+
+## Hellsine (`dm:hellsine`, `public/js/hellsine.js`)
+
+A sine torn through a pedal chain: the industrial and metal synth sound,
+where the source is nothing but sines and every harmonic comes from what
+they are run through. Named for what it does; reasoned, not measured
+against any pedal or recording.
+
+```
+SINE / SUB (-1 oct) / OCT (+1 oct) / NOISE ─ FOLD ─ VCA (ADSR) ─┐  x6, or mono
+                                   ▲ DIVE (pitch falls into the note)
+Σ ─ + ◀ CHAOS (bandpassed feedback, scaled by the input's envelope)
+    └▶ DRIVE (fuzz x2 / clip / rectify, bias, 2x) ─ CRUSH ─ TONE ─ GATE ─ WIDTH ─ L/R
+```
+
+- **Clean, it is a sine** (THD under 2%, tested). The four sliders are
+  DRIVE / TONE / FOLD / DECAY; the osc-mix row is the sine, the sub, the
+  octave and noise (squared, for the contagion's reason).
+- **The fold is per voice, before the VCA**, so a chord stays a chord into
+  the drive. **The drive is on the sum**, so a chord intermodulates.
+- **The level holds across the drive**: the gain is divided by the stage's
+  own RMS for a 0.2 sine (`stageRms`, 24 points a block), plus a little so a
+  square reads a couple of dB hotter. Measured in the studio, every patch
+  sits within 1.2dB (`loudnessData.mjs`).
+- **Three stages** (`hsnstage`): two asymmetric fuzzes stacked; a hard
+  clipper (a wire until the rail); an octave fuzz that rectifies the INPUT
+  and centres it on the input's envelope before clipping, so the octave
+  survives being driven to a square (rectifying after the clip left DC).
+- **Chaos** is the output bandpassed at 1.1kHz back into the drive, scaled
+  by the input's peak envelope, so it can never howl between notes.
+- **The gate is keyed on the input**, before the drive, as a gate in front
+  of a high-gain amp is: a driven tail stays loud all the way down, the sine
+  feeding it does not. -66dB at the bottom of the knob, -20dB at the top,
+  with hysteresis.
+- **Dive**: a new note starts up to 24 semitones above and falls in over
+  5ms..1s. **Mono** (`hsnmode`): last note wins, a note arriving while one
+  is held glides there (the track's glide, else it steps) without a new
+  envelope or dive; letting go returns to the note still held.
+- **Width** is three short allpasses added to L and taken from R: the sum is
+  the mono signal exactly (tested).
+- Keys are `hsn` + short key -> `hellsine_<short>` / `hellsine.<short>`,
+  from `HELLSINE_NUM_CTLS` / `HELLSINE_SEL_CTLS` in engineData.js. Eight
+  patches via `hellsineTone(name)`, complete; panel markup `HELLSINE_PANEL`
+  in `app/studioMarkup.ts`, the dropdown filled from `HELLSINE_TONE_NAMES`.
+  Strudel: `s("hellsine")`; the portable export is `sine`.
+- `test/hellsine.test.js` renders the processor in Node.
+- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
+  back to a sine PolySynth into a Tone distortion.
 
 ## Silverbox (`dm:silverbox`, `public/js/silverbox.js`)
 
@@ -7313,7 +7366,7 @@ fails. Real-time capture — see Known limitations.
 ## Engines catalog (`buildEngineCatalog`)
 
 Groups in order: `plaits` (16) · `drum / synth` (808/909 kit + poly-saw /
-fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + 3 analog-mono) · `texture` (`dm:granular`) ·
+fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + hellsine + 3 analog-mono) · `texture` (`dm:granular`) ·
 `wavetable` (`wt:akwf`) · `sampler` (single unified entry) · `saved patches`
 (`saved:<name>`) · `midi` · `bus` (the fx bus — not an instrument, see below).
 The engine key string is the source of truth.
@@ -7654,7 +7707,7 @@ through a 6ms fade on its gain).
   do the same, or use `currentBpm()` (lfo.js) as the sync helpers do.
 - **Worklet processor sources are template literals** (`silverbox.js`,
   `contagion.js`, `hexop.js`, `guitar.js`, `bass.js`, `subbass.js`,
-  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `ladder.js`, `oracle.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`,
+  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `ladder.js`, `oracle.js`, `hellsine.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`,
   `filterModels.js`),
   so a stray backtick or `${` inside one — including in a comment — truncates
   the string. The module still parses, `node --check` still passes, and the

@@ -131,7 +131,7 @@ is for, what makes it sound played and what makes it sound cheap) and a
 - **analog**: `dm:oracle`, `dm:ladder`, `dm:contagion`, `dm:drift`,
   `dm:silverbox`, `dm:sub`, `dm:snarl`. Synths with drift, filters and
   envelopes of their own: the default for any synth part.
-- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, plaits 1..10 and 12.
+- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, plaits 1..10 and 12.
   Clean and exact; give them velocity, chorus and space.
 - **raw**: `plaits:0`, `dm:poly-saw`, `dm:pad`, `dm:fm-bell`, `wt:akwf`.
   Bare oscillators. As they come they sound like a video game. Reach for
@@ -144,7 +144,8 @@ from another family unless the request asks for it:
 - **techno, industrial, hard dance, electro**: `dm:siege` kick (driven,
   `sgehpf` on), `dm:lancet` or the 909 snare and clap, 909 hats or `dm:halo`
   on its "metal" or "fm" model; `dm:silverbox`, `dm:snarl`, `dm:contagion`,
-  `dm:sub` for bass and riffs; `dm:drone` and `plaits:9` for noise and
+  `dm:sub` for bass and riffs, `dm:hellsine` for a distorted sine bass or
+  chugging riff; `dm:drone` and `plaits:9` for noise and
   risers; fuzz, shaper, crush and ringmod. The hook is a riff, a stab, a
   rhythm or a filter moving, not a melody. No acoustic kits, guitars, winds,
   voices, bells or mallets.
@@ -233,6 +234,14 @@ most; the kit comes from the bundled samples and the drum engines.
   the preset did.
 - `dm:bass`: a played electric bass: a preset, then its tone, drive and
   compression moved.
+- `dm:hellsine`: a sine through a pedal chain, for industrial, metal and
+  aggressive score riffs. Start from a preset (`sine bass`, `power chug`,
+  `ripsaw`, `octave snarl`, `dive bomb`). `hsnmode` "mono" with ties for
+  slides; `hsngate` 0.4..0.7 so short steps are chugs with silence after;
+  `hsndive` on the note that starts a phrase or lands a drop; `hsnchaos`
+  over 0.5 screams, so keep it for a moment, not the whole song. Riffs sit
+  low (E1..E2), syncopated, with rests: the silence is half the riff. One
+  hellsine at a time carries the weight; two walls of fuzz is mush.
 - `dm:ladder`: the Minimoog bass and lead, easy to build from its knobs. harm the cutoff (0.3..0.5 for
   bass), timb the emphasis (it whistles past 0.75), morph the contour,
   decay the decay and release (over 0.55 every short note trails off). The

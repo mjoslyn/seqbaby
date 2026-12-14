@@ -117,6 +117,7 @@ export const ENGINE_MODULES = [
   "namRig.js",
   "namKernel.js",
   "oracle.js",
+  "hellsine.js",
   "paramHold.js",
   "paramMenu.js",
   "paramTargets.js",

@@ -17,6 +17,7 @@ import { SIEGE_DEFAULTS, SIEGE_NUM_KEYS, SIEGE_SEL_KEYS, SIEGE_TONE_NAMES, siege
 import { LADDER_DEFAULTS, LADDER_NUM_KEYS, LADDER_SEL_KEYS, LADDER_TONE_NAMES, ladderTone, ladderToneDescription } from "./ladder.js";
 import { BREATH_DEFAULTS, BREATH_KIND_TIPS, BREATH_NUM_KEYS, BREATH_SEL_KEYS, BREATH_TONE_NAMES, breathTone, breathToneDescription } from "./engineData.js";
 import { ORACLE_DEFAULTS, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS, ORACLE_TONE_NAMES, oracleTone, oracleToneDescription } from "./oracle.js";
+import { HELLSINE_DEFAULTS, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS, HELLSINE_STAGE_TIPS, HELLSINE_TONE_NAMES, hellsineTone, hellsineToneDescription } from "./hellsine.js";
 import { euclideanRhythm, refreshEuclidUI, renderEuclidPanel, wireEuclidPanel } from "./euclid.js";
 import { refreshChanceUI, renderChancePanel, wireChancePanel } from "./chance.js";
 import { randomizeMelody, randomizeTimbre } from "./generate.js";
@@ -232,6 +233,7 @@ export function syncTrackSoundUI(t) {
                    ...SIEGE_NUM_KEYS, ...SIEGE_SEL_KEYS,
                    ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS,
                    ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
+                   ...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS,
                    ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
                    ...LANCET_NUM_KEYS, ...LANCET_SEL_KEYS,
                    ...HALO_NUM_KEYS, ...HALO_SEL_KEYS]) {
@@ -448,6 +450,30 @@ export function syncHaloPanel(t) {
   const timbre = t._timbreGroupEl || t.el;
   for (const k of ["harm", "timb", "morph", "decay"]) {
     const el = timbre?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+}
+
+/**
+ * The same, for the hellsine's panel.
+ * @param {Track} t
+ */
+export function syncHellsinePanel(t) {
+  const root = t._hellsineGroupEl || t.el?.querySelector(".sq-param-group--hellsine");
+  if (root) {
+    for (const k of [...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS]) {
+      const el = root.querySelector(`.p-${k}`);
+      if (el && t.params[k] != null) el.value = t.params[k];
+    }
+  }
+  const timbre = t._timbreGroupEl || t.el;
+  for (const k of ["harm", "timb", "morph", "decay"]) {
+    const el = timbre?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+  const mix = t._oscMixGroupEl || t.el;
+  for (const k of ["osc1", "osc2", "osc3", "osc4"]) {
+    const el = mix?.querySelector(`.p-${k}`);
     if (el && t.params[k] != null) el.value = t.params[k];
   }
 }
@@ -902,6 +928,20 @@ export function renderTrack(t) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.value = t.params[k] ?? ORACLE_DEFAULTS[k];
   }
+  const hellsineToneSel = node.querySelector(".sq-hellsine__tone");
+  if (hellsineToneSel && !hellsineToneSel.options.length) {
+    for (const name of ["", ...HELLSINE_TONE_NAMES]) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = name || "—";
+      o.title = hellsineToneDescription(name);
+      hellsineToneSel.appendChild(o);
+    }
+  }
+  for (const k of [...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS]) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.value = t.params[k] ?? HELLSINE_DEFAULTS[k];
+  }
   const ladderToneSel = node.querySelector(".sq-ladder__tone");
   if (ladderToneSel && !ladderToneSel.options.length) {
     for (const name of ["", ...LADDER_TONE_NAMES]) {
@@ -1252,6 +1292,30 @@ export function renderTrack(t) {
       setStatus(`oracle "${name}" — ${oracleToneDescription(name)}`);
     });
   }
+  // The hellsine: the dive, crush, chaos, bias, gate, width, the envelope,
+  // the mode and stage selects, and the patches.
+  for (const k of HELLSINE_NUM_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("input", e => setParam(t, k, Number(e.target.value)));
+  }
+  for (const k of HELLSINE_SEL_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("change", e => {
+      setParam(t, k, e.target.value);
+      if (k === "hsnstage") setStatus(`hellsine ${e.target.value}: ${HELLSINE_STAGE_TIPS[e.target.value] ?? ""}`);
+    });
+  }
+  if (hellsineToneSel) {
+    hellsineToneSel.addEventListener("change", e => {
+      const name = e.target.value;
+      const tone = hellsineTone(name);
+      if (!tone) return;
+      for (const [key, val] of Object.entries(tone)) setParam(t, key, val);
+      syncHellsinePanel(t);
+      refreshParamIndicators(t);
+      setStatus(`hellsine "${name}" — ${hellsineToneDescription(name)}`);
+    });
+  }
   // The ladder: the contours, the wheel, drift and tune, the switches, and
   // the patches. (The oscillator bank's own controls are wired above with
   // the osc1range / osc1wave / osc2freq / noise keys.)
@@ -1524,6 +1588,7 @@ export function renderTrack(t) {
   t._haloGroupEl      = node.querySelector(".sq-param-group--halo");
   t._siegeGroupEl     = node.querySelector(".sq-param-group--siege");
   t._oracleGroupEl    = node.querySelector(".sq-param-group--oracle");
+  t._hellsineGroupEl  = node.querySelector(".sq-param-group--hellsine");
   t._breathGroupEl    = node.querySelector(".sq-param-group--breath");
   t._granGroupEl    = node.querySelector(".sq-param-group--granular");
 
@@ -1537,7 +1602,7 @@ export function renderTrack(t) {
                     t._timbreGroupEl, t._oscMixGroupEl, t._oscModGroupEl,
                     t._ladderOscGroupEl, t._silverboxGroupEl, t._contagionGroupEl,
                     t._hexopGroupEl, t._guitarGroupEl, t._bassGroupEl, t._subGroupEl,
-                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._oracleGroupEl, t._breathGroupEl, t._granGroupEl]) {
+                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._oracleGroupEl, t._hellsineGroupEl, t._breathGroupEl, t._granGroupEl]) {
     if (el) el.dataset.trackId = String(t.id);
   }
 

@@ -2,7 +2,7 @@ import { AUTOMATION_TARGETS, VOICE_AUTO_KEYS, afterPrefix as after, baseModKey, 
 import { FX_APPLY, driveGain } from "./fxRack.js";
 import { controlForKey } from "./paramTargets.js";
 import { makeFuzzCurve, shaperPreampGain } from "./curves.js";
-import { bassFromUnit, breathFromUnit, droneFromUnit, guitarFromUnit, haloFromUnit, hexopFromUnit, ladderFromUnit, lancetFromUnit, oracleFromUnit, siegeFromUnit, subFromUnit, voxFromUnit } from "./engineData.js";
+import { bassFromUnit, breathFromUnit, droneFromUnit, guitarFromUnit, haloFromUnit, hellsineFromUnit, hexopFromUnit, ladderFromUnit, lancetFromUnit, oracleFromUnit, siegeFromUnit, subFromUnit, voxFromUnit } from "./engineData.js";
 import { euclidFromUnit, setEuclidLive } from "./euclid.js";
 import { setChanceLive } from "./chance.js";
 import { chanceFromUnit } from "./chanceGen.js";
@@ -227,6 +227,11 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
   if (key.startsWith("oracle.")) {
     const which = after(key, "oracle.");
     ramp(t.voice?.getAudioParam?.("orc" + which), oracleFromUnit(which, vv), oracleFromUnit(which, vn));
+    return;
+  }
+  if (key.startsWith("hellsine.")) {
+    const which = after(key, "hellsine.");
+    ramp(t.voice?.getAudioParam?.("hsn" + which), hellsineFromUnit(which, vv), hellsineFromUnit(which, vn));
     return;
   }
   if (key.startsWith("ladder.")) {

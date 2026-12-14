@@ -18,6 +18,7 @@ import { loadHaloWorklet } from "./halo.js";
 import { loadSiegeWorklet } from "./siege.js";
 import { loadLadderWorklet } from "./ladder.js";
 import { loadOracleWorklet } from "./oracle.js";
+import { loadHellsineWorklet } from "./hellsine.js";
 import { loadBreathWorklet } from "./breath.js";
 import { loadCrusherWorklet } from "./crusher.js";
 import { loadPrismWorklet } from "./prism.js";
@@ -290,6 +291,7 @@ export function loadWorklet() {
   const siege = loadSiegeWorklet(state.audioCtx).catch(e => { console.warn("siege worklet load failed", e); });
   const ladder = loadLadderWorklet(state.audioCtx).catch(e => { console.warn("ladder worklet load failed", e); });
   const oracle = loadOracleWorklet(state.audioCtx).catch(e => { console.warn("oracle worklet load failed", e); });
+  const hellsine = loadHellsineWorklet(state.audioCtx).catch(e => { console.warn("hellsine worklet load failed", e); });
   const breath = loadBreathWorklet(state.audioCtx).catch(e => { console.warn("breath worklet load failed", e); });
   // The bitcrusher's converter clock is a sample-and-hold, so it needs a
   // worklet too — and it belongs to the fx rack, which every track has.
@@ -308,7 +310,7 @@ export function loadWorklet() {
   const vocoder = loadVocoderWorklet(state.audioCtx).catch(e => { console.warn("vocoder worklet load failed", e); });
   // A Neural Amp Modeler capture: a network run per sample, the rack's.
   const nam = loadNamWorklet(state.audioCtx).catch(e => { console.warn("nam worklet load failed", e); });
-  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, breath, crusher, reverb, analogFilter, prism, repeat, nam, vocoder]);
+  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, hellsine, breath, crusher, reverb, analogFilter, prism, repeat, nam, vocoder]);
 }
 
 /**

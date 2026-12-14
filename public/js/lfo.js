@@ -269,6 +269,8 @@ export function getModTarget(t, key) {
   if (key.startsWith("breath_")) return t.voice?.getAudioParam?.("brt" + after(key, "breath_")) ?? null;
   // Oracle: oracle_slop is the voice cards' tuning spread, orcslop on the voice.
   if (key.startsWith("oracle_")) return t.voice?.getAudioParam?.("orc" + after(key, "oracle_")) ?? null;
+  // Hellsine: hellsine_chaos is the feedback around the drive, hsnchaos on the voice.
+  if (key.startsWith("hellsine_")) return t.voice?.getAudioParam?.("hsn" + after(key, "hellsine_")) ?? null;
   if (key === "cutoff") return t.filterNode?.frequency ?? null;
   if (key === "reson")  return t.filterNode?.Q ?? null;
   // The eq: the band's own biquad, its gain, frequency or Q.

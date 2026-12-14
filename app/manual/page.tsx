@@ -875,7 +875,7 @@ export default function ManualPage() {
               <tbody>
                 <tr><td>plaits</td><td>Sixteen synthesis models from the Mutable Instruments Plaits oscillator: virtual analogue, FM, wavetable, granular, noise and physical models.</td></tr>
                 <tr><td>drum / synth</td><td>An 808 and 909 kit, a poly saw, an FM bell and a pad.</td></tr>
-                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, and the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus). All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
+                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), and <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
                 <tr><td>texture</td><td>A granular engine that plays a sample as a cloud of tiny grains. Load your own, or pick from the bundled library of pads and drones.</td></tr>
                 <tr><td>wavetable</td><td>A wavetable synth with its own <a href="#wavetable">editor</a>.</td></tr>
                 <tr><td>instruments</td><td>Recorded instruments, a real note every few semitones: acoustic guitar, nylon guitar, sampled electric guitar and sampled electric bass. See <a href="#sampler">samples</a>.</td></tr>
@@ -1441,6 +1441,57 @@ export default function ManualPage() {
             a techno kick, a rumble, a tick, a gabber kick, a sub drum, a hard
             trance kick and a bassline.
           </p>
+        </section>
+
+        <section className={styles.section} id="hellsine">
+          <h2>Hellsine</h2>
+          <p>
+            A sine wave torn through a pedal chain: the industrial and metal synth
+            sound, where the source is nothing but a sine and everything that makes
+            it huge is what it goes through. Clean, it is the purest sound in the
+            studio. Every harmonic you hear comes from the chain.
+          </p>
+          <ul>
+            <li>
+              <strong>The four knobs</strong> are{" "}
+              <span className={styles.ui}>drive</span> (up to 44dB, with the level
+              held roughly steady, so it changes the character and not the volume),{" "}
+              <span className={styles.ui}>tone</span> (a lowpass after the drive),{" "}
+              <span className={styles.ui}>fold</span> (each voice wrapped back on
+              itself before the drive) and <span className={styles.ui}>decay</span>.
+              The mixer row is the sine, a sine an octave under, a sine an octave
+              over, and noise.
+            </li>
+            <li>
+              <strong>Three drive stages.</strong>{" "}
+              <span className={styles.ui}>fuzz</span> is two asymmetric fuzzes
+              stacked, thick and compressed; <span className={styles.ui}>bias</span>{" "}
+              starves it into a sputter. <span className={styles.ui}>clip</span> is a
+              hard clipper. <span className={styles.ui}>rectify</span> is an octave
+              fuzz: the note doubles an octave up and spits.
+            </li>
+            <li>
+              <strong>The chain</strong>: <span className={styles.ui}>crush</span>{" "}
+              (sample rate and bits down together),{" "}
+              <span className={styles.ui}>chaos</span> (feedback around the drive;
+              past half it screams, and it stops when the notes do),{" "}
+              <span className={styles.ui}>gate</span> (a noise gate keyed on the
+              sine before the drive, so a riff of short steps is chugs with dead air
+              between them) and <span className={styles.ui}>width</span>{" "}
+              (mono-safe).
+            </li>
+            <li>
+              <strong>The dive</strong> starts each new note up to two octaves above
+              and drops it into place, over 5ms to a second.{" "}
+              <span className={styles.ui}>mono</span> plays one voice that slides
+              between held notes (the track&apos;s glide) without a new dive or
+              envelope.
+            </li>
+            <li>
+              <strong>Patches</strong>: sine bass, power chug, ripsaw, octave snarl,
+              dive bomb, glitch grind, feedback howl, clean sub.
+            </li>
+          </ul>
         </section>
         <section className={styles.section} id="ladder">
           <h2>Ladder</h2>
