@@ -176,6 +176,12 @@ env / fx / eq / comp / mod / automation per track.
 - `fuzzgun.js` — the fuzz gun: the track fired as shots of octave fuzz on
   the transport's grid, each with a falling zap, one AudioWorklet rack
   stage clocked as repeat.js is. See the fuzz gun section below.
+- `fxStageSpecs.js` / `stageSources.js` / `workletStages.js` — eight rack
+  stages on one path: tape stop, pump, resonator, harmonizer, ott, rotary,
+  shimmer, talk box. `fxStageSpecs.js` is what each one is, as data (knobs,
+  selects, clock, notes, colour; **no imports**); `stageSources.js` their
+  processors as source text; `workletStages.js` the browser half. See the
+  worklet stages section below.
 - `namRig.js` — a capture on the nam stage playing a guitar's or bass's
   amp: their own amp and cab bypassed and greyed while it is on.
 - `nam.js` / `namKernel.js` — the `nam amp` rack stage: a Neural Amp
@@ -491,7 +497,7 @@ npm test               # node --test: the pure modules (session format, chance g
                        #   version tree, song names, share card copy, the song builder, the jam diff,
                        #   song previews, a compose turn's change summary, grid avatars, the songs and people explorers,
                        #   the Strudel bridge, the reverb, the filter models, the guitar, the contagion,
-                       #   the vox and its phonetic reader, the breath, the lancet, the halo, the prism, the repeat, the fuzz gun, the vocoder,
+                       #   the vox and its phonetic reader, the breath, the lancet, the halo, the prism, the repeat, the fuzz gun, the worklet stages, the vocoder,
                        #   the ladder, the oracle, the hellsine, the nam stage, the arrangement, the piano view's notes,
                        #   the data layer's access rules, auth, the Supabase importer,
                        #   the compose turn's polish pass and hearing notes)
@@ -567,7 +573,7 @@ voice → filterNode → eqNode → compressor → fxRack → masterGain → mas
   from any track's `voice.getOutputNode()`).
 - `fxRack` — `FXRack`, serial chain in this order: **gain → vinyl → cassette → fuzz →
   ring mod → wave shaper → crush → auto-wah → chorus → phaser → flanger →
-  pitch shift → vocoder → repeat → fuzz gun → prism → nam → pan → delay → reverb**. `defaultFxConfig()` keys match. That is
+  pitch shift → harmonizer → talk box → vocoder → repeat → tape stop → fuzz gun → resonator → rotary → prism → nam → ott → pan → delay → shimmer → reverb → pump**. `defaultFxConfig()` keys match. That is
   the order of a song with no `fxConfig.order`; see the fx chain section below
   for a track's own order and a stage added more than once.
 - **gain and pan are stages like any other** (one GainNode, one
@@ -994,6 +1000,61 @@ in ─▶ FUZZ (asymmetric + rectified octave, 2x) ─▶ ZAP (svf lowpass, fall
   renders the processor in Node with a simulated clock.
 - Loading: Blob-URL registration from `loadWorklet()`; a failure passes the
   signal through (`fuzzgunParams` empty, every write checks).
+
+## The worklet stages (`fxStageSpecs.js` + `stageSources.js` + `workletStages.js`)
+
+Eight rack stages that share one path through the app, so a ninth is a table
+entry and a processor rather than fifteen files of wiring:
+
+| stage | what it does | clock / notes |
+|---|---|---|
+| `tapestop` | the track slows to a halt and spins back up, every N bars landing on the bar line, or on the `brake` knob | clock |
+| `pump` | the level shaped on the beat: duck, gate, saw, ramp, trance | clock |
+| `resonator` | up to eight tuned comb strings the track strikes, on its notes or fixed, stacked by a chord select | notes |
+| `harmonizer` | two pitch-shifted voices, in the song's key on the track's notes, or fixed semitones | notes + scale |
+| `ott` | three bands (split so they always sum back) compressed down above -20dB and up below -32dB | |
+| `rotary` | a horn and a drum spinning with a rotor's inertia, level and doppler per mic | |
+| `shimmer` | a four-line FDN with a pitch shifter in a second feedback path: the tail climbs | |
+| `talkbox` | three formants on a vowel knob, or a new vowel each step (`seq`), gliding | clock |
+
+- **The spec is the source** (`WORKLET_STAGE_SPECS`): each knob's default,
+  label and tooltip, each select's options, `clock` / `notes` / `scale`, the
+  title colour. From it come the defaults (`workletStageDefaults`, spread
+  into `defaultFxConfig`), the LFO and lane targets and labels (constants.js),
+  the right-click menu's labels and descriptions (paramTargets.js), the song
+  builder's select checks, and **the panel row**: `workletStageRowHtml` makes
+  it and `installStageRows` puts it into `#track-template` before the first
+  track is drawn (renderTrack), after the row of the stage before it in the
+  chain. The markup in studioMarkup.ts does not have these rows.
+- **In the rack** each is `rack.ws[key] = {in, node, wet, dry, sum, params}`,
+  the shape crush and prism have, `wet` the linear crossfade. `applyStage(key,
+  cfg)` is the one apply method (FX_APPLY names `applyStage_<key>`, defined in
+  a loop on the prototype); selects go as one `set` message, compared with
+  what the node was last told. `clockStep` / `clockStop` reach the clocked
+  ones, `notes` the note ones, with the song's scale as a 12-bit mask
+  (`setStageScaleSource`, transport.js). LFO (`<key>` / `<key>_<knob>`) and
+  lane (`fx.<key>` / `fx.<key>.<knob>`) lookups are generic over `rack.ws`.
+- **One Blob URL registers all eight** (`loadWorkletStages`, from
+  `loadWorklet()`); each processor is wrapped in its own block so their
+  helpers cannot collide, after a shared prelude (`STAGE_PRELUDE`: the step
+  clock, a notes queue, the selects, `tick()`).
+- **The clocked processors count frames with the worklet's `currentFrame`**,
+  as repeat.js does: the clock's times are the context's, and a frame count
+  from when the node was made is off by however long the context had been
+  running. The fuzz gun had that bug and looked right only because it
+  free-runs at 120 when no clock syncs it.
+- **The harmonizer's window is an even number of the note's periods**
+  (`onChord`): a two-tap shifter whose half window is an odd number of
+  half-periods cancels the shifted note outright.
+- **The shimmer's climb is highpassed and lowpassed** inside its loop, and
+  fed into the tank along a vector that is not a mode of the Hadamard mix: a
+  uniform vector only ever visits two lines, and DC went round and locked up.
+- Reasoned, not measured against any unit. `test/workletStages.test.js`
+  renders each processor in Node: silence, bounds at every knob up, and what
+  each one claims (the stop's pitch and silence on the bar line and the
+  brake, the duck and the gate, the strings' pitch, a fixed fifth and a
+  scale third, OTT up / down / flat, the rotor's tremolo, the shimmer's climb
+  and death, the vowels and the step sequence).
 
 ## NAM (`nam.js`) — a Neural Amp Modeler capture as a rack stage
 
@@ -7749,7 +7810,7 @@ through a 6ms fade on its gain).
   do the same, or use `currentBpm()` (lfo.js) as the sync helpers do.
 - **Worklet processor sources are template literals** (`silverbox.js`,
   `contagion.js`, `hexop.js`, `guitar.js`, `bass.js`, `subbass.js`,
-  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `ladder.js`, `oracle.js`, `hellsine.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`,
+  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `ladder.js`, `oracle.js`, `hellsine.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`, `stageSources.js`,
   `filterModels.js`),
   so a stray backtick or `${` inside one — including in a comment — truncates
   the string. The module still parses, `node --check` still passes, and the
@@ -7872,7 +7933,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 113 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 116 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.

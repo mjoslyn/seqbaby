@@ -4,6 +4,7 @@ import { buildReverbNode } from "./reverb.js";
 import { buildPrismNode, prismNodeModes } from "./prism.js";
 import { buildRepeatNode, repeatModeIndex } from "./repeat.js";
 import { buildFuzzGunNode, fuzzgunPatternIndex } from "./fuzzgun.js";
+import { WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, buildStageNode, stageScaleMask, stageSelectSet, workletStageKnobs } from "./workletStages.js";
 import { buildVocoderNode, vocoderNodeSet } from "./vocoder.js";
 import { NAM_MIC, buildNamNode, namCabFor } from "./nam.js";
 import { NAM_CABS, NAM_KNOBS, NAM_NODE_KNOBS, NAM_NORMS, PRISM_KNOBS, PRISM_SELECTS, REPEAT_KNOBS, REPEAT_MODES, FUZZGUN_KNOBS, FUZZGUN_PATTERN_NAMES, VOCODER_KNOBS, VOCODER_SELECTS, defaultFxConfig as freshFxConfig } from "./soundDefaults.js";
@@ -39,6 +40,7 @@ export const FX_APPLY = {
   autowah: "applyAutoWah", chorus: "applyChorus", phaser: "applyPhaser",
   flanger: "applyFlanger", pitchshift: "applyPitchShift", vocoder: "applyVocoder", repeat: "applyRepeat", fuzzgun: "applyFuzzGun", prism: "applyPrism", nam: "applyNam",
   delay: "applyDelay", reverb: "applyReverb",
+  ...Object.fromEntries(WORKLET_STAGE_KEYS.map(k => [k, `applyStage_${k}`])),
 };
 
 // Tone wrappers don't accept a native connect() — unwrap to the node underneath.
@@ -411,6 +413,27 @@ export class FXRack {
     this.fuzzgunDryBus.connect(this.fuzzgunSum);
     this.fuzzgunWetBus.connect(this.fuzzgunSum);
 
+    // ── the worklet stages (workletStages.js): one shape for all eight ──
+    // in → node → wet, beside a dry bus, both into a sum; `wet` the linear
+    // crossfade. With no node (not registered yet) the input goes straight
+    // to the wet bus and the stage passes its signal.
+    this.ws = {};
+    for (const key of WORKLET_STAGE_KEYS) {
+      const w = { dry: ctx.createGain(), wet: ctx.createGain(), sum: ctx.createGain(), in: ctx.createGain(), params: {}, set: "" };
+      w.node = buildStageNode(ctx, key, config[key]);
+      w.set = JSON.stringify(stageSelectSet(key, config[key]));
+      if (w.node) {
+        for (const k of workletStageKnobs(key)) w.params[k] = w.node.parameters.get(k);
+        w.in.connect(w.node);
+        w.node.connect(w.wet);
+      } else {
+        w.in.connect(w.wet);
+      }
+      w.dry.connect(w.sum);
+      w.wet.connect(w.sum);
+      this.ws[key] = w;
+    }
+
     // ── prism (prism.js): four modules and a tilt in one worklet ──
     // Parallel wet/dry around the node, the rack's own linear crossfade, like
     // crush: `prism` (the LFO) and `fx.prism` (the lane) drive prismWetBus.
@@ -583,6 +606,7 @@ export class FXRack {
       { key: "vocoder",    ins: [this.vocoderDryBus, this.vocoderIn],   out: this.vocoderSum },
       { key: "repeat",     ins: [this.repeatDryBus, this.repeatIn],     out: this.repeatSum },
       { key: "fuzzgun",    ins: [this.fuzzgunDryBus, this.fuzzgunIn],   out: this.fuzzgunSum },
+      ...WORKLET_STAGE_KEYS.map(key => ({ key, ins: [this.ws[key].dry, this.ws[key].in], out: this.ws[key].sum })),
       { key: "prism",      ins: [this.prismDryBus, this.prismIn],       out: this.prismSum },
       { key: "nam",        ins: [this.namDryBus, this.namIn],           out: this.namSum },
       { key: "pan",        ins: [this.panStage],                        out: this.panStage },
@@ -623,6 +647,7 @@ export class FXRack {
     this.applyCrush(config.crush);
     this.applyRepeat(config.repeat);
     this.applyFuzzGun(config.fuzzgun);
+    for (const key of WORKLET_STAGE_KEYS) this.applyStage(key, config[key]);
     this.applyVocoder(config.vocoder);
     this.applyPrism(config.prism);
     this.applyNam(config.nam);
@@ -1107,6 +1132,38 @@ export class FXRack {
     }
     this._updateStage("repeat");
   }
+  /**
+   * A worklet stage's config (partial welcome, filled from the defaults as
+   * applyPrism does): the knobs to the node's params, the selects as a `set`
+   * message when they differ from what the node was last told, wet to the
+   * crossfade.
+   */
+  applyStage(key, c = {}) {
+    const w = this.ws[key];
+    if (!w) return;
+    const d = freshFxConfig()[key];
+    const cfg = this.config[key] || (this.config[key] = {});
+    const fill = {};
+    for (const k of Object.keys(d)) if (cfg[k] === undefined) cfg[k] = fill[k] = d[k];
+    c = { ...fill, ...c };
+    for (const k of workletStageKnobs(key)) {
+      if (c[k] === undefined || !Number.isFinite(Number(c[k]))) continue;
+      const v = Math.max(0, Math.min(1, Number(c[k])));
+      cfg[k] = v;
+      try { if (w.params[k]) w.params[k].value = v; } catch {}
+    }
+    const sel = WORKLET_STAGE_SPECS[key].selects;
+    for (const k of Object.keys(sel)) if (c[k] !== undefined && sel[k][0].includes(c[k])) cfg[k] = c[k];
+    const set = stageSelectSet(key, cfg), s = JSON.stringify(set);
+    if (s !== w.set) { w.set = s; try { w.node?.port.postMessage({ type: "set", set }); } catch {} }
+    if (c.wet !== undefined && Number.isFinite(Number(c.wet))) {
+      const v = Math.max(0, Math.min(1, Number(c.wet)));
+      cfg.wet = v;
+      w.wet.gain.value = v;
+      w.dry.gain.value = 1 - v;
+    }
+    this._updateStage(key);
+  }
   /** Partial configs welcome, filled from the defaults as applyPrism does. */
   applyFuzzGun(c = {}) {
     const d = freshFxConfig().fuzzgun;
@@ -1174,6 +1231,12 @@ export class FXRack {
   notes(midis, time) {
     for (const id in this._extra) this._extra[id].notes(midis, time);
     try { this.vocoderNode?.port.postMessage({ type: "notes", time, midis }); } catch {}
+    let scale;
+    for (const key of WORKLET_STAGE_KEYS) {
+      if (!WORKLET_STAGE_SPECS[key].notes) continue;
+      if (scale === undefined) scale = stageScaleMask();
+      try { this.ws[key].node?.port.postMessage({ type: "notes", time, midis, scale }); } catch {}
+    }
   }
   /**
    * The transport's step, for the repeat stage's clock: when it lands (audio
@@ -1185,12 +1248,18 @@ export class FXRack {
     for (const id in this._extra) this._extra[id].clockStep(time, step, stepDur);
     try { this.repeatNode?.port.postMessage({ type: "clock", time, step, stepDur }); } catch {}
     try { this.fuzzgunNode?.port.postMessage({ type: "clock", time, step, stepDur }); } catch {}
+    for (const key of WORKLET_STAGE_KEYS) {
+      if (WORKLET_STAGE_SPECS[key].clock) try { this.ws[key].node?.port.postMessage({ type: "clock", time, step, stepDur }); } catch {}
+    }
   }
   /** The transport stopped: the repeat stage lets go of whatever it holds. */
   clockStop() {
     for (const id in this._extra) this._extra[id].clockStop();
     try { this.repeatNode?.port.postMessage({ type: "stop" }); } catch {}
     try { this.fuzzgunNode?.port.postMessage({ type: "stop" }); } catch {}
+    for (const key of WORKLET_STAGE_KEYS) {
+      if (WORKLET_STAGE_SPECS[key].clock) try { this.ws[key].node?.port.postMessage({ type: "stop" }); } catch {}
+    }
   }
   /**
    * Partial configs welcome, as applyPrism. The capture (`model`, packed by
@@ -1503,6 +1572,14 @@ export class FXRack {
     try { this.fuzzgunDryBus.disconnect(); } catch {}
     try { this.fuzzgunWetBus.disconnect(); } catch {}
     try { this.fuzzgunSum.disconnect(); } catch {}
+    for (const w of Object.values(this.ws || {})) {
+      try { w.in.disconnect(); } catch {}
+      try { w.node?.port.postMessage({ type: "dispose" }); } catch {}
+      try { w.node?.disconnect(); } catch {}
+      try { w.dry.disconnect(); } catch {}
+      try { w.wet.disconnect(); } catch {}
+      try { w.sum.disconnect(); } catch {}
+    }
     try { this.prismIn.disconnect(); } catch {}
     try { this.prismNode?.port.postMessage({ type: "dispose" }); } catch {}
     try { this.prismNode?.disconnect(); } catch {}
@@ -1534,3 +1611,8 @@ export class FXRack {
 //   silence(now)              // stop any currently-sounding note
 //   dispose()
 
+
+// FX_APPLY names a method per stage: the worklet stages' all go to applyStage.
+for (const key of WORKLET_STAGE_KEYS) {
+  FXRack.prototype[`applyStage_${key}`] = function (c) { return this.applyStage(key, c); };
+}

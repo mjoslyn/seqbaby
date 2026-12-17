@@ -36,6 +36,7 @@
 //   - cross-track references (a send to an fx bus, a sidechain source) are
 //     track indices, as in the serialized format
 
+import { WORKLET_STAGE_KEYS, workletStageSelects } from "./fxStageSpecs.js";
 import {
   BASS_NUM_CTLS, BASS_SEL_CTLS, BASS_TONE_NAMES, bassTone, bassToneDescription,
   ACOUSTIC_KITS, BUNDLED_SAMPLES, ENGINE_CHARACTER, engineCharacter, hexopPresetDescription, CONTAGION_NUM_KEYS, CONTAGION_SEL_KEYS,
@@ -957,6 +958,7 @@ const FX_SELECT = {
   ...Object.fromEntries(Object.entries(PRISM_SELECTS).map(([k, v]) => [`prism.${k}`, v])),
   "repeat.mode": REPEAT_MODES,
   "fuzzgun.pattern": FUZZGUN_PATTERN_NAMES,
+  ...Object.fromEntries(WORKLET_STAGE_KEYS.flatMap(s => Object.entries(workletStageSelects(s)).map(([k, v]) => [`${s}.${k}`, v]))),
   ...Object.fromEntries(Object.entries(VOCODER_SELECTS).map(([k, v]) => [`vocoder.${k}`, v])),
   "nam.norm": NAM_NORMS,
   "nam.cab": NAM_CABS.filter(c => c !== "file"),

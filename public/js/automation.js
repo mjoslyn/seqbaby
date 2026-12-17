@@ -256,6 +256,16 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
     ramp(rack.repeatParams?.[which], vv, vn);
     return;
   }
+  if (rack.ws) {
+    const m = /^fx\.([a-z]+)(?:\.([a-z]+))?$/.exec(key);
+    const w = m && rack.ws[m[1]];
+    if (w) {
+      const cfg = rack.config[m[1]];
+      if (m[2]) { if (cfg) cfg[m[2]] = vv; ramp(w.params[m[2]], vv, vn); }
+      else { if (cfg) cfg.wet = vv; ramp(w.wet.gain, vv, vn); ramp(w.dry.gain, 1 - vv, 1 - vn); }
+      return;
+    }
+  }
   if (key.startsWith("fx.fuzzgun.")) {
     const which = after(key, "fx.fuzzgun.");
     if (rack.config.fuzzgun) rack.config.fuzzgun[which] = vv;

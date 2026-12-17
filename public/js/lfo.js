@@ -286,6 +286,12 @@ export function getModTarget(t, key) {
   if (key.startsWith("vocoder_")) return rack.vocoderParams?.[after(key, "vocoder_")] ?? null;
   if (key === "repeat") return rack.repeatWetBus?.gain ?? null;
   if (key.startsWith("repeat_")) return rack.repeatParams?.[after(key, "repeat_")] ?? null;
+  // The worklet stages (workletStages.js): the mix, and the knobs on the node.
+  if (rack.ws) {
+    const u = key.indexOf("_"), st = u < 0 ? key : key.slice(0, u);
+    const w = rack.ws[st];
+    if (w) return u < 0 ? w.wet.gain : (w.params[key.slice(u + 1)] ?? null);
+  }
   if (key === "fuzzgun") return rack.fuzzgunWetBus?.gain ?? null;
   if (key.startsWith("fuzzgun_")) return rack.fuzzgunParams?.[after(key, "fuzzgun_")] ?? null;
   if (key.startsWith("prism_")) return rack.prismParams?.[after(key, "prism_")] ?? null;

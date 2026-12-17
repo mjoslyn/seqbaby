@@ -147,8 +147,9 @@ class FuzzGunProcessor extends AudioWorkletProcessor {
       const a = parameters[KNOB_DEFAULTS[j][0]];
       P[KNOB_DEFAULTS[j][0]] = a && a.length ? a[0] : KNOB_DEFAULTS[j][1];
     }
-    const f0 = this.frame;
-    this.frame += n;
+    // The context's own frame count: the clock's times are the context's.
+    const f0 = typeof currentFrame === "number" ? currentFrame : this.frame;
+    this.frame = f0 + n;
 
     // Silent input and a silent tail: nothing to fire. The clock still runs.
     let peak = 0;

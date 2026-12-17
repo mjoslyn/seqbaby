@@ -7,7 +7,7 @@ description: Write a song for seqbaby through its MCP server (mcp/server.mjs). W
 
 seqbaby is a 32-pattern step sequencer with a deep per-track chain: any of
 ~55 engines, then a filter with an envelope, a five-band eq, a compressor
-with sidechain, a twenty-stage fx rack, an LFO matrix and per-step
+with sidechain, a twenty-eight-stage fx rack, an LFO matrix and per-step
 automation lanes. The MCP tools write a song as the JSON the studio loads.
 The tools validate every value against the engine's own tables, so a refused
 call names what was wrong and what the choices are: read the error and fix
@@ -317,8 +317,9 @@ most; the kit comes from the bundled samples and the drum engines.
 - Filter: cutoff 1 is open. A bass closes to 0.3..0.5 with `env` 0.3..0.6 and
   a short decay for a plucked shape; a pad opens slowly with `attack`.
 - The rack's default order: gain, vinyl, cassette, fuzz, ringmod, shaper,
-  crush, autowah, chorus, phaser, flanger, pitchshift, vocoder, repeat,
-  fuzzgun, prism, nam, pan, delay, reverb. A stage is on when its wet (or amount) is
+  crush, autowah, chorus, phaser, flanger, pitchshift, harmonizer, talkbox,
+  vocoder, repeat, tapestop, fuzzgun, resonator, rotary, prism, nam, ott,
+  pan, delay, shimmer, reverb, pump. A stage is on when its wet (or amount) is
   above 0; gain and pan are neutral at 0.5. `set_fx_chain` reorders it, and
   a stage can be on twice ("delay#2").
 - Delay: `sync: true` with `div` 0.75 a dotted eighth, 0.5 an eighth, 0.333 a
@@ -344,6 +345,24 @@ most; the kit comes from the bundled samples and the drum engines.
   0.17 is 1/32, 0.5 a 1/16; `pattern` "gallop" or "triple" for metal
   rhythms; `laser` 0.4+ for a sci-fi pew; `spray` 0.3 to break it up. A lane
   on `fx.fuzzgun` from 0 to 1 is a burst on one bar.
+- `tapestop`: `every` 0.5 is every 2 bars, 0.75 every 4, ending on the bar
+  line; a lane on `brake` (above 0.5 stops) for a stop exactly where wanted.
+  A drop's best friend.
+- `pump`: the sidechain feel with no kick routed, `shape` "duck" at `rate`
+  0.5 (a quarter); "trance" for the gated pad. On a pad, a bass, a bus.
+- `resonator`: drums or noise ringing as chords; it follows the track's own
+  notes (`tune: "notes"`), so put it on a melodic track, or `fixed` with
+  `pitch` on a drum loop. `chord` "octaves" / "fifths" / "minor".
+- `harmonizer`: two voices in the song's key (set_scale first); `first` /
+  `second` pick a 3rd, 5th, 6th or octave up or down (0.5 is off).
+- `ott`: the dense modern master-bus squash on one track or a bus; `depth`
+  0.3..0.6, wet 0.5 to mix it in parallel.
+- `rotary`: organ, tines, oracle; `speed` 0.5 slow, 1 fast, a lane between
+  them for the ramp.
+- `shimmer`: a climbing reverb for pads and drones, wet 0.3..0.5, `interval`
+  0.5 an octave.
+- `talkbox`: a talking lead; `vowel` with an LFO, or `seq` 0.5 for a new
+  vowel each step.
 - Nam: plays a Neural Amp Modeler capture, which only the PERSON can load
   (`load .nam` on the track's `nam amp` row); `set_fx` refuses a model. When
   an ask wants a real amp or pedal, say they can load one there. If a track

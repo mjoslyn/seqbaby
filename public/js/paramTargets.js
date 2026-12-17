@@ -15,6 +15,7 @@ import { HELLSINE_MOD_KEYS, HELLSINE_MOD_LABELS } from "./engineData.js";
 import { BREATH_MOD_KEYS, BREATH_MOD_LABELS } from "./engineData.js";
 import { GUITAR_MOD_KEYS, GUITAR_MOD_LABELS } from "./guitar.js";
 import { CHANCE_MOD_KEYS, CHANCE_MOD_LABELS } from "./chanceGen.js";
+import { WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, workletKnobLabel, workletStageKnobs } from "./fxStageSpecs.js";
 import { NAM_KNOBS, NAM_KNOB_LABELS, PRISM_KNOBS, PRISM_KNOB_LABELS, REPEAT_KNOBS, REPEAT_KNOB_LABELS, FUZZGUN_KNOBS, FUZZGUN_KNOB_LABELS, VOCODER_KNOBS, VOCODER_KNOB_LABELS } from "./soundDefaults.js";
 import { state } from "./state.js";
 import { syncNamRig } from "./namRig.js";
@@ -162,6 +163,7 @@ for (const [cls, lfo, auto] of [
   ...REPEAT_KNOBS.map(k => [`fx-repeat-${k}`, `repeat_${k}`, `fx.repeat.${k}`]),
   ["fx-fuzzgun-wet",      "fuzzgun",          "fx.fuzzgun"],
   ...FUZZGUN_KNOBS.map(k => [`fx-fuzzgun-${k}`, `fuzzgun_${k}`, `fx.fuzzgun.${k}`]),
+  ...WORKLET_STAGE_KEYS.flatMap(s => [[`fx-${s}-wet`, s, `fx.${s}`], ...workletStageKnobs(s).map(k => [`fx-${s}-${k}`, `${s}_${k}`, `fx.${s}.${k}`])]),
   ["fx-prism-wet",        "prism",            "fx.prism"],
   ...PRISM_KNOBS.map(k => [`fx-prism-${k}`, `prism_${k}`, `fx.prism.${k}`]),
   ["fx-nam-wet",          "nam",              "fx.nam"],
@@ -339,6 +341,11 @@ export const CONTROL_LABELS = {
   "fx-repeat-wet": "repeat wet", "fx-repeat-mode": "repeat mode",
   ...Object.fromEntries(FUZZGUN_KNOBS.map(k => [`fx-fuzzgun-${k}`, FUZZGUN_KNOB_LABELS[k]])),
   "fx-fuzzgun-wet": "fuzz gun wet", "fx-fuzzgun-pattern": "fuzz gun pattern",
+  ...Object.fromEntries(WORKLET_STAGE_KEYS.flatMap(s => [
+    [`fx-${s}-wet`, `${WORKLET_STAGE_SPECS[s].label} wet`],
+    ...workletStageKnobs(s).map(k => [`fx-${s}-${k}`, workletKnobLabel(s, k)]),
+    ...Object.keys(WORKLET_STAGE_SPECS[s].selects).map(k => [`fx-${s}-${k}`, `${WORKLET_STAGE_SPECS[s].label} ${k}`]),
+  ])),
   ...Object.fromEntries(VOCODER_KNOBS.map(k => [`fx-vocoder-${k}`, VOCODER_KNOB_LABELS[k]])),
   "fx-vocoder-wet": "vocoder wet", "fx-vocoder-carrier": "vocoder carrier", "fx-vocoder-notes": "vocoder notes",
   ...Object.fromEntries(NAM_KNOBS.map(k => [`fx-nam-${k}`, NAM_KNOB_LABELS[k]])),
@@ -480,6 +487,10 @@ export const PARAM_DESCRIPTIONS = {
   "fx.repeat.vary":      "repeat: how far each trigger's grid wanders from the knob. slice: how many swapped slices play backwards",
   "fx.repeat.pitch":     "repeat: how far each repeat drops in pitch. slice: how far swapped slices are transposed down",
   "fx.repeat.decay":     "repeat: how much quieter each repeat gets. slice: how short each swapped slice is chopped",
+  ...Object.fromEntries(WORKLET_STAGE_KEYS.flatMap(s => [
+    [`fx.${s}`, `dry/wet around the ${WORKLET_STAGE_SPECS[s].label}: ${WORKLET_STAGE_SPECS[s].tip}`],
+    ...Object.entries(WORKLET_STAGE_SPECS[s].knobs).map(([k, v]) => [`fx.${s}.${k}`, v[2]]),
+  ])),
   "fx.fuzzgun":          "dry/wet around the fuzz gun: all the way is the shots alone, silence between them",
   "fx.fuzzgun.rate":     "how long a shot is, 1/64 to a quarter, on the sequencer's grid",
   "fx.fuzzgun.gate":     "how much of each shot is open: short is a stutter, all the way is a wall of fuzz",

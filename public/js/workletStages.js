@@ -1,0 +1,126 @@
+// ---- The worklet stages: one path into the rack for eight effects -------------
+// tape stop, pump, resonator, harmonizer, ott, rotary, shimmer, talk box. What
+// each one is (knobs, selects, clock, notes) is fxStageSpecs.js; their DSP is
+// stageSources.js. This is the browser half: registering the processors (one
+// Blob URL for all eight), building a stage's node, the select messages, the
+// knobs' readouts, and putting their rows into the track template.
+//
+// In the rack each stage is the shape crush and prism have: an input gain into
+// the node, the node into a wet bus, a dry bus beside it, both into a sum, and
+// `wet` the linear crossfade between them. A node that fails to build leaves
+// the input wired to the wet bus, so the stage passes its signal.
+
+import {
+  HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATE_LABELS, PUMP_RATES, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
+  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, pickFrom, workletStageKnobs, workletStageRowHtml, workletStageSelects,
+} from "./fxStageSpecs.js";
+import { allStagesSource } from "./stageSources.js";
+
+export { WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, workletStageKnobs, workletStageSelects } from "./fxStageSpecs.js";
+
+const _loads = new WeakMap();
+const _ready = new WeakSet();
+
+/** Register every stage's processor on a context. Single-flight per context. */
+export function loadWorkletStages(ctx) {
+  if (!ctx?.audioWorklet) return Promise.reject(new Error("no AudioWorklet"));
+  let p = _loads.get(ctx);
+  if (!p) {
+    const url = URL.createObjectURL(new Blob([allStagesSource()], { type: "text/javascript" }));
+    p = ctx.audioWorklet.addModule(url)
+      .then(() => { URL.revokeObjectURL(url); _ready.add(ctx); })
+      .catch((e) => { URL.revokeObjectURL(url); _loads.delete(ctx); throw e; });
+    _loads.set(ctx, p);
+  }
+  return p;
+}
+
+/** The selects of a stage's config, as the processor takes them. */
+export function stageSelectSet(key, cfg) {
+  const out = {};
+  for (const [k, opts] of Object.entries(workletStageSelects(key))) out[k] = opts.includes(cfg?.[k]) ? cfg[k] : WORKLET_STAGE_SPECS[key].selects[k][1];
+  return out;
+}
+
+/** A stage's node, or null when the processors aren't registered yet. */
+export function buildStageNode(ctx, key, config) {
+  if (!ctx || !_ready.has(ctx)) { if (ctx) loadWorkletStages(ctx).catch(() => {}); return null; }
+  try {
+    return new AudioWorkletNode(ctx, `sq-ws-${key}`, {
+      numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+      processorOptions: { set: stageSelectSet(key, config) },
+    });
+  } catch (e) {
+    console.warn(`${key} worklet node failed`, e);
+    return null;
+  }
+}
+
+// The song's scale, for the harmonizer: a 12-bit mask of pitch classes, or -1
+// with no scale on. Handed in by transport.js, which knows the session.
+let _scaleMask = () => -1;
+export function setStageScaleSource(fn) { _scaleMask = typeof fn === "function" ? fn : () => -1; }
+export function stageScaleMask() { try { return _scaleMask(); } catch { return -1; } }
+
+// ---- readouts ------------------------------------------------------------------
+const pct = (v) => `${Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 100)}%`;
+const steps = (n) => `${n} step${n === 1 ? "" : "s"}`;
+const db = (v, span) => { const d = Math.round((Number(v) - 0.5) * span * 10) / 10; return `${d > 0 ? "+" : d < 0 ? "\u2212" : ""}${Math.abs(d)} dB`; };
+const semiName = (s) => s === 0 ? "off" : `${s > 0 ? "+" : "\u2212"}${Math.abs(s)} st`;
+const degName = (d) => {
+  if (d === 0) return "off";
+  const names = { 2: "3rd", 4: "5th", 5: "6th", 7: "oct" };
+  return `${d > 0 ? "+" : "\u2212"}${names[Math.abs(d)] || Math.abs(d)}`;
+};
+
+/** `(value, config) -> text` for the knobs that read out in units; the rest read as a percent. */
+export const STAGE_READOUTS = {
+  tapestop: {
+    every: (v) => { const b = pickFrom(TAPESTOP_EVERY, v); return b ? `${b} bar${b === 1 ? "" : "s"}` : "off"; },
+    length: (v) => steps(pickFrom(TAPESTOP_LENGTH, v)),
+    spin: (v) => `${(Number(v) * 1.5).toFixed(2)} s`,
+    brake: (v) => (Number(v) > 0.5 ? "stopped" : "running"),
+  },
+  pump: { rate: (v) => PUMP_RATE_LABELS[PUMP_RATES.indexOf(pickFrom(PUMP_RATES, v))] },
+  resonator: {
+    pitch: (v) => semiName(Math.round((Number(v) - 0.5) * 48)),
+    decay: (v) => `${(0.1 * Math.pow(80, Number(v))).toFixed(1)} s`,
+  },
+  harmonizer: {
+    first: (v, cfg) => (cfg?.mode === "fixed" ? semiName(pickFrom(HARMONIZER_SEMIS, v)) : degName(pickFrom(HARMONIZER_DEGREES, v))),
+    second: (v, cfg) => (cfg?.mode === "fixed" ? semiName(pickFrom(HARMONIZER_SEMIS, v)) : degName(pickFrom(HARMONIZER_DEGREES, v))),
+  },
+  ott: { low: (v) => db(v, 12), mid: (v) => db(v, 12), high: (v) => db(v, 12), out: (v) => db(v, 24) },
+  rotary: { speed: (v) => (Number(v) < 0.02 ? "stopped" : Number(v) < 0.5 ? "slow-" : Number(v) < 0.52 ? "slow" : Number(v) > 0.98 ? "fast" : "fast-") },
+  shimmer: {
+    decay: (v) => `${(0.5 * Math.pow(30, Number(v))).toFixed(1)} s`,
+    interval: (v) => ({ 5: "+4th", 7: "+5th", 12: "+oct", 19: "+oct 5th", 24: "+2 oct" })[pickFrom(SHIMMER_INTERVALS, v)],
+    predelay: (v) => `${Math.round(Number(v) * 200)} ms`,
+  },
+  talkbox: { vowel: (v) => "uoaei"[Math.min(4, Math.round(Number(v) * 4))] },
+};
+export function stageReadout(key, k) {
+  return STAGE_READOUTS[key]?.[k] || pct;
+}
+
+/**
+ * Put each stage's row into the track template's rack panel, before the
+ * first track is drawn: the markup has one source, fxStageSpecs.js. Each goes
+ * where the chain puts it, after the row of the stage before it.
+ */
+export function installStageRows(tpl, order) {
+  const panel = tpl?.content?.querySelector(".sq-track__fx-panel");
+  if (!panel || panel.dataset.stagesInstalled) return;
+  panel.dataset.stagesInstalled = "1";
+  for (const key of WORKLET_STAGE_KEYS) {
+    if (panel.querySelector(`.sq-fx__row[data-fx="${key}"]`)) continue;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = workletStageRowHtml(key);
+    const row = wrap.firstElementChild;
+    const i = order.indexOf(key);
+    let before = null;
+    for (let j = i - 1; j >= 0 && !before; j--) before = panel.querySelector(`.sq-fx__row[data-fx="${order[j]}"]`);
+    if (before) before.after(row);
+    else panel.appendChild(row);
+  }
+}

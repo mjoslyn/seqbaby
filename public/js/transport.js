@@ -24,6 +24,18 @@ import { loadCrusherWorklet } from "./crusher.js";
 import { loadPrismWorklet } from "./prism.js";
 import { loadRepeatWorklet } from "./repeat.js";
 import { loadFuzzGunWorklet } from "./fuzzgun.js";
+import { loadWorkletStages, setStageScaleSource } from "./workletStages.js";
+import { SCALES } from "./theoryData.js";
+
+// The harmonizer's key: the song's scale as a 12-bit pitch-class mask, -1 off.
+setStageScaleSource(() => {
+  const degrees = SCALES[state.scale?.mode];
+  if (!state.scale?.active || !Array.isArray(degrees)) return -1;
+  const root = (((state.scale.root | 0) % 12) + 12) % 12;
+  let m = 0;
+  for (const d of degrees) m |= 1 << ((root + d) % 12);
+  return m;
+});
 import { loadVocoderWorklet } from "./vocoder.js";
 import { loadNamWorklet } from "./nam.js";
 import { loadReverbWorklet } from "./reverb.js";
@@ -309,11 +321,13 @@ export function loadWorklet() {
   const repeat = loadRepeatWorklet(state.audioCtx).catch(e => { console.warn("repeat worklet load failed", e); });
   // The fuzz gun: shots of fuzz on the transport's clock.
   const fuzzgun = loadFuzzGunWorklet(state.audioCtx).catch(e => { console.warn("fuzz gun worklet load failed", e); });
+  // The eight worklet stages (workletStages.js), one module for all of them.
+  const stages = loadWorkletStages(state.audioCtx).catch(e => { console.warn("worklet stages load failed", e); });
   // The vocoder: a filter bank and a carrier, the rack's.
   const vocoder = loadVocoderWorklet(state.audioCtx).catch(e => { console.warn("vocoder worklet load failed", e); });
   // A Neural Amp Modeler capture: a network run per sample, the rack's.
   const nam = loadNamWorklet(state.audioCtx).catch(e => { console.warn("nam worklet load failed", e); });
-  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, hellsine, breath, crusher, reverb, analogFilter, prism, repeat, fuzzgun, nam, vocoder]);
+  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, hellsine, breath, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
 }
 
 /**

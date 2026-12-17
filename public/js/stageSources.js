@@ -1,0 +1,731 @@
+// ---- The worklet stages' processors, as source text --------------------------
+// Eight AudioWorklet processors (fxStageSpecs.js says what each one is), one
+// shared prelude, all registered from one Blob URL by workletStages.js. Each
+// processor is wrapped in its own block, so their helpers cannot collide.
+// No imports but data, so the tests render them in Node.
+//
+// Every source here is inside a template literal: no backticks and no
+// dollar-brace inside them, comments included (CLAUDE.md's gotchas).
+
+import {
+  HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
+  WORKLET_STAGE_SPECS,
+} from "./fxStageSpecs.js";
+
+// Shared by every processor: the step clock (the repeat stage's: snapped to
+// the transport's steps as they land, free-running at the last tempo heard
+// when none come), notes queued to the instant they land, the selects.
+export const STAGE_PRELUDE = `
+const TAU = 6.283185307179586;
+function clamp(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
+function pickI(n, v) { return Math.round(clamp(v, 0, 1) * (n - 1)); }
+function hash(n, salt) {
+  let h = Math.imul(n | 0, 0x9e3779b1) ^ Math.imul((salt | 0) + 0x632be5ab, 0x85ebca77);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function tanhA(x) {
+  if (x > 4.97) return 1; if (x < -4.97) return -1;
+  const x2 = x * x;
+  return x * (27 + x2) / (27 + 9 * x2);
+}
+function knee(x) {
+  const a = x < 0 ? -x : x;
+  if (a <= 0.9) return x;
+  const y = 0.9 + 0.1 * tanhA((a - 0.9) * 10);
+  return x < 0 ? -y : y;
+}
+function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+function onePole(sec) { return 1 - Math.exp(-1 / (Math.max(1e-5, sec) * sampleRate)); }
+class StepClock {
+  constructor() {
+    this.N = 64; this.qF = new Float64Array(64); this.qS = new Float64Array(64); this.qR = new Float64Array(64);
+    this.head = 0; this.len = 0; this.running = false; this.pos = 0; this.sps = 8 / sampleRate; this.last = 0;
+  }
+  push(d) {
+    const t = Number(d.time), step = Number(d.step), dur = Number(d.stepDur);
+    if (!(t >= 0) || !Number.isFinite(step) || !(dur > 0)) return;
+    if (this.len === this.N) { this.head = (this.head + 1) % this.N; this.len--; }
+    const at = (this.head + this.len) % this.N;
+    this.qF[at] = Math.round(t * sampleRate); this.qS[at] = step; this.qR[at] = 1 / (dur * sampleRate);
+    this.len++;
+  }
+  stop() { this.running = false; this.len = 0; }
+  at(fr) {
+    while (this.len && this.qF[this.head] <= fr) {
+      const h = this.head;
+      this.pos = this.qS[h] + (fr - this.qF[h]) * this.qR[h];
+      this.sps = this.qR[h]; this.running = true; this.last = fr;
+      this.head = (h + 1) % this.N; this.len--;
+    }
+    if (this.running && fr - this.last > 4 / this.sps) this.running = false;
+  }
+}
+class StageBase extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const o = options && options.processorOptions ? options.processorOptions : {};
+    this.alive = true; this.frame = 0;
+    this.clock = new StepClock();
+    this.sel = Object.assign({}, o.set || {});
+    this.nq = []; this.chord = null; this.scale = -1;
+    this.port.onmessage = (e) => {
+      const d = e.data;
+      if (!d) return;
+      if (d.type === "dispose") this.alive = false;
+      else if (d.type === "clock") this.clock.push(d);
+      else if (d.type === "stop") { this.clock.stop(); if (this.onStop) this.onStop(); }
+      else if (d.type === "set") { Object.assign(this.sel, d.set || {}); if (this.onSet) this.onSet(); }
+      else if (d.type === "notes" && Array.isArray(d.midis) && d.midis.length) {
+        if (this.nq.length < 32) this.nq.push([Math.round(Number(d.time) * sampleRate) || 0, d.midis.slice(0, 6), d.scale == null ? -1 : d.scale | 0]);
+      }
+    };
+  }
+  // Notes whose instant has come: the latest chord wins.
+  notesAt(fr) {
+    let took = false;
+    for (let i = 0; i < this.nq.length;) {
+      if (this.nq[i][0] <= fr) { this.chord = this.nq[i][1]; this.scale = this.nq[i][2]; this.nq.splice(i, 1); took = true; }
+      else i++;
+    }
+    if (took && this.onChord) this.onChord();
+  }
+  // The context's frame at the start of this block (the clock's and the
+  // notes' times are the context's), and move on by n.
+  tick(n) {
+    const f0 = typeof currentFrame === "number" ? currentFrame : this.frame;
+    this.frame = f0 + n;
+    return f0;
+  }
+  params(parameters, knobs) {
+    const P = {};
+    for (let j = 0; j < knobs.length; j++) {
+      const a = parameters[knobs[j][0]];
+      P[knobs[j][0]] = a && a.length ? a[0] : knobs[j][1];
+    }
+    return P;
+  }
+}
+`;
+
+const knobsOf = (key) => JSON.stringify(Object.entries(WORKLET_STAGE_SPECS[key].knobs).map(([k, v]) => [k, v[0]]));
+const descriptors = `
+  static get parameterDescriptors() {
+    return KNOBS.map((e) => ({ name: e[0], defaultValue: e[1], minValue: 0, maxValue: 1, automationRate: "k-rate" }));
+  }`;
+const J = JSON.stringify;
+
+// ---- tape stop ------------------------------------------------------------------
+// A tape of the last twelve seconds, read by a head whose speed falls to zero
+// over LENGTH steps ending on the bar line (every EVERY bars, with CHANCE), or
+// when BRAKE is pulled past halfway. Then silence until the bar line (or the
+// brake's release) and a spin back up over SPIN, reading from now, crossfaded
+// back to the live input once it is up to speed. The level follows the speed
+// near the bottom, as a real one fades into the motor's rumble.
+const TAPESTOP = `{
+const KNOBS = ${knobsOf("tapestop")};
+const EVERY = ${J(TAPESTOP_EVERY)};
+const LENGTH = ${J(TAPESTOP_LENGTH)};
+class TapeStop extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.N = Math.round(12 * sampleRate); this.bL = null; this.bR = null; this.w = 0;
+    this.state = 0;          // 0 live, 1 stopping, 2 stopped, 3 spinning up, 4 fading back
+    this.rp = 0; this.rate = 1; this.t = 0; this.T = 1; this.m = 0;
+    this.lastStep = -1e9; this.brakeOn = false; this.fb = 0;
+    this.dcx = [0, 0]; this.dcy = [0, 0];
+  }
+  onStop() { if (this.state === 1 || this.state === 2) this.startSpin(this.spinT); }
+  startStop(samples) { this.state = 1; this.rp = this.w; this.rate = 1; this.t = 0; this.T = Math.max(64, samples); }
+  // Back up to speed, reading from now, DELAY samples from now (to land on
+  // the bar line inside a block). With no spin it is a cut back to live.
+  startSpin(samples, delay = 0) {
+    this.rp = this.w; this.rate = 0; this.t = -Math.max(0, Math.round(delay)); this.T = samples;
+    if (samples < 64) { this.state = 4; this.fb = 0; this.m = 1; return; }
+    this.state = 3;
+  }
+  read(buf, p) {
+    const N = this.N; let i = Math.floor(p); const f = p - i;
+    i = ((i % N) + N) % N; const j = i + 1 === N ? 0 : i + 1;
+    return buf[i] + (buf[j] - buf[i]) * f;
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    if (!this.bL) { this.bL = new Float32Array(this.N); this.bR = new Float32Array(this.N); }
+    const P = this.params(parameters, KNOBS);
+    const c = this.clock, f0 = this.tick(n);
+    c.at(f0);
+    const len = LENGTH[pickI(LENGTH.length, P.length)];
+    const every = EVERY[pickI(EVERY.length, P.every)] * 16;
+    const stepS = 1 / c.sps;
+    this.spinT = clamp(P.spin, 0, 1) * 1.5 * sampleRate;
+    const shape = 1 + 3 * clamp(P.curve, 0, 1);
+    // The brake: pulled is a stop now, let go a spin up.
+    const pulled = P.brake > 0.5;
+    if (pulled && !this.brakeOn) { this.brakeOn = true; if (this.state === 0 || this.state >= 3) this.startStop(len * stepS); }
+    else if (!pulled && this.brakeOn) { this.brakeOn = false; if (this.state === 1 || this.state === 2) this.startSpin(this.spinT); }
+    // The steps this block covers: a stop starts LENGTH steps before a bar
+    // line it lands on, a spin starts on the line.
+    if (c.running && every > 0 && !this.brakeOn) {
+      const s = Math.floor(c.pos);
+      for (let st = Math.max(this.lastStep + 1, s); st <= Math.floor(c.pos + c.sps * n); st++) {
+        const m = ((st % every) + every) % every;
+        if (m === every - len && this.state === 0 && hash(Math.floor(st / every), 11) < P.chance) {
+          this.startStop(len * stepS);
+          this.t = -Math.max(0, Math.round((st - c.pos) * stepS));
+        } else if (m === 0 && (this.state === 1 || this.state === 2) && st !== this.lastStep) {
+          this.startSpin(this.spinT, (st - c.pos) * stepS);
+        }
+      }
+      this.lastStep = Math.floor(c.pos + c.sps * n);
+    }
+    const ga = onePole(0.003);
+    for (let i = 0; i < n; i++) {
+      const xl = iL ? iL[i] : 0, xr = iR ? iR[i] : 0;
+      this.bL[this.w] = xl; this.bR[this.w] = xr;
+      let target = 0, amp = 1, tl = 0, tr = 0;
+      if (this.state === 1 || this.state === 3) {
+        if (this.t < 0) { this.t++; target = this.state === 1 ? 0 : 1; if (this.state === 1) { tl = xl; tr = xr; this.rp = this.w; } }
+        else {
+          const u = clamp(this.t / this.T, 0, 1);
+          this.rate = this.state === 1 ? 1 - Math.pow(u, shape) : Math.pow(u, 1 / shape);
+          tl = this.read(this.bL, this.rp); tr = this.read(this.bR, this.rp);
+          this.rp += this.rate; this.t++;
+          amp = Math.min(1, this.rate * 3); amp *= amp;
+          target = 1;
+          if (u >= 1) { if (this.state === 1) this.state = 2; else { this.state = 4; this.fb = 0; } }
+        }
+      } else if (this.state === 2) { target = 1; amp = 0; }
+      else if (this.state === 4 && this.t < 0) { this.t++; target = 1; amp = 0; this.rp = this.w; }
+      else if (this.state === 4) {
+        // back up to speed: read on at speed while crossfading to the live input
+        tl = this.read(this.bL, this.rp); tr = this.read(this.bR, this.rp); this.rp += 1;
+        this.fb += 1 / (0.02 * sampleRate);
+        target = 0; if (this.fb >= 1) this.state = 0;
+        this.m = Math.min(this.m, 1 - Math.min(1, this.fb));
+      }
+      if (this.state !== 4) this.m += (target - this.m) * ga;
+      const m = this.m;
+      let yl = xl + (tl * amp - xl) * m, yr = xr + (tr * amp - xr) * m;
+      this.w = this.w + 1 === this.N ? 0 : this.w + 1;
+      c.pos += c.sps;
+      oL[i] = yl; if (oR !== oL) oR[i] = yr;
+    }
+    return true;
+  }
+}
+registerProcessor("sq-ws-tapestop", TapeStop);
+}`;
+
+// ---- pump -----------------------------------------------------------------------
+const PUMP = `{
+const KNOBS = ${knobsOf("pump")};
+const RATES = ${J(PUMP_RATES)};
+const SHAPES = ${J(WORKLET_STAGE_SPECS.pump.selects.shape[0])};
+const TRANCE = [1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0];
+class Pump extends StageBase {
+  ${descriptors}
+  constructor(o) { super(o); this.g = 1; }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const P = this.params(parameters, KNOBS);
+    const c = this.clock; c.at(this.tick(n));
+    const L = RATES[pickI(RATES.length, P.rate)];
+    const shape = Math.max(0, SHAPES.indexOf(this.sel.shape));
+    const depth = clamp(P.depth, 0, 1);
+    const rel = 0.04 + 0.6 * clamp(P.release, 0, 1);
+    const a = onePole(0.0006 + 0.03 * clamp(P.attack, 0, 1));
+    for (let i = 0; i < n; i++) {
+      let ph = c.pos / L - clamp(P.offset, 0, 1); ph -= Math.floor(ph);
+      let dip;
+      if (shape === 0) dip = Math.exp(-ph / rel);
+      else if (shape === 1) dip = ph < 0.5 ? 0 : 1;
+      else if (shape === 2) dip = ph;
+      else if (shape === 3) dip = 1 - ph;
+      else { const s = ((Math.floor(c.pos) % 16) + 16) % 16, fr = c.pos - Math.floor(c.pos); dip = TRANCE[s] && fr < 0.75 ? 0 : 1; }
+      this.g += (1 - depth * dip - this.g) * a;
+      const xl = iL ? iL[i] : 0, xr = iR ? iR[i] : 0;
+      oL[i] = xl * this.g; if (oR !== oL) oR[i] = xr * this.g;
+      c.pos += c.sps;
+    }
+    return true;
+  }
+}
+registerProcessor("sq-ws-pump", Pump);
+}`;
+
+// ---- resonator --------------------------------------------------------------------
+// Up to eight tuned comb strings (a delay a period long, a one-pole in the
+// loop, feedback for a T60), struck by the track. Each string's input is
+// scaled by sqrt(1 - g^2), so broadband in comes out near the level it went in.
+const RESONATOR = `{
+const KNOBS = ${knobsOf("resonator")};
+const CHORDS = ${J(RESONATOR_CHORDS)};
+const LN = 8192;
+class Resonator extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.buf = []; this.lp = new Float64Array(8); this.w = 0;
+    for (let i = 0; i < 8; i++) this.buf.push(new Float32Array(LN));
+    this.notes = [48]; this.lines = 0; this.D = new Float64Array(8); this.pan = new Float64Array(8);
+    this.dc = [0, 0, 0, 0]; this.retune = true;
+  }
+  onChord() { this.retune = true; }
+  onSet() { this.retune = true; }
+  tune(pitch) {
+    const base = this.sel.tune === "fixed" || !this.chord ? [48] : this.chord.slice(0, 4);
+    const iv = CHORDS[this.sel.chord] || CHORDS.octaves;
+    const set = [];
+    for (const b of base) for (const v of iv) {
+      const m = b + v + pitch;
+      if (set.indexOf(m) < 0 && set.length < 8) set.push(m);
+    }
+    this.lines = set.length;
+    for (let i = 0; i < set.length; i++) {
+      const f = clamp(mtof(set[i]), 25, sampleRate * 0.3);
+      this.D[i] = Math.min(LN - 4, sampleRate / f - 0.5);
+    }
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const P = this.params(parameters, KNOBS);
+    this.notesAt(this.tick(n) + n);
+    const pitch = Math.round((clamp(P.pitch, 0, 1) - 0.5) * 48);
+    if (this.retune || pitch !== this.lastPitch) { this.tune(pitch); this.retune = false; this.lastPitch = pitch; }
+    const T = 0.1 * Math.pow(80, clamp(P.decay, 0, 1));
+    const a = 0.02 + 0.93 * (1 - clamp(P.bright, 0, 1));
+    const spread = clamp(P.spread, 0, 1);
+    const drive = 1 + 6 * clamp(P.drive, 0, 1);
+    const dnorm = 1 / tanhA(0.2 * drive) * 0.2;
+    const L = this.lines, g = new Float64Array(8), k = new Float64Array(8), pl = new Float64Array(8), pr = new Float64Array(8);
+    for (let j = 0; j < L; j++) {
+      g[j] = Math.pow(10, -3 * this.D[j] / (T * sampleRate));
+      k[j] = Math.sqrt(1 - g[j] * g[j]) * 1.8;
+      const p = (j % 2 ? 1 : -1) * spread * (0.4 + 0.6 * j / Math.max(1, L - 1));
+      pl[j] = Math.sqrt(0.5 * (1 - p)); pr[j] = Math.sqrt(0.5 * (1 + p));
+    }
+    const norm = 1 / Math.sqrt(Math.max(1, L));
+    for (let i = 0; i < n; i++) {
+      const x = tanhA(0.5 * ((iL ? iL[i] : 0) + (iR ? iR[i] : 0)) * drive) * dnorm;
+      let yl = 0, yr = 0;
+      for (let j = 0; j < L; j++) {
+        const b = this.buf[j];
+        const rp = this.w - this.D[j];
+        let ip = Math.floor(rp); const f = rp - ip;
+        const i0 = ip & (LN - 1), i1 = (ip + 1) & (LN - 1);
+        const v = b[i0] + (b[i1] - b[i0]) * f;
+        this.lp[j] = v + (this.lp[j] - v) * a;
+        const y = x * k[j] + g[j] * this.lp[j];
+        b[this.w & (LN - 1)] = y;
+        yl += y * pl[j]; yr += y * pr[j];
+      }
+      yl *= norm; yr *= norm;
+      // dc
+      const dl = yl - this.dc[0] + 0.999 * this.dc[1]; this.dc[0] = yl; this.dc[1] = dl;
+      const dr = yr - this.dc[2] + 0.999 * this.dc[3]; this.dc[2] = yr; this.dc[3] = dr;
+      oL[i] = tanhA(dl); if (oR !== oL) oR[i] = tanhA(dr);
+      this.w++;
+    }
+    if (this.w > 1e9) this.w &= (LN - 1);
+    return true;
+  }
+}
+registerProcessor("sq-ws-resonator", Resonator);
+}`;
+
+// ---- harmonizer -------------------------------------------------------------------
+// Two pitch-shifted copies (a delay line read by two taps sweeping across a
+// 50ms window, crossfaded on sine windows). In key, the interval is counted
+// in the song's scale from the note the track last played.
+const HARMONIZER = `{
+const KNOBS = ${knobsOf("harmonizer")};
+const DEGREES = ${J(HARMONIZER_DEGREES)};
+const SEMIS = ${J(HARMONIZER_SEMIS)};
+const MAJOR = 2741;   // C D E F G A B as a 12-bit mask
+const BN = 8192;
+function stepScale(note, deg, mask) {
+  if (!deg) return note;
+  if (!(mask > 0)) mask = MAJOR;
+  const inS = (m) => (mask >> (((m % 12) + 12) % 12)) & 1;
+  let m = note;
+  while (!inS(m)) m--;           // count from the scale tone at or under it
+  const dir = deg > 0 ? 1 : -1;
+  for (let k = 0; k < Math.abs(deg); k++) { m += dir; while (!inS(m)) m += dir; }
+  return m + (note - Math.floor(note));
+}
+class Harmonizer extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.buf = new Float32Array(BN); this.w = 0;
+    this.ph = [0, 0]; this.semi = [0, 0]; this.dcx = 0;
+    this.W = Math.round(0.0437 * sampleRate);
+  }
+  // The window a whole even number of the note's periods (~40ms), so the
+  // two taps are in phase on the note being played; 43.7ms with no note.
+  onChord() {
+    const f = mtof(this.chord[0]);
+    const per = sampleRate / f;
+    this.W = Math.round(2 * Math.max(1, Math.ceil(0.02 * f)) * per);
+    if (this.W > 6000) this.W = Math.round(per * 2 * Math.max(1, Math.floor(6000 / (2 * per))));
+  }
+  targets(P) {
+    const key = this.sel.mode !== "fixed";
+    const note = this.chord ? this.chord[0] : 60;
+    const out = [];
+    for (const k of ["first", "second"]) {
+      if (key) {
+        const d = DEGREES[pickI(DEGREES.length, P[k])];
+        out.push(d ? [stepScale(note, d, this.scale) - note, true] : [0, false]);
+      } else {
+        const s = SEMIS[pickI(SEMIS.length, P[k])];
+        out.push([s, s !== 0]);
+      }
+    }
+    return out;
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const P = this.params(parameters, KNOBS);
+    this.notesAt(this.tick(n) + n);
+    const tg = this.targets(P);
+    const cents = clamp(P.detune, 0, 1) * 0.25;
+    const lv = clamp(P.level, 0, 1) * 1.2, bl = clamp(P.blend, 0, 1);
+    const gv = [lv * Math.min(1, 2 * (1 - bl)) * (tg[0][1] ? 1 : 0), lv * Math.min(1, 2 * bl) * (tg[1][1] ? 1 : 0)];
+    const sp = clamp(P.spread, 0, 1);
+    const pan = [[Math.sqrt(0.5 * (1 + sp)), Math.sqrt(0.5 * (1 - sp))], [Math.sqrt(0.5 * (1 - sp)), Math.sqrt(0.5 * (1 + sp))]];
+    const gs = onePole(0.02), W = this.W;
+    for (let i = 0; i < n; i++) {
+      const xl = iL ? iL[i] : 0, xr = iR ? iR[i] : 0;
+      this.buf[this.w & (BN - 1)] = 0.5 * (xl + xr);
+      let vl = 0, vr = 0;
+      for (let v = 0; v < 2; v++) {
+        if (!gv[v]) continue;
+        this.semi[v] += (tg[v][0] + (v ? -cents : cents) - this.semi[v]) * gs;
+        const ratio = Math.pow(2, this.semi[v] / 12);
+        this.ph[v] += (1 - ratio) / W; this.ph[v] -= Math.floor(this.ph[v]);
+        let s = 0;
+        for (let tap = 0; tap < 2; tap++) {
+          let p = this.ph[v] + tap * 0.5; p -= Math.floor(p);
+          const rp = this.w - 2 - p * W;
+          const ip = Math.floor(rp), f = rp - ip;
+          const a = this.buf[ip & (BN - 1)], b = this.buf[(ip + 1) & (BN - 1)];
+          const wn = Math.sin(Math.PI * p);
+          s += (a + (b - a) * f) * wn * wn;
+        }
+        s *= gv[v];
+        vl += s * pan[v][0]; vr += s * pan[v][1];
+      }
+      oL[i] = knee(xl + vl); if (oR !== oL) oR[i] = knee(xr + vr);
+      this.w++;
+    }
+    if (this.w > 1e9) this.w &= (BN - 1);
+    return true;
+  }
+}
+registerProcessor("sq-ws-harmonizer", Harmonizer);
+}`;
+
+// ---- ott ---------------------------------------------------------------------------
+// Three bands split so they always sum back (each split is a 4th-order
+// lowpass and the rest), each pushed down above -20dB and pulled up below
+// -32dB, the two together, the band levels after, then the output.
+const OTT = `{
+const KNOBS = ${knobsOf("ott")};
+function lpCoef(f) {
+  const w = TAU * f / sampleRate, c = Math.cos(w), s = Math.sin(w) / (2 * 0.7071067811865476);
+  const a0 = 1 + s;
+  return [(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - s) / a0];
+}
+function bq(c, st, x) {
+  const y = c[0] * x + st[0];
+  st[0] = c[1] * x - c[3] * y + st[1];
+  st[1] = c[2] * x - c[4] * y;
+  return y;
+}
+class Ott extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.c1 = lpCoef(120); this.c2 = lpCoef(2500);
+    this.st = []; for (let i = 0; i < 8; i++) this.st.push([0, 0]);
+    this.env = [1e-6, 1e-6, 1e-6];
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const P = this.params(parameters, KNOBS);
+    const depth = clamp(P.depth, 0, 1);
+    const tm = 0.3 + 2.7 * clamp(P.time, 0, 1);
+    const att = onePole(0.002 * tm), rel = onePole(0.06 * tm);
+    const Rd = 1 + 15 * clamp(P.down, 0, 1), Ru = 1 + 4 * clamp(P.up, 0, 1);
+    const kd = 1 - 1 / Rd, ku = 1 - 1 / Ru;
+    const bandDb = [(P.low - 0.5) * 12, (P.mid - 0.5) * 12, (P.high - 0.5) * 12];
+    const outG = Math.pow(10, (P.out - 0.5) * 24 / 20);
+    const makeup = depth * 3;
+    const bands = [[0, 0, 0], [0, 0, 0]];
+    for (let i = 0; i < n; i++) {
+      const xl = iL ? iL[i] : 0, xr = iR ? iR[i] : 0;
+      for (let ch = 0; ch < 2; ch++) {
+        const x = ch ? xr : xl, o = ch * 4;
+        const lo = bq(this.c1, this.st[o + 1], bq(this.c1, this.st[o], x));
+        const rest = x - lo;
+        const mid = bq(this.c2, this.st[o + 3], bq(this.c2, this.st[o + 2], rest));
+        bands[ch][0] = lo; bands[ch][1] = mid; bands[ch][2] = rest - mid;
+      }
+      let yl = 0, yr = 0;
+      for (let b = 0; b < 3; b++) {
+        const lv = Math.max(Math.abs(bands[0][b]), Math.abs(bands[1][b]));
+        this.env[b] += (lv - this.env[b]) * (lv > this.env[b] ? att : rel);
+        const e = 20 * Math.log10(this.env[b] + 1e-9);
+        let gdb = 0;
+        if (e > -20) gdb -= (e + 20) * kd;
+        if (e < -32) gdb += Math.min(24, (-32 - e) * ku) * clamp((e + 80) / 20, 0, 1);
+        const g = Math.pow(10, (depth * gdb + makeup + bandDb[b]) / 20);
+        yl += bands[0][b] * g; yr += bands[1][b] * g;
+      }
+      oL[i] = tanhA(yl * outG); if (oR !== oL) oR[i] = tanhA(yr * outG);
+    }
+    return true;
+  }
+}
+registerProcessor("sq-ws-ott", Ott);
+}`;
+
+// ---- rotary ------------------------------------------------------------------------
+// A horn (above 800Hz) and a drum (below) turning at speeds that chase the
+// speed knob with a rotor's inertia, the horn quick and the drum slow. Each
+// is heard by two mics: its level and its distance (a delay, the doppler)
+// follow the angle between the rotor and the mic.
+const ROTARY = `{
+const KNOBS = ${knobsOf("rotary")};
+const RN = 2048;
+class Rotary extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.fh = 0.8; this.fd = 0.67; this.ah = 0; this.ad = 1.3;
+    this.lp = [0, 0, 0, 0];
+    this.hb = new Float32Array(RN); this.db = new Float32Array(RN); this.w = 0;
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const P = this.params(parameters, KNOBS);
+    const s = clamp(P.speed, 0, 1);
+    const th = s < 0.5 ? (s / 0.5) * 0.8 : 0.8 + (s - 0.5) / 0.5 * 5.9;
+    const td = s < 0.5 ? (s / 0.5) * 0.67 : 0.67 + (s - 0.5) / 0.5 * 4.9;
+    const acc = 0.3 + 1.7 * clamp(P.accel, 0, 1);
+    this.fh += (th - this.fh) * (1 - Math.exp(-n / (0.35 * acc * sampleRate)));
+    this.fd += (td - this.fd) * (1 - Math.exp(-n / (2.5 * acc * sampleRate)));
+    const drv = 1 + 8 * clamp(P.drive, 0, 1), dn = 0.3 / tanhA(0.3 * drv);
+    const bal = clamp(P.balance, 0, 1), gh = Math.min(1, 2 * bal) * 1.1, gd = Math.min(1, 2 * (1 - bal)) * 1.1;
+    const dop = clamp(P.doppler, 0, 1);
+    const mic = clamp(P.width, 0, 1) * Math.PI / 2;
+    const dh = dop * 0.0009 * sampleRate, dd = dop * 0.0003 * sampleRate;
+    const xo = Math.exp(-TAU * 800 / sampleRate);
+    const ih = TAU * this.fh / sampleRate, id = TAU * this.fd / sampleRate;
+    for (let i = 0; i < n; i++) {
+      const x = tanhA(0.5 * ((iL ? iL[i] : 0) + (iR ? iR[i] : 0)) * drv) * dn;
+      // split: a 2-pole lowpass for the drum, the rest for the horn
+      this.lp[0] = x + (this.lp[0] - x) * xo;
+      this.lp[1] = this.lp[0] + (this.lp[1] - this.lp[0]) * xo;
+      const lo = this.lp[1], hi = x - lo;
+      this.hb[this.w & (RN - 1)] = hi; this.db[this.w & (RN - 1)] = lo;
+      let yl = 0, yr = 0;
+      for (let m = 0; m < 2; m++) {
+        const mp = m ? mic : -mic;
+        const ch = Math.cos(this.ah - mp), cd = Math.cos(this.ad - mp);
+        const rh = this.w - 4 - dh * (1 + Math.sin(this.ah - mp));
+        const rd = this.w - 4 - dd * (1 + Math.sin(this.ad - mp));
+        let ip = Math.floor(rh), f = rh - ip;
+        const vh = this.hb[ip & (RN - 1)] + (this.hb[(ip + 1) & (RN - 1)] - this.hb[ip & (RN - 1)]) * f;
+        ip = Math.floor(rd); f = rd - ip;
+        const vd = this.db[ip & (RN - 1)] + (this.db[(ip + 1) & (RN - 1)] - this.db[ip & (RN - 1)]) * f;
+        const y = vh * gh * (0.65 + 0.35 * ch) + vd * gd * (0.85 + 0.15 * cd);
+        if (m) yr = y; else yl = y;
+      }
+      this.ah += ih; if (this.ah > TAU) this.ah -= TAU;
+      this.ad += id; if (this.ad > TAU) this.ad -= TAU;
+      oL[i] = yl; if (oR !== oL) oR[i] = yr;
+      this.w++;
+    }
+    if (this.w > 1e9) this.w &= (RN - 1);
+    return true;
+  }
+}
+registerProcessor("sq-ws-rotary", Rotary);
+}`;
+
+// ---- shimmer ----------------------------------------------------------------------
+// A four-line feedback delay network (Hadamard mix, a one-pole a line, gains
+// for a T60) with a pitch shifter in a second feedback path: the tail is
+// shifted up by INTERVAL and fed back in, so it climbs as it decays. The
+// shifted path goes through a soft limit, and its gain is held under the
+// tank's own loss, so the climb dies with the tail.
+const SHIMMER = `{
+const KNOBS = ${knobsOf("shimmer")};
+const INTERVALS = ${J(SHIMMER_INTERVALS)};
+const LENS = [0.0297, 0.0371, 0.0411, 0.0437];
+const PN = 16384, SN = 8192;
+// Into the tank along two different directions: a uniform vector is a mode
+// of the Hadamard mix and would only ever visit two lines.
+const IN_W = [0.6, 0.4, -0.5, 0.45], FB_W = [0.4, -0.6, -0.45, 0.5];
+function primeOver(n) { n = Math.ceil(n) | 1; for (;; n += 2) { let p = true; for (let d = 3; d * d <= n; d += 2) if (n % d === 0) { p = false; break; } if (p) return n; } }
+class Shimmer extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.L = LENS.map((t) => primeOver(t * sampleRate));
+    this.lines = this.L.map((l) => new Float32Array(l + 64));
+    this.wi = [0, 0, 0, 0]; this.lp = [0, 0, 0, 0]; this.out = [0, 0, 0, 0];
+    this.pre = new Float32Array(PN); this.pw = 0;
+    this.sb = new Float32Array(SN); this.sw = 0; this.sph = 0;
+    this.fl = [0, 0, 0]; this.hx = 0; this.hy = 0; this.mph = [0, 1.3, 2.1, 3.7];
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const P = this.params(parameters, KNOBS);
+    const T = 0.5 * Math.pow(30, clamp(P.decay, 0, 1));
+    const g = this.L.map((l) => Math.pow(10, -3 * l / (T * sampleRate)));
+    const amt = clamp(P.amount, 0, 1) * 1.6;
+    const ratio = Math.pow(2, INTERVALS[pickI(INTERVALS.length, P.interval)] / 12);
+    const damp = 0.05 + 0.8 * (1 - clamp(P.tone, 0, 1));
+    const pd = Math.max(1, Math.round(clamp(P.predelay, 0, 1) * 0.2 * sampleRate));
+    const modD = clamp(P.mod, 0, 1) * 0.0006 * sampleRate;
+    const W = Math.round(0.0573 * sampleRate);
+    // the climb's own lowpass: what it pushes past ~7kHz falls away, so the
+    // climb always ends
+    const fa = Math.exp(-TAU * 7000 / sampleRate);
+    const hpa = Math.exp(-TAU * 120 / sampleRate);
+    for (let i = 0; i < n; i++) {
+      const x = 0.5 * ((iL ? iL[i] : 0) + (iR ? iR[i] : 0));
+      this.pre[this.pw & (PN - 1)] = x;
+      const xd = this.pre[(this.pw - pd) & (PN - 1)];
+      this.pw++;
+      for (let j = 0; j < 4; j++) {
+        const len = this.L[j], buf = this.lines[j], N = buf.length;
+        this.mph[j] += (0.11 + 0.07 * j) * TAU / sampleRate;
+        const rp = this.wi[j] - len + modD * (1 + Math.sin(this.mph[j]));
+        let ip = Math.floor(rp); const f = rp - ip;
+        ip = ((ip % N) + N) % N; const i2 = ip + 1 === N ? 0 : ip + 1;
+        const v = buf[ip] + (buf[i2] - buf[ip]) * f;
+        this.lp[j] = v + (this.lp[j] - v) * damp;
+        this.out[j] = this.lp[j] * g[j];
+      }
+      const a = this.out[0], b = this.out[1], c = this.out[2], d = this.out[3];
+      const mono = 0.5 * (a + b + c + d);
+      this.sb[this.sw & (SN - 1)] = mono;
+      this.sph += (1 - ratio) / W; this.sph -= Math.floor(this.sph);
+      let sh = 0;
+      for (let tap = 0; tap < 2; tap++) {
+        let p = this.sph + tap * 0.5; p -= Math.floor(p);
+        const rp = this.sw - 2 - p * W, ip = Math.floor(rp), f = rp - ip;
+        const s0 = this.sb[ip & (SN - 1)], s1 = this.sb[(ip + 1) & (SN - 1)];
+        const wn = Math.sin(Math.PI * p);
+        sh += (s0 + (s1 - s0) * f) * wn * wn;
+      }
+      this.sw++;
+      for (let k = 0; k < 3; k++) { this.fl[k] = sh + (this.fl[k] - sh) * fa; sh = this.fl[k]; }
+      // and its highpass: no DC or rumble goes round
+      const hp = sh - this.hx + hpa * this.hy; this.hx = sh; this.hy = hp;
+      const fb = tanhA(hp * amt) * 0.5;
+      const xin = 0.5 * xd;
+      const h = [0.5 * (a + b + c + d), 0.5 * (a - b + c - d), 0.5 * (a + b - c - d), 0.5 * (a - b - c + d)];
+      for (let j = 0; j < 4; j++) {
+        const buf = this.lines[j];
+        buf[this.wi[j]] = h[j] + xin * IN_W[j] + fb * FB_W[j];
+        this.wi[j]++;
+        if (this.wi[j] >= buf.length) this.wi[j] = 0;
+      }
+      oL[i] = 0.6 * (a - c + 0.5 * (b + d)); if (oR !== oL) oR[i] = 0.6 * (b - d + 0.5 * (a + c));
+    }
+    return true;
+  }
+}
+registerProcessor("sq-ws-shimmer", Shimmer);
+}`;
+
+// ---- talk box ---------------------------------------------------------------------
+// Three formant bandpasses (TPT svf, unity peak) on vowel tables, the vowel
+// a knob, or picked anew on every step when SEQ is up, gliding between.
+const TALKBOX = `{
+const KNOBS = ${knobsOf("talkbox")};
+const VOWELS = [[300, 870, 2240], [570, 840, 2410], [730, 1090, 2440], [530, 1840, 2480], [270, 2290, 3010]];
+const LEVELS = [1, 0.5, 0.28];
+class TalkBox extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.s = new Float64Array(12); this.v = -1; this.coef = new Float64Array(9);
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const P = this.params(parameters, KNOBS);
+    const c = this.clock; c.at(this.tick(n));
+    const seq = clamp(P.seq, 0, 1);
+    let target = clamp(P.vowel, 0, 1);
+    if (seq > 0) target = clamp(target + (hash(Math.floor(c.pos), 5) - 0.5) * 2 * seq, 0, 1);
+    if (this.v < 0) this.v = target;
+    this.v += (target - this.v) * (1 - Math.exp(-n / ((0.005 + 0.2 * clamp(P.glide, 0, 1)) * sampleRate)));
+    const pos = this.v * 4, i0 = Math.min(3, Math.floor(pos)), fr = pos - i0;
+    const sz = Math.pow(2, (clamp(P.size, 0, 1) - 0.5) * 1.2);
+    const Q = 3 + 17 * clamp(P.q, 0, 1), k = 1 / Q;
+    for (let f = 0; f < 3; f++) {
+      const hz = (VOWELS[i0][f] * (1 - fr) + VOWELS[i0 + 1][f] * fr) * sz;
+      const g = Math.tan(Math.PI * clamp(hz, 40, sampleRate * 0.45) / sampleRate);
+      const a1 = 1 / (1 + g * (g + k));
+      this.coef[f * 3] = a1; this.coef[f * 3 + 1] = g * a1; this.coef[f * 3 + 2] = g * g * a1;
+    }
+    const drv = 1 + 8 * clamp(P.drive, 0, 1), dn = 0.3 / tanhA(0.3 * drv);
+    const gain = 2.2 * Math.sqrt(Q / 8);
+    for (let i = 0; i < n; i++) {
+      for (let ch = 0; ch < 2; ch++) {
+        const x = tanhA((ch ? (iR ? iR[i] : 0) : (iL ? iL[i] : 0)) * drv) * dn;
+        let y = 0;
+        for (let f = 0; f < 3; f++) {
+          const o = ch * 6 + f * 2, a1 = this.coef[f * 3], a2 = this.coef[f * 3 + 1], a3 = this.coef[f * 3 + 2];
+          const v3 = x - this.s[o + 1];
+          const v1 = a1 * this.s[o] + a2 * v3;
+          const v2 = this.s[o + 1] + a2 * this.s[o] + a3 * v3;
+          this.s[o] = 2 * v1 - this.s[o]; this.s[o + 1] = 2 * v2 - this.s[o + 1];
+          y += v1 * k * LEVELS[f];
+        }
+        y *= gain;
+        if (ch) { if (oR !== oL) oR[i] = y; } else oL[i] = y;
+      }
+      c.pos += c.sps;
+    }
+    return true;
+  }
+}
+registerProcessor("sq-ws-talkbox", TalkBox);
+}`;
+
+export const STAGE_SOURCES = {
+  tapestop: TAPESTOP, pump: PUMP, resonator: RESONATOR, harmonizer: HARMONIZER,
+  ott: OTT, rotary: ROTARY, shimmer: SHIMMER, talkbox: TALKBOX,
+};
+
+/** One module registering every stage's processor. */
+export function allStagesSource() {
+  return STAGE_PRELUDE + Object.values(STAGE_SOURCES).join("\n");
+}

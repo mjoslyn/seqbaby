@@ -1,4 +1,5 @@
 import { ENGINE_MACRO_TIPS, PLAITS_MACRO_TIPS, engineByKey, engineSliderLabels } from "./catalog.js";
+import { WORKLET_STAGE_KEYS } from "./fxStageSpecs.js";
 import { HEXOP_ALG_FEEDBACK, HEXOP_ALG_LABELS, hexopCarriers } from "./hexop.js";
 import { applySampleSpeed, disposeLFOs, syncAllLFOs } from "./lfo.js";
 import { redetectDrumKit } from "./meter.js";
@@ -503,6 +504,7 @@ export function resetFxDry(t) {
     t.fxRack.applyCrush(cfg.crush);
     if (cfg.repeat) t.fxRack.applyRepeat(cfg.repeat);
     if (cfg.fuzzgun) t.fxRack.applyFuzzGun(cfg.fuzzgun);
+    for (const key of WORKLET_STAGE_KEYS) if (cfg[key]) t.fxRack.applyStage(key, cfg[key]);
     if (cfg.vocoder) t.fxRack.applyVocoder(cfg.vocoder);
     if (cfg.prism) t.fxRack.applyPrism(cfg.prism);
   }

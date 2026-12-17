@@ -12,6 +12,7 @@
 import { BASS_DEFAULTS, CONTAGION_DEFAULTS, DRONE_DEFAULTS, GUITAR_DEFAULTS, HALO_DEFAULTS, HEXOP_DEFAULTS, LADDER_DEFAULTS, LANCET_DEFAULTS, ORACLE_DEFAULTS, HELLSINE_DEFAULTS, BREATH_DEFAULTS, SIEGE_DEFAULTS, SUB_DEFAULTS, VOX_DEFAULTS } from "./engineData.js";
 
 /** The rack's stages, in chain order, and each one's controls at rest. */
+import { workletStageDefaults } from "./fxStageSpecs.js";
 export function defaultFxConfig() {
   return {
     // Rack input drive + output level. 0.5 = unity on both.
@@ -65,6 +66,9 @@ export function defaultFxConfig() {
     nam:        { wet: 0, input: 0.5, output: 0.5, gate: 0, bass: 0.5, mid: 0.5, treble: 0.5, norm: "on", cab: "off", mic: 0.5, cabmix: 1, model: null, ir: null },
     delay:      { time: 0.375, fbk: 0.35, wet: 0, sync: false, div: 0.5 },
     reverb:     { decay: 2, wet: 0 },
+    // The worklet stages (fxStageSpecs.js): tape stop, pump, resonator,
+    // harmonizer, ott, rotary, shimmer, talk box. Off, every knob at rest.
+    ...workletStageDefaults(),
   };
 }
 

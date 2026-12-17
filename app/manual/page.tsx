@@ -1676,6 +1676,24 @@ export default function ManualPage() {
             records. With the transport stopped it keeps firing at the last tempo.
           </p>
           <p>
+            Eight more stages sit in the same rack.{" "}
+            <span className={styles.ui}>tape stop</span> slows the track to a halt and
+            spins it back up, every few bars on the bar line or when you pull{" "}
+            <span className={styles.ui}>brake</span>.{" "}
+            <span className={styles.ui}>pump</span> shapes the level on the beat, a
+            sidechain duck without a kick or a trance gate.{" "}
+            <span className={styles.ui}>resonator</span> rings tuned strings from the
+            track, on its own notes, so drums become chords.{" "}
+            <span className={styles.ui}>harmonizer</span> adds two pitched voices in the
+            song's key. <span className={styles.ui}>ott</span> squashes three bands up
+            and down at once. <span className={styles.ui}>rotary</span> is a spinning
+            speaker; turn <span className={styles.ui}>speed</span> and the rotors take
+            their time to get there. <span className={styles.ui}>shimmer</span> is a
+            reverb whose tail climbs in pitch.{" "}
+            <span className={styles.ui}>talk box</span> puts the track through a mouth,
+            and can say a new vowel on every step.
+          </p>
+          <p>
             <span className={styles.ui}>glide</span> lives here too. It slides the
             pitch between notes instead of jumping, for portamento leads and basses.
           </p>

@@ -1,0 +1,181 @@
+// ---- The worklet stages, as data ---------------------------------------------
+// Eight rack stages share one path through the app (workletStages.js): each is
+// an AudioWorklet node inside the rack's linear wet/dry crossfade, every knob a
+// 0..1 k-rate AudioParam, every select a message. What each one IS lives here,
+// once: its knobs (default, label, what it does), its selects, whether it takes
+// the transport's step clock or the track's notes, its colour. Everything else
+// (the panel row, the LFO and automation targets, the right-click menu, the
+// song builder's checks, the rack's nodes) is made from this table.
+//
+// No imports, so the song builder and the tests read it from Node.
+//
+// Knob and select names are lowercase letters only: fxLanePath and the copy
+// keys ("tapestop#2") parse them with [a-z]+.
+
+export const WORKLET_STAGE_SPECS = {
+  tapestop: {
+    label: "tape stop", color: "#c9a227", clock: true,
+    tip: "the track slows to a halt like a tape machine switched off, and spins back up",
+    knobs: {
+      every:  [0.75, "every",  "how often it stops by itself: off, or every 1, 2, 4 or 8 bars, landing on the bar line"],
+      length: [0.43, "length", "how long the stop takes, 1 to 16 steps, ending on the bar line"],
+      curve:  [0.5,  "curve",  "how the tape slows: straight down, or holding speed and then dropping fast"],
+      spin:   [0.3,  "spin",   "how long it takes to spin back up after the stop; zero cuts straight back in"],
+      chance: [1,    "chance", "how often a stop it could make is made. The same song stops in the same places"],
+      brake:  [0,    "brake",  "pull it past halfway to stop the tape now, let it back to spin up. For a lane, a pad or a hand"],
+    },
+    selects: {},
+  },
+  pump: {
+    label: "pump", color: "#4fc3f7", clock: true,
+    tip: "the volume shaped on the beat: a sidechain duck without a kick, or a trance gate",
+    knobs: {
+      depth:   [0.8, "depth",   "how far the shape pulls the level down"],
+      rate:    [0.5, "rate",    "how long one pump is: a sixteenth to a bar"],
+      attack:  [0.1, "attack",  "how soft the edges are: zero is hard, up is smooth"],
+      release: [0.5, "release", "duck: how long the level takes to come back"],
+      offset:  [0,   "offset",  "where in the beat the shape starts"],
+    },
+    selects: {
+      shape: [["duck", "gate", "saw", "ramp", "trance"], "duck", "shape",
+        "duck pulls down on the beat and lets go, gate cuts each beat in half, saw falls, ramp rises, trance chops sixteenths in a fixed pattern"],
+    },
+  },
+  resonator: {
+    label: "resonator", color: "#b388ff", notes: true,
+    tip: "tuned strings the track rings: drums become chords, noise becomes a pad in key",
+    knobs: {
+      decay:  [0.5, "decay",  "how long the strings ring"],
+      bright: [0.5, "bright", "how much top the strings keep: low is a wooden thud, high a metal ring"],
+      pitch:  [0.5, "pitch",  "the strings moved up or down, two octaves either way; the middle is no change"],
+      spread: [0.5, "spread", "the strings spread across the stereo field"],
+      drive:  [0.2, "drive",  "how hard the track strikes the strings, into a soft clip"],
+    },
+    selects: {
+      tune:  [["notes", "fixed"], "notes", "tune", "notes: the strings play the track's own notes. fixed: they sit on C3 (and pitch)"],
+      chord: [["unison", "octaves", "fifths", "major", "minor", "sus"], "octaves", "chord", "the strings stacked on each note"],
+    },
+  },
+  harmonizer: {
+    label: "harmonizer", color: "#81c784", notes: true, scale: true,
+    tip: "two pitched copies of the track, in the song's key on its own notes",
+    knobs: {
+      first:  [0.625, "first",  "the first voice: a third, a fifth, an octave, up or down. In key, a scale step; fixed, semitones"],
+      second: [0.75,  "second", "the second voice, the same way; the middle of the knob is off"],
+      blend:  [0.5,   "blend",  "the balance between the two voices"],
+      level:  [0.7,   "level",  "how loud the voices are against the track"],
+      spread: [0.5,   "spread", "the voices pulled out to either side"],
+      detune: [0.2,   "detune", "the voices a few cents out, for width"],
+    },
+    selects: {
+      mode: [["key", "fixed"], "key", "mode",
+        "key: the voices move in steps of the song's scale on the track's notes (a major scale when none is on). fixed: in semitones"],
+    },
+  },
+  ott: {
+    label: "ott", color: "#ff7043",
+    tip: "three-band compression up and down at once: loud, dense and modern",
+    knobs: {
+      depth: [0.6, "depth", "how much of it there is"],
+      time:  [0.5, "time",  "how fast it moves: low is snappy, high is smooth"],
+      up:    [0.6, "up",    "upward: quiet sounds and tails pulled up"],
+      down:  [0.6, "down",  "downward: loud sounds pushed down"],
+      low:   [0.5, "low",   "the low band's level after it, six dB either way"],
+      mid:   [0.5, "mid",   "the mid band's level after it"],
+      high:  [0.5, "high",  "the high band's level after it"],
+      out:   [0.5, "out",   "the output level, twelve dB either way"],
+    },
+    selects: {},
+  },
+  rotary: {
+    label: "rotary", color: "#a1887f",
+    tip: "a rotating speaker: a horn and a drum spinning, with the speed's ramp in between",
+    knobs: {
+      speed:   [0.5, "speed",   "zero stops the rotors, the middle is slow (chorale), the top fast (tremolo); they speed up and slow down as rotors do"],
+      accel:   [0.5, "accel",   "how long the rotors take to change speed"],
+      drive:   [0.2, "drive",   "the amp in front of the speaker"],
+      balance: [0.5, "balance", "horn against drum: treble against bass"],
+      doppler: [0.5, "doppler", "how much the pitch wobbles as the horn turns"],
+      width:   [0.7, "width",   "how far apart the two mics are"],
+    },
+    selects: {},
+  },
+  shimmer: {
+    label: "shimmer", color: "#e1bee7",
+    tip: "a reverb that climbs: its tail pitched up as it feeds back",
+    knobs: {
+      decay:    [0.6, "decay",    "how long the tail is, half a second to fifteen"],
+      amount:   [0.6, "amount",   "how much of the tail is pitched up as it goes round"],
+      interval: [0.5, "interval", "what the tail climbs by: a fourth, a fifth, an octave, an octave and a fifth, two octaves"],
+      tone:     [0.5, "tone",     "how bright the tail stays"],
+      predelay: [0.2, "predelay", "a gap before the tail, up to 200ms"],
+      mod:      [0.3, "mod",      "the tail's lines wander, so it does not ring on its own modes"],
+    },
+    selects: {},
+  },
+  talkbox: {
+    label: "talk box", color: "#ffd54f", clock: true,
+    tip: "the track through a mouth: three formants, a vowel knob, and vowels that move on the steps",
+    knobs: {
+      vowel: [0.5, "vowel", "the vowel: u o a e i across the knob"],
+      size:  [0.5, "size",  "the mouth: smaller up, bigger down"],
+      q:     [0.5, "q",     "how sharp the formants are"],
+      drive: [0.3, "drive", "how hard the track goes in, into a soft clip"],
+      seq:   [0,    "seq",  "zero holds the vowel; up, every step picks a new vowel this far from it. The same song says the same thing"],
+      glide: [0.4, "glide", "how long the mouth takes to move between vowels"],
+    },
+    selects: {},
+  },
+};
+
+export const WORKLET_STAGE_KEYS = Object.keys(WORKLET_STAGE_SPECS);
+export const workletStageKnobs = (key) => Object.keys(WORKLET_STAGE_SPECS[key]?.knobs || {});
+export const workletStageSelects = (key) => Object.fromEntries(Object.entries(WORKLET_STAGE_SPECS[key]?.selects || {}).map(([k, v]) => [k, v[0]]));
+
+/** Each stage's config at rest: off, every knob and select at its default. */
+export function workletStageDefaults() {
+  const out = {};
+  for (const [key, s] of Object.entries(WORKLET_STAGE_SPECS)) {
+    const c = { wet: 0 };
+    for (const [k, v] of Object.entries(s.selects)) c[k] = v[1];
+    for (const [k, v] of Object.entries(s.knobs)) c[k] = v[0];
+    out[key] = c;
+  }
+  return out;
+}
+
+/** The LFO / lane label for a knob: "pump depth". */
+export const workletKnobLabel = (key, k) => `${WORKLET_STAGE_SPECS[key].label} ${WORKLET_STAGE_SPECS[key].knobs[k]?.[1] ?? k}`;
+
+/** The lists the discrete knobs pick from (a knob at v picks round(v * (n - 1))). */
+export const TAPESTOP_EVERY = [0, 1, 2, 4, 8];            // bars; 0 is off
+export const TAPESTOP_LENGTH = [1, 2, 3, 4, 6, 8, 12, 16];  // steps
+export const PUMP_RATES = [1, 2, 4, 8, 16];                 // steps
+export const PUMP_RATE_LABELS = ["1/16", "1/8", "1/4", "1/2", "1 bar"];
+export const HARMONIZER_DEGREES = [-7, -5, -4, -2, 0, 2, 4, 5, 7];        // scale steps; 0 is off
+export const HARMONIZER_SEMIS = [-12, -7, -5, -4, -3, 0, 3, 4, 5, 7, 12];  // semitones; 0 is off
+export const SHIMMER_INTERVALS = [5, 7, 12, 19, 24];
+export const RESONATOR_CHORDS = {
+  unison: [0], octaves: [0, 12], fifths: [0, 7, 12], major: [0, 4, 7], minor: [0, 3, 7], sus: [0, 5, 7],
+};
+export const pickFrom = (list, v) => list[Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * (list.length - 1))];
+
+/**
+ * The row a stage has on the rack panel, as markup: the title, wet, the
+ * selects, the knobs. The engine puts these into the track template before the
+ * first track is drawn (workletStages.js), so the markup has one source.
+ */
+export function workletStageRowHtml(key) {
+  const s = WORKLET_STAGE_SPECS[key];
+  const esc = (x) => String(x).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const knob = (k, val, label, tip) =>
+    `<label class="sq-fx__ctl" title="${esc(tip)}"><span>${esc(label)}</span><input class="fx-${key}-${k}" type="range" min="0" max="1" step="0.01" value="${val}" /></label>`;
+  let h = `<div class="sq-fx__row" data-fx="${key}"><span class="sq-fx__title" title="${esc(s.tip)}">${esc(s.label)}</span>`;
+  h += knob("wet", 0, "wet", `how much of the ${s.label} is in the signal`);
+  for (const [k, [opts, def, label, tip]] of Object.entries(s.selects)) {
+    h += `<label class="sq-fx__ctl" title="${esc(tip)}"><span>${esc(label)}</span><select class="fx-${key}-${k}">` +
+      opts.map((o) => `<option value="${o}"${o === def ? " selected" : ""}>${o}</option>`).join("") + `</select></label>`;
+  }
+  for (const [k, [def, label, tip]] of Object.entries(s.knobs)) h += knob(k, def, label, tip);
+  return h + `</div>`;
+}

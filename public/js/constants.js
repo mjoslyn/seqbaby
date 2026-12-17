@@ -18,6 +18,7 @@ import {
 } from "./engineData.js";
 import { CHANCE_MOD_KEYS, CHANCE_MOD_LABELS } from "./chanceGen.js";
 import { staticEngineByKey } from "./engineData.js";
+import { WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, workletKnobLabel, workletStageKnobs } from "./fxStageSpecs.js";
 import { EQ_KEYS, EUCLID_MOD_KEYS, EUCLID_MOD_LABELS, NAM_KNOBS, NAM_KNOB_LABELS, PRISM_KNOBS, PRISM_KNOB_LABELS, REPEAT_KNOBS, REPEAT_KNOB_LABELS, FUZZGUN_KNOBS, FUZZGUN_KNOB_LABELS, VOCODER_KNOBS, VOCODER_KNOB_LABELS, eqFromUnit, eqKeyLabel, eqRange, eqToUnit, splitEqKey } from "./soundDefaults.js";
 import { shaperPreampGain } from "./curves.js";
 
@@ -80,6 +81,7 @@ export const LFO_KEYS = [
   ...VOCODER_KNOBS.map(k => `vocoder_${k}`),
   ...REPEAT_KNOBS.map(k => `repeat_${k}`),
   ...FUZZGUN_KNOBS.map(k => `fuzzgun_${k}`),
+  ...WORKLET_STAGE_KEYS.flatMap(s => [s, ...workletStageKnobs(s).map(k => `${s}_${k}`)]),
   ...PRISM_KNOBS.map(k => `prism_${k}`),
   ...NAM_KNOBS.map(k => `nam_${k}`),
   // FX sub-params modulated via setter-driven LFO (no AudioParam target).
@@ -171,6 +173,7 @@ export const LFO_LABELS = {
   ...Object.fromEntries(REPEAT_KNOBS.map(k => [`repeat_${k}`, REPEAT_KNOB_LABELS[k]])),
   fuzzgun: "fuzz gun wet",
   ...Object.fromEntries(FUZZGUN_KNOBS.map(k => [`fuzzgun_${k}`, FUZZGUN_KNOB_LABELS[k]])),
+  ...Object.fromEntries(WORKLET_STAGE_KEYS.flatMap(s => [[s, `${WORKLET_STAGE_SPECS[s].label} wet`], ...workletStageKnobs(s).map(k => [`${s}_${k}`, workletKnobLabel(s, k)])])),
   prism: "prism wet",
   ...Object.fromEntries(PRISM_KNOBS.map(k => [`prism_${k}`, PRISM_KNOB_LABELS[k]])),
   nam: "nam wet",
@@ -248,6 +251,7 @@ export const LFO_AMP_SCALE = {
   // So are the repeat stage's, the discrete ones included (they pick from lists).
   repeat: 1, ...Object.fromEntries(REPEAT_KNOBS.map(k => [`repeat_${k}`, 1])),
   fuzzgun: 1, ...Object.fromEntries(FUZZGUN_KNOBS.map(k => [`fuzzgun_${k}`, 1])),
+  ...Object.fromEntries(WORKLET_STAGE_KEYS.flatMap(s => [[s, 1], ...workletStageKnobs(s).map(k => [`${s}_${k}`, 1])])),
   vocoder: 1, ...Object.fromEntries(VOCODER_KNOBS.map(k => [`vocoder_${k}`, 1])),
   // And the NAM stage's (nam.js): the mix around it, every knob 0..1.
   nam: 1, ...Object.fromEntries(NAM_KNOBS.map(k => [`nam_${k}`, 1])),
@@ -477,7 +481,8 @@ export const FX_STAGE_LEVEL_KEY = {
   gain: "drive",
   vinyl: "amount", cassette: "amount", fuzz: "amount",
   ringmod: "wet", shaper: "wet", crush: "wet", autowah: "wet", chorus: "wet",
-  phaser: "wet", flanger: "wet", pitchshift: "wet", vocoder: "wet", repeat: "wet", fuzzgun: "wet", prism: "wet", nam: "wet", pan: "pos", delay: "wet", reverb: "wet",
+  phaser: "wet", flanger: "wet", pitchshift: "wet", harmonizer: "wet", talkbox: "wet", vocoder: "wet", repeat: "wet", tapestop: "wet",
+  fuzzgun: "wet", resonator: "wet", rotary: "wet", prism: "wet", nam: "wet", ott: "wet", pan: "pos", delay: "wet", shimmer: "wet", reverb: "wet", pump: "wet",
 };
 export const FX_STAGE_LABELS = {
   gain: "gain",
@@ -485,6 +490,7 @@ export const FX_STAGE_LABELS = {
   shaper: "shaper", crush: "crush", autowah: "auto-wah", chorus: "chorus",
   phaser: "phaser", flanger: "flanger", pitchshift: "pitch shift", vocoder: "vocoder", repeat: "beat repeat", fuzzgun: "fuzz gun", prism: "prism", nam: "nam amp", pan: "pan",
   delay: "delay", reverb: "reverb",
+  ...Object.fromEntries(WORKLET_STAGE_KEYS.map(s => [s, WORKLET_STAGE_SPECS[s].label])),
 };
 export const FX_STAGE_KEYS = Object.keys(FX_STAGE_LEVEL_KEY);
 // Where a stage's level control sits when the stage does nothing. 0 for every
@@ -558,6 +564,7 @@ export const FX_LFO_STAGE = {
   vocoder: "vocoder", ...Object.fromEntries(VOCODER_KNOBS.map(k => [`vocoder_${k}`, "vocoder"])),
   repeat: "repeat", ...Object.fromEntries(REPEAT_KNOBS.map(k => [`repeat_${k}`, "repeat"])),
   fuzzgun: "fuzzgun", ...Object.fromEntries(FUZZGUN_KNOBS.map(k => [`fuzzgun_${k}`, "fuzzgun"])),
+  ...Object.fromEntries(WORKLET_STAGE_KEYS.flatMap(s => [[s, s], ...workletStageKnobs(s).map(k => [`${s}_${k}`, s])])),
   prism: "prism", ...Object.fromEntries(PRISM_KNOBS.map(k => [`prism_${k}`, "prism"])),
   nam: "nam", ...Object.fromEntries(NAM_KNOBS.map(k => [`nam_${k}`, "nam"])),
   pan: "pan",
@@ -781,6 +788,7 @@ export const AUTOMATION_TARGETS = {
   ...Object.fromEntries(REPEAT_KNOBS.map(k => [`fx.repeat.${k}`, { label: REPEAT_KNOB_LABELS[k] }])),
   "fx.fuzzgun":         { label: "fuzz gun wet" },
   ...Object.fromEntries(FUZZGUN_KNOBS.map(k => [`fx.fuzzgun.${k}`, { label: FUZZGUN_KNOB_LABELS[k] }])),
+  ...Object.fromEntries(WORKLET_STAGE_KEYS.flatMap(s => [[`fx.${s}`, { label: `${WORKLET_STAGE_SPECS[s].label} wet` }], ...workletStageKnobs(s).map(k => [`fx.${s}.${k}`, { label: workletKnobLabel(s, k) }])])),
   "fx.prism":           { label: "prism wet" },
   ...Object.fromEntries(PRISM_KNOBS.map(k => [`fx.prism.${k}`, { label: PRISM_KNOB_LABELS[k] }])),
   "fx.nam":             { label: "nam wet" },
@@ -814,6 +822,7 @@ export const TRACK_FX_LFO_KEYS = new Set([
   "prism", ...PRISM_KNOBS.map(k => `prism_${k}`),
   "repeat", ...REPEAT_KNOBS.map(k => `repeat_${k}`),
   "fuzzgun", ...FUZZGUN_KNOBS.map(k => `fuzzgun_${k}`),
+  ...WORKLET_STAGE_KEYS.flatMap(s => [s, ...workletStageKnobs(s).map(k => `${s}_${k}`)]),
   "vocoder", ...VOCODER_KNOBS.map(k => `vocoder_${k}`),
   "nam", ...NAM_KNOBS.map(k => `nam_${k}`),
 ]);

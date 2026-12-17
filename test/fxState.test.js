@@ -20,6 +20,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { AUTOMATION_TARGETS, FX_STAGE_LEVEL_KEY, fxLanePath } from "../public/js/constants.js";
 import { defaultFxConfig } from "../public/js/soundDefaults.js";
+import { WORKLET_STAGE_KEYS } from "../public/js/fxStageSpecs.js";
 import * as sb from "../public/js/songBuilder.js";
 
 const src = (f) => readFileSync(`public/js/${f}`, "utf8");
@@ -34,9 +35,14 @@ test("the rack's FX_APPLY covers every stage, and each method exists", () => {
   const table = fxApplyTable();
   const rack = src("fxRack.js");
   for (const stage of [...Object.keys(FX_STAGE_LEVEL_KEY), "amp"]) {
+    // The worklet stages go through one method, applyStage (workletStages.js).
+    if (WORKLET_STAGE_KEYS.includes(stage)) continue;
     assert.ok(table[stage], `FX_APPLY has ${stage}`);
     assert.match(rack, new RegExp(`\\n  ${table[stage]}\\(`), `FXRack has ${table[stage]}()`);
   }
+  assert.match(rack, /\.\.\.Object\.fromEntries\(WORKLET_STAGE_KEYS\.map\(k => \[k, `applyStage_\$\{k\}`\]\)\)/, "FX_APPLY names every worklet stage");
+  assert.match(rack, /FXRack\.prototype\[`applyStage_\$\{key\}`\]/, "and each name is a method");
+  assert.match(rack, /\n  applyStage\(key, c = \{\}\) \{/);
 });
 
 test("patternSound recalls through the rack's own FX_APPLY, not a copy", () => {

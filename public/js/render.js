@@ -37,6 +37,8 @@ import {
   REPEAT_KNOBS, REPEAT_MODES, repeatGateLabel, repeatGridLabel, repeatIntervalLabel, repeatOffsetLabel,
   repeatPercentLabel, repeatPitchLabel,
 } from "./repeat.js";
+import { WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, installStageRows, stageReadout, workletStageKnobs, workletStageSelects } from "./workletStages.js";
+import { FX_STAGE_KEYS as RACK_ORDER } from "./constants.js";
 import { FUZZGUN_KNOBS, FUZZGUN_PATTERN_NAMES, fuzzgunPercentLabel, fuzzgunRateLabel, fuzzgunSweepLabel, fuzzgunToneLabel } from "./fuzzgun.js";
 import { VOCODER_KNOBS, VOCODER_SELECTS, vocoderFormantLabel, vocoderPitchLabel, vocoderReleaseLabel } from "./vocoder.js";
 import { patternMeter, redetectDrumKit, stepsPerBarForMeter, stepsPerBeatForMeter } from "./meter.js";
@@ -718,6 +720,7 @@ QUICKROW_MQ?.addEventListener("change", () => { for (const t of state.tracks) ap
 
 export function renderTrack(t) {
   const tpl = document.getElementById("track-template");
+  installStageRows(tpl, RACK_ORDER);
   const node = tpl.content.firstElementChild.cloneNode(true);
   t.el = node;
   node.dataset.trackId = String(t.id);
@@ -1914,6 +1917,12 @@ export function applyFxToTrack(t, fx) {
     readUnit("fuzzgun", ["wet", ...FUZZGUN_KNOBS]);
     if (FUZZGUN_PATTERN_NAMES.includes(fx.fuzzgun.pattern)) cfg.fuzzgun.pattern = fx.fuzzgun.pattern;
   }
+  for (const key of WORKLET_STAGE_KEYS) {
+    if (!fx[key] || typeof fx[key] !== "object") continue;
+    cfg[key] = { ...defaultFxConfig()[key], ...(cfg[key] || {}) };
+    readUnit(key, ["wet", ...workletStageKnobs(key)]);
+    for (const [k, opts] of Object.entries(workletStageSelects(key))) if (opts.includes(fx[key][k])) cfg[key][k] = fx[key][k];
+  }
   if (fx.prism && typeof fx.prism === "object") {
     cfg.prism = { ...defaultFxConfig().prism, ...(cfg.prism || {}) };
     readUnit("prism", ["wet", ...PRISM_KNOBS]);
@@ -1950,6 +1959,7 @@ export function applyFxToTrack(t, fx) {
     t.fxRack.applyPitchShift(cfg.pitchshift);
     if (cfg.repeat) t.fxRack.applyRepeat(cfg.repeat);
     if (cfg.fuzzgun) t.fxRack.applyFuzzGun(cfg.fuzzgun);
+    for (const key of WORKLET_STAGE_KEYS) if (cfg[key]) t.fxRack.applyStage(key, cfg[key]);
     if (cfg.vocoder) t.fxRack.applyVocoder(cfg.vocoder);
     if (cfg.prism) t.fxRack.applyPrism(cfg.prism);
     if (cfg.nam) t.fxRack.applyNam(cfg.nam);
@@ -2032,6 +2042,10 @@ export function refreshFxPanelUI(t) {
   for (const k of ["wet", "mode", ...REPEAT_KNOBS]) set(`.fx-repeat-${k}`, cfg.repeat[k]);
   cfg.fuzzgun = { ...defaultFxConfig().fuzzgun, ...(cfg.fuzzgun || {}) };
   for (const k of ["wet", "pattern", ...FUZZGUN_KNOBS]) set(`.fx-fuzzgun-${k}`, cfg.fuzzgun[k]);
+  for (const key of WORKLET_STAGE_KEYS) {
+    cfg[key] = { ...defaultFxConfig()[key], ...(cfg[key] || {}) };
+    for (const k of ["wet", ...workletStageKnobs(key), ...Object.keys(workletStageSelects(key))]) set(`.fx-${key}-${k}`, cfg[key][k]);
+  }
   cfg.vocoder = { ...defaultFxConfig().vocoder, ...(cfg.vocoder || {}) };
   for (const k of ["wet", ...VOCODER_KNOBS, ...Object.keys(VOCODER_SELECTS)]) set(`.fx-vocoder-${k}`, cfg.vocoder[k]);
   cfg.nam = { ...defaultFxConfig().nam, ...(cfg.nam || {}) };
@@ -2128,6 +2142,9 @@ export function wireFxPanel(t, panel) {
   for (const k of ["wet", ...PRISM_KNOBS, ...Object.keys(PRISM_SELECTS)]) set(`.fx-prism-${k}`, fc.prism[k]);
   for (const k of ["wet", "mode", ...REPEAT_KNOBS]) set(`.fx-repeat-${k}`, fc.repeat[k]);
   if (fc.fuzzgun) for (const k of ["wet", "pattern", ...FUZZGUN_KNOBS]) set(`.fx-fuzzgun-${k}`, fc.fuzzgun[k]);
+  for (const key of WORKLET_STAGE_KEYS) {
+    if (fc[key]) for (const k of ["wet", ...workletStageKnobs(key), ...Object.keys(workletStageSelects(key))]) set(`.fx-${key}-${k}`, fc[key][k]);
+  }
   for (const k of ["wet", ...VOCODER_KNOBS, ...Object.keys(VOCODER_SELECTS)]) set(`.fx-vocoder-${k}`, fc.vocoder[k]);
   wireFxReadouts(panel, "fx", (stage) => t.fxConfig[stage]);
 
@@ -2231,6 +2248,17 @@ export function wireFxPanel(t, panel) {
     t.fxRack?.applyFuzzGun(fc.fuzzgun);
   };
 
+  // The worklet stages, one handler each, read off their own row.
+  const applyStage = {};
+  for (const key of WORKLET_STAGE_KEYS) {
+    applyStage[key] = () => {
+      if (!fc[key]) fc[key] = { ...defaultFxConfig()[key] };
+      for (const k of ["wet", ...workletStageKnobs(key)]) { const el = q(`.fx-${key}-${k}`); if (el) fc[key][k] = Number(el.value); }
+      for (const k of Object.keys(workletStageSelects(key))) { const el = q(`.fx-${key}-${k}`); if (el) fc[key][k] = el.value; }
+      t.fxRack?.applyStage(key, fc[key]);
+    };
+  }
+
   const applyVocoder = () => {
     if (!fc.vocoder) fc.vocoder = { ...defaultFxConfig().vocoder };
     for (const k of ["wet", ...VOCODER_KNOBS]) { const el = q(`.fx-vocoder-${k}`); if (el) fc.vocoder[k] = Number(el.value); }
@@ -2291,6 +2319,10 @@ export function wireFxPanel(t, panel) {
   q(".fx-repeat-mode")?.addEventListener("change", applyRepeat);
   for (const k of ["wet", ...FUZZGUN_KNOBS]) q(`.fx-fuzzgun-${k}`)?.addEventListener("input", applyFuzzGun);
   q(".fx-fuzzgun-pattern")?.addEventListener("change", applyFuzzGun);
+  for (const key of WORKLET_STAGE_KEYS) {
+    for (const k of ["wet", ...workletStageKnobs(key)]) q(`.fx-${key}-${k}`)?.addEventListener("input", applyStage[key]);
+    for (const k of Object.keys(workletStageSelects(key))) q(`.fx-${key}-${k}`)?.addEventListener("change", applyStage[key]);
+  }
   for (const k of ["wet", ...VOCODER_KNOBS]) q(`.fx-vocoder-${k}`)?.addEventListener("input", applyVocoder);
   for (const k of Object.keys(VOCODER_SELECTS)) q(`.fx-vocoder-${k}`)?.addEventListener("change", applyVocoder);
   for (const k of ["wet", ...NAM_KNOBS]) q(`.fx-nam-${k}`)?.addEventListener("input", applyNam);
@@ -2306,7 +2338,7 @@ export function wireFxPanel(t, panel) {
     ringmod: applyRingMod, shaper: applyWaveShaper, crush: applyCrush,
     autowah: applyAutoWah, chorus: applyChorus, phaser: applyPhaser,
     flanger: applyFlanger, pitchshift: applyPitchShift, vocoder: applyVocoder, repeat: applyRepeat, fuzzgun: applyFuzzGun, prism: applyPrism, nam: applyNam,
-    delay: applyDelay, reverb: applyReverb,
+    delay: applyDelay, reverb: applyReverb, ...applyStage,
   };
   const defaults = defaultFxConfig();
   panel.querySelectorAll(".sq-fx__row").forEach(row => {
@@ -2432,6 +2464,9 @@ function wireFxReadouts(root, prefix, cfgOf) {
   ro("repeat", "vary", repeatPercentLabel);
   ro("repeat", "decay", repeatPercentLabel);
   ro("repeat", "pitch", (v) => repeatPitchLabel(v, cfgOf("repeat")?.mode));
+  for (const key of WORKLET_STAGE_KEYS) {
+    for (const k of workletStageKnobs(key)) { const fn = stageReadout(key, k); ro(key, k, (v) => fn(v, cfgOf(key))); }
+  }
   ro("fuzzgun", "rate", fuzzgunRateLabel);
   ro("fuzzgun", "sweep", fuzzgunSweepLabel);
   ro("fuzzgun", "tone", fuzzgunToneLabel);
