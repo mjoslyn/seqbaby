@@ -256,6 +256,12 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
     ramp(rack.repeatParams?.[which], vv, vn);
     return;
   }
+  if (key.startsWith("fx.fuzzgun.")) {
+    const which = after(key, "fx.fuzzgun.");
+    if (rack.config.fuzzgun) rack.config.fuzzgun[which] = vv;
+    ramp(rack.fuzzgunParams?.[which], vv, vn);
+    return;
+  }
   if (key.startsWith("fx.nam.")) {
     const which = after(key, "fx.nam.");
     if (rack.config.nam) rack.config.nam[which] = vv;
@@ -335,6 +341,11 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
       if (rack.config.repeat) rack.config.repeat.wet = vv;
       ramp(rack.repeatWetBus?.gain, vv, vn);
       ramp(rack.repeatDryBus?.gain, 1 - vv, 1 - vn);
+      return;
+    case "fx.fuzzgun":
+      if (rack.config.fuzzgun) rack.config.fuzzgun.wet = vv;
+      ramp(rack.fuzzgunWetBus?.gain, vv, vn);
+      ramp(rack.fuzzgunDryBus?.gain, 1 - vv, 1 - vn);
       return;
     case "fx.prism":
       if (rack.config.prism) rack.config.prism.wet = vv;

@@ -286,6 +286,8 @@ export function getModTarget(t, key) {
   if (key.startsWith("vocoder_")) return rack.vocoderParams?.[after(key, "vocoder_")] ?? null;
   if (key === "repeat") return rack.repeatWetBus?.gain ?? null;
   if (key.startsWith("repeat_")) return rack.repeatParams?.[after(key, "repeat_")] ?? null;
+  if (key === "fuzzgun") return rack.fuzzgunWetBus?.gain ?? null;
+  if (key.startsWith("fuzzgun_")) return rack.fuzzgunParams?.[after(key, "fuzzgun_")] ?? null;
   if (key.startsWith("prism_")) return rack.prismParams?.[after(key, "prism_")] ?? null;
   // The NAM stage likewise (nam.js).
   if (key === "nam") return rack.namWetBus?.gain ?? null;

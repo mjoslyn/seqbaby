@@ -173,6 +173,9 @@ env / fx / eq / comp / mod / automation per track.
 - `repeat.js` — the repeat: a beat repeat and a live slicer as one
   AudioWorklet rack stage, clocked by the transport's steps. Same file shape
   again. See the repeat section below.
+- `fuzzgun.js` — the fuzz gun: the track fired as shots of octave fuzz on
+  the transport's grid, each with a falling zap, one AudioWorklet rack
+  stage clocked as repeat.js is. See the fuzz gun section below.
 - `namRig.js` — a capture on the nam stage playing a guitar's or bass's
   amp: their own amp and cab bypassed and greyed while it is on.
 - `nam.js` / `namKernel.js` — the `nam amp` rack stage: a Neural Amp
@@ -488,7 +491,7 @@ npm test               # node --test: the pure modules (session format, chance g
                        #   version tree, song names, share card copy, the song builder, the jam diff,
                        #   song previews, a compose turn's change summary, grid avatars, the songs and people explorers,
                        #   the Strudel bridge, the reverb, the filter models, the guitar, the contagion,
-                       #   the vox and its phonetic reader, the breath, the lancet, the halo, the prism, the repeat, the vocoder,
+                       #   the vox and its phonetic reader, the breath, the lancet, the halo, the prism, the repeat, the fuzz gun, the vocoder,
                        #   the ladder, the oracle, the hellsine, the nam stage, the arrangement, the piano view's notes,
                        #   the data layer's access rules, auth, the Supabase importer,
                        #   the compose turn's polish pass and hearing notes)
@@ -564,7 +567,7 @@ voice → filterNode → eqNode → compressor → fxRack → masterGain → mas
   from any track's `voice.getOutputNode()`).
 - `fxRack` — `FXRack`, serial chain in this order: **gain → vinyl → cassette → fuzz →
   ring mod → wave shaper → crush → auto-wah → chorus → phaser → flanger →
-  pitch shift → vocoder → repeat → prism → nam → pan → delay → reverb**. `defaultFxConfig()` keys match. That is
+  pitch shift → vocoder → repeat → fuzz gun → prism → nam → pan → delay → reverb**. `defaultFxConfig()` keys match. That is
   the order of a song with no `fxConfig.order`; see the fx chain section below
   for a track's own order and a stage added more than once.
 - **gain and pan are stages like any other** (one GainNode, one
@@ -952,6 +955,45 @@ slice    cut the track into GRID slices as it plays; at each, with CHANCE,
   panel writes `t.fxConfig`, which IS `rack.config`, before calling
   `applyRepeat` / `applyPrism`, so comparing the two never saw a change. That
   is how prism's character selects reached the node only at build time.
+
+## Fuzz gun (`fuzzgun.js`) — the track fired as shots, on the transport's grid
+
+```
+in ─▶ FUZZ (asymmetric + rectified octave, 2x) ─▶ ZAP (svf lowpass, falling)
+     ─▶ LASER (ring mod, falling) ─▶ dc ─▶ GATE (shots) ─▶ out
+```
+
+- **Shots on the sequencer's clock**: the same `clockStep` / `clockStop`
+  messages the repeat stage takes (`FXRack.clockStep` posts to both). A shot
+  is `rate` long (`FUZZGUN_RATES`, 1/64 to a quarter, in steps), open for
+  `0.06 + 0.94 × gate` of it, its edges faded 1.2ms. Shots count from the
+  global tick, so a pattern lines up with the bar. With no clock for four
+  steps (stopped, a key played by hand) it free-runs at the last tempo it
+  heard, 120 until it has heard one.
+- **`pattern`** (`FUZZGUN_PATTERNS`, a `pattern` message): which shots of a
+  cycle fire, steady / gallop / double / triple / pulse / stagger.
+  **`spray`**: a hash of the shot's number skips up to 60% of them and
+  wobbles the zap of the rest, so a song fires the same shots every time.
+- **The fuzz holds its level**: gain `10^(2.4 × fuzz)` with a bias for even
+  harmonics, the rectified octave blended by `octave`, divided back out by
+  what it does to a -10dB sine. 2x on a midpoint, averaged.
+- **The zap** is a TPT svf lowpass that starts `6 × zap` octaves above
+  `tone` (250Hz..11kHz) and falls with a time constant of 4ms..0.4s
+  (`sweep`), its resonance rising with `zap`, the peak partly taken back
+  out. **The laser** is a ring modulator whose carrier falls with it, from
+  ~4kHz to 90Hz.
+- **The DC blocker is before the gate**, or a shut shot is a blocker
+  settling, not silence. Insert, not mix: silence between shots at wet 1,
+  the rack's linear crossfade (`fuzzgunWetBus`) below that.
+- Knobs `rate gate fuzz octave zap sweep laser tone spray` (`FUZZGUN_KNOBS`),
+  each a 0..1 k-rate AudioParam: `fx-fuzzgun-<k>` / `fuzzgun_<k>` /
+  `fx.fuzzgun.<k>`; `fuzzgun` / `fx.fuzzgun` the wet. Copies, p-lock, save,
+  undo, a jam, the builder (`setFx(song, i, "fuzzgun", {...})`) and code
+  (`.fx('fuzzgun.zap', 0.8)`) carry it with no code of their own.
+- Reasoned, not measured against any pedal or record. `test/fuzzgun.test.js`
+  renders the processor in Node with a simulated clock.
+- Loading: Blob-URL registration from `loadWorklet()`; a failure passes the
+  signal through (`fuzzgunParams` empty, every write checks).
 
 ## NAM (`nam.js`) — a Neural Amp Modeler capture as a rack stage
 
@@ -7707,7 +7749,7 @@ through a 6ms fade on its gain).
   do the same, or use `currentBpm()` (lfo.js) as the sync helpers do.
 - **Worklet processor sources are template literals** (`silverbox.js`,
   `contagion.js`, `hexop.js`, `guitar.js`, `bass.js`, `subbass.js`,
-  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `ladder.js`, `oracle.js`, `hellsine.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`,
+  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `ladder.js`, `oracle.js`, `hellsine.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`,
   `filterModels.js`),
   so a stray backtick or `${` inside one — including in a comment — truncates
   the string. The module still parses, `node --check` still passes, and the
@@ -7830,7 +7872,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 109 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 113 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.

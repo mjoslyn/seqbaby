@@ -23,6 +23,7 @@ import { loadBreathWorklet } from "./breath.js";
 import { loadCrusherWorklet } from "./crusher.js";
 import { loadPrismWorklet } from "./prism.js";
 import { loadRepeatWorklet } from "./repeat.js";
+import { loadFuzzGunWorklet } from "./fuzzgun.js";
 import { loadVocoderWorklet } from "./vocoder.js";
 import { loadNamWorklet } from "./nam.js";
 import { loadReverbWorklet } from "./reverb.js";
@@ -306,11 +307,13 @@ export function loadWorklet() {
   const prism = loadPrismWorklet(state.audioCtx).catch(e => { console.warn("prism worklet load failed", e); });
   // The beat repeat / slicer: a buffer and a read head on the transport's clock.
   const repeat = loadRepeatWorklet(state.audioCtx).catch(e => { console.warn("repeat worklet load failed", e); });
+  // The fuzz gun: shots of fuzz on the transport's clock.
+  const fuzzgun = loadFuzzGunWorklet(state.audioCtx).catch(e => { console.warn("fuzz gun worklet load failed", e); });
   // The vocoder: a filter bank and a carrier, the rack's.
   const vocoder = loadVocoderWorklet(state.audioCtx).catch(e => { console.warn("vocoder worklet load failed", e); });
   // A Neural Amp Modeler capture: a network run per sample, the rack's.
   const nam = loadNamWorklet(state.audioCtx).catch(e => { console.warn("nam worklet load failed", e); });
-  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, hellsine, breath, crusher, reverb, analogFilter, prism, repeat, nam, vocoder]);
+  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, hellsine, breath, crusher, reverb, analogFilter, prism, repeat, fuzzgun, nam, vocoder]);
 }
 
 /**

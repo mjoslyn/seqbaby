@@ -40,6 +40,11 @@ export function defaultFxConfig() {
     // sixteenth for a beat.
     repeat:     { wet: 0, mode: "repeat", chance: 0.5, interval: 0.5, offset: 0.75,
                   gate: 0.33, grid: 0.33, vary: 0, pitch: 0.5, decay: 0, pitchV: 2 },
+    // The fuzz gun (fuzzgun.js): the track chopped into shots on the
+    // transport's grid, each one through an octave fuzz with a falling zap.
+    // `rate` picks the shot length from FUZZGUN_RATES; `wet` is the mix.
+    fuzzgun:    { wet: 0, pattern: "steady", rate: 0.17, gate: 0.55, fuzz: 0.7, octave: 0.35,
+                  zap: 0.5, sweep: 0.35, laser: 0.2, tone: 0.6, spray: 0 },
     // A channel vocoder (vocoder.js): the track is the voice, the stage makes
     // the carrier (a wave playing the track's own notes, or one fixed note).
     // pitch is ±24 semitones and formant ±12 with the middle 0.
@@ -102,6 +107,22 @@ export const REPEAT_GRID = [0.25, 0.5, 2 / 3, 1, 4 / 3, 2, 8 / 3, 4, 8, 16];
 export const REPEAT_GRID_LABELS = ["1/64", "1/32", "1/16t", "1/16", "1/8t", "1/8", "1/4t", "1/4", "1/2", "1 bar"];
 export const REPEAT_INTERVAL = [4, 8, 16, 32, 64];
 export const REPEAT_GATE = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
+
+/** The fuzz gun's knobs (fuzzgun.js), every one 0..1 and an AudioParam:
+ *  `fx-fuzzgun-<k>` the control, `fuzzgun_<k>` the LFO, `fx.fuzzgun.<k>` the lane. */
+export const FUZZGUN_KNOBS = ["rate", "gate", "fuzz", "octave", "zap", "sweep", "laser", "tone", "spray"];
+export const FUZZGUN_KNOB_LABELS = {
+  rate: "gun rate", gate: "gun gate", fuzz: "gun fuzz", octave: "gun octave", zap: "gun zap",
+  sweep: "gun sweep", laser: "gun laser", tone: "gun tone", spray: "gun spray",
+};
+/** What the rate knob picks: a shot's length in sixteenth-note steps. */
+export const FUZZGUN_RATES = [0.25, 0.5, 2 / 3, 1, 4 / 3, 2, 4];
+export const FUZZGUN_RATE_LABELS = ["1/64", "1/32", "1/16t", "1/16", "1/8t", "1/8", "1/4"];
+/** Which shots of a cycle fire: 1 fires, 0 rests, counted from the bar. */
+export const FUZZGUN_PATTERNS = {
+  steady: [1], gallop: [1, 0, 1, 1], double: [1, 1, 0, 0], triple: [1, 1, 1, 0], pulse: [1, 0], stagger: [1, 1, 0, 1, 0, 1, 1, 0],
+};
+export const FUZZGUN_PATTERN_NAMES = Object.keys(FUZZGUN_PATTERNS);
 
 /** The NAM stage's knobs (nam.js), every one 0..1 and an AudioParam:
  *  `fx-nam-<k>` the control, `nam_<k>` the LFO, `fx.nam.<k>` the lane. */

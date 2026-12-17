@@ -56,7 +56,7 @@ import {
   BREATH_NUM_CTLS, BREATH_SEL_CTLS, BREATH_TONE_NAMES, breathTone, breathToneDescription,
   normalizeStepWord, voxSyllables,
 } from "./engineData.js";
-import { EQ_KEYS, EUCLID_DEFAULTS, FILTER_TYPES, NAM_CABS, NAM_NORMS, PRISM_SELECTS, REPEAT_MODES, VOCODER_SELECTS, defaultCompConfig, defaultEq, eqRange, defaultFilter, defaultFxConfig, defaultTrackParams, MASTER_KEYS, MASTER_RANGE, masterIsNeutral, normalizeMaster } from "./soundDefaults.js";
+import { EQ_KEYS, EUCLID_DEFAULTS, FILTER_TYPES, NAM_CABS, NAM_NORMS, PRISM_SELECTS, REPEAT_MODES, FUZZGUN_PATTERN_NAMES, VOCODER_SELECTS, defaultCompConfig, defaultEq, eqRange, defaultFilter, defaultFxConfig, defaultTrackParams, MASTER_KEYS, MASTER_RANGE, masterIsNeutral, normalizeMaster } from "./soundDefaults.js";
 import {
   AUTOMATION_TARGETS, FX_STAGE_LEVEL_KEY, LFO_DIVS, LFO_KEYS, LFO_LABELS, PATTERN_COUNT, PATTERN_MODES, STEPS_PER_BAR, fxStageLevel,
   canAutomateKey, canModulateKey, lfoDivLabel, voiceAutoKeysForEngineKey,
@@ -956,13 +956,14 @@ const FX_SELECT = {
   "shaper.mode": ["saturate", "softclip", "clip", "serge", "fold", "wrap"],
   ...Object.fromEntries(Object.entries(PRISM_SELECTS).map(([k, v]) => [`prism.${k}`, v])),
   "repeat.mode": REPEAT_MODES,
+  "fuzzgun.pattern": FUZZGUN_PATTERN_NAMES,
   ...Object.fromEntries(Object.entries(VOCODER_SELECTS).map(([k, v]) => [`vocoder.${k}`, v])),
   "nam.norm": NAM_NORMS,
   "nam.cab": NAM_CABS.filter(c => c !== "file"),
 };
 /**
  * An fx rack stage. `stage` is one of FX_STAGES (gain, vinyl, cassette, fuzz,
- * ringmod, shaper, crush, autowah, chorus, phaser, flanger, pitchshift, vocoder, repeat, prism, nam, pan, delay,
+ * ringmod, shaper, crush, autowah, chorus, phaser, flanger, pitchshift, vocoder, repeat, fuzzgun, prism, nam, pan, delay,
  * reverb, or amp), or a COPY of one, "<stage>#<n>" with n from 2 ("delay#2"),
  * which is made if it is not there; `settings` its controls, or null to take a
  * copy off (with its LFOs and lanes). A stage is on when its level is off its

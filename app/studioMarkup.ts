@@ -1463,6 +1463,27 @@ ${BREATH_PANEL}
           <label class="sq-fx__ctl" title="repeat: each repeat moves this far, 24 semitones down to 24 up, so a roll falls like a tape stopping or climbs. slice: swapped slices are transposed this far. The middle is no change"><span>pitch</span><input class="fx-repeat-pitch" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
           <label class="sq-fx__ctl" title="repeat: each repeat this much quieter. slice: each swapped slice chopped this much shorter"><span>decay</span><input class="fx-repeat-decay" type="range" min="0" max="1" step="0.01" value="0" /></label>
         </div>
+        <div class="sq-fx__row" data-fx="fuzzgun">
+          <span class="sq-fx__title">fuzz gun</span>
+          <label class="sq-fx__ctl" title="how much of the gun is in the signal: all the way is the shots alone, silence between them"><span>wet</span><input class="fx-fuzzgun-wet" type="range" min="0" max="1" step="0.01" value="0" /></label>
+          <label class="sq-fx__ctl" title="which shots fire, counted from the bar: steady fires every one, gallop is one and a rest then two, double and triple fire in bursts, pulse every other one, stagger a broken eight"><span>pattern</span><select class="fx-fuzzgun-pattern">
+            <option value="steady" selected>steady</option>
+            <option value="gallop">gallop</option>
+            <option value="double">double</option>
+            <option value="triple">triple</option>
+            <option value="pulse">pulse</option>
+            <option value="stagger">stagger</option>
+          </select></label>
+          <label class="sq-fx__ctl" title="how long a shot is, 1/64 to a quarter, on the sequencer's grid"><span>rate</span><input class="fx-fuzzgun-rate" type="range" min="0" max="1" step="0.01" value="0.17" /></label>
+          <label class="sq-fx__ctl" title="how much of each shot is open: short is a stutter, all the way is a wall of fuzz"><span>gate</span><input class="fx-fuzzgun-gate" type="range" min="0" max="1" step="0.01" value="0.55" /></label>
+          <label class="sq-fx__ctl" title="how hard the fuzz is driven; the level holds, the grit grows"><span>fuzz</span><input class="fx-fuzzgun-fuzz" type="range" min="0" max="1" step="0.01" value="0.7" /></label>
+          <label class="sq-fx__ctl" title="how much of the fuzz is the rectified octave up"><span>octave</span><input class="fx-fuzzgun-octave" type="range" min="0" max="1" step="0.01" value="0.35" /></label>
+          <label class="sq-fx__ctl" title="how far above the tone each shot's resonant filter starts before it falls: the pew"><span>zap</span><input class="fx-fuzzgun-zap" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
+          <label class="sq-fx__ctl" title="how fast the zap falls, 4ms to 0.4s"><span>sweep</span><input class="fx-fuzzgun-sweep" type="range" min="0" max="1" step="0.01" value="0.35" /></label>
+          <label class="sq-fx__ctl" title="a ring modulator falling with the zap: the laser"><span>laser</span><input class="fx-fuzzgun-laser" type="range" min="0" max="1" step="0.01" value="0.2" /></label>
+          <label class="sq-fx__ctl" title="where the zap lands: dark to open"><span>tone</span><input class="fx-fuzzgun-tone" type="range" min="0" max="1" step="0.01" value="0.6" /></label>
+          <label class="sq-fx__ctl" title="how many shots go astray: skipped, and the zap of the rest wobbling. The same song misses the same shots"><span>spray</span><input class="fx-fuzzgun-spray" type="range" min="0" max="1" step="0.01" value="0" /></label>
+        </div>
         <div class="sq-fx__row" data-fx="prism">
           <span class="sq-fx__title">prism</span>
           <div class="sq-prism">

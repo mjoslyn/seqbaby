@@ -3,9 +3,10 @@ import { buildCrusherNode } from "./crusher.js";
 import { buildReverbNode } from "./reverb.js";
 import { buildPrismNode, prismNodeModes } from "./prism.js";
 import { buildRepeatNode, repeatModeIndex } from "./repeat.js";
+import { buildFuzzGunNode, fuzzgunPatternIndex } from "./fuzzgun.js";
 import { buildVocoderNode, vocoderNodeSet } from "./vocoder.js";
 import { NAM_MIC, buildNamNode, namCabFor } from "./nam.js";
-import { NAM_CABS, NAM_KNOBS, NAM_NODE_KNOBS, NAM_NORMS, PRISM_KNOBS, PRISM_SELECTS, REPEAT_KNOBS, REPEAT_MODES, VOCODER_KNOBS, VOCODER_SELECTS, defaultFxConfig as freshFxConfig } from "./soundDefaults.js";
+import { NAM_CABS, NAM_KNOBS, NAM_NODE_KNOBS, NAM_NORMS, PRISM_KNOBS, PRISM_SELECTS, REPEAT_KNOBS, REPEAT_MODES, FUZZGUN_KNOBS, FUZZGUN_PATTERN_NAMES, VOCODER_KNOBS, VOCODER_SELECTS, defaultFxConfig as freshFxConfig } from "./soundDefaults.js";
 import { fxChainOrder, fxInstanceIds, fxStageLevel, fxStageOf } from "./constants.js";
 import { currentBpm } from "./lfo.js";
 import { setParam } from "./params.js";
@@ -36,7 +37,7 @@ export const FX_APPLY = {
   amp: "applyAmp", gain: "applyGain", pan: "applyPan", vinyl: "applyVinyl", cassette: "applyCassette", fuzz: "applyFuzz",
   ringmod: "applyRingMod", shaper: "applyWaveShaper", crush: "applyCrush",
   autowah: "applyAutoWah", chorus: "applyChorus", phaser: "applyPhaser",
-  flanger: "applyFlanger", pitchshift: "applyPitchShift", vocoder: "applyVocoder", repeat: "applyRepeat", prism: "applyPrism", nam: "applyNam",
+  flanger: "applyFlanger", pitchshift: "applyPitchShift", vocoder: "applyVocoder", repeat: "applyRepeat", fuzzgun: "applyFuzzGun", prism: "applyPrism", nam: "applyNam",
   delay: "applyDelay", reverb: "applyReverb",
 };
 
@@ -390,6 +391,26 @@ export class FXRack {
     this.repeatDryBus.connect(this.repeatSum);
     this.repeatWetBus.connect(this.repeatSum);
 
+    // ── fuzz gun (fuzzgun.js): shots of fuzz on the transport's clock ──
+    // The rack's linear crossfade around the node, as the repeat's. The node
+    // is silent between shots, so wet 1 is the gun alone.
+    this.fuzzgunDryBus = ctx.createGain();
+    this.fuzzgunWetBus = ctx.createGain();
+    this.fuzzgunSum    = ctx.createGain();
+    this.fuzzgunIn     = ctx.createGain();
+    this.fuzzgunNode   = buildFuzzGunNode(ctx, config.fuzzgun);
+    this.fuzzgunParams = {};
+    this._fuzzgunPattern = fuzzgunPatternIndex(config.fuzzgun);
+    if (this.fuzzgunNode) {
+      for (const k of FUZZGUN_KNOBS) this.fuzzgunParams[k] = this.fuzzgunNode.parameters.get(k);
+      this.fuzzgunIn.connect(this.fuzzgunNode);
+      this.fuzzgunNode.connect(this.fuzzgunWetBus);
+    } else {
+      this.fuzzgunIn.connect(this.fuzzgunWetBus);
+    }
+    this.fuzzgunDryBus.connect(this.fuzzgunSum);
+    this.fuzzgunWetBus.connect(this.fuzzgunSum);
+
     // ── prism (prism.js): four modules and a tilt in one worklet ──
     // Parallel wet/dry around the node, the rack's own linear crossfade, like
     // crush: `prism` (the LFO) and `fx.prism` (the lane) drive prismWetBus.
@@ -561,6 +582,7 @@ export class FXRack {
       { key: "pitchshift", ins: [toneIn(this.pitchshift)],              out: this.pitchshift },
       { key: "vocoder",    ins: [this.vocoderDryBus, this.vocoderIn],   out: this.vocoderSum },
       { key: "repeat",     ins: [this.repeatDryBus, this.repeatIn],     out: this.repeatSum },
+      { key: "fuzzgun",    ins: [this.fuzzgunDryBus, this.fuzzgunIn],   out: this.fuzzgunSum },
       { key: "prism",      ins: [this.prismDryBus, this.prismIn],       out: this.prismSum },
       { key: "nam",        ins: [this.namDryBus, this.namIn],           out: this.namSum },
       { key: "pan",        ins: [this.panStage],                        out: this.panStage },
@@ -600,6 +622,7 @@ export class FXRack {
     this.applyPitchShift(config.pitchshift);
     this.applyCrush(config.crush);
     this.applyRepeat(config.repeat);
+    this.applyFuzzGun(config.fuzzgun);
     this.applyVocoder(config.vocoder);
     this.applyPrism(config.prism);
     this.applyNam(config.nam);
@@ -1085,6 +1108,34 @@ export class FXRack {
     this._updateStage("repeat");
   }
   /** Partial configs welcome, filled from the defaults as applyPrism does. */
+  applyFuzzGun(c = {}) {
+    const d = freshFxConfig().fuzzgun;
+    const cfg = this.config.fuzzgun || (this.config.fuzzgun = {});
+    const fill = {};
+    for (const k of Object.keys(d)) if (cfg[k] === undefined) cfg[k] = fill[k] = d[k];
+    c = { ...fill, ...c };
+    for (const k of FUZZGUN_KNOBS) {
+      if (c[k] === undefined || !Number.isFinite(Number(c[k]))) continue;
+      const v = Math.max(0, Math.min(1, Number(c[k])));
+      cfg[k] = v;
+      try { if (this.fuzzgunParams[k]) this.fuzzgunParams[k].value = v; } catch {}
+    }
+    if (c.pattern !== undefined && FUZZGUN_PATTERN_NAMES.includes(c.pattern)) cfg.pattern = c.pattern;
+    // Compared with what the node was last told, as the repeat's mode is.
+    const pattern = fuzzgunPatternIndex(cfg);
+    if (pattern !== this._fuzzgunPattern) {
+      this._fuzzgunPattern = pattern;
+      try { this.fuzzgunNode?.port.postMessage({ type: "pattern", pattern }); } catch {}
+    }
+    if (c.wet !== undefined && Number.isFinite(Number(c.wet))) {
+      const w = Math.max(0, Math.min(1, Number(c.wet)));
+      cfg.wet = w;
+      this.fuzzgunWetBus.gain.value = w;
+      this.fuzzgunDryBus.gain.value = 1 - w;
+    }
+    this._updateStage("fuzzgun");
+  }
+  /** Partial configs welcome, filled from the defaults as applyPrism does. */
   applyVocoder(c = {}) {
     const d = freshFxConfig().vocoder;
     const cfg = this.config.vocoder || (this.config.vocoder = {});
@@ -1133,11 +1184,13 @@ export class FXRack {
   clockStep(time, step, stepDur) {
     for (const id in this._extra) this._extra[id].clockStep(time, step, stepDur);
     try { this.repeatNode?.port.postMessage({ type: "clock", time, step, stepDur }); } catch {}
+    try { this.fuzzgunNode?.port.postMessage({ type: "clock", time, step, stepDur }); } catch {}
   }
   /** The transport stopped: the repeat stage lets go of whatever it holds. */
   clockStop() {
     for (const id in this._extra) this._extra[id].clockStop();
     try { this.repeatNode?.port.postMessage({ type: "stop" }); } catch {}
+    try { this.fuzzgunNode?.port.postMessage({ type: "stop" }); } catch {}
   }
   /**
    * Partial configs welcome, as applyPrism. The capture (`model`, packed by
@@ -1444,6 +1497,12 @@ export class FXRack {
     try { this.repeatDryBus.disconnect(); } catch {}
     try { this.repeatWetBus.disconnect(); } catch {}
     try { this.repeatSum.disconnect(); } catch {}
+    try { this.fuzzgunIn.disconnect(); } catch {}
+    try { this.fuzzgunNode?.port.postMessage({ type: "dispose" }); } catch {}
+    try { this.fuzzgunNode?.disconnect(); } catch {}
+    try { this.fuzzgunDryBus.disconnect(); } catch {}
+    try { this.fuzzgunWetBus.disconnect(); } catch {}
+    try { this.fuzzgunSum.disconnect(); } catch {}
     try { this.prismIn.disconnect(); } catch {}
     try { this.prismNode?.port.postMessage({ type: "dispose" }); } catch {}
     try { this.prismNode?.disconnect(); } catch {}

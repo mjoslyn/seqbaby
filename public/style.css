@@ -1701,6 +1701,7 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-fx__row[data-fx="flanger"] .sq-fx__title { color: #7adfc8; }
 .sq-fx__row[data-fx="pitchshift"] .sq-fx__title { color: #ffaad5; }
 .sq-fx__row[data-fx="repeat"] .sq-fx__title { color: #ff9f6b; }
+.sq-fx__row[data-fx="fuzzgun"] .sq-fx__title { color: #ff5a3c; }
 .sq-fx__row[data-fx="vocoder"] .sq-fx__title { color: #7fe0c8; }
 /* the carrier track's picker only with a track as the carrier; the note source only without */
 .sq-fx__row[data-fx="vocoder"] .sq-voc__from { display: none; }

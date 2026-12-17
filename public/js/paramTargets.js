@@ -15,7 +15,7 @@ import { HELLSINE_MOD_KEYS, HELLSINE_MOD_LABELS } from "./engineData.js";
 import { BREATH_MOD_KEYS, BREATH_MOD_LABELS } from "./engineData.js";
 import { GUITAR_MOD_KEYS, GUITAR_MOD_LABELS } from "./guitar.js";
 import { CHANCE_MOD_KEYS, CHANCE_MOD_LABELS } from "./chanceGen.js";
-import { NAM_KNOBS, NAM_KNOB_LABELS, PRISM_KNOBS, PRISM_KNOB_LABELS, REPEAT_KNOBS, REPEAT_KNOB_LABELS, VOCODER_KNOBS, VOCODER_KNOB_LABELS } from "./soundDefaults.js";
+import { NAM_KNOBS, NAM_KNOB_LABELS, PRISM_KNOBS, PRISM_KNOB_LABELS, REPEAT_KNOBS, REPEAT_KNOB_LABELS, FUZZGUN_KNOBS, FUZZGUN_KNOB_LABELS, VOCODER_KNOBS, VOCODER_KNOB_LABELS } from "./soundDefaults.js";
 import { state } from "./state.js";
 import { syncNamRig } from "./namRig.js";
 
@@ -160,6 +160,8 @@ for (const [cls, lfo, auto] of [
   ...VOCODER_KNOBS.map(k => [`fx-vocoder-${k}`, `vocoder_${k}`, `fx.vocoder.${k}`]),
   ["fx-repeat-wet",       "repeat",           "fx.repeat"],
   ...REPEAT_KNOBS.map(k => [`fx-repeat-${k}`, `repeat_${k}`, `fx.repeat.${k}`]),
+  ["fx-fuzzgun-wet",      "fuzzgun",          "fx.fuzzgun"],
+  ...FUZZGUN_KNOBS.map(k => [`fx-fuzzgun-${k}`, `fuzzgun_${k}`, `fx.fuzzgun.${k}`]),
   ["fx-prism-wet",        "prism",            "fx.prism"],
   ...PRISM_KNOBS.map(k => [`fx-prism-${k}`, `prism_${k}`, `fx.prism.${k}`]),
   ["fx-nam-wet",          "nam",              "fx.nam"],
@@ -335,6 +337,8 @@ export const CONTROL_LABELS = {
   "fx-prism-wet": "prism wet",
   ...Object.fromEntries(REPEAT_KNOBS.map(k => [`fx-repeat-${k}`, REPEAT_KNOB_LABELS[k]])),
   "fx-repeat-wet": "repeat wet", "fx-repeat-mode": "repeat mode",
+  ...Object.fromEntries(FUZZGUN_KNOBS.map(k => [`fx-fuzzgun-${k}`, FUZZGUN_KNOB_LABELS[k]])),
+  "fx-fuzzgun-wet": "fuzz gun wet", "fx-fuzzgun-pattern": "fuzz gun pattern",
   ...Object.fromEntries(VOCODER_KNOBS.map(k => [`fx-vocoder-${k}`, VOCODER_KNOB_LABELS[k]])),
   "fx-vocoder-wet": "vocoder wet", "fx-vocoder-carrier": "vocoder carrier", "fx-vocoder-notes": "vocoder notes",
   ...Object.fromEntries(NAM_KNOBS.map(k => [`fx-nam-${k}`, NAM_KNOB_LABELS[k]])),
@@ -476,6 +480,16 @@ export const PARAM_DESCRIPTIONS = {
   "fx.repeat.vary":      "repeat: how far each trigger's grid wanders from the knob. slice: how many swapped slices play backwards",
   "fx.repeat.pitch":     "repeat: how far each repeat drops in pitch. slice: how far swapped slices are transposed down",
   "fx.repeat.decay":     "repeat: how much quieter each repeat gets. slice: how short each swapped slice is chopped",
+  "fx.fuzzgun":          "dry/wet around the fuzz gun: all the way is the shots alone, silence between them",
+  "fx.fuzzgun.rate":     "how long a shot is, 1/64 to a quarter, on the sequencer's grid",
+  "fx.fuzzgun.gate":     "how much of each shot is open: short is a stutter, all the way is a wall of fuzz",
+  "fx.fuzzgun.fuzz":     "how hard the fuzz is driven; the level holds, the grit grows",
+  "fx.fuzzgun.octave":   "how much of the fuzz is the rectified octave up",
+  "fx.fuzzgun.zap":      "how far above the tone each shot's resonant filter starts before it falls: the pew",
+  "fx.fuzzgun.sweep":    "how fast the zap falls, 4ms to 0.4s",
+  "fx.fuzzgun.laser":    "a ring modulator falling with the zap: the laser",
+  "fx.fuzzgun.tone":     "where the zap lands: dark to open",
+  "fx.fuzzgun.spray":    "how many shots go astray: skipped, and the zap of the rest wobbling. The same song misses the same shots",
   "fx.nam":              "dry/wet around the NAM capture: all the way is the amp alone",
   "fx.nam.input":        "how hard the signal hits the capture, \u00b124dB: more is more drive, as on the amp",
   "fx.nam.output":       "the level after the capture, \u00b124dB",

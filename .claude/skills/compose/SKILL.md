@@ -7,7 +7,7 @@ description: Write a song for seqbaby through its MCP server (mcp/server.mjs). W
 
 seqbaby is a 32-pattern step sequencer with a deep per-track chain: any of
 ~55 engines, then a filter with an envelope, a five-band eq, a compressor
-with sidechain, a nineteen-stage fx rack, an LFO matrix and per-step
+with sidechain, a twenty-stage fx rack, an LFO matrix and per-step
 automation lanes. The MCP tools write a song as the JSON the studio loads.
 The tools validate every value against the engine's own tables, so a refused
 call names what was wrong and what the choices are: read the error and fix
@@ -318,7 +318,7 @@ most; the kit comes from the bundled samples and the drum engines.
   a short decay for a plucked shape; a pad opens slowly with `attack`.
 - The rack's default order: gain, vinyl, cassette, fuzz, ringmod, shaper,
   crush, autowah, chorus, phaser, flanger, pitchshift, vocoder, repeat,
-  prism, nam, pan, delay, reverb. A stage is on when its wet (or amount) is
+  fuzzgun, prism, nam, pan, delay, reverb. A stage is on when its wet (or amount) is
   above 0; gain and pan are neutral at 0.5. `set_fx_chain` reorders it, and
   a stage can be on twice ("delay#2").
 - Delay: `sync: true` with `div` 0.75 a dotted eighth, 0.5 an eighth, 0.333 a
@@ -338,6 +338,12 @@ most; the kit comes from the bundled samples and the drum engines.
 - Repeat: a beat repeat (`mode: "repeat"`) or a live slicer (`"slice"`) on
   the sequencer's grid. A lane on `fx.repeat.chance` from 0 to 1 on a
   section's last bar is a fill. On drums or a bus.
+- Fuzz gun (`fuzzgun`): the track fired as shots of octave fuzz on the grid,
+  each with a falling resonant zap; silence between shots at wet 1. For the
+  industrial / metal machine gun on a sustained bass or a hellsine: `rate`
+  0.17 is 1/32, 0.5 a 1/16; `pattern` "gallop" or "triple" for metal
+  rhythms; `laser` 0.4+ for a sci-fi pew; `spray` 0.3 to break it up. A lane
+  on `fx.fuzzgun` from 0 to 1 is a burst on one bar.
 - Nam: plays a Neural Amp Modeler capture, which only the PERSON can load
   (`load .nam` on the track's `nam amp` row); `set_fx` refuses a model. When
   an ask wants a real amp or pedal, say they can load one there. If a track

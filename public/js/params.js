@@ -502,6 +502,7 @@ export function resetFxDry(t) {
     t.fxRack.applyReverb(cfg.reverb);
     t.fxRack.applyCrush(cfg.crush);
     if (cfg.repeat) t.fxRack.applyRepeat(cfg.repeat);
+    if (cfg.fuzzgun) t.fxRack.applyFuzzGun(cfg.fuzzgun);
     if (cfg.vocoder) t.fxRack.applyVocoder(cfg.vocoder);
     if (cfg.prism) t.fxRack.applyPrism(cfg.prism);
   }

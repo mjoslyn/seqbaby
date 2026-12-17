@@ -1662,6 +1662,20 @@ export default function ManualPage() {
             opens on <span className={styles.ui}>chain</span> and sounds as it did.
           </p>
           <p>
+            <span className={styles.ui}>fuzz gun</span> fires the track as shots on the
+            sequencer's grid. <span className={styles.ui}>rate</span> is how long a shot
+            is, from 1/64 to a quarter, and <span className={styles.ui}>gate</span> is how
+            much of it is open. Each shot goes through an octave fuzz, and a resonant
+            filter falls on every one (<span className={styles.ui}>zap</span>,{" "}
+            <span className={styles.ui}>sweep</span>), with a ring modulator falling with
+            it (<span className={styles.ui}>laser</span>). The{" "}
+            <span className={styles.ui}>pattern</span> picks which shots fire (gallop,
+            bursts), and <span className={styles.ui}>spray</span> skips a few, the same
+            ones every time. Turned all the way up, the gaps between shots are silence.
+            Put it on a long sustained note for the machine gun of industrial and metal
+            records. With the transport stopped it keeps firing at the last tempo.
+          </p>
+          <p>
             <span className={styles.ui}>glide</span> lives here too. It slides the
             pitch between notes instead of jumping, for portamento leads and basses.
           </p>
