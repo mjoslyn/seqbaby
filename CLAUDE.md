@@ -101,6 +101,7 @@ env / fx / eq / comp / mod / automation per track.
 │   │                          db.js, blob.js, songs.js, patches.js, profiles.js, shares.js, importer.js
 │   ├── composeModels.js       the model a compose turn runs on (default + transcript labels)
 │   ├── composeKey.js          whose key it runs on: the shape check + the mask
+│   ├── openRouter.js          other models for a compose turn: an OpenRouter client in the Anthropic SDK's shape, routed by model id
 │   ├── composeJobs.js         a running turn's record, its two secrets, and the limits
 │   ├── data/composeTurns.js   how each turn went and whether it was kept (compose_turns)
 │   ├── freesound.js           freesound.org: CC0 sound search and fetch, for the sampler's picker and compose
@@ -500,7 +501,7 @@ npm test               # node --test: the pure modules (session format, chance g
                        #   the vox and its phonetic reader, the breath, the lancet, the halo, the prism, the repeat, the fuzz gun, the worklet stages, the vocoder,
                        #   the ladder, the oracle, the hellsine, the nam stage, the arrangement, the piano view's notes,
                        #   the data layer's access rules, auth, the Supabase importer,
-                       #   the compose turn's polish pass and hearing notes)
+                       #   the compose turn's polish pass and hearing notes, the OpenRouter client)
 npm run compose:eval   # a fixed set of compose turns, run and scored (real tokens; see the compose section)
 npm run mcp            # the MCP server on stdio (mcp/server.mjs) — an agent writes songs
 ```
@@ -6573,6 +6574,35 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
   list (`canPickModel`, `pickedModel`); anything else runs on the deploy's.
   The job carries it in its input (`ComposeJobInput.model`).
   `test/composeModels.test.js`.
+- **Other models, through OpenRouter** (`lib/openRouter.js`, the
+  `OPENROUTER_API_KEY` secret). Compose reaches a model through one call
+  shape, the Anthropic SDK's `client.messages.stream(params).finalMessage()`
+  (the turn, the critic, the planner). `openRouterClient` is a client of that
+  shape that posts to OpenRouter's chat completions endpoint (streamed) and
+  hands the reply back as an Anthropic message: system and messages
+  translated (`toChatRequest`: a `tool_use` block is a `tool_calls` entry, a
+  `tool_result` a `tool` message, the effort is `reasoning.effort`, the cache
+  breakpoints are dropped), the stream folded back (`takeLine`, `fromChat`:
+  `length` is `max_tokens`, so the cut-off handling works; a reply's
+  `reasoning_details` are kept as an `openrouter_reasoning` block and sent
+  back with the next request, since some models refuse a tool result without
+  them). **Which side a request goes to is its model id's**: one with a
+  vendor in front of a slash (`openai/gpt-5`) is OpenRouter's
+  (`isOpenRouterModel`), and `routedClient` picks per request, so
+  `ANTHROPIC_MODEL`, `COMPOSE_PLANNER`, `COMPOSE_CRITIC_MODEL` and
+  `compose:eval --model / --planner` can each name either kind. A planner or
+  critic whose side has no key is done without (`reach`, composeTurn.mjs:
+  no plan; the turn's own model reviews). `COMPOSE_OPENROUTER_MODELS` (ids,
+  comma or space separated) adds models to the menu of the pickers and
+  admins only (`allowedModels`'s `openRouter`); a pick from it does the WHOLE
+  turn itself, with no plan (the route sends `planner: off`), since it was
+  picked to see what it does. Cost: OpenRouter reports each request's price
+  (`usage.cost`), summed as `usage.usd` and used by `turnCost` for a model
+  with no entry in `PRICES`. Its errors start `OpenRouter`
+  (`isOpenRouterError`), and one for want of credit does not set the site's
+  out-of-budget flag. Either key is enough to run compose. **Not run against
+  the live API**: `test/openRouter.test.js` holds the translation and a whole
+  turn against a scripted endpoint.
 - **The site's key running dry switches compose off.** A turn on the deploy's
   key that fails for want of credit (or the console's spend limit) sets a flag
   in D1's `site_flags` (`markSiteOutOfBudget`, lib/composeJobs.js); the studio

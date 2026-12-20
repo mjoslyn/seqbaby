@@ -4,7 +4,8 @@ import { cfEnv } from "@/lib/cf";
 import { MAX_MESSAGE_CHARS, bucketFor, newJobId, newSecret, siteOutOfBudget } from "@/lib/composeJobs.js";
 import { newCtx } from "@/mcp/composeTurn.mjs";
 import { SITE_OUT_OF_BUDGET } from "@/lib/composeKey.js";
-import { DEFAULT_COMPOSE_MODEL, allowedModels, canPickModel, pickedModel, plannerSetting } from "@/lib/composeModels.js";
+import { DEFAULT_COMPOSE_MODEL, PLANNER_OFF, allowedModels, canPickModel, pickedModel, plannerSetting } from "@/lib/composeModels.js";
+import { isOpenRouterModel, openRouterModels } from "@/lib/openRouter.js";
 import { UNLOCK_COOKIE, readUnlock } from "@/lib/unlock.js";
 import { cookies } from "next/headers";
 import { hearWhy, turnMeta } from "@/lib/data/composeTurns.js";
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
   if (!userId && !unlockId && !free?.on) {
     return NextResponse.json({ error: "make an account to compose", signup: true }, { status: 401 });
   }
-  if (!env.ANTHROPIC_API_KEY) {
+  if (!env.ANTHROPIC_API_KEY && !env.OPENROUTER_API_KEY) {
     return NextResponse.json({ error: "compose isn't set up on this deploy" }, { status: 400 });
   }
   // Known to be out of credit: refuse now rather than start a job that can
@@ -114,6 +115,8 @@ export async function POST(req: Request) {
     unlocked: !!unlockId,
     extra: plan?.models ?? [],
     defaultModel: env.ANTHROPIC_MODEL || DEFAULT_COMPOSE_MODEL,
+    // The deploy's OpenRouter models (lib/openRouter.js), for the same people.
+    openRouter: env.OPENROUTER_API_KEY ? openRouterModels(env.COMPOSE_OPENROUTER_MODELS) : [],
   });
   const picked = pickedModel(body.model, menu);
   // A plan that names a model (free: Haiku) runs every turn on it.
@@ -121,7 +124,9 @@ export async function POST(req: Request) {
   // One choice (lib/composeModels.js): with a menu, the pick plans a whole
   // song (built and reviewed on haiku) and does an edit or a question itself.
   // Without one, sonnet plans, unless the deploy's COMPOSE_PLANNER says otherwise.
-  const planner = plannerSetting(picked, menu.length > 1, env.COMPOSE_PLANNER);
+  // An OpenRouter model is picked to see what it does, so it does the whole
+  // turn itself: no plan, nothing built on haiku for it.
+  const planner = isOpenRouterModel(picked) ? PLANNER_OFF : plannerSetting(picked, menu.length > 1, env.COMPOSE_PLANNER);
 
   const id = newJobId();
   const viewToken = newSecret();

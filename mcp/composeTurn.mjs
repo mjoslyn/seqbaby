@@ -16,6 +16,7 @@ import { z } from "zod";
 import * as sb from "../public/js/songBuilder.js";
 import { TOOLS, TOOLS_BY_NAME, FORMAT_NOTES, GUIDE_RELATIVE, genreTag, guideText } from "./tools.mjs";
 import { DEFAULT_COMPOSE_MODEL, PLAN_BUILDER, criticModelFor, effortFor, plannerModelFor, wantsSong } from "../lib/composeModels.js";
+import { isOpenRouterModel, openRouterClient, routedClient } from "../lib/openRouter.js";
 import { polishSong, wantsMechanical, wasLevelled } from "./polish.mjs";
 import { hearingNotes, hearingNudge, sanitizeReport } from "./hearing.mjs";
 import { balanceFromReport } from "./loudness.mjs";
@@ -366,6 +367,10 @@ export async function runComposeTurn({
   // model), since it is priced at another model's rates.
   usage = /** @type {any} */ ({ in: 0, out: 0, cacheRead: 0, cacheWrite: 0 }),
   onEvent = async (_event) => {},
+  // An OpenRouter key: with one, a model id with a vendor in front of a slash
+  // ("openai/gpt-5") runs there (lib/openRouter.js), whichever of the turn,
+  // its planner or its critic it is. `apiKey` is then optional.
+  openRouterKey = /** @type {string | null} */ (null),
   // The API client, for a test to hand in its own.
   client = /** @type {any} */ (null),
 }) {
@@ -373,10 +378,17 @@ export async function runComposeTurn({
   effort = effort || turnEffort(message);
   // set_groove's choice lands in the polish pass, on what this turn wrote.
   ctx.deferGroove = true;
-  const anthropic = client || new Anthropic({ apiKey });
+  const anthropic = client || routedClient({
+    anthropic: apiKey ? new Anthropic({ apiKey }) : null,
+    openRouter: openRouterKey ? openRouterClient({ apiKey: openRouterKey }) : null,
+  });
+  // Whether there is a key for a model's side. A planner or critic with none
+  // is done without, rather than failing the turn.
+  const reach = (m) => !!client || (isOpenRouterModel(m) ? !!openRouterKey : !!apiKey);
   // The plan, made first and fresh: a whole song only, on the planner's
   // model. A plan that fails or does not check out leaves the turn as it was.
-  const plannerModel = wantsSong(message) ? plannerModelFor(PLAN_BUILDER, planner) : null;
+  const asked = wantsSong(message) ? plannerModelFor(PLAN_BUILDER, planner) : null;
+  const plannerModel = asked && reach(asked) && reach(PLAN_BUILDER) ? asked : null;
   let plan = null;
   if (plannerModel) {
     await onEvent({ type: "tool", name: "plan", ok: true, summary: "planning the song" });
@@ -391,7 +403,8 @@ export async function runComposeTurn({
       if (plan.genre) ctx.songGenre = genreTag(plan.genre);
     }
   }
-  const reviewer = criticModel || criticModelFor(model, process.env.COMPOSE_CRITIC_MODEL, { planned: !!plan, plannedOverride: process.env.COMPOSE_PLANNED_CRITIC_MODEL });
+  const wanted = criticModel || criticModelFor(model, process.env.COMPOSE_CRITIC_MODEL, { planned: !!plan, plannedOverride: process.env.COMPOSE_PLANNED_CRITIC_MODEL });
+  const reviewer = reach(wanted) ? wanted : model;
   const tools = anthropicTools({ sounds: !!soundsKey });
   const startedAt = Date.now();
   // What the song looked like before the turn. Loading a song back into the
@@ -491,6 +504,8 @@ export async function runComposeTurn({
     const u = res.usage;
     usage.in += u.input_tokens || 0; usage.out += u.output_tokens || 0;
     usage.cacheRead += u.cache_read_input_tokens || 0; usage.cacheWrite += u.cache_creation_input_tokens || 0;
+    // OpenRouter says what a request cost; there is no price table for it.
+    if (u.cost_usd) usage.usd = (usage.usd || 0) + u.cost_usd;
     console.log(
       `[compose] round ${round} ${Date.now() - startedAt}ms in=${u.input_tokens} cache_read=${u.cache_read_input_tokens ?? 0} cache_write=${u.cache_creation_input_tokens ?? 0} out=${u.output_tokens}`,
     );
@@ -577,6 +592,7 @@ export async function runComposeTurn({
           const c = usage.critic || (usage.critic = { model: reviewer, in: 0, out: 0, cacheRead: 0, cacheWrite: 0 });
           c.in += cu.input_tokens || 0; c.out += cu.output_tokens || 0;
           c.cacheRead += cu.cache_read_input_tokens || 0; c.cacheWrite += cu.cache_creation_input_tokens || 0;
+          if (cu.cost_usd) c.usd = (c.usd || 0) + cu.cost_usd;
         }
         const back = review ? criticNudge(review.notes) : null;
         if (back) {

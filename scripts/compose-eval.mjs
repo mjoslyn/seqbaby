@@ -3,6 +3,7 @@
 // genre plan, the checks or the model can be compared with what came before.
 //
 //   ANTHROPIC_API_KEY=... node scripts/compose-eval.mjs [--out eval.json]
+//        (OPENROUTER_API_KEY=... too, or instead, for vendor/model ids)
 //        [--only acid] [--model <id>] [--planner on|<id>|off] [--audition [url]] [--no-critic]
 //
 // Each case is a whole turn through mcp/composeTurn.mjs, the loop the studio's
@@ -63,7 +64,7 @@ const only = flag("only");
 const model = flag("model");
 const audition = flag("audition");
 const picked = only && only !== true ? cases.filter((c) => c.name.includes(only)) : cases;
-if (!process.env.ANTHROPIC_API_KEY) { console.error("set ANTHROPIC_API_KEY (this runs real turns)"); process.exit(1); }
+if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENROUTER_API_KEY) { console.error("set ANTHROPIC_API_KEY or OPENROUTER_API_KEY (this runs real turns)"); process.exit(1); }
 
 const results = [];
 for (const c of picked) {
@@ -72,6 +73,9 @@ for (const c of picked) {
   try {
     const out = await runComposeTurn({
       apiKey: process.env.ANTHROPIC_API_KEY,
+      // A --model, --planner or critic id with a vendor in it ("openai/gpt-5")
+      // runs on OpenRouter (lib/openRouter.js).
+      openRouterKey: process.env.OPENROUTER_API_KEY || null,
       ...(typeof model === "string" ? { model } : {}),
       message: c.message,
       session: JSON.parse(JSON.stringify(sb.newSong())),

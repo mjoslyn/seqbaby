@@ -1226,7 +1226,9 @@ export default function ComposeChat({
                 value={model}
                 onChange={(e) => pickModel(e.target.value)}
                 aria-label="model"
-                title="a whole song: this model plans it, and haiku builds and reviews it from the plan (on haiku it is not planned). An edit or a question: this model does it."
+                title={model.includes("/")
+                  ? "through OpenRouter: this model does the whole turn itself, with no plan."
+                  : "a whole song: this model plans it, and haiku builds and reviews it from the plan (on haiku it is not planned). An edit or a question: this model does it."}
               >
                 {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>

@@ -341,6 +341,7 @@ export async function makePlan({ anthropic, model, message, session, guide, effo
     if (!u) return;
     spent.in += u.input_tokens || 0; spent.out += u.output_tokens || 0;
     spent.cacheRead += u.cache_read_input_tokens || 0; spent.cacheWrite += u.cache_creation_input_tokens || 0;
+    if (u.cost_usd) spent.usd = (spent.usd || 0) + u.cost_usd;
   };
   const system = plannerSystem(guide);
   const messages = [{ role: "user", content: planBrief(message, session) }];

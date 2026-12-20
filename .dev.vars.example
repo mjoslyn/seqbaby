@@ -26,6 +26,10 @@ BETTER_AUTH_SECRET=change-me-to-a-long-random-string
 # Sound search (the sampler's picker, and compose): a freesound.org API key,
 # from https://freesound.org/apiv2/apply
 # FREESOUND_API_KEY=xxx
+# Other models through OpenRouter: ids with a vendor in front of a slash run
+# there, and the ones listed join the pickers' and admins' model menu.
+# OPENROUTER_API_KEY=sk-or-xxx
+# COMPOSE_OPENROUTER_MODELS=openai/gpt-5, google/gemini-2.5-pro
 # Accounts (by email) that get a model menu in the compose panel:
 # COMPOSE_MODEL_PICKERS=you@example.com, friend@example.com
 # Accounts (by email) that may open /admin: users, plans, suspensions.

@@ -29,6 +29,7 @@ import {
   takeSlot,
 } from "../lib/composeJobs.js";
 import { describeTurnFailure, isOutOfCredit } from "../lib/composeKey.js";
+import { isOpenRouterError } from "../lib/openRouter.js";
 import { dropDaily, dropWindow, takeDaily, takeWindow, windowLeft } from "../lib/freeCompose.js";
 import { recordTurn } from "../lib/data/composeTurns.js";
 import { recordingOn, saveRun } from "../lib/data/composeRuns.js";
@@ -280,7 +281,10 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
     const brought = p.brought;
     const apiKey = brought ? this.apiKey : this.env.ANTHROPIC_API_KEY;
     this.apiKey = null;
-    if (!apiKey) {
+    // The deploy's OpenRouter key: models with a vendor in their id run there
+    // (lib/openRouter.js), and it is enough by itself to run a turn.
+    const openRouterKey = brought ? null : this.env.OPENROUTER_API_KEY || null;
+    if (!apiKey && !openRouterKey) {
       return this.finish(id, {
         status: "error",
         error: brought
@@ -308,6 +312,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       model = job.model || DEFAULT_MODEL;
       const out = await runComposeTurn({
         apiKey,
+        openRouterKey,
         usage,
         ...(job.model ? { model: job.model } : {}),
         message: job.message,
@@ -356,7 +361,9 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       await this.closeStudio();
       // The site's key running dry switches compose off for everyone on it,
       // rather than letting each of them find out a minute into a turn.
-      if (!brought && isOutOfCredit(e)) await markSiteOutOfBudget(this.env.DB).catch(() => {});
+      // Only the Anthropic key's: an OpenRouter model failing for credit says
+      // nothing about the models everybody else is on.
+      if (!brought && isOutOfCredit(e) && !isOpenRouterError(e)) await markSiteOutOfBudget(this.env.DB).catch(() => {});
       await this.finish(id, { status: "error", error: describeTurnFailure(e, brought) });
       await this.record(id, { status: "error", model: model ?? undefined, usage });
       await this.keepRun(id, runInput, { status: "error", model, error: String((e as Error)?.message ?? e).slice(0, 2000), usage });

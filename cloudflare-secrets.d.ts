@@ -12,6 +12,13 @@ interface CloudflareEnv {
   EMAIL_FROM?: string;
   ANTHROPIC_API_KEY?: string;
   ANTHROPIC_MODEL?: string;
+  /** An OpenRouter key (lib/openRouter.js): a compose model id with a vendor
+   *  in front of a slash ("openai/gpt-5") runs there. Enough by itself to
+   *  run compose when ANTHROPIC_MODEL names such a model. */
+  OPENROUTER_API_KEY?: string;
+  /** OpenRouter model ids added to the pickers' and admins' model menu
+   *  (comma or space separated). */
+  COMPOSE_OPENROUTER_MODELS?: string;
   /** Emails allowed to pick their compose model (comma or space separated). */
   COMPOSE_MODEL_PICKERS?: string;
   /** Emails that may open /admin (comma or space separated): accounts, plans,

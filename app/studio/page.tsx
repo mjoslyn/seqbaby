@@ -22,6 +22,7 @@ import { SITE_DESCRIPTION, SITE_URL, shareCard } from "@/app/shareCard";
 import { linkedSong, linkedSongCard, jamHostName } from "@/app/songs/linkedSongTitle";
 import { songShareTitle, jamShareTitle } from "@/app/shareCopy";
 import { DEFAULT_COMPOSE_MODEL, PLANNER_MODEL, allowedModels, canPickModel } from "@/lib/composeModels.js";
+import { openRouterModels } from "@/lib/openRouter.js";
 import { UNLOCK_COOKIE, readUnlock } from "@/lib/unlock.js";
 import { FREE_COOKIE, freeBuckets, freeConfig, readFree } from "@/lib/freeCompose.js";
 import { PLAN_WINDOW_MS, effectivePlan, isAdminEmail } from "@/lib/plans.js";
@@ -180,7 +181,10 @@ async function AccountBarSlot({ searchParams }: { searchParams: SearchParams }) 
   const unlocked = !!(await readUnlock((await cookies()).get(UNLOCK_COOKIE)?.value, env.COMPOSE_UNLOCK_CODE));
   const defaultModel = env.ANTHROPIC_MODEL || DEFAULT_COMPOSE_MODEL;
   const picker = canPickModel(user?.email, env.COMPOSE_MODEL_PICKERS) || isAdminEmail(user?.email, env.ADMIN_EMAILS);
-  const models = allowedModels({ picker, unlocked, extra: paidModels, defaultModel });
+  const models = allowedModels({
+    picker, unlocked, extra: paidModels, defaultModel,
+    openRouter: env.OPENROUTER_API_KEY ? openRouterModels(env.COMPOSE_OPENROUTER_MODELS) : [],
+  });
   // With a menu, the pick plans a whole song too, so it starts on opus.
   const menuDefault = models.length > 1 && models.some((m) => m.id === PLANNER_MODEL) ? PLANNER_MODEL : defaultModel;
 
@@ -214,7 +218,7 @@ async function AccountBarSlot({ searchParams }: { searchParams: SearchParams }) 
       name={name}
       username={username}
       avatarGrid={avatarGrid}
-      serverKey={!!env.ANTHROPIC_API_KEY}
+      serverKey={!!(env.ANTHROPIC_API_KEY || env.OPENROUTER_API_KEY)}
       budgetOut={budgetOut}
       models={models}
       unlocked={unlocked}
