@@ -44,6 +44,7 @@ export function AccountBar({
   free = null,
   accountPlan = null,
   defaultModel,
+  stepModels = false,
   viewing = null,
 }: {
   /** Who is signed in. The compose panel is keyed by it, so a transcript
@@ -71,6 +72,8 @@ export function AccountBar({
   accountPlan?: { turns: number; left: number | null } | null;
   /** The deploy's own compose model. */
   defaultModel?: string;
+  /** An admin: the compose panel offers a model per step. */
+  stepModels?: boolean;
   /** Someone else's song, named by the URL: drawn as "title by @owner". */
   viewing?: LinkedSongCard | null;
 }) {
@@ -213,6 +216,7 @@ export function AccountBar({
           free={free}
           accountPlan={accountPlan}
           defaultModel={defaultModel}
+          stepModels={stepModels}
         />
         <button
           className={styles.shareBtn}

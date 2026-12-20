@@ -6603,6 +6603,19 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
   out-of-budget flag. Either key is enough to run compose. **Not run against
   the live API**: `test/openRouter.test.js` holds the translation and a whole
   turn against a scripted endpoint.
+- **A model per step, for admins** (`stepModels`, lib/composeModels.js). An
+  account on `ADMIN_EMAILS` gets a row under the compose head: `plan`,
+  `build` and `review`, each `auto` (the rule above), a model on its menu, or
+  `off` for plan and review (`readStepPrefs`, app/composeModelPref.ts,
+  `seqbaby.composeSteps.v1` per browser). The turn sends them as `steps`; the
+  route reads them only for an admin and holds each to the menu. `plan` is
+  the job's `planner` (it overrides the no-plan rule for an OpenRouter pick),
+  `build` its `model` and `builder` (`runComposeTurn`'s `builder`: what
+  builds a planned song in place of `PLAN_BUILDER`, and it may be the
+  planner's own model), `review` its `critic` (a `criticModel`, or `critic:
+  false`). The job keeps `planner`, `builder` and `critic` in its stored
+  input; `planner` was not stored before, so the route's planner choice never
+  reached the turn and only `COMPOSE_PLANNER` planned.
 - **The site's key running dry switches compose off.** A turn on the deploy's
   key that fails for want of credit (or the console's spend limit) sets a flag
   in D1's `site_flags` (`markSiteOutOfBudget`, lib/composeJobs.js); the studio

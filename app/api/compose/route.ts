@@ -4,7 +4,7 @@ import { cfEnv } from "@/lib/cf";
 import { MAX_MESSAGE_CHARS, bucketFor, newJobId, newSecret, siteOutOfBudget } from "@/lib/composeJobs.js";
 import { newCtx } from "@/mcp/composeTurn.mjs";
 import { SITE_OUT_OF_BUDGET } from "@/lib/composeKey.js";
-import { DEFAULT_COMPOSE_MODEL, PLANNER_OFF, allowedModels, canPickModel, pickedModel, plannerSetting } from "@/lib/composeModels.js";
+import { DEFAULT_COMPOSE_MODEL, PLANNER_OFF, allowedModels, canPickModel, pickedModel, plannerSetting, stepModels } from "@/lib/composeModels.js";
 import { isOpenRouterModel, openRouterModels } from "@/lib/openRouter.js";
 import { UNLOCK_COOKIE, readUnlock } from "@/lib/unlock.js";
 import { cookies } from "next/headers";
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     /** What kind of turn this is, for its record: the genre picker's choice. */
     meta?: unknown;
     /** A Turnstile token: asked for on a visitor's first free turn. */
-    turnstile?: string;
+    turnstile?: string; steps?: unknown;
   };
   try {
     body = await req.json();
@@ -120,13 +120,16 @@ export async function POST(req: Request) {
   });
   const picked = pickedModel(body.model, menu);
   // A plan that names a model (free: Haiku) runs every turn on it.
-  const model = plan?.model && !exempt ? plan.model : picked;
+  // An admin may name a model per step (plan, build, review); a step left
+  // unset keeps the rule below.
+  const steps = isAdminEmail(user?.email, env.ADMIN_EMAILS) ? stepModels(body.steps, menu) : null;
+  const model = steps?.build || (plan?.model && !exempt ? plan.model : picked);
   // One choice (lib/composeModels.js): with a menu, the pick plans a whole
   // song (built and reviewed on haiku) and does an edit or a question itself.
   // Without one, sonnet plans, unless the deploy's COMPOSE_PLANNER says otherwise.
   // An OpenRouter model is picked to see what it does, so it does the whole
   // turn itself: no plan, nothing built on haiku for it.
-  const planner = isOpenRouterModel(picked) ? PLANNER_OFF : plannerSetting(picked, menu.length > 1, env.COMPOSE_PLANNER);
+  const planner = steps?.plan || (isOpenRouterModel(picked) ? PLANNER_OFF : plannerSetting(picked, menu.length > 1, env.COMPOSE_PLANNER));
 
   const id = newJobId();
   const viewToken = newSecret();
@@ -229,7 +232,7 @@ export async function POST(req: Request) {
   try {
     const job = env.COMPOSE_JOB.get(env.COMPOSE_JOB.idFromName(id));
     await job.start(
-      { id, userId, keyHash: null, bucket, viewToken, message, history, session: body.session, model: free ? FREE_MODEL : model, planner, unnamed: body.unnamed === true, canHear: body.canHear === true, hearOff: body.canHear === true ? null : hearWhy(body.hearOff), meta: turnMeta(body.meta), origin: new URL(req.url).origin },
+      { id, userId, keyHash: null, bucket, viewToken, message, history, session: body.session, model: free ? FREE_MODEL : model, planner, builder: steps?.build ?? null, critic: steps?.review ?? null, unnamed: body.unnamed === true, canHear: body.canHear === true, hearOff: body.canHear === true ? null : hearWhy(body.hearOff), meta: turnMeta(body.meta), origin: new URL(req.url).origin },
     );
   } catch (e) {
     console.error("[compose] could not start the job", e);

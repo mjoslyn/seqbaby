@@ -358,6 +358,9 @@ export async function runComposeTurn({
   // `model` is what an edit or a question runs on, and what a song is built
   // on when its plan fails. Unset or "off", no plan.
   planner = process.env.COMPOSE_PLANNER || "",
+  // What builds a planned song, when the caller says (an admin's pick, per
+  // step): haiku otherwise. Named, it may be the planner's own model.
+  builder = /** @type {string | null} */ (null),
   // A freesound.org API key: with one, the turn can search for recorded
   // sounds and put them on sampler tracks (search_sounds, add_sound_track).
   soundsKey = /** @type {string | null} */ (null),
@@ -387,8 +390,9 @@ export async function runComposeTurn({
   const reach = (m) => !!client || (isOpenRouterModel(m) ? !!openRouterKey : !!apiKey);
   // The plan, made first and fresh: a whole song only, on the planner's
   // model. A plan that fails or does not check out leaves the turn as it was.
-  const asked = wantsSong(message) ? plannerModelFor(PLAN_BUILDER, planner) : null;
-  const plannerModel = asked && reach(asked) && reach(PLAN_BUILDER) ? asked : null;
+  const build = builder || PLAN_BUILDER;
+  const asked = wantsSong(message) ? plannerModelFor(builder ? "" : PLAN_BUILDER, planner) : null;
+  const plannerModel = asked && reach(asked) && reach(build) ? asked : null;
   let plan = null;
   if (plannerModel) {
     await onEvent({ type: "tool", name: "plan", ok: true, summary: "planning the song" });
@@ -396,7 +400,7 @@ export async function runComposeTurn({
     plan = (await makePlan({ anthropic, model: plannerModel, message, session, guide: composeGuide(), usage: pu }))?.plan ?? null;
     await onEvent({ type: "tool", name: "plan", ok: !!plan, summary: plan ? `planned: ${plan.tracks.length} tracks, ${plan.sections.length} section${plan.sections.length === 1 ? "" : "s"}` : "couldn't plan it this time, building without a plan" });
     // Planned, the song is built on haiku; unplanned, on the turn's model.
-    if (plan) model = PLAN_BUILDER;
+    if (plan) model = build;
     // The planner names an unnamed song; the builder does not have to.
     if (plan && unnamed && plan.title) {
       ctx.songName = plan.title;

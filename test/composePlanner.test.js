@@ -232,3 +232,31 @@ test("a generic title is dropped, a specific one kept in lower case", () => {
   assert.equal(specificTitle("Cold Squelch", "acid techno"), "cold squelch");
   assert.equal(specificTitle("acid rain", "acid techno"), "acid rain");
 });
+
+test("a builder named by the caller builds the plan, and may be the planner's own model", async () => {
+  const replies = () => [
+    text(JSON.stringify(PLAN)),
+    { stop_reason: "tool_use", content: [
+      call("a", "new_song", { bpm: 132 }),
+      call("b", "add_track", { engine: "dm:808-kick", name: "kick" }),
+      call("c", "set_steps", { track: 0, pattern: 0, steps: "x...x...x...x..." }),
+    ] },
+    text("Done."),
+  ];
+  let client = scripted(replies());
+  let out = await runComposeTurn({ client, model: "claude-sonnet-5-5", planner: "claude-opus-5-5", builder: "claude-sonnet-5-5", message: SONG, critic: false });
+  assert.equal(client.seen[0].model, "claude-opus-5-5");
+  assert.ok(client.seen.slice(1).every((r) => r.model === "claude-sonnet-5-5"));
+  assert.equal(out.model, "claude-sonnet-5-5");
+  assert.equal(out.stats.planned, true);
+  // the same model for both steps still plans
+  client = scripted(replies());
+  out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", builder: "claude-opus-5-5", message: SONG, critic: false });
+  assert.equal(out.stats.planned, true);
+  assert.ok(client.seen.every((r) => r.model === "claude-opus-5-5"));
+  // planner off: the builder does it alone
+  client = scripted(replies().slice(1));
+  out = await runComposeTurn({ client, model: "claude-sonnet-5-5", planner: "off", builder: "claude-sonnet-5-5", message: SONG, critic: false });
+  assert.ok(!out.stats.planned);
+  assert.equal(client.seen[0].model, "claude-sonnet-5-5");
+});
