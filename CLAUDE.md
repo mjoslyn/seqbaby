@@ -6841,7 +6841,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   `usage.planner`, priced at its own model (`turnSpend`'s `plannerUsd`);
   `composeReport(db, {by: "planner"})` compares composer / planner pairs and
   `compose:eval --planner on` runs a set with it. `COMPOSE_PLANNER_EFFORT`
-  (high). `test/composePlanner.test.js`.
+  (medium; it was high, and one plan took 290s). `test/composePlanner.test.js`.
 - **The critic turn** (`mcp/critic.mjs`). Code can say a velocity is flat;
   it cannot say the bass is in another key than the chords, that nothing is
   a hook, or that the breakdown asked for is missing, and the model that

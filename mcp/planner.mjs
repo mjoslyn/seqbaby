@@ -22,7 +22,7 @@
 import * as sb from "../public/js/songBuilder.js";
 import { GROOVE_NAMES } from "./groove.mjs";
 
-export const PLANNER_EFFORT = process.env.COMPOSE_PLANNER_EFFORT || "high";
+export const PLANNER_EFFORT = process.env.COMPOSE_PLANNER_EFFORT || "medium";
 const MAX_TRACKS = 14;
 const MAX_SECTIONS = 12;
 const MAX_TEXT = 600;
