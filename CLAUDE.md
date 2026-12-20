@@ -6810,7 +6810,11 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   `lib/plans.js`): without a menu (free accounts, free visitors) sonnet plans
   (`FREE_PLANNER`),
   the deploy's `COMPOSE_PLANNER` able to override it (`off`, or a model id;
-  `plannerSetting`). With a menu (pro: haiku, sonnet, opus, fable; the
+  `plannerSetting`). `COMPOSE_PLANNER=off` is the site's switch: nobody's
+  song is planned, menu or not (an admin's own `plan` step still can be).
+  A turn's `ms` starts before the plan, and `stats.planMs` is the plan's
+  share (in the kept run, not a column): measured once on fable at high
+  effort, the plan took 290s of a 539s song. With a menu (pro: haiku, sonnet, opus, fable; the
   pickers; an unlock) there is ONE choice, the select at the right of the
   compose head: the pick plans a whole song, and does an edit or a
   question itself. Opus to start (`menuDefault`, studio/page.tsx); haiku

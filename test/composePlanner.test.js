@@ -119,7 +119,9 @@ test("which model plans, and which reviews a planned turn", () => {
 test("without a menu sonnet plans; with one the pick plans, haiku builds", () => {
   assert.equal(plannerSetting("claude-fable-5-2", false, ""), "claude-sonnet-5-5");
   assert.equal(plannerSetting(null, false, "off"), "off");
-  assert.equal(plannerSetting("claude-fable-5-2", true, "off"), "claude-fable-5-2");
+  // off on the deploy is off for everyone; a model id there is only the menu-less default
+  assert.equal(plannerSetting("claude-fable-5-2", true, "off"), "off");
+  assert.equal(plannerSetting("claude-fable-5-2", true, "claude-sonnet-5-5"), "claude-fable-5-2");
   assert.equal(plannerSetting(null, true), "claude-opus-5-5");
   assert.equal(PLAN_BUILDER, "claude-haiku-5-5");
   assert.equal(plannerModelFor(PLAN_BUILDER, "claude-sonnet-5-5"), "claude-sonnet-5-5");

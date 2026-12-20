@@ -394,10 +394,15 @@ export async function runComposeTurn({
   const asked = wantsSong(message) ? plannerModelFor(builder ? "" : PLAN_BUILDER, planner) : null;
   const plannerModel = asked && reach(asked) && reach(build) ? asked : null;
   let plan = null;
+  // The turn's clock starts before the plan: the plan is one long request,
+  // and a time that left it out read a nine minute song as four.
+  const startedAt = Date.now();
+  let planMs = /** @type {number | null} */ (null);
   if (plannerModel) {
     await onEvent({ type: "tool", name: "plan", ok: true, summary: "planning the song" });
     const pu = usage.planner = { model: plannerModel, in: 0, out: 0, cacheRead: 0, cacheWrite: 0 };
     plan = (await makePlan({ anthropic, model: plannerModel, message, session, guide: composeGuide(), usage: pu }))?.plan ?? null;
+    planMs = Date.now() - startedAt;
     await onEvent({ type: "tool", name: "plan", ok: !!plan, summary: plan ? `planned: ${plan.tracks.length} tracks, ${plan.sections.length} section${plan.sections.length === 1 ? "" : "s"}` : "couldn't plan it this time, building without a plan" });
     // Planned, the song is built on haiku; unplanned, on the turn's model.
     if (plan) model = build;
@@ -410,7 +415,6 @@ export async function runComposeTurn({
   const wanted = criticModel || criticModelFor(model, process.env.COMPOSE_CRITIC_MODEL, { planned: !!plan, plannedOverride: process.env.COMPOSE_PLANNED_CRITIC_MODEL });
   const reviewer = reach(wanted) ? wanted : model;
   const tools = anthropicTools({ sounds: !!soundsKey });
-  const startedAt = Date.now();
   // What the song looked like before the turn. Loading a song back into the
   // studio is not free -- applySet tears down every track and voice and stops
   // the transport -- so a turn that answered a question, or edited and undid
@@ -730,7 +734,7 @@ export async function runComposeTurn({
       heard, hearNotes, hearWhy, listens, hearLeft, balanced, heardAs,
       critic: reviewed, criticNotes: reviewed == null ? null : criticNotes, criticModel: reviewed == null ? null : reviewer,
       effort, polished: polished.length,
-      planned: plannerModel ? !!plan : null, plannerModel, planChecks,
+      planned: plannerModel ? !!plan : null, plannerModel, planChecks, planMs,
       tracks: ctx.song.tracks?.length ?? 0, sections: sb.songSections(ctx.song).length,
     },
     usage,
