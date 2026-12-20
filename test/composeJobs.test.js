@@ -54,3 +54,55 @@ test("a job is read with its view token or by its account, and by nobody else", 
   assert.equal(canReadJob(p, { userId: "someone-else" }), false);
   assert.equal(canReadJob(p, {}), false);
 });
+
+// The job's save and load: what the route hands `start` must come back out
+// of storage and reach the turn. The planner setting was once left out of
+// the write, so the route's choice never reached a turn.
+test("a job's input survives its save and load, and reaches the turn", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { storedJobInput, jobTurnArgs } = await import("../lib/composeJobs.js");
+  const input = {
+    id: "j1", userId: "u1", keyHash: null, viewToken: "t", bucket: "users/u1",
+    message: "a house song", history: [{ role: "user", content: "hi" }], session: { bpm: 120, tracks: [] },
+    model: "claude-sonnet-5-5", planner: "claude-opus-5-5", builder: "claude-sonnet-5-5", critic: "vendor/model",
+    unnamed: true, canHear: true, hearOff: "phone", origin: "https://example.test",
+  };
+  const load = (i) => JSON.parse(JSON.stringify(storedJobInput(i)));
+  const job = load(input);
+  // nothing of the turn's is lost, and nothing of the job's secrets is kept
+  for (const k of ["message", "history", "session", "model", "planner", "builder", "critic", "unnamed", "canHear", "hearOff", "origin"]) {
+    assert.deepEqual(job[k], input[k], k);
+  }
+  for (const k of ["userId", "keyHash", "viewToken", "bucket"]) assert.ok(!(k in job), k);
+  assert.deepEqual(jobTurnArgs(job, { deployPlanner: "off" }), {
+    model: "claude-sonnet-5-5", message: input.message, history: input.history, session: input.session,
+    unnamed: true, planner: "claude-opus-5-5", builder: "claude-sonnet-5-5", criticModel: "vendor/model",
+  });
+
+  // the planner: the route's choice wins, "off" included; the deploy's only when none was made
+  assert.equal(jobTurnArgs(load({ ...input, planner: "off" }), { deployPlanner: "on" }).planner, "off");
+  assert.equal(jobTurnArgs(load({ ...input, planner: "" }), { deployPlanner: "on" }).planner, "");
+  assert.equal(jobTurnArgs(load({ ...input, planner: undefined }), { deployPlanner: "on" }).planner, "on");
+  assert.equal(jobTurnArgs(load({ ...input, planner: undefined })).planner, "");
+
+  // the critic: off, a model, or left to the turn; no builder or model named, none sent
+  const bare = jobTurnArgs(load({ message: "m", history: [], session: {} }));
+  assert.deepEqual(Object.keys(bare).sort(), ["history", "message", "planner", "session", "unnamed"]);
+  assert.equal(jobTurnArgs(load({ ...input, critic: "off" })).critic, false);
+  assert.ok(!("criticModel" in jobTurnArgs(load({ ...input, critic: "off" }))));
+
+  // the job itself: it writes and reads through these two, and every field
+  // it reads off the loaded input is one the write keeps
+  const src = readFileSync(new URL("../workers/composeJob.ts", import.meta.url), "utf8");
+  assert.match(src, /JSON\.stringify\(storedJobInput\(input\)\)/);
+  assert.match(src, /\.\.\.jobTurnArgs\(job,/);
+  const read = new Set([...src.matchAll(/\bjob\??\.(\w+)/g)].map((m) => m[1]));
+  assert.ok(read.size > 0);
+  for (const k of read) assert.ok(k in job, `the job reads "${k}", which its saved input does not keep`);
+  // and every field of ComposeJobInput is either stored or the job's own record
+  const decl = src.match(/export type ComposeJobInput = \{([\s\S]*?)\n\};/);
+  assert.ok(decl, "ComposeJobInput");
+  const fields = [...decl[1].matchAll(/^\s{2}(\w+)\??:/gm)].map((m) => m[1]);
+  const own = new Set(["id", "userId", "keyHash", "viewToken", "bucket", "meta"]);
+  for (const f of fields) assert.ok(f in job || own.has(f), `ComposeJobInput.${f} is neither stored nor the job's own`);
+});

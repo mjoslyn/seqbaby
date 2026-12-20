@@ -27,6 +27,8 @@ import {
   markSiteOutOfBudget,
   releaseSlot,
   takeSlot,
+  jobTurnArgs,
+  storedJobInput,
 } from "../lib/composeJobs.js";
 import { describeTurnFailure, isOutOfCredit } from "../lib/composeKey.js";
 import { isOpenRouterError } from "../lib/openRouter.js";
@@ -131,19 +133,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
   async start(input: ComposeJobInput, apiKey?: string): Promise<void> {
     const brought = !!apiKey;
     this.apiKey = apiKey || null;
-    await this.env.BLOBS.put(inputKey(input.id), JSON.stringify({
-      message: input.message,
-      history: input.history,
-      session: input.session,
-      model: input.model || null,
-      planner: input.planner ?? null,
-      builder: input.builder || null,
-      critic: input.critic || null,
-      unnamed: !!input.unnamed,
-      canHear: !!input.canHear,
-      hearOff: input.hearOff || null,
-      origin: input.origin || null,
-    }));
+    await this.env.BLOBS.put(inputKey(input.id), JSON.stringify(storedJobInput(input)));
     const progress: ComposeProgress = {
       userId: input.userId,
       keyHash: input.keyHash,
@@ -321,17 +311,8 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
         apiKey,
         openRouterKey,
         usage,
-        ...(job.model ? { model: job.model } : {}),
-        message: job.message,
-        history: job.history,
-        session: job.session,
-        unnamed: !!job.unnamed,
+        ...jobTurnArgs(job, { deployPlanner: this.env.COMPOSE_PLANNER }),
         soundsKey: this.env.FREESOUND_API_KEY || null,
-        // A whole song planned on another model first (mcp/planner.mjs).
-        // A job started before the route decided this falls back to the deploy's.
-        planner: job.planner ?? this.env.COMPOSE_PLANNER ?? "",
-        ...(job.builder ? { builder: job.builder } : {}),
-        ...(job.critic === "off" ? { critic: false } : job.critic ? { criticModel: job.critic } : {}),
         ...(panelEars || serverEars ? { listen: (session: unknown) => this.listen(id, job, session) } : {}),
         // Persisted as it happens: the point of a job that runs for minutes is
         // being able to watch it.
