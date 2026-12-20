@@ -779,6 +779,10 @@ a.bylineLike { text-decoration: none; }
 }
 .grooveChip:hover { border-color: #4a4f5c; color: #e8e8ea; }
 .grooveChipOn { border-color: #6ee7b7; color: #6ee7b7; }
+/* The family filter is chips on desktop and a select beside the search on a
+   phone (below), where the wrapper becomes a row. */
+.grooveTop { display: contents; }
+.grooveFamily { display: none; }
 .grooveBody > .grooveList { flex-shrink: 1; }
 .grooveList {
   list-style: none;
@@ -1005,6 +1009,27 @@ a.bylineLike { text-decoration: none; }
     border-bottom: 0;
   }
   .chatLog, .grooveList { max-height: none; }
+  /* The genre tab on a phone: search and family on one line, the recent
+     builds on one line that scrolls sideways, the list with the rest. */
+  .grooveTop { display: flex; gap: 6px; }
+  .grooveTop .grooveSearch { flex: 1 1 0; min-width: 0; }
+  .grooveFamily {
+    display: block;
+    flex: 0 1 42%;
+    min-width: 0;
+    background: #0e0f12;
+    border: 1px solid #2a2d35;
+    border-radius: 6px;
+    color: #e8e8ea;
+    font: inherit;
+    font-size: 16px;
+    padding: 7px 6px;
+  }
+  .grooveFamilies { display: none; }
+  .grooveRecent { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .grooveRecent::-webkit-scrollbar { display: none; }
+  .grooveRecent > * { flex: none; white-space: nowrap; }
+  .grooveList { min-height: 220px; }
   .saveInput, .smallBtn { font-size: 14px; padding: 10px 11px; }
   .songRow { gap: 2px; padding: 3px 0; }
   .songRowTitle { font-size: 13px; padding: 8px 0; }

@@ -128,22 +128,39 @@ export default function GroovePicker({
   return (
     <div className={styles.groovePane}>
       <div className={styles.grooveBody}>
-          <input
-            ref={searchRef}
-            className={styles.grooveSearch}
-            type="search"
-            role="combobox"
-            aria-expanded="true"
-            aria-controls="groove-list"
-            aria-activedescendant={results[active] ? `groove-${results[active].id}` : undefined}
-            placeholder={`search ${GENRES.length} genres…`}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-            }}
-            onKeyDown={onSearchKey}
-          />
-          <div className={styles.grooveChips} role="group" aria-label="filter by family">
+          {/* On a phone the search and the family filter share a line, the
+              filter as a select: the chips took five lines the list needs. */}
+          <div className={styles.grooveTop}>
+            <input
+              ref={searchRef}
+              className={styles.grooveSearch}
+              type="search"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="groove-list"
+              aria-activedescendant={results[active] ? `groove-${results[active].id}` : undefined}
+              placeholder={`search ${GENRES.length} genres…`}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+              }}
+              onKeyDown={onSearchKey}
+            />
+            <select
+              className={styles.grooveFamily}
+              aria-label="filter by family"
+              value={family}
+              onChange={(e) => setFamily(e.target.value)}
+            >
+              <option value="">all genres</option>
+              {GENRE_FAMILIES.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className={`${styles.grooveChips} ${styles.grooveFamilies}`} role="group" aria-label="filter by family">
             <button
               className={`${styles.grooveChip} ${family === "" ? styles.grooveChipOn : ""}`}
               onClick={() => setFamily("")}
@@ -163,7 +180,7 @@ export default function GroovePicker({
             ))}
           </div>
           {recent.length > 0 && (
-            <div className={styles.grooveChips} role="group" aria-label="recent grooves">
+            <div className={`${styles.grooveChips} ${styles.grooveRecent}`} role="group" aria-label="recent grooves">
               <span className={styles.grooveRecentLabel}>recent</span>
               {recent.map((r) => {
                 const g = genreById(r.id);
