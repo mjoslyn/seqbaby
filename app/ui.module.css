@@ -1029,7 +1029,14 @@ a.bylineLike { text-decoration: none; }
     padding: 7px 6px;
   }
   .grooveFamilies { display: none; }
-  .grooveRecent { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  /* Sideways only: overflow-x alone makes the other axis scrollable too, and
+     on iOS a finger a little off level dragged the chips down out of the row. */
+  .grooveRecent {
+    flex-wrap: nowrap; align-items: center;
+    overflow-x: auto; overflow-y: hidden;
+    touch-action: pan-x; overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
   .grooveRecent::-webkit-scrollbar { display: none; }
   .grooveRecent > * { flex: none; white-space: nowrap; }
   .grooveList { min-height: 220px; }
