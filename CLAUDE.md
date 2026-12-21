@@ -6835,7 +6835,21 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   (twice at most, `planChecks`) for planned tracks or sections it left out,
   and for written parts whose steps or notes are not the plan's,
   and the critic reads the song against the plan (`criticBrief`'s `plan`;
-  `COMPOSE_PLANNED_CRITIC_MODEL` may name a cheaper critic for those). A turn
+  `COMPOSE_PLANNED_CRITIC_MODEL` may name a cheaper critic for those). **Code writes
+  what the plan spells out** (`scaffoldPlan`): the tempo, the scale, each
+  track with its engine and preset, every part's steps and notes ("same as"
+  written out), each section's length and the chain, before the builder's
+  first request. The builder is then asked only for the sounds and each
+  part's `detail` (`scaffoldedMessage`), and a `new_song` from it is refused.
+  Before, it typed all of that in: one measured build was 238 tool calls, 15
+  failed, sent back twice. Only for a song that starts with no notes or a
+  request that replaces it (`REPLACES`: the genre tab's "from scratch"); a
+  plan that builds on the open song is typed in by the model as before
+  (`plannedMessage`). A track code cannot make (a sampler or granular track:
+  the plan names no sample) is left for the model, listed with its parts as
+  tool calls. The plan's groove is set on the ctx. `stats.scaffolded`;
+  `COMPOSE_PLAN_SCAFFOLD=off` or `runComposeTurn`'s `scaffold: false` puts
+  the old build back. **Not measured on a real turn yet.** A turn
   already on the planner's model gets no plan. **Made fresh every turn, never
   cached**: a plan is the song, not the genre. Its tokens are
   `usage.planner`, priced at its own model (`turnSpend`'s `plannerUsd`);

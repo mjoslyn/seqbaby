@@ -21,7 +21,8 @@ import { polishSong, wantsMechanical, wasLevelled } from "./polish.mjs";
 import { hearingNotes, hearingNudge, sanitizeReport } from "./hearing.mjs";
 import { balanceFromReport } from "./loudness.mjs";
 import { criticNudge, criticWanted, critique } from "./critic.mjs";
-import { makePlan, planGaps, plannedMessage } from "./planner.mjs";
+import { normalizeGroove } from "./groove.mjs";
+import { makePlan, planGaps, plannedMessage, scaffoldPlan, scaffoldedMessage } from "./planner.mjs";
 
 // What a turn runs on when its caller doesn't say, which is every compose
 // chat turn: the deploy's ANTHROPIC_MODEL, else the shared default.
@@ -361,6 +362,9 @@ export async function runComposeTurn({
   // What builds a planned song, when the caller says (an admin's pick, per
   // step): haiku otherwise. Named, it may be the planner's own model.
   builder = /** @type {string | null} */ (null),
+  // Whether code writes a plan's parts (planner.mjs scaffoldPlan), leaving
+  // the model the sounds; false has the model type the whole plan in.
+  scaffold = true,
   // A freesound.org API key: with one, the turn can search for recorded
   // sounds and put them on sampler tracks (search_sounds, add_sound_track).
   soundsKey = /** @type {string | null} */ (null),
@@ -421,6 +425,17 @@ export async function runComposeTurn({
   // itself, must be able to say it changed nothing.
   const before = JSON.stringify(ctx.song);
 
+  // What the plan spells out, code writes: the tracks, every part's steps and
+  // notes, the chain. The model is left the sounds and the details, instead
+  // of typing two hundred tool calls it was only copying.
+  const built = plan && scaffold && process.env.COMPOSE_PLAN_SCAFFOLD !== "off" ? scaffoldPlan(plan, { message, session }) : null;
+  if (built) {
+    ctx.song = built.song;
+    if (plan.groove && !ctx.groove) ctx.groove = normalizeGroove({ feel: plan.groove });
+    await onEvent({ type: "tool", name: "plan", ok: true, summary: `wrote the plan's parts: ${built.made.length} track${built.made.length === 1 ? "" : "s"}, ${plan.sections.length} section${plan.sections.length === 1 ? "" : "s"}` });
+  }
+  const ask = !plan ? message : built ? scaffoldedMessage(message, plan, built) : plannedMessage(message, plan);
+
   // A conversation must begin with a user turn. The transcript this comes from
   // does not reliably: a failed turn leaves a user message whose reply was an
   // error, the panel drops error turns on the way here, and that orphaned user
@@ -436,7 +451,7 @@ export async function runComposeTurn({
 
   const messages = [
     ...recent.map((h) => ({ role: h.role, content: h.text })),
-    { role: "user", content: unnamed && !ctx.songName ? `${plan ? plannedMessage(message, plan) : message}\n\n(This song has no name yet. Once you know what it is, give it one with name_song, and say its genre there too.)` : plan ? plannedMessage(message, plan) : message },
+    { role: "user", content: unnamed && !ctx.songName ? `${ask}\n\n(This song has no name yet. Once you know what it is, give it one with name_song, and say its genre there too.)` : ask },
   ];
 
   let reply = "";
@@ -680,7 +695,9 @@ export async function runComposeTurn({
     const cutCall = cutOff ? toolUses[toolUses.length - 1] : null;
     if (cutCall) cutoffs++;
     for (const tu of toolUses) {
-      const r = tu === cutCall ? { ok: false, error: CUT_OFF_CALL } : await runTool(ctx, tu.name, tu.input);
+      const r = tu === cutCall ? { ok: false, error: CUT_OFF_CALL }
+        : built && tu.name === "new_song" ? { ok: false, error: "The song is already built from the plan: do not start it again. Set the sounds and the details." }
+        : await runTool(ctx, tu.name, tu.input);
       if (!r.ok) {
         toolErrors++;
         const k = tu === cutCall ? "cutoff" : TOOLS_BY_NAME.has(tu.name) ? tu.name : "unknown";
@@ -734,7 +751,7 @@ export async function runComposeTurn({
       heard, hearNotes, hearWhy, listens, hearLeft, balanced, heardAs,
       critic: reviewed, criticNotes: reviewed == null ? null : criticNotes, criticModel: reviewed == null ? null : reviewer,
       effort, polished: polished.length,
-      planned: plannerModel ? !!plan : null, plannerModel, planChecks, planMs,
+      planned: plannerModel ? !!plan : null, plannerModel, planChecks, planMs, scaffolded: !!built,
       tracks: ctx.song.tracks?.length ?? 0, sections: sb.songSections(ctx.song).length,
     },
     usage,

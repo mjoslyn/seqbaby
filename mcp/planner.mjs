@@ -251,9 +251,10 @@ function expected(part, n) {
   return { hits, notes };
 }
 
-/** A part as the builder reads it: the tool call to make. */
-function partLine(plan, section, track, part) {
-  const ti = plan.tracks.findIndex((t) => t.name.toLowerCase() === track.toLowerCase());
+/** A part as the builder reads it: the tool call to make. `index` maps a plan track to its place in the song. */
+function partLine(plan, section, track, part, index = null) {
+  const pi = plan.tracks.findIndex((t) => t.name.toLowerCase() === track.toLowerCase());
+  const ti = index ? index[pi] : pi;
   if (part.same) {
     const from = plan.sections.find((e) => e.name === part.same);
     return `copy_pattern track ${ti} from ${from.pattern} to ${section.pattern}`;
@@ -288,6 +289,113 @@ A producer has already planned this song. Build exactly this plan with the tools
 
 <plan>
 ${planText(plan)}
+</plan>`;
+}
+
+// A request that replaces what is open: the genre tab's, or one that says so.
+const REPLACES = /\bfrom scratch\b|\breplac(e|ing)\b|\bnew song\b|\bstart (over|again|fresh)\b/i;
+
+/**
+ * The plan written into a song by code: the tempo, the scale, each track with
+ * its engine and preset, every part the plan spells out (its steps and notes
+ * are already the builder's own notation, so nothing has to be typed again),
+ * and the chain. What is left for the composing model is what a plan only
+ * describes: each sound, and each part's `detail`.
+ *
+ * Only for a song that starts empty or a request that replaces it: a plan
+ * that builds on the open song is left to the model. A track code cannot make
+ * (a sampler or a granular track, whose sample the plan does not name) is
+ * left out, and `left` names it for the model to add.
+ * @returns {{ song: any, made: number[], left: number[] } | null} plan track indices
+ */
+export function scaffoldPlan(plan, { message = "", session = null } = {}) {
+  if (!plan?.tracks?.length || !plan.sections?.length) return null;
+  const open = session && typeof session === "object" ? sb.fromBlob(session) : null;
+  const hasMusic = (open?.tracks || []).some((t) => (t.patterns || []).some((p) => p?.steps?.some(Boolean)));
+  if (hasMusic && !REPLACES.test(String(message || ""))) return null;
+  try {
+    const song = sb.newSong({ bpm: plan.bpm, swing: Math.max(0, Math.min(1, plan.swing || 0)), scale: plan.scale || null });
+    const made = [], left = [];
+    const at = new Map();
+    plan.tracks.forEach((t, pi) => {
+      try {
+        sb.addTrack(song, { engine: t.engine, name: t.name });
+      } catch {
+        left.push(pi);
+        return;
+      }
+      const i = song.tracks.length - 1;
+      at.set(pi, i);
+      made.push(pi);
+      if (t.preset) {
+        try { sb.applyPreset(song, i, t.preset); } catch { /* the sound is the model's anyway */ }
+      }
+    });
+    if (!made.length) return null;
+    for (const s of plan.sections) {
+      for (const pi of made) {
+        const t = plan.tracks[pi];
+        const part = resolvePart(plan, s, t.name);
+        if (!part) continue;
+        const i = at.get(pi);
+        sb.setTrack(song, i, { length: s.length, pattern: s.pattern });
+        sb.setSteps(song, i, { pattern: s.pattern, steps: part.steps, ...(part.notes ? { notes: part.notes } : {}) });
+      }
+    }
+    if (plan.sections.length > 1) {
+      const repeats = Array(Math.max(...plan.sections.map((s) => s.pattern)) + 1).fill(1);
+      for (const s of plan.sections) repeats[s.pattern] = Math.max(1, Math.min(16, s.bars));
+      sb.setArrangement(song, { mode: "chain", repeats });
+    }
+    return { song, made, left };
+  } catch (e) {
+    console.error("[compose] could not write the plan in code", e);
+    return null;
+  }
+}
+
+/** The composing model's request when code has already written the plan's parts. */
+export function scaffoldedMessage(message, plan, built) {
+  const index = [];
+  built.made.forEach((pi, i) => { index[pi] = i; });
+  built.left.forEach((pi, k) => { index[pi] = built.made.length + k; });
+  const out = [];
+  out.push(`Song: ${plan.title || "untitled"}${plan.genre ? ` (${plan.genre})` : ""}, ${plan.bpm} bpm${plan.scale ? `, scale ${plan.scale.root} ${plan.scale.mode}` : ""}.`);
+  if (plan.harmony) out.push(`Harmony: ${plan.harmony}`);
+  if (plan.hook) out.push(`Hook: ${plan.hook}`);
+  out.push("", "Tracks already in the song, with their notes written. Set each one's sound:");
+  for (const pi of built.made) {
+    const t = plan.tracks[pi];
+    out.push(`${index[pi]}. ${t.name}: ${t.engine}${t.preset ? `, preset ${t.preset} (already applied)` : ""}${t.role ? ` (${t.role})` : ""}. Sound: ${t.sound || "a patch of its own that fits its role"}`);
+  }
+  if (built.left.length) {
+    out.push("", "Tracks NOT in the song yet (they need a sample you choose). Add them in this order, then write their parts:");
+    for (const pi of built.left) {
+      const t = plan.tracks[pi];
+      out.push(`${index[pi]}. ${t.name}: ${t.engine}${t.role ? ` (${t.role})` : ""}${t.sound ? `. Sound: ${t.sound}` : ""}`);
+      for (const s of plan.sections) {
+        const key = Object.keys(s.parts).find((x) => x.toLowerCase() === t.name.toLowerCase());
+        if (key) out.push(`    ${s.name}${s.length !== 16 ? ` (${s.length} steps: set_track length ${s.length} pattern ${s.pattern} first)` : ""}: ${partLine(plan, s, key, s.parts[key], index)}`);
+      }
+    }
+  }
+  const details = [];
+  for (const s of plan.sections) {
+    for (const pi of built.made) {
+      const t = plan.tracks[pi];
+      const key = Object.keys(s.parts).find((x) => x.toLowerCase() === t.name.toLowerCase());
+      const p = key ? s.parts[key] : null;
+      if (p && !p.same && p.detail) details.push(`- ${s.name} (pattern ${s.pattern}), track ${index[pi]} ${t.name}: ${p.detail}`);
+    }
+    if (s.change) details.push(`- ${s.name} (pattern ${s.pattern}): ${s.change}`);
+  }
+  if (details.length) out.push("", "What the written steps cannot say, to add on top of them:", ...details);
+  return `${message}
+
+A producer has planned this song, and its tracks, every part's steps and notes, the tempo, the scale and the chain of sections are ALREADY written into the song exactly as planned. Do not call new_song, do not add the tracks again, and do not rewrite steps or notes that are there. Your work is what is left: each track's sound (set_params, set_filter, set_fx, set_eq, set_comp, sends: the plan says where each one goes), and the details listed at the end (a chord on a step, a slide, a fill, a step that plays only some passes). Do a few tracks per reply, many tool calls in each.
+
+<plan>
+${out.join("\n")}
 </plan>`;
 }
 

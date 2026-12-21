@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as sb from "../public/js/songBuilder.js";
-import { checkPlan, extractPlan, makePlan, planGaps, plannedMessage, planText } from "../mcp/planner.mjs";
+import { checkPlan, extractPlan, makePlan, planGaps, plannedMessage, planText, scaffoldPlan, scaffoldedMessage } from "../mcp/planner.mjs";
 import { PLAN_BUILDER, criticModelFor, plannerModelFor, plannerSetting } from "../lib/composeModels.js";
 import { planById } from "../lib/plans.js";
 import { turnSpend } from "../lib/data/composeTurns.js";
@@ -189,7 +189,7 @@ test("a planned turn: planned on one model, built on another, sent back for a ga
     text("Built it."),
   ]);
   // opus picked: it plans, haiku builds
-  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG, critic: false });
+  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG, critic: false, scaffold: false });
   assert.equal(client.seen[0].model, "claude-opus-5-5");
   assert.ok(client.seen.slice(1).every((r) => r.model === "claude-haiku-5-5"));
   assert.equal(out.model, "claude-haiku-5-5");
@@ -261,4 +261,72 @@ test("a builder named by the caller builds the plan, and may be the planner's ow
   out = await runComposeTurn({ client, model: "claude-sonnet-5-5", planner: "off", builder: "claude-sonnet-5-5", message: SONG, critic: false });
   assert.ok(!out.stats.planned);
   assert.equal(client.seen[0].model, "claude-sonnet-5-5");
+});
+
+test("the plan's parts are written by code: tracks, steps, notes, the chain", () => {
+  const { plan } = checkPlan(PLAN);
+  const built = scaffoldPlan(plan, { message: SONG });
+  assert.deepEqual(built.made, [0, 1]);
+  assert.deepEqual(built.left, []);
+  const song = built.song;
+  assert.equal(song.bpm, 132);
+  assert.equal(song.scale.active, true);
+  assert.deepEqual(song.tracks.map((t) => [t.name, t.engineKey]), [["kick", "dm:808-kick"], ["acid", "dm:silverbox"]]);
+  assert.equal(song.patternMode, "chain");
+  assert.deepEqual(song.patternRepeats.slice(0, 2), [8, 16]);
+  // "same as intro" is written out, and the acid is silent in the intro
+  assert.equal(song.tracks[0].patterns[1].steps.join(""), "1000100010001000");
+  assert.ok(!song.tracks[1].patterns[0]?.steps?.some(Boolean));
+  assert.deepEqual(song.tracks[1].patterns[1].notes.slice(0, 5), ["A1", "A1", "C2", "E2", "A1"].map((n) => sb.toMidi(n)));
+  // which is exactly what the plan check wants
+  assert.equal(planGaps(song, plan), null);
+  // the builder is told what is left: sounds and details, not parts
+  const msg = scaffoldedMessage(SONG, plan, built);
+  assert.match(msg, /ALREADY written/);
+  assert.match(msg, /1\. acid: dm:silverbox \(bass\)\. Sound: cutoff low, env mod high/);
+  assert.match(msg, /drop \(pattern 1\), track 1 acid: slide into step 9/);
+  assert.doesNotMatch(msg, /set_steps/);
+});
+
+test("a longer section, a track code cannot make, and a plan that builds on the open song", () => {
+  const p = structuredClone(PLAN);
+  p.tracks.push({ name: "snare", engine: "sampler", preset: null, role: "snare", sound: "an acoustic snare" });
+  p.sections[1].length = 32;
+  p.sections[1].parts.snare = { steps: "....x.......x..." };
+  const { plan, errors } = checkPlan(p);
+  assert.deepEqual(errors, []);
+  const built = scaffoldPlan(plan, { message: SONG });
+  assert.deepEqual(built.left, [2]);
+  assert.equal(built.song.tracks.length, 2);
+  assert.equal(built.song.tracks[1].patterns[1].steps.length, 32);
+  assert.equal(built.song.tracks[0].patterns[0].steps.length, 16);
+  const msg = scaffoldedMessage(SONG, plan, built);
+  assert.match(msg, /NOT in the song yet[\s\S]*2\. snare: sampler/);
+  assert.match(msg, /set_steps track 2 pattern 1 steps "\.\.\.\.x\.\.\.\.\.\.\.x\.\.\."/);
+  // a song with music open, and a request that does not replace it: the model's
+  const open = sb.newSong();
+  sb.addTrack(open, { engine: "dm:808-kick", name: "kick" });
+  sb.setSteps(open, 0, { steps: "x...x...x...x..." });
+  assert.equal(scaffoldPlan(plan, { message: "write a song around this", session: open }), null);
+  assert.ok(scaffoldPlan(plan, { message: "Build a complete techno song from scratch, replacing the tracks that are here.", session: open }));
+});
+
+test("a planned turn with the parts written: the model only sets sounds, and cannot start over", async () => {
+  const client = scripted([
+    text(JSON.stringify(PLAN)),
+    { stop_reason: "tool_use", content: [
+      call("a", "new_song", { bpm: 100 }),
+      call("b", "set_filter", { track: 1, cutoff: 0.3 }),
+    ] },
+    text("Sounds set."),
+  ]);
+  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG, critic: false });
+  assert.match(client.seen[1].messages.at(-1).content, /ALREADY written/);
+  assert.equal(out.stats.scaffolded, true);
+  assert.equal(out.stats.planChecks, 0);
+  assert.equal(out.session.bpm, 132);
+  const names = out.session.tracks.filter((t) => t.engineKey !== "bus").map((t) => t.name);
+  assert.deepEqual(names, ["kick", "acid"]);
+  assert.equal(out.session.patternMode, "chain");
+  assert.ok(client.seen.every((r) => !/does not follow the plan/.test(String(r.messages.at(-1).content))));
 });
