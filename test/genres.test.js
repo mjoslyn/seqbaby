@@ -2,7 +2,7 @@
 // sends (the genre by name; the planner decides the rest).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GENRES, GENRE_FAMILIES, genreAsk, genreById, searchGenres } from "../app/songs/genres.js";
+import { GENRES, GENRE_BLURBS, GENRE_FAMILIES, genreAsk, genreBlurb, genreById, searchGenres } from "../app/songs/genres.js";
 import { wantsSong } from "../lib/composeModels.js";
 import { TOOLS } from "../mcp/tools.mjs";
 
@@ -60,4 +60,16 @@ test("every genre's request, with a long note, fits what the compose route takes
 
 test("the genre tools are gone from compose and the MCP", () => {
   for (const t of ["list_genres", "genre_brief"]) assert.ok(!TOOLS.some((x) => x.name === t), t);
+});
+
+test("every genre has a short line for the picker, and the request never carries it", () => {
+  const ids = new Set(GENRES.map((g) => g.id));
+  for (const id of Object.keys(GENRE_BLURBS)) assert.ok(ids.has(id), `a line for no genre: ${id}`);
+  for (const g of GENRES) {
+    const b = genreBlurb(g.id);
+    assert.ok(b.length >= 12 && b.length <= 44, `${g.id}: "${b}" (${b.length})`);
+    assert.ok(!/[\u2014\u2013.]$/.test(b) && !b.includes("\u2014"), `${g.id}: plain, no full stop`);
+    assert.ok(!genreAsk(g).includes(b), `${g.id}: the line is for the eye only`);
+  }
+  assert.equal(genreBlurb("nope"), "");
 });

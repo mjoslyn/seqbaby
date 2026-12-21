@@ -9,7 +9,7 @@
 // limits, and it lands in the review bar to be auditioned or kept.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GENRES, GENRE_FAMILIES, genreById, genreAsk, searchGenres } from "@/app/songs/genres.js";
+import { GENRES, GENRE_FAMILIES, genreById, genreAsk, genreBlurb, searchGenres } from "@/app/songs/genres.js";
 import styles from "@/app/ui.module.css";
 
 type Genre = (typeof GENRES)[number];
@@ -222,6 +222,7 @@ export default function GroovePicker({
                 <span className={styles.grooveMeta}>
                   {g.bpm[0]}-{g.bpm[1]} · {familyName(g.family)}
                 </span>
+                <span className={styles.grooveBlurb}>{genreBlurb(g.id)}</span>
               </li>
             ))}
           </ul>

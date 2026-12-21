@@ -6980,8 +6980,11 @@ over 170 genres (by name, alias, then family: `searchGenres`), family filter
 chips (`GENRE_FAMILIES`), the picked genre's name and usual tempo, an
 optional "anything else" box, `surprise me` and `build`.
 
-- **A genre is a name, nothing more**: `{id, name, family, bpm, tags}`. There
-  are no descriptions to keep up. `genreAsk` sends "build a complete <genre>
+- **A genre is a name, nothing more**: `{id, name, family, bpm, tags}`.
+  Nothing sent to the model describes one. The list shows a short line under
+  each name (`GENRE_BLURBS` / `genreBlurb`, genres.js), for the eye only: the
+  request never carries it and the search does not read it; the test holds
+  one to every genre. `genreAsk` sends "build a complete <genre>
   song from scratch", that the tempo, key, form, instruments and parts are
   the model's to decide, and the note as `Also: ...`. The planner
   (mcp/planner.mjs) then decides the song from its own knowledge of the
