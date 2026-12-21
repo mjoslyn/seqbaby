@@ -47,8 +47,6 @@ interface CloudflareEnv {
   COMPOSE_LISTEN?: string;
   /** Plan whole songs on another model first: "on" (Fable) or a model id. */
   COMPOSE_PLANNER?: string;
-  /** The critic's model for a planned turn (reviewed against its plan). */
-  COMPOSE_PLANNED_CRITIC_MODEL?: string;
   /** A freesound.org API key (lib/freesound.js): sound search in the sampler's
    *  picker and in a compose turn. Without it neither is offered. */
   FREESOUND_API_KEY?: string;

@@ -196,7 +196,6 @@ test("a whole turn runs through OpenRouter: calls made, results sent back, cost 
     model: "openai/gpt-5",
     message: "add a kick track, no notes yet",
     session,
-    critic: false,
   });
   assert.equal(out.model, "openai/gpt-5");
   assert.equal(out.session.tracks.length, before + 1);

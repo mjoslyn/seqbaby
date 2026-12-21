@@ -4,7 +4,7 @@
 //
 //   ANTHROPIC_API_KEY=... node scripts/compose-eval.mjs [--out eval.json]
 //        (OPENROUTER_API_KEY=... too, or instead, for vendor/model ids)
-//        [--only acid] [--model <id>] [--planner on|<id>|off] [--audition [url]] [--no-critic]
+//        [--only acid] [--model <id>] [--planner on|<id>|off] [--audition [url]]
 //
 // Each case is a whole turn through mcp/composeTurn.mjs, the loop the studio's
 // panel runs, from an empty song. Genre cases use the picker's own prompt with
@@ -14,10 +14,7 @@
 // the turn took, and, with --audition, the meters (mcp/audition.mjs, which
 // needs playwright and a running studio; a turn's own listen needs a
 // browser, so it is not part of a turn here: levels come from the measured
-// table alone). The cost printed has the critic's share at its own model.
-//
-// --no-critic runs the turns without the critic turn (mcp/critic.mjs), to
-// compare a set with and without it.
+// table alone).
 //
 // --planner plans each whole-song case on another model first
 // (mcp/planner.mjs, built on haiku): "on" for opus, a model id, or "off". Unset, the deploy's
@@ -73,21 +70,20 @@ for (const c of picked) {
   try {
     const out = await runComposeTurn({
       apiKey: process.env.ANTHROPIC_API_KEY,
-      // A --model, --planner or critic id with a vendor in it ("openai/gpt-5")
+      // A --model, or --planner id with a vendor in it ("openai/gpt-5")
       // runs on OpenRouter (lib/openRouter.js).
       openRouterKey: process.env.OPENROUTER_API_KEY || null,
       ...(typeof model === "string" ? { model } : {}),
       message: c.message,
       session: JSON.parse(JSON.stringify(sb.newSong())),
       unnamed: true,
-      ...(flag("no-critic") ? { critic: false } : {}),
       ...(typeof flag("planner") === "string" ? { planner: flag("planner") } : {}),
     });
     const song = sb.fromBlob(out.session);
     const notes = sb.productionNotes(song);
     const spend = turnSpend(out.model, out.usage);
     Object.assign(row, {
-      usd: spend.usd, criticUsd: spend.criticUsd, plannerUsd: spend.plannerUsd,
+      usd: spend.usd, plannerUsd: spend.plannerUsd,
       model: out.model, seconds: Math.round(out.ms / 1000), title: out.title, changed: out.changed,
       ...out.stats, production: notes, warnings: out.warnings, bpm: song.bpm, session: out.session,
     });
@@ -110,11 +106,10 @@ const mean = (k) => (ok.length ? Math.round((ok.reduce((a, r) => a + (Number(r[k
 const summary = {
   cases: results.length, failed: results.length - ok.length,
   seconds: mean("seconds"), rounds: mean("rounds"), toolErrors: mean("toolErrors"), nudges: mean("nudges"),
-  reviewed: ok.filter((r) => r.critic != null).length, criticNotes: mean("criticNotes"),
   notesFirst: mean("lintFirst"), notesLeft: ok.length ? Math.round((ok.reduce((a, r) => a + r.production.length, 0) / ok.length) * 100) / 100 : null,
   tracks: mean("tracks"), sections: mean("sections"),
   planned: ok.filter((r) => r.planned).length, planChecks: mean("planChecks"),
-  usd: mean("usd"), criticUsd: mean("criticUsd"), plannerUsd: mean("plannerUsd"),
+  usd: mean("usd"), plannerUsd: mean("plannerUsd"),
   ...(audition ? { withSilentTracks: ok.filter((r) => r.silent?.length).length } : {}),
 };
 console.log(JSON.stringify(summary, null, 2));

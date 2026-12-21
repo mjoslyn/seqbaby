@@ -64,19 +64,19 @@ test("a job's input survives its save and load, and reaches the turn", async () 
   const input = {
     id: "j1", userId: "u1", keyHash: null, viewToken: "t", bucket: "users/u1",
     message: "a house song", history: [{ role: "user", content: "hi" }], session: { bpm: 120, tracks: [] },
-    model: "claude-sonnet-5-5", planner: "claude-opus-5-5", builder: "claude-sonnet-5-5", critic: "vendor/model",
+    model: "claude-sonnet-5-5", planner: "claude-opus-5-5", builder: "claude-sonnet-5-5",
     unnamed: true, canHear: true, hearOff: "phone", origin: "https://example.test",
   };
   const load = (i) => JSON.parse(JSON.stringify(storedJobInput(i)));
   const job = load(input);
   // nothing of the turn's is lost, and nothing of the job's secrets is kept
-  for (const k of ["message", "history", "session", "model", "planner", "builder", "critic", "unnamed", "canHear", "hearOff", "origin"]) {
+  for (const k of ["message", "history", "session", "model", "planner", "builder", "unnamed", "canHear", "hearOff", "origin"]) {
     assert.deepEqual(job[k], input[k], k);
   }
   for (const k of ["userId", "keyHash", "viewToken", "bucket"]) assert.ok(!(k in job), k);
   assert.deepEqual(jobTurnArgs(job, { deployPlanner: "off" }), {
     model: "claude-sonnet-5-5", message: input.message, history: input.history, session: input.session,
-    unnamed: true, planner: "claude-opus-5-5", builder: "claude-sonnet-5-5", criticModel: "vendor/model",
+    unnamed: true, planner: "claude-opus-5-5", builder: "claude-sonnet-5-5",
   });
 
   // the planner: the route's choice wins, "off" included; the deploy's only when none was made
@@ -85,11 +85,9 @@ test("a job's input survives its save and load, and reaches the turn", async () 
   assert.equal(jobTurnArgs(load({ ...input, planner: undefined }), { deployPlanner: "on" }).planner, "on");
   assert.equal(jobTurnArgs(load({ ...input, planner: undefined })).planner, "");
 
-  // the critic: off, a model, or left to the turn; no builder or model named, none sent
+  // no builder or model named, none sent
   const bare = jobTurnArgs(load({ message: "m", history: [], session: {} }));
   assert.deepEqual(Object.keys(bare).sort(), ["history", "message", "planner", "session", "unnamed"]);
-  assert.equal(jobTurnArgs(load({ ...input, critic: "off" })).critic, false);
-  assert.ok(!("criticModel" in jobTurnArgs(load({ ...input, critic: "off" }))));
 
   // the job itself: it writes and reads through these two, and every field
   // it reads off the loaded input is one the write keeps

@@ -1,6 +1,6 @@
 // What a compose turn gets from code and from a second model once the
 // composer stops: levels moved by what was heard, the spectrum read, a
-// sidechain and a room added, the critic's model, the effort, settings taken
+// sidechain and a room added, the effort, settings taken
 // key by key, and a second listen after a fix.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,8 +8,8 @@ import * as sb from "../public/js/songBuilder.js";
 import { DUCK, ROOM, polishSong } from "../mcp/polish.mjs";
 import { ROLE_TARGET, balanceFromReport } from "../mcp/loudness.mjs";
 import { BANDS, hearingNotes, hearingNudge, sanitizeReport } from "../mcp/hearing.mjs";
-import { CRITIC_MODEL, criticModelFor, effortFor, wantsSong } from "../lib/composeModels.js";
-import { newCtx, productionNudge, productionRecheck, runComposeTurn, runTool } from "../mcp/composeTurn.mjs";
+import { effortFor, wantsSong } from "../lib/composeModels.js";
+import { newCtx, productionNudge, runComposeTurn, runTool } from "../mcp/composeTurn.mjs";
 import { lenient } from "../mcp/tools.mjs";
 import { turnSpend, hearWhy } from "../lib/data/composeTurns.js";
 import { turnCost } from "../lib/composePricing.js";
@@ -166,14 +166,7 @@ test("what code already moved is not also asked of the model", () => {
   assert.match(hearingNudge(s, mud, { again: true, did: "Levels were put right in code." }), /Levels were put right in code\.[^]*played back once more/);
 });
 
-// ---- the critic's model, the effort ------------------------------------------------
-
-test("the critic is Haiku, whatever wrote the song", () => {
-  assert.equal(CRITIC_MODEL, "claude-haiku-5-5");
-  for (const m of ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2", null]) assert.equal(criticModelFor(m), "claude-haiku-5-5");
-  assert.equal(criticModelFor("claude-haiku-5-5", "same"), "claude-haiku-5-5");
-  assert.equal(criticModelFor("claude-haiku-5-5", "claude-sonnet-5-5"), "claude-sonnet-5-5");
-});
+// ---- the effort ------------------------------------------------
 
 test("every turn runs at medium effort, a whole song at the deploy's level when it sets one", () => {
   for (const m of ["Build a complete acid song from scratch.", "write me a whole song: dark techno", "make a song with an intro, a drop and an outro", "compose a sad piano song"]) {
@@ -184,26 +177,6 @@ test("every turn runs at medium effort, a whole song at the deploy's level when 
   for (const m of ["open the filter on the bass", "a slow warm house loop", "add a hi-hat", "what key is this song in?"]) assert.equal(effortFor(m), "medium", m);
   assert.equal(effortFor("add a hat", { effort: "low" }), "low");
   assert.equal(effortFor("build a complete song", { songEffort: "medium" }), "medium");
-});
-
-// ---- the production check, twice -------------------------------------------------------
-
-test("the second check lists only what the revision introduced", () => {
-  const ctx = newCtx(blob(sb.newSong()));
-  const before = JSON.stringify(ctx.song);
-  sb.addTrack(ctx.song, { engine: "dm:909-kick", name: "kick" });
-  sb.addTrack(ctx.song, { engine: "dm:909-chat", name: "hats" });
-  sb.setSteps(ctx.song, 0, { steps: "x...x...x...x..." });
-  sb.setSteps(ctx.song, 1, { steps: "xxxxxxxxxxxxxxxx" });
-  const first = productionNudge(ctx, before);
-  assert.ok(first, "the first check has something to say");
-  assert.equal(productionNudge(ctx, before), null, "once");
-  // the revision adds a bass on the kick with no sidechain
-  sb.addTrack(ctx.song, { engine: "dm:bass", name: "bass" });
-  sb.setSteps(ctx.song, 2, { steps: "X..ox.X_x..oX.x.", notes: "E1" });
-  const again = productionRecheck(ctx);
-  if (again) for (const line of first.split("\n").filter((l) => l.startsWith("- "))) assert.ok(!again.includes(line), "nothing is said twice");
-  assert.equal(productionRecheck(ctx), null, "once");
 });
 
 // ---- settings, key by key ------------------------------------------------------------------
@@ -234,7 +207,7 @@ test("a settings call salvages what it can and says what it could not", () => {
   assert.match(runTool(ctx, "set_volume", {}).error, /did you mean/);
 });
 
-// ---- the turn: a second listen, the critic's own model -----------------------------------
+// ---- the turn: a second listen -----------------------------------
 
 const scripted = (replies) => {
   const seen = [], models = [], efforts = [];
@@ -275,7 +248,7 @@ test("levels heard wrong are moved in code, with no round spent on them, and che
     return { ...heard(m), by: "server" };
   };
   const client = scripted(SONG);
-  const out = await runComposeTurn({ client, message: "a house loop", session: blob(sb.newSong()), critic: false, listen });
+  const out = await runComposeTurn({ client, message: "a house loop", session: blob(sb.newSong()), listen });
   assert.equal(out.stats.listens, 2, "played back, and once more to check");
   assert.equal(out.stats.balanced, 1);
   assert.equal(out.stats.heardAs, "server");
@@ -299,7 +272,7 @@ test("what code cannot fix goes to the model once, and is not played back again"
     { stop_reason: "tool_use", content: [call("g", "set_eq", { track: 2, lomid: -4 })] },
     { content: [{ type: "text", text: "Cut the low mids." }] },
   ]);
-  const out = await runComposeTurn({ client, message: "a house loop", session: blob(sb.newSong()), critic: false, listen });
+  const out = await runComposeTurn({ client, message: "a house loop", session: blob(sb.newSong()), listen });
   assert.equal(n, 1, "no fader moved, so no second listen");
   assert.equal(out.stats.listens, 1);
   assert.equal(out.stats.hearNotes, 1);
@@ -308,25 +281,9 @@ test("what code cannot fix goes to the model once, and is not played back again"
   assert.equal(out.session.tracks[2].eq.lomid, -4);
 });
 
-test("the critic runs on its own model and is counted apart", async () => {
-  const client = scripted([...SONG.slice(0, 1), { content: [{ type: "text", text: "Done." }] },
-    (params) => (params.tools ? { content: [{ type: "text", text: "Done." }] } : { content: [{ type: "text", text: "VERDICT: pass" }] }),
-  ]);
-  const out = await runComposeTurn({ client, model: "claude-sonnet-5-5", message: "a house loop", session: blob(sb.newSong()) });
-  const critic = client.models.findIndex((m, i) => m === "claude-haiku-5-5");
-  assert.ok(critic >= 0, "one request went to Haiku");
-  assert.equal(client.models.filter((m) => m === "claude-haiku-5-5").length, 1);
-  assert.equal(out.stats.criticModel, "claude-haiku-5-5");
-  assert.equal(out.stats.critic, true);
-  assert.equal(out.usage.critic.model, "claude-haiku-5-5");
-  assert.equal(out.usage.critic.in, 100);
-  assert.equal(out.usage.in, 100 * (client.models.length - 1), "the composer's tokens do not include the critic's");
-  assert.equal(out.stats.effort, "medium");
-});
-
 test("a whole song is asked for at medium effort", async () => {
   const client = scripted(SONG);
-  const out = await runComposeTurn({ client, message: "Build a complete house song from scratch.", session: blob(sb.newSong()), critic: false });
+  const out = await runComposeTurn({ client, message: "Build a complete house song from scratch.", session: blob(sb.newSong()) });
   assert.equal(out.stats.effort, "medium");
   assert.ok(client.efforts.every((e) => e === "medium"));
 });

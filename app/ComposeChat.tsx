@@ -453,7 +453,7 @@ export default function ComposeChat({
   accountPlan?: { turns: number; left: number | null } | null;
   /** The deploy's own model, what the menu starts on. */
   defaultModel?: string;
-  /** An admin: a model per step (plan, build, review) under the head. The
+  /** An admin: a model per step (plan, build) under the head. The
    *  route checks the account again, so these too are only a request. */
   stepModels?: boolean;
 }) {
@@ -507,7 +507,7 @@ export default function ComposeChat({
     setSteps(next);
     writeStepPrefs(next);
   };
-  const stepsSet = canPickSteps && !!(steps.plan || steps.build || steps.review);
+  const stepsSet = canPickSteps && !!(steps.plan || steps.build);
   const [ready, setReady] = useState(false);
   // The site's key is out of budget: known from the page, or learned from a
   // turn that failed for it since.
@@ -1245,7 +1245,7 @@ export default function ComposeChat({
                 aria-label="model"
                 title={model.includes("/")
                   ? "through OpenRouter: this model does the whole turn itself, with no plan."
-                  : "a whole song: this model plans it, and haiku builds and reviews it from the plan (on haiku it is not planned). An edit or a question: this model does it."}
+                  : "a whole song: this model plans it, and haiku builds it from the plan (on haiku it is not planned). An edit or a question: this model does it."}
               >
                 {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
@@ -1259,7 +1259,6 @@ export default function ComposeChat({
               {([
                 ["plan", "plans a whole song first. off: no plan", true],
                 ["build", "writes the song (from the plan, or by itself) and does an edit or a question", false],
-                ["review", "the critic that reads the finished song. off: no review", true],
               ] as const).map(([step, tip, off]) => (
                 <label key={step} className={styles.chatStep} title={tip}>
                   {step}

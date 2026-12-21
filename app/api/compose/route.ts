@@ -120,12 +120,12 @@ export async function POST(req: Request) {
   });
   const picked = pickedModel(body.model, menu);
   // A plan that names a model (free: Haiku) runs every turn on it.
-  // An admin may name a model per step (plan, build, review); a step left
+  // An admin may name a model per step (plan, build); a step left
   // unset keeps the rule below.
   const steps = isAdminEmail(user?.email, env.ADMIN_EMAILS) ? stepModels(body.steps, menu) : null;
   const model = steps?.build || (plan?.model && !exempt ? plan.model : picked);
   // One choice (lib/composeModels.js): with a menu, the pick plans a whole
-  // song (built and reviewed on haiku) and does an edit or a question itself.
+  // song (built on haiku) and does an edit or a question itself.
   // Without one, sonnet plans, unless the deploy's COMPOSE_PLANNER says otherwise.
   // An OpenRouter model is picked to see what it does, so it does the whole
   // turn itself: no plan, nothing built on haiku for it.
@@ -232,7 +232,7 @@ export async function POST(req: Request) {
   try {
     const job = env.COMPOSE_JOB.get(env.COMPOSE_JOB.idFromName(id));
     await job.start(
-      { id, userId, keyHash: null, bucket, viewToken, message, history, session: body.session, model: free ? FREE_MODEL : model, planner, builder: steps?.build ?? null, critic: steps?.review ?? null, unnamed: body.unnamed === true, canHear: body.canHear === true, hearOff: body.canHear === true ? null : hearWhy(body.hearOff), meta: turnMeta(body.meta), origin: new URL(req.url).origin },
+      { id, userId, keyHash: null, bucket, viewToken, message, history, session: body.session, model: free ? FREE_MODEL : model, planner, builder: steps?.build ?? null, unnamed: body.unnamed === true, canHear: body.canHear === true, hearOff: body.canHear === true ? null : hearWhy(body.hearOff), meta: turnMeta(body.meta), origin: new URL(req.url).origin },
     );
   } catch (e) {
     console.error("[compose] could not start the job", e);

@@ -23,15 +23,15 @@ export function readModelPref(fallback: string, allowed?: string[]): string {
 // An admin's model per step (lib/composeModels.js's stepModels), remembered
 // the same way. "" is a step left to the usual rule.
 const STEPS_STORE = "seqbaby.composeSteps.v1";
-export type StepPicks = { plan: string; build: string; review: string };
-export const NO_STEPS: StepPicks = { plan: "", build: "", review: "" };
+export type StepPicks = { plan: string; build: string };
+export const NO_STEPS: StepPicks = { plan: "", build: "" };
 
 /** The remembered picks, each kept only while it is "off" or still on the menu. */
 export function readStepPrefs(allowed: string[]): StepPicks {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STEPS_STORE) || "{}");
     const ok = (v: unknown, off: boolean) => (typeof v === "string" && ((off && v === "off") || allowed.includes(v)) ? v : "");
-    return { plan: ok(saved.plan, true), build: ok(saved.build, false), review: ok(saved.review, true) };
+    return { plan: ok(saved.plan, true), build: ok(saved.build, false) };
   } catch {
     return NO_STEPS;
   }

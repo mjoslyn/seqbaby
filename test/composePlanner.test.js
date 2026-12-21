@@ -4,12 +4,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as sb from "../public/js/songBuilder.js";
 import { checkPlan, extractPlan, makePlan, planGaps, plannedMessage, planText, scaffoldPlan, scaffoldedMessage } from "../mcp/planner.mjs";
-import { PLAN_BUILDER, criticModelFor, plannerModelFor, plannerSetting } from "../lib/composeModels.js";
+import { PLAN_BUILDER, plannerModelFor, plannerSetting } from "../lib/composeModels.js";
 import { planById } from "../lib/plans.js";
 import { turnSpend } from "../lib/data/composeTurns.js";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
 import { specificTitle } from "../mcp/planner.mjs";
-import { criticBrief } from "../mcp/critic.mjs";
 
 const PLAN = {
   title: "cold squelch", genre: "acid techno", bpm: 132, swing: 0,
@@ -105,15 +104,13 @@ test("gaps: missing tracks, empty sections, not chaining, parts not as planned",
   assert.equal(planGaps(song, null), null);
 });
 
-test("which model plans, and which reviews a planned turn", () => {
+test("which model plans", () => {
   assert.equal(plannerModelFor("claude-haiku-5-5", ""), null);
   assert.equal(plannerModelFor("claude-haiku-5-5", "off"), null);
   assert.equal(plannerModelFor("claude-haiku-5-5", "on"), "claude-opus-5-5");
   assert.equal(plannerModelFor("claude-haiku-5-5", "claude-fable-5-2"), "claude-fable-5-2");
   // a turn already on the planner's model plans for itself
   assert.equal(plannerModelFor("claude-opus-5-5", "on"), null);
-  assert.equal(criticModelFor("claude-haiku-5-5", "", { planned: true, plannedOverride: "claude-sonnet-5-5" }), "claude-sonnet-5-5");
-  assert.equal(criticModelFor("claude-haiku-5-5", "", { planned: false, plannedOverride: "claude-sonnet-5-5" }), "claude-haiku-5-5");
 });
 
 test("without a menu sonnet plans; with one the pick plans, haiku builds", () => {
@@ -135,12 +132,6 @@ test("the plan is priced at its own model", () => {
   assert.equal(s.plannerUsd, 8);
   assert.equal(s.usd, 8.1);
   assert.equal(s.in, 2e6);
-});
-
-test("the critic reads a planned song against its plan", () => {
-  const { plan } = checkPlan(PLAN);
-  assert.match(criticBrief(sb.newSong(), "make acid", null, plan), /<plan>[\s\S]*read the song against the plan/);
-  assert.doesNotMatch(criticBrief(sb.newSong(), "make acid", null), /<plan>/);
 });
 
 // ---- the turn, on a scripted client ----------------------------------------
@@ -189,7 +180,7 @@ test("a planned turn: planned on one model, built on another, sent back for a ga
     text("Built it."),
   ]);
   // opus picked: it plans, haiku builds
-  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG, critic: false, scaffold: false });
+  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG, scaffold: false });
   assert.equal(client.seen[0].model, "claude-opus-5-5");
   assert.ok(client.seen.slice(1).every((r) => r.model === "claude-haiku-5-5"));
   assert.equal(out.model, "claude-haiku-5-5");
@@ -210,7 +201,7 @@ test("an unnamed song takes the plan's name, and the builder is not asked for on
     { stop_reason: "tool_use", content: [call("a", "new_song", { bpm: 132 })] },
     text("Done."),
   ]);
-  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG, critic: false, unnamed: true });
+  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG, unnamed: true });
   assert.equal(out.title, PLAN.title);
   assert.doesNotMatch(client.seen[1].messages.at(-1).content, /no name yet/);
 });
@@ -218,12 +209,12 @@ test("an unnamed song takes the plan's name, and the builder is not asked for on
 test("an edit is not planned, nor is a turn with the planner off", async () => {
   // an edit or a question runs on the model picked
   const client = scripted([text("Nothing to do.")]);
-  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: "what key is this in?", critic: false });
+  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: "what key is this in?" });
   assert.equal(client.seen[0].model, "claude-opus-5-5");
   assert.equal(client.seen.length, 1);
   assert.equal(out.stats.planned, null);
   const off = scripted([text("ok")]);
-  await runComposeTurn({ client: off, model: "claude-haiku-5-5", planner: "", message: SONG, critic: false });
+  await runComposeTurn({ client: off, model: "claude-haiku-5-5", planner: "", message: SONG });
   assert.equal(off.seen[0].model, "claude-haiku-5-5");
 });
 
@@ -246,19 +237,19 @@ test("a builder named by the caller builds the plan, and may be the planner's ow
     text("Done."),
   ];
   let client = scripted(replies());
-  let out = await runComposeTurn({ client, model: "claude-sonnet-5-5", planner: "claude-opus-5-5", builder: "claude-sonnet-5-5", message: SONG, critic: false });
+  let out = await runComposeTurn({ client, model: "claude-sonnet-5-5", planner: "claude-opus-5-5", builder: "claude-sonnet-5-5", message: SONG });
   assert.equal(client.seen[0].model, "claude-opus-5-5");
   assert.ok(client.seen.slice(1).every((r) => r.model === "claude-sonnet-5-5"));
   assert.equal(out.model, "claude-sonnet-5-5");
   assert.equal(out.stats.planned, true);
   // the same model for both steps still plans
   client = scripted(replies());
-  out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", builder: "claude-opus-5-5", message: SONG, critic: false });
+  out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", builder: "claude-opus-5-5", message: SONG });
   assert.equal(out.stats.planned, true);
   assert.ok(client.seen.every((r) => r.model === "claude-opus-5-5"));
   // planner off: the builder does it alone
   client = scripted(replies().slice(1));
-  out = await runComposeTurn({ client, model: "claude-sonnet-5-5", planner: "off", builder: "claude-sonnet-5-5", message: SONG, critic: false });
+  out = await runComposeTurn({ client, model: "claude-sonnet-5-5", planner: "off", builder: "claude-sonnet-5-5", message: SONG });
   assert.ok(!out.stats.planned);
   assert.equal(client.seen[0].model, "claude-sonnet-5-5");
 });
@@ -320,7 +311,7 @@ test("a planned turn with the parts written: the model only sets sounds, and can
     ] },
     text("Sounds set."),
   ]);
-  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG, critic: false });
+  const out = await runComposeTurn({ client, model: "claude-opus-5-5", planner: "claude-opus-5-5", message: SONG });
   assert.match(client.seen[1].messages.at(-1).content, /ALREADY written/);
   assert.equal(out.stats.scaffolded, true);
   assert.equal(out.stats.planChecks, 0);

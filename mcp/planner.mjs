@@ -16,8 +16,8 @@
 // not the genre, and two builds of one genre should not share one.
 //
 // Never throws: a plan that fails or cannot be read costs the plan, and the
-// turn runs as it would have without one. Plain JS and no SDK import, for
-// critic.mjs's reasons.
+// turn runs as it would have without one. Plain JS and no SDK import, so
+// node --test runs it.
 
 import * as sb from "../public/js/songBuilder.js";
 import { GROOVE_NAMES } from "./groove.mjs";

@@ -131,7 +131,6 @@ env / fx / eq / comp / mod / automation per track.
 │   ├── polish.mjs             a compose turn's mix and feel pass, in code (levels by role, the groove)
 │   ├── groove.mjs             the groove: one timing and accent map every part of a song shares
 │   ├── hearing.mjs            the studio's meter report, checked and read as notes for the model
-│   ├── critic.mjs             a compose turn's critic: a second model call reading the finished song against the request
 │   ├── loudness.mjs           levels in code: the fader for a role from how loud each sound measured (loudnessData.mjs,
 │   │                          made by scripts/make-loudness.mjs), and the rebalance after a listen
 │   └── README.md              connecting a client, the tool list, env
@@ -5438,7 +5437,7 @@ page.
 - Deleting from `/admin` is `deleteUserData` (lib/data/accounts.js), the
   same routine as an account deleting itself, R2 prefixes first.
 - **What compose costs, per account**: every turn's tokens (in, out, cache
-  read, cache write, the critic's included) and its price in dollars are on
+  read, cache write, the planner's included) and its price in dollars are on
   its `compose_turns` row (migration 0009), priced when it ends by
   `lib/composePricing.js` (`PRICES`, first-party rates; update it when prices
   change, old rows are never repriced). A turn that fails partway still
@@ -6577,7 +6576,7 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
 - **Other models, through OpenRouter** (`lib/openRouter.js`, the
   `OPENROUTER_API_KEY` secret). Compose reaches a model through one call
   shape, the Anthropic SDK's `client.messages.stream(params).finalMessage()`
-  (the turn, the critic, the planner). `openRouterClient` is a client of that
+  (the turn, the planner). `openRouterClient` is a client of that
   shape that posts to OpenRouter's chat completions endpoint (streamed) and
   hands the reply back as an Anthropic message: system and messages
   translated (`toChatRequest`: a `tool_use` block is a `tool_calls` entry, a
@@ -6589,10 +6588,9 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
   them). **Which side a request goes to is its model id's**: one with a
   vendor in front of a slash (`openai/gpt-5`) is OpenRouter's
   (`isOpenRouterModel`), and `routedClient` picks per request, so
-  `ANTHROPIC_MODEL`, `COMPOSE_PLANNER`, `COMPOSE_CRITIC_MODEL` and
-  `compose:eval --model / --planner` can each name either kind. A planner or
-  critic whose side has no key is done without (`reach`, composeTurn.mjs:
-  no plan; the turn's own model reviews). `COMPOSE_OPENROUTER_MODELS` (ids,
+  `ANTHROPIC_MODEL`, `COMPOSE_PLANNER` and
+  `compose:eval --model / --planner` can each name either kind. A planner
+  whose side has no key is done without (`reach`, composeTurn.mjs: no plan). `COMPOSE_OPENROUTER_MODELS` (ids,
   comma or space separated) adds models to the menu of the pickers and
   admins only (`allowedModels`'s `openRouter`); a pick from it does the WHOLE
   turn itself, with no plan (the route sends `planner: off`), since it was
@@ -6604,16 +6602,15 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
   the live API**: `test/openRouter.test.js` holds the translation and a whole
   turn against a scripted endpoint.
 - **A model per step, for admins** (`stepModels`, lib/composeModels.js). An
-  account on `ADMIN_EMAILS` gets a row under the compose head: `plan`,
-  `build` and `review`, each `auto` (the rule above), a model on its menu, or
-  `off` for plan and review (`readStepPrefs`, app/composeModelPref.ts,
+  account on `ADMIN_EMAILS` gets a row under the compose head: `plan`
+  and `build`, each `auto` (the rule above), a model on its menu, or
+  `off` for plan (`readStepPrefs`, app/composeModelPref.ts,
   `seqbaby.composeSteps.v1` per browser). The turn sends them as `steps`; the
   route reads them only for an admin and holds each to the menu. `plan` is
   the job's `planner` (it overrides the no-plan rule for an OpenRouter pick),
   `build` its `model` and `builder` (`runComposeTurn`'s `builder`: what
   builds a planned song in place of `PLAN_BUILDER`, and it may be the
-  planner's own model), `review` its `critic` (a `criticModel`, or `critic:
-  false`). The job keeps `planner`, `builder` and `critic` in its stored
+  planner's own model). The job keeps `planner` and `builder` in its stored
   input; `planner` was not stored before, so the route's planner choice never
   reached the turn and only `COMPOSE_PLANNER` planned.
 - **The site's key running dry switches compose off.** A turn on the deploy's
@@ -6646,14 +6643,14 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
 
 ### What a turn gets besides the model: checks, polish, a listen, a record
 
-The model writes blind and from a description, so five things around it are
-code and one is a second model call. In the order a turn meets them (`runComposeTurn`, when the model stops
+The model writes blind and from a description, so the things around it are
+code. In the order a turn meets them (`runComposeTurn`, when the model stops
 calling tools):
 
 ```
-model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ critic ─▶ recheck ─▶ listen ─▶ rebalance ─▶ (fix-up) ─▶ listen ─▶ polish ─▶ done
-               (nudge, ≤3)    (code)    (once, advisory)    (Opus,    (only what   (the job's  (code)        (only what    (to check)          └▶ compose_turns
-                                                            once)     is new)      browser)                  code cannot fix)
+model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ listen ─▶ rebalance ─▶ (fix-up) ─▶ listen ─▶ polish ─▶ done
+               (nudge, ≤3)    (code)    (once, advisory)    (the job's  (code)        (only what    (to check)          └▶ compose_turns
+                                                            browser)                  code cannot fix)
 ```
 
 - **Levels are code's, from a measured table** (`mcp/loudness.mjs`,
@@ -6708,12 +6705,6 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   each the share of power in dB). `hearingNotes` adds: boxy (over half the
   power in 200-500Hz), harsh, dull in every full section, a thin bottom under
   a kick or bass, and a bass or sub with nothing above 200Hz.
-- **The critic is Haiku** (`criticModelFor`, lib/composeModels.js;
-  `COMPOSE_CRITIC_MODEL` overrides, `same` is the turn's own model). It was Opus; a whole song is planned on a
-  strong model and checked against the plan in code, so the review is a
-  cheap second look. Its tokens are `usage.critic`, priced at its own model
-  (`turnSpend`), and after its notes are acted on `productionRecheck` lists
-  only what the revision introduced.
 - **Every turn runs at medium effort**, whatever the model (`effortFor`).
   A whole song (`wantsSong`: the genre picker's prompt, or a song asked for
   whole or by sections) ran at high for a while, which doubled a Haiku
@@ -6805,7 +6796,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   (tested). The guide and the turn's prompt give the same ranges.
 - **The planner** (`mcp/planner.mjs`). A whole-song turn (`wantsSong`) is
   planned on one model before the loop starts, then built on `PLAN_BUILDER`
-  (haiku) and reviewed on the critic's (haiku). A plan that fails leaves the
+  (haiku). A plan that fails leaves the
   song to the turn's own model. **Who gets what** (`lib/composeModels.js`,
   `lib/plans.js`): without a menu (free accounts, free visitors) sonnet plans
   (`FREE_PLANNER`),
@@ -6833,9 +6824,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   `copy_pattern`), so it pastes rather than translates. The plan is sent
   inside the request (`plannedMessage`), `planGaps` sends the builder back
   (twice at most, `planChecks`) for planned tracks or sections it left out,
-  and for written parts whose steps or notes are not the plan's,
-  and the critic reads the song against the plan (`criticBrief`'s `plan`;
-  `COMPOSE_PLANNED_CRITIC_MODEL` may name a cheaper critic for those). **Code writes
+  and for written parts whose steps or notes are not the plan's. **Code writes
   what the plan spells out** (`scaffoldPlan`): the tempo, the scale, each
   track with its engine and preset, every part's steps and notes ("same as"
   written out), each section's length and the chain, before the builder's
@@ -6856,28 +6845,11 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   `composeReport(db, {by: "planner"})` compares composer / planner pairs and
   `compose:eval --planner on` runs a set with it. `COMPOSE_PLANNER_EFFORT`
   (medium; it was high, and one plan took 290s). `test/composePlanner.test.js`.
-- **The critic turn** (`mcp/critic.mjs`). Code can say a velocity is flat;
-  it cannot say the bass is in another key than the chords, that nothing is
-  a hook, or that the breakdown asked for is missing, and the model that
-  wrote the song has just said it is done. So once a turn, after the polish
-  and BEFORE the listen (what the critic sends back gets rewritten, and the
-  listen should be of the song that lands), `critique` makes one more
-  request on the critic's model (Haiku, above): no tools, its own short system prompt
-  (`CRITIC_SYSTEM`), none of the turn's conversation, only the request and
-  the song (`songForCritic`: the builder's summary with each track's role,
-  without the per-step detail). It replies `VERDICT: pass` or `VERDICT:
-  revise` and at most four `- ` notes (`parseCritique`; anything else is no
-  review), which go back as one user message (`criticNudge`), advice the
-  composer acts on where it agrees. Only a turn that wrote at least
-  `CRITIC_MIN_PARTS` (3) parts, a track's pattern, is reviewed
-  (`criticWanted`), so a knob edit costs nothing more. It never throws: a
-  failed or refused review is logged and the turn goes on. Its tokens are in
-  the turn's `usage.critic`; `stats.critic` / `criticNotes` are the record's
-  `critic` / `critic_notes` (counts, never the notes). Off with
-  `COMPOSE_CRITIC=off`, per call with `critic: false`
-  (`compose:eval --no-critic` compares a set with and without);
-  `COMPOSE_CRITIC_EFFORT` is its effort (medium). The work log shows it as
-  a step. `test/composeCritic.test.js`.
+- **There is no review step.** A second model call used to read the
+  finished song against the request and send notes back (`mcp/critic.mjs`,
+  the admin row's `review`); it was taken out. The `critic`, `critic_notes`,
+  `critic_model` and `critic_usd` columns of `compose_turns` stay for the
+  turns that had one and are null on new rows.
 - **The panel's listen** (the fallback, `ComposeJob.listenPanel`). The panel
   sends `canHear` (`app/composeHear.ts`: not on a phone, not on Save-Data).
   When the job's own browser could not listen, the job puts the song at
@@ -6901,8 +6873,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   a row when a turn ends: model, the genre picker's id and seed when it built
   the prompt (`meta`, cut down by `turnMeta`), time, rounds, tool calls and
   errors, nudges, production notes at first stop and at the end, whether it
-  was heard and how many things that found, whether the critic reviewed it and
-  with how many notes, what the polish did. Two more say why (0010): `hear_why`
+  was heard and how many things that found, what the polish did. Two more say why (0010): `hear_why`
   is how the listen went, a short code (`ok`; `phone` / `savedata` /
   `noaudio` from the browser's `hearOff()`, sent with the turn; `unreached`
   when the turn never asked; `timeout` when nothing came back in the job's
@@ -6929,7 +6900,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ crit
   the record's numbers, the job writes each turn to R2 at
   `compose-runs/<YYYY-MM-DD>/<turn id>.json` (`keepRun`, composeJob.ts): the
   request and the history sent, the plan, the production notes at first stop
-  and at the end, the critic's notes, what the polish did, every tool call
+  and at the end, what the polish did, every tool call
   with its input (`review.trace`, each input cut at 2KB, 600 calls at most),
   the activity events, the reply, the stats and usage, and the song before
   and after; a failed turn keeps its error. Kept `RETENTION_DAYS` (30): each

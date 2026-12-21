@@ -15,12 +15,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import * as sb from "../public/js/songBuilder.js";
 import { TOOLS, TOOLS_BY_NAME, FORMAT_NOTES, GUIDE_RELATIVE, genreTag, guideText } from "./tools.mjs";
-import { DEFAULT_COMPOSE_MODEL, PLAN_BUILDER, criticModelFor, effortFor, plannerModelFor, wantsSong } from "../lib/composeModels.js";
+import { DEFAULT_COMPOSE_MODEL, PLAN_BUILDER, effortFor, plannerModelFor, wantsSong } from "../lib/composeModels.js";
 import { isOpenRouterModel, openRouterClient, routedClient } from "../lib/openRouter.js";
 import { polishSong, wantsMechanical, wasLevelled } from "./polish.mjs";
 import { hearingNotes, hearingNudge, sanitizeReport } from "./hearing.mjs";
 import { balanceFromReport } from "./loudness.mjs";
-import { criticNudge, criticWanted, critique } from "./critic.mjs";
 import { normalizeGroove } from "./groove.mjs";
 import { makePlan, planGaps, plannedMessage, scaffoldPlan, scaffoldedMessage } from "./planner.mjs";
 
@@ -66,8 +65,6 @@ export function leftEmpty(ctx, message) {
   const m = String(message || "");
   return !(ctx.song.tracks?.length) && MAKE_RE.test(m) && !EMPTY_RE.test(m);
 }
-// The critic turn (mcp/critic.mjs) is on unless the deploy says otherwise.
-const CRITIC_ON = !/^(off|0|false|no)$/i.test(process.env.COMPOSE_CRITIC || "");
 
 // A request that asks for music to be made or changed, as opposed to a
 // question about the song. Only these are sent back for changing nothing.
@@ -113,19 +110,6 @@ export function productionNudge(ctx, before) {
   ctx.productionSeen = new Set(notes.map(noteKey));
   if (!notes.length) return null;
   return `Before you reply, a production check on the song as it stands (it should sound like a produced record, not video game music, unless the request is chiptune or something deliberately mechanical):\n- ${notes.join("\n- ")}\nFix the ones that apply to what was asked, leave the rest, then reply.`;
-}
-
-/**
- * The check again, after a rewrite (the critic's notes acted on): only what
- * the rewrite INTRODUCED. What the first check listed and the model left was
- * left on purpose, and saying it twice buys a round and nothing else.
- */
-export function productionRecheck(ctx) {
-  if (ctx.productionRechecked || !ctx.productionSeen) return null;
-  ctx.productionRechecked = true;
-  const fresh = sb.productionNotes(ctx.song).filter((n) => !ctx.productionSeen.has(noteKey(n)));
-  if (!fresh.length) return null;
-  return `Your revision is in. The production check finds these that were not there before it:\n- ${fresh.join("\n- ")}\nFix the ones that apply, leave the rest, then reply.`;
 }
 
 /** Both, in the order a turn meets them: why it may not stop yet, or null. */
@@ -348,12 +332,6 @@ export async function runComposeTurn({
   // resolves the browser's meter report (mcp/hearing.mjs) or null when nobody
   // could listen. Called at most once a turn. Absent, the turn is not heard.
   listen = /** @type {null | ((session: unknown) => Promise<unknown>)} */ (null),
-  // The critic turn: once the song is said to be finished, a second model
-  // call reads it against the request and its notes are sent back, once
-  // (mcp/critic.mjs). Only for a turn that wrote a substantial amount.
-  critic = CRITIC_ON,
-  // The model the critic runs on: a strong one whatever wrote the song.
-  criticModel = /** @type {string | null} */ (null),
   // The planner (mcp/planner.mjs): "on" for opus, or a model id. A whole-song
   // turn is then planned on that model and built on PLAN_BUILDER (haiku);
   // `model` is what an edit or a question runs on, and what a song is built
@@ -370,13 +348,11 @@ export async function runComposeTurn({
   soundsKey = /** @type {string | null} */ (null),
   // What the turn cost, summed over its requests. The caller may hand in its
   // own object so a turn that fails partway still says what it spent.
-  // The critic's own request is counted apart (`usage.critic`, with its
-  // model), since it is priced at another model's rates.
   usage = /** @type {any} */ ({ in: 0, out: 0, cacheRead: 0, cacheWrite: 0 }),
   onEvent = async (_event) => {},
   // An OpenRouter key: with one, a model id with a vendor in front of a slash
   // ("openai/gpt-5") runs there (lib/openRouter.js), whichever of the turn,
-  // its planner or its critic it is. `apiKey` is then optional.
+  // or its planner it is. `apiKey` is then optional.
   openRouterKey = /** @type {string | null} */ (null),
   // The API client, for a test to hand in its own.
   client = /** @type {any} */ (null),
@@ -389,7 +365,7 @@ export async function runComposeTurn({
     anthropic: apiKey ? new Anthropic({ apiKey }) : null,
     openRouter: openRouterKey ? openRouterClient({ apiKey: openRouterKey }) : null,
   });
-  // Whether there is a key for a model's side. A planner or critic with none
+  // Whether there is a key for a model's side. A planner with none
   // is done without, rather than failing the turn.
   const reach = (m) => !!client || (isOpenRouterModel(m) ? !!openRouterKey : !!apiKey);
   // The plan, made first and fresh: a whole song only, on the planner's
@@ -416,8 +392,6 @@ export async function runComposeTurn({
       if (plan.genre) ctx.songGenre = genreTag(plan.genre);
     }
   }
-  const wanted = criticModel || criticModelFor(model, process.env.COMPOSE_CRITIC_MODEL, { planned: !!plan, plannedOverride: process.env.COMPOSE_PLANNED_CRITIC_MODEL });
-  const reviewer = reach(wanted) ? wanted : model;
   const tools = anthropicTools({ sounds: !!soundsKey });
   // What the song looked like before the turn. Loading a song back into the
   // studio is not free -- applySet tears down every track and voice and stops
@@ -469,10 +443,9 @@ export async function runComposeTurn({
   // the listen went: both are kept with the turn's record (compose_turns).
   let lintFirst = null;
   // The same, in words, for the run's review record (workers/composeJob.ts),
-  // with every tool call as it was made and the critic's notes.
+  // with every tool call as it was made.
   let lintFirstNotes = null;
   const trace = [];
-  const criticSaid = [];
   let heard = null;
   let hearNotes = 0;
   // How many times it was played back, how many things the last listen still
@@ -490,10 +463,6 @@ export async function runComposeTurn({
   // until one is asked, then "ok", "bad" (a report that did not fit the
   // song) or "none" (nothing came back; the job knows why).
   let hearWhy = listen ? "unreached" : null;
-  // The review: null when the turn was not reviewed, else whether it came
-  // back readable, and how many notes it had.
-  let reviewed = null;
-  let criticNotes = 0;
   const polished = [];
   const feel = !wantsMechanical(message);
   const polish = async () => {
@@ -603,37 +572,6 @@ export async function runComposeTurn({
         nudges++;
         await sendBack(lint, "a production check, carrying on");
         continue;
-      }
-      // Then the critic, before the listen: what it sends back gets rewritten,
-      // and the listen should be of the song that lands.
-      if (changedNow && critic && reviewed == null && canGoOn && criticWanted(before, ctx.song)) {
-        await onEvent({ type: "tool", name: "critic", ok: true, summary: "a second listener is reading it" });
-        const review = await critique({ anthropic, model: reviewer, song: ctx.song, message, before, plan });
-        reviewed = !!review;
-        if (review?.usage) {
-          const cu = review.usage;
-          const c = usage.critic || (usage.critic = { model: reviewer, in: 0, out: 0, cacheRead: 0, cacheWrite: 0 });
-          c.in += cu.input_tokens || 0; c.out += cu.output_tokens || 0;
-          c.cacheRead += cu.cache_read_input_tokens || 0; c.cacheWrite += cu.cache_creation_input_tokens || 0;
-          if (cu.cost_usd) c.usd = (c.usd || 0) + cu.cost_usd;
-        }
-        const back = review ? criticNudge(review.notes) : null;
-        if (back) {
-          criticNotes = review.notes.length;
-          criticSaid.push(...review.notes);
-          await onEvent({ type: "tool", name: "critic", ok: false, summary: `critic: ${criticNotes} note${criticNotes === 1 ? "" : "s"} to consider` });
-          messages.push({ role: "user", content: back });
-          continue;
-        }
-        await onEvent({ type: "tool", name: "critic", ok: true, summary: review ? "critic: nothing to change" : "the critic couldn't read it this time" });
-      }
-      // The critic's notes were acted on: whatever that rewrite introduced.
-      if (changedNow && criticNotes && canGoOn) {
-        const fresh = productionRecheck(ctx);
-        if (fresh) {
-          await sendBack(fresh, "checking the revision");
-          continue;
-        }
       }
       // Then the listen. Levels that are off are moved in code and the song is
       // played once more to check; the model is told only what code cannot
@@ -749,7 +687,6 @@ export async function runComposeTurn({
       rounds, toolCalls, toolErrors, toolFails, nudges, cutoffs,
       lintFirst, lintLast: after !== before ? sb.productionNotes(ctx.song).length : null,
       heard, hearNotes, hearWhy, listens, hearLeft, balanced, heardAs,
-      critic: reviewed, criticNotes: reviewed == null ? null : criticNotes, criticModel: reviewed == null ? null : reviewer,
       effort, polished: polished.length,
       planned: plannerModel ? !!plan : null, plannerModel, planChecks, planMs, scaffolded: !!built,
       tracks: ctx.song.tracks?.length ?? 0, sections: sb.songSections(ctx.song).length,
@@ -762,7 +699,6 @@ export async function runComposeTurn({
       plan,
       productionFirst: lintFirstNotes,
       productionLast: after !== before ? sb.productionNotes(ctx.song) : null,
-      critic: criticSaid,
       polished,
       trace,
     },
