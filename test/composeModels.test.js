@@ -24,14 +24,3 @@ test("the default is on the menu and every model has a label", () => {
   assert.ok(COMPOSE_MODELS.some((m) => m.id === DEFAULT_COMPOSE_MODEL));
   for (const m of COMPOSE_MODELS) assert.equal(composeModelLabel(m.id), m.label);
 });
-
-test("stepModels: an admin's model per step, held to the menu", async () => {
-  const { stepModels } = await import("../lib/composeModels.js");
-  const menu = [{ id: "a", label: "a" }, { id: "x/y", label: "y" }];
-  assert.deepEqual(stepModels({ plan: "a", build: "x/y", review: "off" }, menu), { plan: "a", build: "x/y" });
-  assert.deepEqual(stepModels({ plan: "off", build: "off", review: "nope" }, menu), { plan: "off", build: null });
-  assert.equal(stepModels({ plan: "", build: "zzz" }, menu), null);
-  assert.equal(stepModels(null, menu), null);
-  assert.equal(stepModels("a", menu), null);
-  assert.equal(stepModels({ plan: "a" }, null), null);
-});

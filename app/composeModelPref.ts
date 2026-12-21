@@ -20,31 +20,6 @@ export function readModelPref(fallback: string, allowed?: string[]): string {
   return fallback;
 }
 
-// An admin's model per step (lib/composeModels.js's stepModels), remembered
-// the same way. "" is a step left to the usual rule.
-const STEPS_STORE = "seqbaby.composeSteps.v1";
-export type StepPicks = { plan: string; build: string };
-export const NO_STEPS: StepPicks = { plan: "", build: "" };
-
-/** The remembered picks, each kept only while it is "off" or still on the menu. */
-export function readStepPrefs(allowed: string[]): StepPicks {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(STEPS_STORE) || "{}");
-    const ok = (v: unknown, off: boolean) => (typeof v === "string" && ((off && v === "off") || allowed.includes(v)) ? v : "");
-    return { plan: ok(saved.plan, true), build: ok(saved.build, false) };
-  } catch {
-    return NO_STEPS;
-  }
-}
-
-export function writeStepPrefs(picks: StepPicks) {
-  try {
-    window.localStorage.setItem(STEPS_STORE, JSON.stringify(picks));
-  } catch {
-    /* blocked storage: it holds for this page */
-  }
-}
-
 /** Remember a pick and tell the other panel. */
 export function writeModelPref(id: string) {
   try {

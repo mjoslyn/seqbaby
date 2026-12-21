@@ -13,7 +13,7 @@ import { composeModelLabel } from "@/lib/composeModels.js";
 import { signupHref } from "@/lib/safeNext.js";
 import { SITE_OUT_OF_BUDGET } from "@/lib/composeKey.js";
 import { DEFAULT_COMPOSE_MODEL } from "@/lib/composeModels.js";
-import { MODEL_EVENT, NO_STEPS, readModelPref, readStepPrefs, writeModelPref, writeStepPrefs, type StepPicks } from "@/app/composeModelPref";
+import { MODEL_EVENT, readModelPref, writeModelPref } from "@/app/composeModelPref";
 import { diffHeadline, diffSessions } from "@/app/songs/sessionDiff.js";
 import { canHear, hearForJob, hearOff, reportOutcome } from "@/app/composeHear";
 import { TURNSTILE_SITE_KEY, loadTurnstile } from "@/app/turnstile";
@@ -435,7 +435,6 @@ export default function ComposeChat({
   free = null,
   accountPlan = null,
   defaultModel = DEFAULT_COMPOSE_MODEL,
-  stepModels = false,
 }: {
   signedIn: boolean;
   serverKey: boolean;
@@ -453,9 +452,6 @@ export default function ComposeChat({
   accountPlan?: { turns: number; left: number | null } | null;
   /** The deploy's own model, what the menu starts on. */
   defaultModel?: string;
-  /** An admin: a model per step (plan, build) under the head. The
-   *  route checks the account again, so these too are only a request. */
-  stepModels?: boolean;
 }) {
   // The picked model, remembered per browser. Only sent when there is a menu;
   // anything the route does not allow runs on the deploy's model.
@@ -496,18 +492,6 @@ export default function ComposeChat({
     setModel(id);
     writeModelPref(id);
   };
-  // An admin's model per step; "" leaves a step to the menu's rule.
-  const canPickSteps = stepModels && canPickModel;
-  const [steps, setSteps] = useState<StepPicks>(NO_STEPS);
-  useEffect(() => {
-    if (canPickSteps) setSteps(readStepPrefs(modelIds.split(",")));
-  }, [canPickSteps, modelIds]);
-  const pickStep = (step: keyof StepPicks, id: string) => {
-    const next = { ...steps, [step]: id };
-    setSteps(next);
-    writeStepPrefs(next);
-  };
-  const stepsSet = canPickSteps && !!(steps.plan || steps.build);
   const [ready, setReady] = useState(false);
   // The site's key is out of budget: known from the page, or learned from a
   // turn that failed for it since.
@@ -841,7 +825,6 @@ export default function ComposeChat({
           message: sent, history, session,
           unnamed: toB ? freshB : !getOpenSong().id || getOpenSong().isTemplate,
           ...(canPickModel ? { model: modelOverride || model } : {}),
-          ...(stepsSet ? { steps } : {}),
           // This browser will play the turn's song back when asked.
           canHear: canHear(),
           hearOff: hearOff(),
@@ -895,7 +878,7 @@ export default function ComposeChat({
       setSending(false);
       setLive([]);
     }
-  }, [input, sending, messages, canCompose, canPickModel, model, steps, stepsSet, deck, letGo, checkToken, onFreeReply, freeBlocked, planOut]);
+  }, [input, sending, messages, canCompose, canPickModel, model, deck, letGo, checkToken, onFreeReply, freeBlocked, planOut]);
 
   // ---- the review bar ------------------------------------------------------
   //
@@ -1254,28 +1237,6 @@ export default function ComposeChat({
               ×
             </button>
           </div>
-          {canPickSteps && (
-            <div className={styles.chatSteps} title="admins: a model for each step of a turn. auto leaves a step to the menu above.">
-              {([
-                ["plan", "plans a whole song first. off: no plan", true],
-                ["build", "writes the song (from the plan, or by itself) and does an edit or a question", false],
-              ] as const).map(([step, tip, off]) => (
-                <label key={step} className={styles.chatStep} title={tip}>
-                  {step}
-                  <select
-                    className={styles.chatModelSelect}
-                    value={steps[step]}
-                    onChange={(e) => pickStep(step, e.target.value)}
-                    aria-label={`${step} model`}
-                  >
-                    <option value="">auto</option>
-                    {off && <option value="off">off</option>}
-                    {models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-                  </select>
-                </label>
-              ))}
-            </div>
-          )}
           {isFree && (
             <FreeStrip
               key={checkRound}

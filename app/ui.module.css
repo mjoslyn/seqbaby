@@ -544,23 +544,6 @@ a.bylineLike { text-decoration: none; }
   padding: 4px 6px;
 }
 .chatModelSelect:focus { outline: none; border-color: #6ee7b7; }
-/* an admin's model per step, a row under the compose head */
-.chatSteps {
-  display: flex;
-  gap: 8px;
-  padding: 6px 10px;
-  border-bottom: 1px solid #2a2d35;
-}
-.chatStep {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: #9a9ca5;
-}
-.chatStep select { flex: 1; min-width: 0; }
 /* the model menu, at the right of the compose head */
 .chatModelPick { margin-left: auto; }
 .chatTextarea {

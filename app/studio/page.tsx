@@ -225,7 +225,6 @@ async function AccountBarSlot({ searchParams }: { searchParams: SearchParams }) 
       free={free}
       accountPlan={accountPlan}
       defaultModel={menuDefault}
-      stepModels={isAdminEmail(user?.email, env.ADMIN_EMAILS)}
       viewing={viewing}
     />
   );

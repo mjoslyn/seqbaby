@@ -6601,18 +6601,12 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
   out-of-budget flag. Either key is enough to run compose. **Not run against
   the live API**: `test/openRouter.test.js` holds the translation and a whole
   turn against a scripted endpoint.
-- **A model per step, for admins** (`stepModels`, lib/composeModels.js). An
-  account on `ADMIN_EMAILS` gets a row under the compose head: `plan`
-  and `build`, each `auto` (the rule above), a model on its menu, or
-  `off` for plan (`readStepPrefs`, app/composeModelPref.ts,
-  `seqbaby.composeSteps.v1` per browser). The turn sends them as `steps`; the
-  route reads them only for an admin and holds each to the menu. `plan` is
-  the job's `planner` (it overrides the no-plan rule for an OpenRouter pick),
-  `build` its `model` and `builder` (`runComposeTurn`'s `builder`: what
-  builds a planned song in place of `PLAN_BUILDER`, and it may be the
-  planner's own model). The job keeps `planner` and `builder` in its stored
-  input; `planner` was not stored before, so the route's planner choice never
-  reached the turn and only `COMPOSE_PLANNER` planned.
+- **One model choice.** The menu's pick is the only one: it plans a whole
+  song and does an edit or a question itself, and `PLAN_BUILDER` (haiku)
+  builds from the plan. Admins used to get a `plan` / `build` / `review`
+  row under the compose head (`stepModels`); it is gone, and the job stores
+  no `builder`. `runComposeTurn` still takes `builder`, for the tests and
+  `compose:eval`.
 - **The site's key running dry switches compose off.** A turn on the deploy's
   key that fails for want of credit (or the console's spend limit) sets a flag
   in D1's `site_flags` (`markSiteOutOfBudget`, lib/composeJobs.js); the studio
@@ -6802,7 +6796,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ list
   (`FREE_PLANNER`),
   the deploy's `COMPOSE_PLANNER` able to override it (`off`, or a model id;
   `plannerSetting`). `COMPOSE_PLANNER=off` is the site's switch: nobody's
-  song is planned, menu or not (an admin's own `plan` step still can be).
+  song is planned, menu or not.
   A turn's `ms` starts before the plan, and `stats.planMs` is the plan's
   share (in the kept run, not a column): measured once on fable at high
   effort, the plan took 290s of a 539s song. With a menu (pro: haiku, sonnet, opus, fable; the

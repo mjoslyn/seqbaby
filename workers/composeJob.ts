@@ -52,9 +52,6 @@ export type ComposeJobInput = {
   /** What plans a whole song first (lib/composeModels.js's plannerSetting,
    *  decided by the route): a model id, or "off". */
   planner?: string | null;
-  /** An admin's model per step (lib/composeModels.js's stepModels): what
-   *  builds a planned song. */
-  builder?: string | null;
   /** The song has never been saved: the turn names it. */
   unnamed?: boolean;
   /** The panel will play the song back when asked (see `listen`). */
@@ -296,7 +293,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
     try {
       const obj = await this.env.BLOBS.get(inputKey(id));
       if (!obj) throw new Error("that job's details were no longer on the server.");
-      const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; planner?: string | null; builder?: string | null; unnamed?: boolean; canHear?: boolean; hearOff?: string | null; origin?: string | null };
+      const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; planner?: string | null; unnamed?: boolean; canHear?: boolean; hearOff?: string | null; origin?: string | null };
       // Something can listen: the job's own browser, or the visitor's panel.
       // The listen is off unless the deploy asks for it (COMPOSE_LISTEN=on):
       // songs came back well mixed from the loudness table alone, and each
@@ -374,7 +371,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
         meta: p?.meta ?? null,
         message: job?.message ?? null,
         history: job?.history ?? null,
-        asked: { model: job?.model ?? null, planner: job?.planner ?? null, builder: (job as { builder?: string | null } | null)?.builder ?? null },
+        asked: { model: job?.model ?? null, planner: job?.planner ?? null },
         events: p?.events ?? [],
         before: job?.session ?? null,
         ...run,
