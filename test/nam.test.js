@@ -4,7 +4,7 @@
 // the processor in Node.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NAM_KERNEL_B64, NamError, namWeightsWanted, namMicCurve, namMicLabel, namCabFor, namCabImpulse, namIRAt, packNamIR, namCoreSource, namModelLabel, namProcessorSource, namWeightCount, packNamModel, unpackNamWeights } from "../public/js/nam.js";
+import { NAM_KERNEL_B64, NamError, namWeightsWanted, namMicCurve, namMicLabel, namCabFor, namCabImpulse, namIRAt, packNamIR, namCoreSource, namModelLabel, namProcessorSource, namModelSane, namWeightCount, packNamModel, unpackNamWeights } from "../public/js/nam.js";
 import { defaultFxConfig, NAM_KNOBS, NAM_NODE_KNOBS } from "../public/js/soundDefaults.js";
 import { AUTOMATION_TARGETS, FX_STAGE_KEYS, LFO_KEYS } from "../public/js/constants.js";
 import * as sb from "../public/js/songBuilder.js";
@@ -383,4 +383,22 @@ test("a capture on the nam stage plays a guitar or bass as a DI, and gives the a
   assert.equal(namOwnsRig(t), true, "a copy counts");
   assert.equal(namOwnsRig({ ...t, engineKey: "dm:bass" }), true);
   assert.equal(namOwnsRig({ ...t, engineKey: "dm:silverbox" }), false, "only an instrument with an amp of its own");
+});
+
+test("a capture from a song is built only when its numbers add up", () => {
+  const files = [waveNetFile(), waveNetFile({ gated: true }), lstmFile(), a2File(), a2Everything(),
+    { architecture: "Linear", config: { receptive_field: 3, bias: true }, weights: [1, 0.5, 0.25, 0.1], sample_rate: 48000 }];
+  for (const f of files) {
+    const m = packNamModel(f);
+    assert.ok(namModelSane(m), `${m.arch} as packed is sane`);
+  }
+  const m = packNamModel(lstmFile());
+  assert.equal(namModelSane({ ...m, sr: 1e12 }), false, "a rate no capture has");
+  assert.equal(namModelSane({ ...m, n: m.n + 1 }), false, "a count that is not the shape's");
+  assert.equal(namModelSane({ ...m, cfg: { ...m.cfg, hidden: 100000 } }), false, "a size no model has");
+  const w = packNamModel(waveNetFile());
+  const huge = structuredClone(w.cfg);
+  if (huge.arrays?.[0]?.d) huge.arrays[0].d[0] = 1e9;
+  assert.equal(namModelSane({ ...w, cfg: huge }), false, "a dilation that would prewarm forever");
+  assert.equal(namModelSane(null), false);
 });

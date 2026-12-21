@@ -46,6 +46,7 @@ import { sameTree } from "./historyStore.js";
  *  than misreads. */
 export const JAM_PATCH_VERSION = 2;   // 2: the `list` node
 
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /**
@@ -135,8 +136,10 @@ export function patchValue(a, node) {
   if (Object.prototype.hasOwnProperty.call(node, "set")) return node.set;
   if (node.obj) {
     const out = isPlainObject(a) ? { ...a } : {};
-    for (const k of node.del || []) delete out[k];
-    for (const [k, sub] of Object.entries(node.obj)) out[k] = patchValue(out[k], sub);
+    for (const k of node.del || []) if (!UNSAFE_KEYS.has(k)) delete out[k];
+    // A patch is a peer's data: a key that would swap the object's prototype
+    // (only this object's, never Object.prototype) is not a session field.
+    for (const [k, sub] of Object.entries(node.obj)) if (!UNSAFE_KEYS.has(k)) out[k] = patchValue(out[k], sub);
     return out;
   }
   if (node.arr) {

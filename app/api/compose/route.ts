@@ -191,6 +191,34 @@ export async function POST(req: Request) {
     undo.push(() => site.dropDay(tookSite.day as string));
   }
 
+  // An unlocked visitor's turns, beyond their own bucket: a cookie is minted
+  // afresh on every visit to the unlock link, so the bucket alone could be
+  // renewed forever. Counted by address and for the whole site, a day at a
+  // time, as free turns are (COMPOSE_UNLOCK_IP_PER_DAY, _SITE_PER_DAY).
+  if (unlockId && !userId) {
+    const e = env as unknown as Record<string, string | undefined>;
+    const perIp = Number(e.COMPOSE_UNLOCK_IP_PER_DAY) || 60;
+    const perSite = Number(e.COMPOSE_UNLOCK_SITE_PER_DAY) || 400;
+    const secret = String(env.BETTER_AUTH_SECRET || e.COMPOSE_FREE_SECRET || "seqbaby-unlock");
+    const ip = req.headers.get("cf-connecting-ip");
+    if (ip) {
+      const addr = limitsFor(`unlockip/${await hashIp(ip, secret)}`);
+      const took = await addr.takeDay(perIp);
+      if (took.error) {
+        await unwind();
+        return reply({ error: "that's a lot of turns from here today: try again tomorrow, or sign up" }, 429);
+      }
+      undo.push(() => addr.dropDay(took.day as string));
+    }
+    const site = limitsFor("unlock-site");
+    const tookSite = await site.takeDay(perSite);
+    if (tookSite.error) {
+      await unwind();
+      return reply({ error: "unlocked compose is busy for today: try again tomorrow, or sign up" }, 429);
+    }
+    undo.push(() => site.dropDay(tookSite.day as string));
+  }
+
   // A plan's monthly allowance (free: 50 a rolling 30 days), counted in the
   // account's own limits object beside its in-flight record.
   let planLeft: number | null = null;

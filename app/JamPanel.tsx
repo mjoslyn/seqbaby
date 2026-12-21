@@ -48,7 +48,7 @@ type Outgoing = { [K in Wire["type"]]: Omit<Extract<Wire, { type: K }>, "from"> 
 
 type Peer = { id: string; name: string; color: string; joinedAt: number };
 /** What the room sends: another member's message part, or who is here. */
-type RoomFrame = { t: "msg"; part: unknown } | { t: "presence"; peers: Peer[] };
+type RoomFrame = { t: "msg"; from?: string; part: unknown } | { t: "presence"; peers: Peer[] };
 
 type Status =
   | "idle"
@@ -89,6 +89,11 @@ function colorFor(id: string): string {
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return `hsl(${h % 360} 70% 62%)`;
 }
+
+/** A peer's colour as the room relays it, when it is one: it is painted as a
+ *  CSS background, so anything else (a url(), say) is not used. */
+const COLOR_RE = /^(#[0-9a-f]{3,8}|hsla?\(\s*[\d.]+(deg)?(\s*,?\s*[\d.]+%){2}(\s*[,/]\s*[\d.]+%?)?\s*\))$/i;
+const peerColor = (c: unknown, id: string) => (typeof c === "string" && COLOR_RE.test(c) ? c : colorFor(id));
 
 function roomFromUrl(): string | null {
   try {
@@ -141,6 +146,9 @@ export default function JamPanel({
   const wrapRef = useRef<HTMLDivElement>(null);
   const connRef = useRef<Conn | null>(null);
   const meRef = useRef<string>("");
+  // The secret this member's id joined with: the room lets only it reclaim
+  // the id (a reconnect), so nobody else can knock this member out.
+  const keyRef = useRef<string>("");
   const nameRef = useRef<string>("");
   const reasmRef = useRef(new Reassembler());
   // Waiting for the room's session: edits go nowhere until it arrives.
@@ -151,6 +159,7 @@ export default function JamPanel({
   const peersRef = useRef<Peer[]>([]);
 
   if (!meRef.current && typeof window !== "undefined") meRef.current = randomId(9);
+  if (!keyRef.current && typeof window !== "undefined") keyRef.current = randomId(24);
 
   useEffect(() => {
     if (window.seqbaby) setReady(true);
@@ -200,7 +209,7 @@ export default function JamPanel({
   const sendPresence = useCallback((joinedAt: number) => {
     const ws = connRef.current?.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    ws.send(JSON.stringify({ t: "join", id: meRef.current, name: displayName(), color: colorFor(meRef.current), joinedAt }));
+    ws.send(JSON.stringify({ t: "join", id: meRef.current, key: keyRef.current, name: displayName(), color: colorFor(meRef.current), joinedAt }));
   }, [displayName]);
 
   const peerName = useCallback((id: string) => peersRef.current.find((p) => p.id === id)?.name || "someone", []);
@@ -319,7 +328,7 @@ export default function JamPanel({
 
       const onPresence = (list: Peer[]) => {
         const peers = list
-          .map((p) => ({ ...p, name: p.name || "guest", color: p.color || colorFor(p.id) }))
+          .map((p) => ({ ...p, name: p.name || "guest", color: peerColor(p.color, p.id) }))
           .sort((a, b) => a.joinedAt - b.joinedAt);
         peersRef.current = peers;
         setPeers(peers);
@@ -367,8 +376,12 @@ export default function JamPanel({
           }
           if (frame.t === "presence") onPresence(frame.peers ?? []);
           else if (frame.t === "msg") {
-            const msg = reasm.push(frame.part as Parameters<Reassembler["push"]>[0]) as Wire | undefined;
-            if (msg) onWire(msg);
+            // Parts are put together per sender, and a message is taken only
+            // as from whoever the room says sent it.
+            const part = frame.part as Parameters<Reassembler["push"]>[0];
+            const keyed = frame.from && part && typeof part === "object" ? { ...part, id: `${frame.from}:${part.id}` } : part;
+            const msg = reasm.push(keyed) as Wire | undefined;
+            if (msg && (!frame.from || msg.from === frame.from)) onWire(msg);
           }
         };
         ws.onclose = (ev) => {
@@ -378,6 +391,8 @@ export default function JamPanel({
           // 4000: this member connected again elsewhere (a second tab took the
           // same id); nothing to retry.
           if (ev.code === 4000) return;
+          // 4001: the id is somebody else's in this room; take a new one.
+          if (ev.code === 4001) meRef.current = randomId(9);
           // Not fatal: retried with backoff, and onopen clears this. The room
           // is kept so `leave` is still on offer, and so a blip does not throw
           // the jam away.

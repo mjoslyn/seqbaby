@@ -70,7 +70,9 @@ export async function POST(req: Request) {
   const token = process.env.GITHUB_ISSUES_TOKEN;
   if (!token) return NextResponse.json({ error: "reporting is not set up here" }, { status: 503 });
 
-  const ip = (req.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+  // Cloudflare's own header: the first X-Forwarded-For entry is whatever the
+  // client put there, so keyed on it the limit was a header away from gone.
+  const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
   if (limited(ip)) return NextResponse.json({ error: "slow down, that is a lot of bugs" }, { status: 429 });
   if (!(await humanEnough(clip(body.turnstile, 2048), ip))) {
     return NextResponse.json({ error: "the robot check did not pass, try it again" }, { status: 403 });
