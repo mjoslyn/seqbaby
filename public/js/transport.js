@@ -462,9 +462,24 @@ export async function stopPlayback() {
 // press (the speed < 1 accumulator included). An immediate switch from a click
 // keeps counting, since it lands mid-bar.
 /** One global tick of a track withheld from playing: its count moves on, nothing fires. */
-function skipTrackStep(t) {
-  t.speedAccum = (t.speedAccum ?? 0) + Math.max(0.0001, t.speed ?? 1);
-  while (t.speedAccum >= 1) { t.speedAccum -= 1; t.trackTick = (t.trackTick ?? 0) + 1; }
+function skipTrackStep(t, time, baseStepDur, lat) {
+  const speed = Math.max(0.0001, t.speed ?? 1);
+  t.speedAccum = (t.speedAccum ?? 0) + speed;
+  let sub = 0;
+  while (t.speedAccum >= 1) {
+    t.speedAccum -= 1;
+    const count = t.trackTick ?? 0;
+    t.trackTick = count + 1;
+    // The playhead still runs on a track that is muted or soloed out: it
+    // shows where the track is, so it must not freeze on the step the mute
+    // landed on. Not on a stopped clip or a stopped deck, which is not
+    // playing at all.
+    if (time != null && t.length > 0) {
+      const idx = count % t.length, nowSlot = trackSlot(t);
+      scheduleAtAudible(() => { if (state.playing) paintTrackNow(t, idx, nowSlot); }, time + sub * baseStepDur / speed, lat);
+    }
+    sub++;
+  }
 }
 
 function restartTrackCounts() {
@@ -600,7 +615,8 @@ export async function startPlayback(opts = {}) {
       // It keeps COUNTING, though: left frozen, a muted track came back on the
       // step it was muted on rather than the one everyone else is on.
       // Deck B of a mix that has not been started is withheld the same way.
-      if (!isBus && (t._clipOff || t._leaving || t._staged || deckSilent(t) || ((soloAudible ? !soloAudible.has(t) : t.muted) && !cuePlays(t)))) { skipTrackStep(t); continue; }
+      if (!isBus && (t._clipOff || t._leaving || t._staged || deckSilent(t))) { skipTrackStep(t); continue; }
+      if (!isBus && (soloAudible ? !soloAudible.has(t) : t.muted) && !cuePlays(t)) { skipTrackStep(t, time, baseStepDur, lat); continue; }
       const speed = Math.max(0.0001, t.speed ?? 1);
       const effDur = baseStepDur / speed;
       t.speedAccum = (t.speedAccum ?? 0) + speed;
