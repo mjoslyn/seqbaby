@@ -46,6 +46,9 @@ export const SET_MAX_EVENTS = 400_000;
 export const SET_MAX_STEPS = 260_000;
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+/** A deck id as the engine makes them (mix.js isDeckId): the views draw it
+ *  into markup, so a recording may not carry any other string there. */
+export const DECK_ID_RE = /^[a-z][a-z0-9]{0,3}$/;
 
 /**
  * Check a recording before it is stored or played.
@@ -66,7 +69,7 @@ export function validateRecording(rec) {
     if (!v.ok) errors.push(`the song it starts from: ${v.errors.join("; ")}`);
     if (st.decks != null && !Array.isArray(st.decks)) errors.push("decks is not a list");
     for (const [i, d] of (Array.isArray(st.decks) ? st.decks : []).entries()) {
-      if (!isObj(d) || typeof d.id !== "string") { errors.push(`deck ${i} is not a deck`); continue; }
+      if (!isObj(d) || typeof d.id !== "string" || !DECK_ID_RE.test(d.id)) { errors.push(`deck ${i} is not a deck`); continue; }
       const dv = validateSet(d.session);
       if (!dv.ok) errors.push(`deck ${d.id}: ${dv.errors.join("; ")}`);
     }
@@ -84,6 +87,8 @@ export function validateRecording(rec) {
       else last = step;
       if (!(typeof frac === "number" && frac >= 0 && frac <= 1)) errors.push(`event ${i}: frac ${JSON.stringify(frac)}`);
       if (typeof kind !== "string") errors.push(`event ${i}: kind`);
+      else if ((kind === "deck" || kind === "eject" || kind === "mix") && isObj(e[3]) && e[3].id != null && !(typeof e[3].id === "string" && DECK_ID_RE.test(e[3].id)))
+        errors.push(`event ${i}: deck id`);
     }
   }
   const steps = rec.steps;

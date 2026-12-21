@@ -65,3 +65,18 @@ test("the fill button is a sampled field: its press and its release are each one
   // a set recorded before the fill was sampled: nothing to write back
   assert.equal("fill" in applyPerf({ scene: 0, tracks: {}, mix: null }, { scene: 1 }), false);
 });
+
+test("a deck id is only ever the shape the engine makes: the views draw it into markup", () => {
+  const evil = "<img src=x onerror=alert(1)>";
+  const atStart = { ...rec(), start: { session: { tracks: [] }, decks: [{ id: evil, session: { tracks: [] } }] } };
+  const onTheWay = { ...rec(), events: [[3, 0.5, "deck", { id: evil }]] };
+  for (const bad of [atStart, onTheWay]) {
+    assert.equal(validateRecording(bad).ok, false);
+    assert.equal(server.checkRecording(bad).ok, false);
+  }
+  for (const id of ["b", "c", "n27", "s1"]) {
+    const ok = { ...rec(), start: { session: { tracks: [] }, decks: [{ id, session: { tracks: [] } }] } };
+    assert.equal(validateRecording(ok).ok, true, id);
+    assert.equal(server.checkRecording(ok).ok, true, id);
+  }
+});

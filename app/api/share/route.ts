@@ -3,7 +3,8 @@ import { cfEnv } from "@/lib/cf";
 import { currentUserId } from "@/lib/auth/session";
 import { getShare, putShare } from "@/lib/data/shares.js";
 import { first } from "@/lib/data/db.js";
-import { unpackJson, withSamples } from "@/lib/data/blob.js";
+import { SHARE_MAX_BYTES, takeShare } from "@/lib/shareLimit";
+import { songPrefix, unpackJson, withSamples } from "@/lib/data/blob.js";
 
 export const dynamic = "force-dynamic";
 
@@ -15,9 +16,16 @@ export const dynamic = "force-dynamic";
 // put their name on the card. `title`, when the studio has a song open, is
 // that song's own name; only a session with none gets a generated one.
 export async function POST(req: Request) {
+  const tooBig = { error: `that song is too big to share (the limit is ${SHARE_MAX_BYTES / 1048576}MB)` };
+  if (Number(req.headers.get("content-length")) > SHARE_MAX_BYTES) return NextResponse.json(tooBig, { status: 413 });
   try {
-    const body = (await req.json()) as { session?: unknown; title?: unknown };
-    const [env, ownerId] = await Promise.all([cfEnv(), currentUserId()]);
+    const env = await cfEnv();
+    if (!(await takeShare(env, req)))
+      return NextResponse.json({ error: "that's a lot of shares for one day: try again tomorrow" }, { status: 429 });
+    const text = await req.text();
+    if (text.length > SHARE_MAX_BYTES) return NextResponse.json(tooBig, { status: 413 });
+    const body = JSON.parse(text) as { session?: unknown; title?: unknown };
+    const ownerId = await currentUserId();
     const title = typeof body?.title === "string" ? body.title : undefined;
     const { id } = await putShare(env, { session: body?.session, ownerId, title });
     return NextResponse.json({ id });
@@ -41,7 +49,7 @@ export async function GET(req: Request) {
     );
     if (row) {
       // A song's samples are stored beside it in R2, not in it.
-      const session = await withSamples(env.BLOBS, row.id, await unpackJson(env.BLOBS, row.data));
+      const session = await withSamples(env.BLOBS, row.id, await unpackJson(env.BLOBS, row.data, songPrefix(row.id)));
       return NextResponse.json({ session, createdAt: row.updated_at });
     }
     const share = await getShare(env, id);

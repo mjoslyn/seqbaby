@@ -96,8 +96,13 @@ function nextDeckId(m, clips = false) {
   for (const c of DECK_LETTERS) if (!used.has(c)) return c;
   for (let n = 27; ; n++) if (!used.has(`n${n}`)) return `n${n}`;
 }
+/** What a deck id looks like: "b", "n27", "s1" (nextDeckId). A recorded set
+ *  asks for the id a deck had, and the views draw ids into markup, so any
+ *  other string is refused. */
+export const isDeckId = (id) => typeof id === "string" && /^[a-z][a-z0-9]{0,3}$/.test(id);
+
 /** A deck's name as drawn: "B", "C" ... */
-export function deckLabel(id) { return String(id || "").toUpperCase(); }
+export function deckLabel(id) { return isDeckId(id) ? id.toUpperCase() : "?"; }
 
 /** Every loaded deck, in the order they were loaded. */
 export function mixDecks() { return state.mix?.decks || []; }
@@ -295,7 +300,7 @@ function loadDeckBInner(blob, info = {}) {
   const repeats = Array.from({ length: PATTERN_COUNT }, (_, i) => Math.max(1, Number(s.patternRepeats?.[i]) || 1));
   const d = {
     // a recorded set's replay asks for the id the deck had (setRecorder.js)
-    id: typeof info.id === "string" && info.id && !m.decks.some(x => x.id === info.id) ? info.id : nextDeckId(m, !!info.clips),
+    id: isDeckId(info.id) && !m.decks.some(x => x.id === info.id) ? info.id : nextDeckId(m, !!info.clips),
     title: String(info.title || "").trim() || "untitled",
     source: info.source || null,
     // the loaded song's globals: what landing writes, and what the header reads
@@ -1946,6 +1951,20 @@ function promoteDeckInner(d) {
 const MIX_FIELDS = ["x", "curve", "bands", "xfOff", "sideA", "tempoX", "tempoLink", "focus", "aOff", "aArm", "aArmOn", "aArmFade"];
 const DECK_FIELDS = ["on", "arm", "armOn", "armFade", "scene", "queued", "queuePhrase", "xf", "chain", "barCount", "countOrigin", "bpm"];
 
+/** Runtime fields that must be numbers (or null) when written back. */
+const NUMERIC_RUNTIME = new Set(["x", "tempoX", "bpm", "queued", "barCount", "countOrigin", "from", "to", "steps", "done", "slot", "bar", "left"]);
+
+/** Whether a value from a recorded set may be written into the mix's runtime:
+ *  null, a flag, a finite number, or a short word (an id, a side, a curve).
+ *  The views draw these into markup, so nothing else gets in. */
+function plainRuntimeValue(k, v) {
+  if (v == null) return true;
+  if (NUMERIC_RUNTIME.has(k)) return typeof v === "number" && Number.isFinite(v);
+  if (typeof v === "boolean") return true;
+  if (typeof v === "number") return Number.isFinite(v);
+  return typeof v === "string" && /^[a-z0-9 _-]{0,16}$/i.test(v);
+}
+
 /** The mix's runtime as plain data, or null with no mix. */
 export function captureMixRuntime() {
   const m = state.mix;
@@ -1972,21 +1991,26 @@ export function captureMixRuntime() {
  */
 export function restoreMixRuntime(snap, ids = (id) => id, at) {
   const m = state.mix;
-  if (!m || !snap) return;
+  if (!m || !snap || typeof snap !== "object") return;
   const live = (id) => (id == null ? id : ids(id));
   for (const k of MIX_FIELDS) {
-    if (!(k in snap)) continue;
+    if (!(k in snap) || !plainRuntimeValue(k, snap[k])) continue;
     m[k] = k === "focus" ? live(snap[k]) : snap[k];
   }
-  if ("fade" in snap) m.fade = snap.fade ? { ...deepCopy(snap.fade), ref: snap.fade.ref != null && snap.fade.ref !== "a" ? live(snap.fade.ref) : snap.fade.ref } : null;
+  if ("fade" in snap) {
+    const f = snap.fade;
+    if (!f) m.fade = null;
+    else if (typeof f === "object" && Object.entries(f).every(([k, v]) => plainRuntimeValue(k, v)))
+      m.fade = { ...deepCopy(f), ref: f.ref != null && f.ref !== "a" ? live(f.ref) : f.ref };
+  }
   let silenced = false;
   for (const [rid, r] of Object.entries(snap.decks || {})) {
-    if (!r) continue;
+    if (!r || typeof r !== "object") continue;
     const d = getDeck(live(rid));
     if (!d || d.loading) continue;
-    if ("scene" in r && r.scene != null && r.scene !== d.scene) putDeckOn(d, r.scene);
-    for (const k of DECK_FIELDS) if (k in r && k !== "scene") d[k] = r[k];
-    if (Array.isArray(r.repeats)) d.repeats = r.repeats.slice();
+    if ("scene" in r && Number.isInteger(r.scene) && r.scene >= 0 && r.scene < PATTERN_COUNT && r.scene !== d.scene) putDeckOn(d, r.scene);
+    for (const k of DECK_FIELDS) if (k in r && k !== "scene" && plainRuntimeValue(k, r[k])) d[k] = r[k];
+    if (Array.isArray(r.repeats)) d.repeats = r.repeats.map((n) => Math.max(1, Math.floor(Number(n)) || 1)).slice(0, PATTERN_COUNT);
     if ("on" in r && !r.on) silenced = true;
   }
   if ("aOff" in snap && snap.aOff) silenced = true;
