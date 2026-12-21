@@ -846,6 +846,10 @@ export const STUDIO_BODY = String.raw`
     <label class="sq-repeat__wrap" title="bars this pattern plays for before chain advances"><span>rep</span><input id="pattern-repeats" type="number" min="1" max="16" value="1" /></label>
     <div id="pattern-grid" class="sq-pattern__grid"></div>
   </div>
+  <!-- The track bar (trackBar.js): mute and solo for every track, pinned
+       under the pattern bar in the groove view on desktop. Fill and the mute
+       scenes (#perf) are moved in at its left while it shows. -->
+  <div id="track-bar" class="sq-track-bar" role="group" aria-label="mute and solo, every track"><div class="sq-track-bar__tracks"></div></div>
 
 
   <main id="tracks"></main>

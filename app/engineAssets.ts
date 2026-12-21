@@ -106,6 +106,7 @@ export const ENGINE_MODULES = [
   "master.js",
   "cue.js",
   "trackSwitch.js",
+  "trackBar.js",
   "measure.js",
   "meter.js",
   "meters.js",

@@ -69,7 +69,7 @@ function paint(sel) {
 /** How far down the window the pinned bars reach. */
 function pinnedBottom() {
   let b = 0;
-  for (const el of document.querySelectorAll(".sq-transport, .sq-pattern-bar")) {
+  for (const el of document.querySelectorAll(".sq-transport, .sq-pattern-bar, .sq-track-bar")) {
     const cs = getComputedStyle(el);
     const h = el.getBoundingClientRect().height;
     // where its bottom sits once it is stuck: its sticky offset plus its height

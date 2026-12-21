@@ -26,6 +26,7 @@ import { initPerform } from "./perform.js";
 import { initMasterUI } from "./master.js";
 import { initCue } from "./cue.js";
 import { initTrackSwitch } from "./trackSwitch.js";
+import { initTrackBar } from "./trackBar.js";
 import { initFm1 } from "./fm1.js";
 import { installKnobRecord } from "./knobRecord.js";
 import { installSetRecorder } from "./setRecorder.js";
@@ -938,6 +939,7 @@ export function init() {
   initMasterUI();
   initCue();
   initTrackSwitch();
+  initTrackBar();
   // The FM-1 as a controller (fm1.js). Not in the hidden player's frame.
   if (!new URLSearchParams(location.search).has("embed")) initFm1();
   if (isDesktopKeyboard()) {

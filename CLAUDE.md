@@ -259,6 +259,9 @@ env / fx / eq / comp / mod / automation per track.
   gain and the limiter, and its panel. See the master chain section.
 - `trackSwitch.js` — the transport's `track` select: go to a track from the
   pinned bar (`focusTrack`). See the transport section.
+- `trackBar.js` — the groove view's track bar: mute and solo for every
+  track, with fill and the mute scenes, pinned under the pattern bar.
+  Desktop only. See the fill and mute scenes section.
 - `fm1.js` / `fm1Proto.js` — an M-VAVE FM-1 running seqbaby's firmware
   (`firmware/fm1`) as the studio's controller, over Web MIDI. `fm1Proto.js`
   is the wire, **no imports**, held to the firmware's header by
@@ -4709,6 +4712,16 @@ tap on master or cue, or a track picked, closes it first (panels drill
 down, they do not stack). The button is lit while any of them is on
 (`syncPerformMenuBtn`). Code is hidden there as before.
 
+- **In the groove view on desktop the cluster is in the track bar**
+  (`trackBar.js`, `#track-bar`, pinned under the pattern bar at
+  `--sq-patbar-h`, which it measures): fill and the mute scenes at its left,
+  then a chip per track of the song, buses included: its name (a click is
+  `focusTrack`), `m` and `s`. The chip's buttons `.click()` the track's own,
+  so mute and solo mean what they do on the card, and the chips are repainted
+  when a signature of names, mutes, solos and the keyboard's track moves
+  (events, plus a look every 200ms). `#perf` is MOVED: into the bar while it
+  shows, back to its place on the note row in the other views and on a phone
+  (`seatPerf`), never while the live menu holds it.
 - **Fill is `state.fill`**, which only trig conditions read. Hold the button
   for as long as the fill lasts; a press shorter than 260ms latches it until
   the next tap. Pointer-captured, so a finger sliding off does not end it.
@@ -7962,7 +7975,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 116 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 117 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.
