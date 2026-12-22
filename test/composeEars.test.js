@@ -291,10 +291,10 @@ test("a whole song is asked for at medium effort", async () => {
 // ---- the record --------------------------------------------------------------------------------
 
 test("a turn's cost is the composer's at its price plus the critic's at its own", () => {
-  const usage = { in: 1e6, out: 0, cacheRead: 0, cacheWrite: 0, critic: { model: "claude-opus-5-5", in: 1e6, out: 0, cacheRead: 0, cacheWrite: 0 } };
+  const usage = { in: 1e6, out: 0, cacheRead: 0, cacheWrite: 0, critic: { model: "claude-opus-5-6", in: 1e6, out: 0, cacheRead: 0, cacheWrite: 0 } };
   const s = turnSpend("claude-haiku-5-5", usage);
   assert.equal(s.in, 2e6);
-  assert.equal(s.criticUsd, turnCost("claude-opus-5-5", usage.critic));
+  assert.equal(s.criticUsd, turnCost("claude-opus-5-6", usage.critic));
   assert.equal(s.usd, Math.round((turnCost("claude-haiku-5-5", usage) + s.criticUsd) * 1e6) / 1e6);
   assert.equal(turnSpend("claude-haiku-5-5", null).usd, null);
   assert.equal(hearWhy("server:error+timeout"), "server:error+timeout");

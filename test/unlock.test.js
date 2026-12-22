@@ -30,15 +30,15 @@ test("a cookie reads back under its code, and not after a rotation or a tamper",
 test("an unlock offers the deploy's model plus sonnet and opus, and nothing else", () => {
   const ids = (l) => l.map((m) => m.id);
   assert.deepEqual(ids(allowedModels({ unlocked: true, defaultModel: "claude-haiku-5-5" })), ["claude-haiku-5-5", ...UNLOCK_MODELS]);
-  assert.deepEqual(ids(allowedModels({ unlocked: true, defaultModel: "claude-sonnet-5-5" })), UNLOCK_MODELS);
+  assert.deepEqual(ids(allowedModels({ unlocked: true, defaultModel: "claude-sonnet-5-6" })), UNLOCK_MODELS);
   assert.deepEqual(ids(allowedModels({})), []);
   assert.deepEqual(allowedModels({ picker: true, unlocked: true }), COMPOSE_MODELS);
   const unlocked = allowedModels({ unlocked: true });
-  assert.equal(pickedModel("claude-opus-5-5", unlocked), "claude-opus-5-5");
-  assert.equal(pickedModel("claude-sonnet-5-5", unlocked), "claude-sonnet-5-5");
+  assert.equal(pickedModel("claude-opus-5-6", unlocked), "claude-opus-5-6");
+  assert.equal(pickedModel("claude-sonnet-5-6", unlocked), "claude-sonnet-5-6");
   assert.equal(pickedModel("claude-fable-5-2", unlocked), null);
   assert.equal(pickedModel("claude-fable-5-2", true), "claude-fable-5-2");
-  assert.equal(pickedModel("claude-opus-5-5", []), null);
+  assert.equal(pickedModel("claude-opus-5-6", []), null);
 });
 
 test("an unlocked visitor has a bucket of their own, an account its own", () => {
