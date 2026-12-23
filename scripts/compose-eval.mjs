@@ -22,7 +22,7 @@
 // --planner on, and --model fable.
 //
 // --vary gives each song what the site gives one (mcp/variety.mjs): two random
-// starting ideas, and the songs this run has built so far as its memory.
+// starting ideas, a reference where the genre has a list, and the songs this run has built so far as its memory.
 //
 // It spends real tokens: about a song's worth per case.
 
@@ -30,6 +30,7 @@ import fs from "node:fs";
 import * as sb from "../public/js/songBuilder.js";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
 import { genreAsk, genreById } from "../app/songs/genres.js";
+import { drawReference } from "../mcp/references.mjs";
 import { drawSparks, mergeMemory, rememberSong } from "../mcp/variety.mjs";
 import { turnSpend } from "../lib/data/composeTurns.js";
 
@@ -73,6 +74,8 @@ for (const c of picked) {
   process.stderr.write(`${c.name} ... `);
   const row = { name: c.name };
   try {
+    const recent = mergeMemory(built, []);
+    const reference = flag("vary") ? drawReference(c.message, recent) : null;
     const out = await runComposeTurn({
       apiKey: process.env.ANTHROPIC_API_KEY,
       // A --model, or --planner id with a vendor in it ("openai/gpt-5")
@@ -82,11 +85,11 @@ for (const c of picked) {
       message: c.message,
       session: JSON.parse(JSON.stringify(sb.newSong())),
       unnamed: true,
-      ...(flag("vary") ? { variety: { recent: mergeMemory(built, []), sparks: drawSparks() } } : {}),
+      ...(flag("vary") ? { variety: { recent, sparks: drawSparks(), reference } } : {}),
       ...(typeof flag("planner") === "string" ? { planner: flag("planner") } : {}),
     });
     const song = sb.fromBlob(out.session);
-    built = [rememberSong(out.session, { title: out.title, genre: out.genre }), ...built];
+    built = [rememberSong(out.session, { title: out.title, genre: out.genre, ref: reference?.name }), ...built];
     const notes = sb.productionNotes(song);
     const spend = turnSpend(out.model, out.usage);
     Object.assign(row, {

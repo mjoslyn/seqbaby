@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 import * as sb from "../public/js/songBuilder.js";
 import { ENGINE_CHARACTER } from "../public/js/engineData.js";
 import { SPARKS, drawSparks, habits, mergeMemory, rememberSong, startsFresh, varietyText } from "../mcp/variety.mjs";
+import { REFERENCES, drawReference, referencedGenre } from "../mcp/references.mjs";
+import { GENRES, genreAsk, genreById } from "../app/songs/genres.js";
 import { catalogText, planBrief } from "../mcp/planner.mjs";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
 
@@ -100,6 +102,29 @@ test("basedOn reaches the planner's catalog and describe_engine", () => {
 
 test("the job hands a turn its variety, and remembers what it built", () => {
   const src = readFileSync(new URL("../workers/composeJob.ts", import.meta.url), "utf8");
-  assert.match(src, /variety: \{ recent: await this\.recentSongs\(\), sparks: drawSparks\(\) \}/);
-  assert.match(src, /if \(out\.fresh && out\.changed\) await this\.remember\(out\)/);
+  assert.match(src, /variety: \{ recent, sparks: drawSparks\(\), reference \}/);
+  assert.match(src, /if \(out\.fresh && out\.changed\) await this\.remember\(out, reference\?\.name\)/);
+});
+
+test("references: known genres, five distinct each, and every genre tab request finds its own", () => {
+  for (const [id, list] of Object.entries(REFERENCES)) {
+    assert.ok(GENRES.some((g) => g.id === id), id);
+    assert.equal(new Set(list.map((r) => r.name)).size, 5, id);
+    assert.ok(list.every((r) => r.how), id);
+    assert.equal(referencedGenre(genreAsk(genreById(id))), id);
+  }
+  // a longer genre name is not read as a shorter one inside it
+  assert.equal(referencedGenre("build an industrial hardcore song"), null);
+  assert.equal(drawReference("something sad and slow"), null);
+});
+
+test("a reference is not one the last songs had, until they are all used", () => {
+  const names = REFERENCES.acid.map((r) => r.name);
+  const ask = "write me an acid house song";
+  for (let i = 0; i < 50; i++) assert.equal(drawReference(ask, names.slice(1).map((ref) => ({ ref }))).name, names[0]);
+  assert.ok(names.includes(drawReference(ask, names.map((ref) => ({ ref }))).name));
+  assert.equal(rememberSong(blob(sb.newSong()), { ref: names[0] }).ref, names[0]);
+  const text = varietyText({ reference: REFERENCES.acid[0] });
+  assert.match(text, /Phuture/);
+  assert.match(text, /never a melody/);
 });

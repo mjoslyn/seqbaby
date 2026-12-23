@@ -131,6 +131,7 @@ env / fx / eq / comp / mod / automation per track.
 │   ├── polish.mjs             a compose turn's mix and feel pass, in code (levels by role, the groove)
 │   ├── groove.mjs             the groove: one timing and accent map every part of a song shares
 │   ├── variety.mjs            what keeps a new song from being the last one: song memory + random starting ideas
+│   ├── references.mjs         artists, labels and scenes to hear a genre through, one drawn per song
 │   ├── hearing.mjs            the studio's meter report, checked and read as notes for the model
 │   ├── loudness.mjs           levels in code: the fader for a role from how loud each sound measured (loudnessData.mjs,
 │   │                          made by scripts/make-loudness.mjs), and the rebalance after a listen
@@ -2217,6 +2218,10 @@ LFO (8 shapes) ──┴──────▲ MOD1 ─────────�
   voice of the old one and slides there; voices nobody claimed are released
   once that instant's events are done (`releasePending`). `gate` is an
   ordinary synth.
+- **A pattern with no notes for the track lets it go too**: on the first step
+  the transport runs in it (`_heldSlot` / `_seqHeld`, transport.js), only a
+  note the sequence played. It used to drone on through every section it was
+  left out of.
 - **Mute and solo let a latched note go** (`releaseSilencedTracks`,
   signal.js, via the voice's `releaseHeld`). Mute withholds the transport's
   next note, which is the only thing that releases a latch, so a muted drone
@@ -6857,13 +6862,16 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ list
   Each turn starts from nothing, so the same ask gave nearly the same song
   (measured on 51 techno songs: the lancet on 94%, the halo 86%, the siege
   84%, the drone 69%). A whole song started fresh (`wantsSong` and
-  `startsFresh`) is sent two things after its request, in the planner's
+  `startsFresh`) is sent up to three things after its request, in the planner's
   brief or in the turn's own message when unplanned: MEMORY, the last ten
   songs (title, genre, tempo, key, engines with presets) with the engines
   and modes in half of them or more named as habits to break; and SPARKS,
   two starting ideas drawn at random from different kinds (`SPARKS`: hook,
-  rhythm, harmony, form, sound), genre-neutral on purpose. The request wins
-  over both. The memory is `built` in the bucket's `ComposeLimits` object
+  rhythm, harmony, form, sound), genre-neutral on purpose; and one REFERENCE where the genre has a list
+  (`mcp/references.mjs`: the 20 genres built most, five artists, labels or
+  scenes each, with what to take from them), drawn at random, not one the
+  remembered songs had while there is another. An approach, never a tune, and
+  the name stays out of what is written. The request wins over all of it. The memory is `built` in the bucket's `ComposeLimits` object
   (every song a turn built, kept or not, so building again differs; free and
   unlocked visitors have one too), then the account's saved songs
   (`recentSongFacts`, owner only, no presets). The run record keeps what a

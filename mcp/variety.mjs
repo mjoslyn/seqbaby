@@ -4,15 +4,16 @@
 // left alone, nine techno songs in ten had the same snare, hats and kick, and
 // most sat in phrygian. It cannot know that, since every turn starts from
 // nothing, and asked to surprise it is no better, since its surprises repeat
-// too. So two things are decided out here, in code, and handed to whatever
+// too. So these are decided out here, in code, and handed to whatever
 // writes a NEW whole song (the planner, or the turn itself when unplanned):
 //
 //   memory  what this account's last songs were made of, and what is in most
 //           of them. The job keeps it (workers/composeJob.ts): every song a
 //           turn builds, kept or not, then the account's saved songs.
+//   reference  one way into the genre asked for (mcp/references.mjs).
 //   sparks  two starting ideas drawn at random, from different kinds.
 //
-// Both give way to the request. Pure, and tested in test/composeVariety.test.js.
+// All give way to the request. Pure, and tested in test/composeVariety.test.js.
 
 import * as sb from "../public/js/songBuilder.js";
 import { NOTE_NAMES } from "../public/js/constants.js";
@@ -104,9 +105,9 @@ const plain = (v, max) => String(v ?? "").replace(/[^\p{L}\p{N} '#&-]+/gu, " ").
 
 /** A song as it is remembered: small, and only what a listener would call the same.
  * @param {any} session
- * @param {{ title?: string | null, genre?: string | null }} [named]
- * @returns {{ title: string, genre: string, bpm: number | null, key: string | null, engines: string[] }} */
-export function rememberSong(session, { title = null, genre = null } = {}) {
+ * @param {{ title?: string | null, genre?: string | null, ref?: string | null }} [named]
+ * @returns {{ title: string, genre: string, bpm: number | null, key: string | null, engines: string[], ref?: string }} */
+export function rememberSong(session, { title = null, genre = null, ref = null } = {}) {
   const song = sb.fromBlob(session);
   const engines = [];
   for (const t of song.tracks || []) {
@@ -118,7 +119,7 @@ export function rememberSong(session, { title = null, genre = null } = {}) {
   }
   const sc = song.scale;
   const key = sc?.active ? `${NOTE_NAMES[((Number(sc.root) | 0) % 12 + 12) % 12]} ${sc.mode}` : null;
-  return { title: plain(title, 60), genre: plain(genre, 40), bpm: Math.round(Number(song.bpm)) || null, key, engines: engines.slice(0, 16) };
+  return { title: plain(title, 60), genre: plain(genre, 40), bpm: Math.round(Number(song.bpm)) || null, key, engines: engines.slice(0, 16), ...(ref ? { ref } : {}) };
 }
 
 const bare = (title) => String(title || "").toLowerCase().replace(/\s+\d+$/, "").trim();
@@ -151,8 +152,8 @@ export function habits(recent) {
   };
 }
 
-/** Both, as the lines that go after the request. "" when there is nothing to say. */
-export function varietyText({ recent = [], sparks = [] } = {}) {
+/** All of it, as the lines that go after the request. "" when there is nothing to say. */
+export function varietyText({ recent = [], sparks = [], reference = null } = {}) {
   const out = [];
   if (recent.length) {
     const { engines, modes } = habits(recent);
@@ -169,6 +170,9 @@ export function varietyText({ recent = [], sparks = [] } = {}) {
       `${out.length ? "\n" : ""}Starting ideas, drawn at random, to take the song somewhere it would not have gone by itself. Build it around them:`,
       ...sparks.map((s) => `- ${s}`),
     );
+  }
+  if (reference) {
+    out.push(`${out.length ? "\n" : ""}Hear the genre through one reference this time: ${reference.name}. Take the approach (${reference.how}) and whatever else you know of how those records are made: drums, space, arrangement, choice of sounds. Write everything new: never a melody, riff, bassline, sample or lyric from a real record. If the request names an artist or a record itself, use that and drop this. Keep the name out of the title, the genre, the track names and the reply.`);
   }
   if (!out.length) return "";
   out.push("\nThe request always wins: where it, or what makes the genre itself, says otherwise, drop the note that disagrees. Do not mention these notes in the reply.");

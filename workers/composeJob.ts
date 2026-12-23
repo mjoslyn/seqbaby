@@ -33,6 +33,7 @@ import {
 import { describeTurnFailure, isOutOfCredit } from "../lib/composeKey.js";
 import { isOpenRouterError } from "../lib/openRouter.js";
 import { dropDaily, dropWindow, takeDaily, takeWindow, windowLeft } from "../lib/freeCompose.js";
+import { drawReference } from "../mcp/references.mjs";
 import { drawSparks, mergeMemory, rememberSong, MEMORY_MAX } from "../mcp/variety.mjs";
 import { recentSongFacts } from "../lib/data/songs.js";
 import { recordTurn } from "../lib/data/composeTurns.js";
@@ -98,7 +99,7 @@ export type ComposeProgress = {
 };
 
 /** A song as compose remembers it (mcp/variety.mjs). */
-type BuiltSong = { title: string; genre: string; bpm: number | null; key: string | null; engines: string[] };
+type BuiltSong = { title: string; genre: string; bpm: number | null; key: string | null; engines: string[]; ref?: string };
 
 /** How long a finished job's progress and song stay readable. */
 const KEEP_MS = 60 * 60 * 1000;
@@ -308,12 +309,14 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       const panelEars = listenOn && !!job.canHear;
       runInput = job;
       model = job.model || DEFAULT_MODEL;
+      const recent = await this.recentSongs();
+      const reference = drawReference(job.message, recent);
       const out = await runComposeTurn({
         apiKey,
         openRouterKey,
         usage,
         ...jobTurnArgs(job, { deployPlanner: this.env.COMPOSE_PLANNER }),
-        variety: { recent: await this.recentSongs(), sparks: drawSparks() },
+        variety: { recent, sparks: drawSparks(), reference },
         soundsKey: this.env.FREESOUND_API_KEY || null,
         ...(panelEars || serverEars ? { listen: (session: unknown) => this.listen(id, job, session) } : {}),
         // Persisted as it happens: the point of a job that runs for minutes is
@@ -329,7 +332,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       });
       if (!brought) await clearSiteOutOfBudget(this.env.DB).catch(() => {});
       await this.env.BLOBS.put(resultKey(id), JSON.stringify(out.session));
-      if (out.fresh && out.changed) await this.remember(out);
+      if (out.fresh && out.changed) await this.remember(out, reference?.name);
       await this.finish(id, {
         status: "done",
         reply: out.reply,
@@ -371,7 +374,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
 
   /** What this person's last songs were made of (mcp/variety.mjs): what turns
    *  built for them, kept or not, then what they saved. Failing costs only it. */
-  private async recentSongs(): Promise<unknown[]> {
+  private async recentSongs(): Promise<any[]> {
     try {
       const l = await this.limits();
       if (!l) return [];
@@ -386,10 +389,10 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
     }
   }
 
-  private async remember(out: { session: unknown; title?: string | null; genre?: string | null }) {
+  private async remember(out: { session: unknown; title?: string | null; genre?: string | null }, ref?: string) {
     try {
       const l = await this.limits();
-      await l?.limits.songBuilt(rememberSong(out.session, { title: out.title, genre: out.genre }));
+      await l?.limits.songBuilt(rememberSong(out.session, { title: out.title, genre: out.genre, ref }));
     } catch (e) {
       console.error("[compose job] could not remember the song", e);
     }
