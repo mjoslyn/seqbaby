@@ -106,15 +106,17 @@ test("the job hands a turn its variety, and remembers what it built", () => {
   assert.match(src, /if \(out\.fresh && out\.changed\) await this\.remember\(out, reference\?\.name\)/);
 });
 
-test("references: known genres, five distinct each, and every genre tab request finds its own", () => {
+test("references: known genres, at least five distinct each, and every genre tab request finds its own", () => {
   for (const [id, list] of Object.entries(REFERENCES)) {
     assert.ok(GENRES.some((g) => g.id === id), id);
-    assert.equal(new Set(list.map((r) => r.name)).size, 5, id);
+    assert.ok(list.length >= 5, id);
+    assert.equal(new Set(list.map((r) => r.name)).size, list.length, id);
     assert.ok(list.every((r) => r.how), id);
     assert.equal(referencedGenre(genreAsk(genreById(id))), id);
   }
+  assert.equal(referencedGenre(genreAsk(genreById("acid"), "a rhythmic noise snare")), "acid");
   // a longer genre name is not read as a shorter one inside it
-  assert.equal(referencedGenre("build an industrial hardcore song"), null);
+  assert.equal(referencedGenre("build a drone metal song"), null);
   assert.equal(drawReference("something sad and slow"), null);
 });
 

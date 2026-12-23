@@ -6868,7 +6868,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ list
   and modes in half of them or more named as habits to break; and SPARKS,
   two starting ideas drawn at random from different kinds (`SPARKS`: hook,
   rhythm, harmony, form, sound), genre-neutral on purpose; and one REFERENCE where the genre has a list
-  (`mcp/references.mjs`: the 20 genres built most, five artists, labels or
+  (`mcp/references.mjs`: over 80 genres, five or more artists, labels or
   scenes each, with what to take from them), drawn at random, not one the
   remembered songs had while there is another. An approach, never a tune, and
   the name stays out of what is written. The request wins over all of it. The memory is `built` in the bucket's `ComposeLimits` object
