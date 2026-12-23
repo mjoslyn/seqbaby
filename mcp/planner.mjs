@@ -422,11 +422,15 @@ export function planGaps(song, plan) {
       const pat = tr?.patterns?.[s.pattern];
       if (!pat?.steps?.some(Boolean)) continue;
       const n = pat.steps.length;
-      const want = expected(part, n);
+      const want = expected(part, s.length);
       const wrong = [];
-      if (n !== s.length) wrong.push(`${n} steps, not ${s.length}`);
-      else if (want.hits.some((h, i) => h !== !!pat.steps[i])) wrong.push("the steps");
-      else if (want.notes.some((x, i) => x !== undefined && x != null && pat.notes?.[i] !== x)) wrong.push("the notes");
+      // A pattern set_step wrote out longer is the part with later rounds
+      // varied: each planned step has to be there in one round of it.
+      const rounds = n / s.length;
+      const some = (i, is) => Array.from({ length: rounds }, (_, r) => i + r * s.length).some(is);
+      if (!Number.isInteger(rounds)) wrong.push(`${n} steps, not ${s.length}`);
+      else if (want.hits.some((h, i) => !some(i, (j) => h === !!pat.steps[j]))) wrong.push("the steps");
+      else if (want.notes.some((x, i) => x !== undefined && x != null && !some(i, (j) => pat.notes?.[j] === x))) wrong.push("the notes");
       if (wrong.length) off.push(`${t.name} in ${s.name} (${wrong.join(", ")})`);
     }
   }

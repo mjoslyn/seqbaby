@@ -105,6 +105,12 @@ inversion), a strum, and an arp on a chord step. A track's `length` can
 differ from 16 (a 12-step hat against a 16-step kick is a polymeter);
 `speed` 0.5 halves a track's tempo (half-time drums), 2 doubles it.
 
+A `set_step` past a pattern's end writes the pattern out longer, repeating what
+is there, and changes that one step: step 60 on a 32-step pattern makes it 64
+with a change on every other round. The result says so (`extended`); write
+steps, notes and lanes for the new length after that. It is refused when the
+section is over before that step comes round.
+
 `set_step` also decides WHETHER a step plays: `prob` (0..1) makes it sit some
 passes out (hats at 0.7 stop sounding looped; a ghost snare at 0.4 comes and
 goes), and `cond` is a trig condition counted in passes of the pattern:

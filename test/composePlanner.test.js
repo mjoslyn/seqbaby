@@ -101,6 +101,12 @@ test("gaps: missing tracks, empty sections, not chaining, parts not as planned",
   assert.match(planGaps(song, plan), /kick in drop \(the steps\)/);
   sb.setSteps(song, 0, { pattern: 1, steps: "x...x...x...x..." });
   assert.equal(planGaps(song, plan), null);
+  // a fill on the second round, which writes the pattern out longer, is still the plan's part
+  sb.setArrangement(song, { repeats: [4, 4] });
+  sb.setStep(song, 0, { pattern: 1, step: 30, on: true });
+  sb.setStep(song, 0, { pattern: 1, step: 28, on: false });
+  assert.equal(song.tracks[0].patterns[1].steps.length, 32);
+  assert.equal(planGaps(song, plan), null);
   assert.equal(planGaps(song, null), null);
 });
 

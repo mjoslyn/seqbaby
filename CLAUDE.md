@@ -4701,6 +4701,13 @@ first     only the first pass                       !first  every pass but it
   leaves it alone, as with arps and nudges.
 - Builder: `setStep`'s `prob` / `cond` (MCP `set_step`), read back in
   `describePattern`'s `detail`.
+- **A `setStep` past the pattern's end extends it by repeating it**
+  (`repeatedPattern`, songBuilder.js; `resizePattern` pads with silence and is
+  `set_track`'s): doubled until the step is there, 64 at most, and only as far
+  as the section plays (`stepsPlayed`), else refused with why. A pass of the
+  longer pattern is several of the old one, so conditions are rewritten per
+  copy (`condForCopy`) and it sounds as it did. Nothing is changed when the
+  edit itself is refused. `planGaps` reads such a pattern as the planned part.
 
 ## Fill and mute scenes (`perform.js`)
 

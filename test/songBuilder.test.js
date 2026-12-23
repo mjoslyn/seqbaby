@@ -115,7 +115,7 @@ test("a step in full", () => {
   sb.setStep(s, index, { step: 1, on: true, chord: "7" });
   assert.equal(pat.chords[1], "dom7", "the legacy 7 spelling is canonicalised");
   assert.throws(() => sb.setStep(s, index, { step: 0, chord: "maj13" }), /unknown chord/);
-  assert.throws(() => sb.setStep(s, index, { step: 16, on: true }), /step must be between 0 and 15/);
+  assert.throws(() => sb.setStep(s, index, { step: 64, on: true }), /step must be between 0 and 15.*64 steps at most.*step 0 with cond "5:8"/);
 });
 
 test("params are checked against the engine's own ranges, and another engine's keys are warned about", () => {
@@ -573,4 +573,60 @@ test("a mute scene is a list of track indices, and an empty set of scenes is not
   assert.throws(() => sb.setMuteScene(s, 0, [7]), /track/);
   sb.setMuteScene(s, 1, null);
   assert.equal(s.muteScenes, undefined);
+});
+
+test("a step past the end writes the pattern out longer, repeated, and changes only that step", () => {
+  const s = sb.newSong();
+  const { index } = sb.addTrack(s, { engine: "dm:halo", length: 32 });
+  sb.setSteps(s, index, { steps: "x.x.x.x.x.x.x.x.X.x.x.x.x.x.x.xx" });
+  sb.setAutomation(s, index, { target: "cutoff", values: [0.2, 0.8] });
+  const before = structuredClone(s.tracks[index].patterns[0]);
+  const d = sb.setStep(s, index, { step: 60, on: true, ratchet: 3 });
+  assert.match(d.extended, /was 32 steps and is now 64/);
+  const p = s.tracks[index].patterns[0];
+  assert.equal(p.steps.length, 64);
+  assert.equal(s.tracks[index].length, 64);
+  for (let i = 0; i < 64; i++) {
+    assert.equal(p.steps[i], before.steps[i % 32], `step ${i}`);
+    assert.equal(p.velocities[i], before.velocities[i % 32]);
+    assert.equal(p.ratchets[i], i === 60 ? 3 : 1);
+  }
+  assert.deepEqual(p.automation.cutoff.values, Array.from({ length: 64 }, (_, i) => i % 2 ? 0.8 : 0.2));
+  // inside the pattern now, nothing more to extend
+  assert.equal(sb.setStep(s, index, { step: 44, on: false }).extended, undefined);
+});
+
+test("a repeated pattern's trig conditions play when they did", async () => {
+  const { stepFires } = await import("../public/js/trigCond.js");
+  for (const f of [2, 4]) for (const cond of ["", "fill", "!fill", "first", "!first", "1:2", "2:2", "1:3", "3:3", "2:4", "4:4", "5:8", "3:5", "4:6"]) {
+    const s = sb.newSong();
+    const { index } = sb.addTrack(s, { engine: "dm:808-kick" });
+    sb.setSteps(s, index, { steps: "x..............." });
+    sb.setStep(s, index, { step: 0, cond });
+    sb.setStep(s, index, { step: 16 * f - 1, on: true });
+    const p = s.tracks[index].patterns[0];
+    assert.equal(p.steps.length, 16 * f);
+    for (let pass = 0; pass < 120; pass++) for (const fill of [false, true]) {
+      const j = (pass % f) * 16;
+      assert.equal(!!p.steps[j] && stepFires({ cond: p.conds[j], pass: Math.floor(pass / f), fill }), stepFires({ cond, pass, fill }), `${cond} x${f} pass ${pass}`);
+    }
+  }
+});
+
+test("a step the section never reaches is refused, and a refused edit extends nothing", () => {
+  const s = sb.newSong();
+  const { index } = sb.addTrack(s, { engine: "dm:808-kick" });
+  sb.setSteps(s, index, { steps: "x...x...x...x..." });
+  assert.throws(() => sb.setStep(s, index, { step: 20, chord: "nope" }), /unknown chord/);
+  assert.equal(s.tracks[index].patterns[0].steps.length, 16);
+  sb.setArrangement(s, { mode: "chain", repeats: [2] });
+  assert.throws(() => sb.setStep(s, index, { step: 38, on: true }), /the section moves on after 32/);
+  sb.setStep(s, index, { step: 20, on: true });
+  assert.equal(s.tracks[index].patterns[0].steps.length, 32);
+  // three bars: written out to the section's end, not past it
+  const t = sb.newSong();
+  sb.addTrack(t, { engine: "dm:808-kick" });
+  sb.setArrangement(t, { mode: "chain", repeats: [3] });
+  sb.setStep(t, 0, { step: 40, on: true });
+  assert.equal(t.tracks[0].patterns[0].steps.length, 48);
 });
