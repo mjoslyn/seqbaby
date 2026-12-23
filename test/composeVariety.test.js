@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import * as sb from "../public/js/songBuilder.js";
 import { ENGINE_CHARACTER } from "../public/js/engineData.js";
 import { HOUSE_SHARE, SPARKS, drawVariety, drawSparks, mergeMemory, rememberSong, startsFresh, varietyText } from "../mcp/variety.mjs";
-import { REFERENCES, HOUSE_MORE, HOUSE_MOST, drawReference, genreOf } from "../mcp/references.mjs";
+import { BROAD, REFERENCES, HOUSE_MORE, HOUSE_MOST, drawReference, genreOf } from "../mcp/references.mjs";
 import { GENRES, genreAsk, genreById } from "../app/songs/genres.js";
 import { catalogText, planBrief } from "../mcp/planner.mjs";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
@@ -151,4 +151,16 @@ test("a new song gets one spark, and a reference that leans on the house's favou
   // Container is 3 of 13 with the lean, 1 of 7 without it
   const share = drawn.filter((v) => v.reference.name === "Container").length / drawn.length;
   assert.ok(Math.abs(share - (HOUSE_SHARE * 3 / 13 + (1 - HOUSE_SHARE) / 7)) < 0.03);
+});
+
+test("a broad genre comes back as itself: no lean, and nothing left-field in plain techno", () => {
+  for (const id of BROAD) assert.ok(REFERENCES[id], id);
+  assert.equal(gid("build a leftfield techno song"), "left-field-techno");
+  assert.equal(gid("a left-field techno track"), "left-field-techno");
+  const names = (id) => REFERENCES[id].map((r) => r.name);
+  assert.ok(!names("techno").includes("Actress"));
+  assert.ok(names("left-field-techno").includes("Actress"));
+  const message = genreAsk(genreById("house"));
+  const drawn = Array.from({ length: 6000 }, () => drawReference(message, [], Math.random, { house: true }).name);
+  for (const n of names("house")) assert.ok(Math.abs(drawn.filter((x) => x === n).length / 6000 - 1 / names("house").length) < 0.03, n);
 });

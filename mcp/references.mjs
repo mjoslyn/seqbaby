@@ -69,7 +69,7 @@ export const REFERENCES = {
     R("Rhythm & Sound", "real dub weight: slow, huge bass, almost no hats, long silences"),
     R("Deepchord", "field-recording haze, the kick heard through a wall, endless shimmer"),
     R("Monolake", "precise clicks and glassy percussion, cool and three-dimensional"),
-    R("Vladislav Delay", "the grid coming apart, drums smeared and late, chords in fragments"),
+    R("Porter Ricks", "murky underwater chords, a pulse that swells and sinks like a tide"),
   ],
   "birmingham-techno": [
     R("Regis", "tight mean loops, shifting accents, no decoration"),
@@ -235,7 +235,6 @@ export const REFERENCES = {
     R("Joey Beltram", "a snarling synth riff, big and simple, menacing drums"),
     R("Donato Dozzy", "liquid hypnosis, soft edges, slow psychedelic drift"),
     R("Speedy J", "industrial scale and funk, distortion shaped with care"),
-    R("Actress", "techno heard through fog and static, half-finished, oddly tender"),
   ],
   "uk-techno": [
     R("Surgeon", "off-centre percussion and bleeps with funk in them"),
@@ -1311,6 +1310,15 @@ export const REFERENCES = {
     R("Neon Indian", "warped detuned leads, game noises, a real hook"),
     R("Com Truise", "crunchy chopped synth funk"),
   ],
+  "left-field-techno": [
+    R("Actress", "techno heard through fog and static, half-finished, oddly tender"),
+    R("Vladislav Delay", "the grid coming apart, drums smeared and late, chords in fragments"),
+    R("Huerco S.", "a loop worn down to its outline, muffled and hypnotic, no payoff"),
+    R("Lee Gamble", "rave memories melted and out of focus, sudden sharp edges"),
+    R("Beatrice Dillon", "dry precise percussion with air round every hit, dub logic without the haze"),
+    R("Laurel Halo", "slippery live-sounding percussion, woozy jazz-bent chords"),
+    R("Objekt", "electro and techno drums that keep changing the rules, meticulous sound design"),
+  ],
   "outsider-house": [
     R("Anthony Naples", "simple warm loop, scuffed drums, light touch"),
     R("Huerco S.", "house buried in fog until only the outline is left"),
@@ -1381,9 +1389,11 @@ export const HOUSE_MORE = new Set([
   "Popcaan and Dre Skull", "The Bug", "DJ Rashad", "SOPHIE", "oOoOO",
   "Dam-Funk", "Health", "Thievery Corporation",
 ]);
+// Asked for by its plain name, one of these should come back as itself: no lean.
+export const BROAD = new Set(["techno", "house", "deep-house", "dubstep", "hiphop", "pop", "rnb", "punk", "indie", "jazz", "soul", "reggae", "dub", "ambient"]);
 const weightOf = (r) => (HOUSE_MOST.has(r.name) ? 3 : HOUSE_MORE.has(r.name) ? 2 : 1);
 
-const norm = (s) => ` ${String(s || "").toLowerCase().replace(/[^a-z0-9&]+/g, " ").trim()} `;
+const norm = (s) => ` ${String(s || "").toLowerCase().replace(/[^a-z0-9&]+/g, " ").replace(/\bleftfield\b/g, "left field").trim()} `;
 
 // Genre names that are also everyday words for a part or a sound: "techno with
 // a drone under it" is not a drone song. Typed, they need to be the song.
@@ -1403,14 +1413,16 @@ export function genreOf(message) {
 }
 
 /** One way into the genre asked for, or null: at random, and not one a
- *  remembered song had while there is another. `house` leans the draw. */
+ *  remembered song had while there is another. `house` leans the draw, except
+ *  in a genre as broad as plain techno. */
 export function drawReference(message, recent = [], random = Math.random, { house = false } = {}) {
-  const list = REFERENCES[genreOf(message)?.id];
+  const id = genreOf(message)?.id;
+  const list = REFERENCES[id];
   if (!list) return null;
   const used = new Set((recent || []).map((s) => s?.ref).filter(Boolean));
   const left = list.filter((r) => !used.has(r.name));
   const from = left.length ? left : list;
-  const weight = house ? weightOf : () => 1;
+  const weight = house && !BROAD.has(id) ? weightOf : () => 1;
   let at = random() * from.reduce((n, r) => n + weight(r), 0);
   return from.find((r) => (at -= weight(r)) < 0) ?? from[from.length - 1];
 }
