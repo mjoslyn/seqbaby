@@ -4732,7 +4732,9 @@ down, they do not stack). The button is lit while any of them is on
   `focusTrack`), `m` and `s`. The chip's buttons `.click()` the track's own,
   so mute and solo mean what they do on the card, and the chips are repainted
   when a signature of names, mutes, solos and the keyboard's track moves
-  (events, plus a look every 200ms). `#perf` is MOVED: into the bar while it
+  (events, plus a look every 200ms). A chip flashes in its track's colour when
+  the track plays a note (`t._hitAt`, stamped by the transport at the
+  audible time; `flash`, a frame loop, lights it for 110ms). `#perf` is MOVED: into the bar while it
   shows, back to its place on the note row in the other views and on a phone
   (`seatPerf`), never while the live menu holds it.
 - **Fill is `state.fill`**, which only trig conditions read. Hold the button

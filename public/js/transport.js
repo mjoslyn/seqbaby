@@ -675,6 +675,8 @@ export async function startPlayback(opts = {}) {
           slot++; continue;
         }
         t._seqHeld = true;
+        // When this note is heard, for the track bar's flash (trackBar.js).
+        scheduleAtAudible(() => { if (state.playing) t._hitAt = performance.now(); }, stepTime, lat);
         const span = gate.span;
         // A syllable written on the step (vox.js sings it in place of the
         // lyric's next one); "" lets the lyric go on.

@@ -13,12 +13,18 @@
 // code owns what mute and solo mean (bus mute, noise beds, a drone's latch),
 // and undo, a jam and a recorded set see the click they always did. The bar
 // is a picture of engine state, repainted when its signature moves.
+//
+// A chip flashes when its track plays a note: the transport stamps `t._hitAt`
+// at the time the note is heard, and a frame loop here lights the chip for
+// FLASH_MS after it, in the track's own colour.
 
 import { PHONE_MQ, isPhoneLayout } from "./dom.js";
 import { inSong, state } from "./state.js";
 import { focusTrack } from "./trackSwitch.js";
 
 let bar = null, chips = null, perfHome = null, lastSig = "";
+const FLASH_MS = 110;
+const lit = new Map();   // track id -> the chip lit for it
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const tracks = () => state.tracks.filter((t) => inSong(t) && !t._leaving);
@@ -37,12 +43,35 @@ function paint() {
   chips.innerHTML = list.map((t, i) => {
     const name = esc((t.name || "").trim() || `track ${i + 1}`);
     const cls = `sq-track-bar__chip${t.muted ? " is-muted" : ""}${t.soloed ? " is-soloed" : ""}${state.activeTrackId === t.id ? " is-active" : ""}${t.engineKey === "bus" ? " is-bus" : ""}`;
-    return `<span class="${cls}" data-id="${esc(t.id)}">`
+    const hue = t.el ? getComputedStyle(t.el).getPropertyValue("--track-hue").trim() : "";
+    const color = hue ? `hsl(${hue} 65% 60%)` : "";
+    return `<span class="${cls}" data-id="${esc(t.id)}"${color ? ` style="--chip-c:${esc(color)}"` : ""}>`
       + `<button type="button" class="sq-track-bar__name" data-act="go" title="go to ${name}">${name}</button>`
       + `<button type="button" data-act="mute" aria-pressed="${!!t.muted}" aria-label="mute ${name}" title="mute ${name}"${t.soloed ? " disabled" : ""}>m</button>`
       + `<button type="button" data-act="solo" aria-pressed="${!!t.soloed}" aria-label="solo ${name}" title="solo ${name}"${t.muted ? " disabled" : ""}>s</button>`
       + `</span>`;
   }).join("");
+  lit.clear();
+}
+
+/** Light each chip whose track's last note is under FLASH_MS old. */
+function flash() {
+  requestAnimationFrame(flash);
+  if (!bar || !showing() || (!state.playing && !lit.size)) return;
+  const now = performance.now();
+  for (const t of state.tracks) {
+    const on = state.playing && t._hitAt != null && now - t._hitAt < FLASH_MS;
+    if (on === lit.has(t.id)) continue;
+    if (on) {
+      const el = chips.querySelector(`[data-id="${CSS.escape(String(t.id))}"]`);
+      if (!el) continue;
+      el.classList.add("is-hit");
+      lit.set(t.id, el);
+    } else {
+      lit.get(t.id)?.classList.remove("is-hit");
+      lit.delete(t.id);
+    }
+  }
 }
 
 /** #perf lives in the bar while the bar shows, in the transport otherwise. */
@@ -92,4 +121,5 @@ export function initTrackBar() {
   // cheap look a few times a second catches them all.
   setInterval(paint, 200);
   sync();
+  requestAnimationFrame(flash);
 }

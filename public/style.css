@@ -5131,6 +5131,8 @@ body.vim-visual .sq-vim__mode { color: var(--accent-2); }
 .sq-track-bar__chip button + button { border-left: 1px solid var(--border); }
 .sq-track-bar__chip .sq-track-bar__name { color: var(--fg); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sq-track-bar__chip.is-bus .sq-track-bar__name { font-style: italic; }
+.sq-track-bar__chip.is-hit { border-color: var(--chip-c, var(--accent)); }
+.sq-track-bar__chip.is-hit .sq-track-bar__name { background: color-mix(in oklab, var(--chip-c, var(--accent)) 55%, transparent); }
 .sq-track-bar__chip.is-active { border-color: var(--fg-dim); }
 .sq-track-bar__chip.is-muted .sq-track-bar__name { opacity: 0.45; }
 .sq-track-bar__chip.is-soloed { border-color: var(--accent); }
