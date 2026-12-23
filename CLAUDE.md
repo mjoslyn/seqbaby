@@ -69,7 +69,7 @@ env / fx / eq / comp / mod / automation per track.
 │   ├── Preloader.tsx + preloaderMarkup.ts  loading overlay: markup + inline driver
 │   ├── login/ settings/ u/[username]/       auth, account settings, public profiles
 │   ├── set/[id]/              the set player: a recorded live set replayed in the studio (SetPlayer.tsx, forkStore.ts)
-│   ├── GroovePicker.tsx + songs/genres.js  the compose panel's `genre` tab: search 170 genres by name / alias / family, pick one, and a compose turn builds a whole song in it
+│   ├── GroovePicker.tsx + songs/genres.js  the compose panel's `genre` tab: search 183 genres by name / alias / family, pick one, and a compose turn builds a whole song in it
 │   ├── ComposeChat.tsx        the in-studio compose panel: ask for a song, in words; a turn's changes land in a review bar (audition / keep), never straight in
 │   ├── JamPanel.tsx           the jam room: who is in it, the connection (a WebSocket to workers/jamRoom.ts), the invite link. The engine half is public/js/jam.js
 │   ├── shareCard.ts + shareCopy.js  the link preview, and its sentences (who shared what)
@@ -6171,7 +6171,7 @@ owner types. They are the song's, not a version's.
   them alone**: the quick save and the compose autosave send none, and
   `tags: []` is the only way a save clears them. A remix copies its source's.
 - **The field is `TagInput`**: chips and an input whose suggestions are the
-  170 genre names (a native `datalist`, so no popup inside a popup). Enter
+  183 genre names (a native `datalist`, so no popup inside a popup). Enter
   or a comma ends a tag, backspace in an empty field takes the last back,
   and what is typed when the field loses focus becomes a tag. In the save
   box (both the first save and `save new`), and under a songs-menu row
@@ -6868,7 +6868,7 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ list
   and modes in half of them or more named as habits to break; and SPARKS,
   two starting ideas drawn at random from different kinds (`SPARKS`: hook,
   rhythm, harmony, form, sound), genre-neutral on purpose; and one REFERENCE from the genre's list
-  (`mcp/references.mjs`: all 170 genres, five or more artists, labels or
+  (`mcp/references.mjs`: all 183 genres, five or more artists, labels or
   scenes each, with what to take from them), drawn at random, not one the
   remembered songs had while there is another. An approach, never a tune, and
   the name stays out of what is written. Three songs in four are also drawn in the HOUSE STYLE
@@ -7000,7 +7000,7 @@ The drawer is laid out around the turn's RESULT, not around a chat log:
 Groove is a TAB of the compose drawer (`ask | genre` in its head; the tab
 says `genre` because `groove` is already the name of the track-list view), not a
 button of its own. The tab holds the picker: a search box with autocomplete
-over 170 genres (by name, alias, then family: `searchGenres`), family filter
+over 183 genres (by name, alias, then family: `searchGenres`), family filter
 chips (`GENRE_FAMILIES`), the picked genre's name and usual tempo, an
 optional "anything else" box, `surprise me` and `build`.
 

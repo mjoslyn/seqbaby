@@ -1241,12 +1241,116 @@ export const REFERENCES = {
     R("Nurse With Wound", "surreal collage, silence, dread and comedy"),
     R("Matmos", "a whole song from one kind of object"),
   ],
+  "motorik-psych": [
+    R("Moon Duo", "drum machine boogie, organ drone, a fuzz lead that circles"),
+    R("Oh Sees", "two drummers sprinting, sudden explosions, jazz detours"),
+    R("Wooden Shjips", "a two-note groove held for ever, the solo dissolving over it"),
+    R("Beak>", "dry live drums, a murky synth bass, queasy tunes"),
+    R("Neu!", "the straight open-road beat, bright simple chords"),
+    R("The Limiñanas", "one bass riff, tambourine, sixties fuzz and cool"),
+  ],
+  "anatolian-psych": [
+    R("Altın Gün", "folk tunes over tight disco-funk drums, bright synth lead"),
+    R("Gaye Su Akyol", "surf twang, minor drama, slow sway"),
+    R("Erkin Koray", "electric saz-like riff, raw fuzz, sudden stops"),
+    R("Khun Narin", "a phin-like lead racing over street percussion and a rolling bass"),
+    R("Goat", "ritual hand drums, afrobeat groove, wah fuzz"),
+    R("Selda and her 70s band", "protest folk with synth bleeps and heavy drums"),
+  ],
+  "noise-rock": [
+    R("A Place To Bury Strangers", "screeching feedback over a cold hard beat"),
+    R("Lightning Bolt", "just distorted bass and frantic drums"),
+    R("Liars", "tribal toms, detuned drone, menace and pranks"),
+    R("Gilla Band", "techno pulse played by a broken guitar band"),
+    R("Sonic Youth", "odd tunings, chiming then roaring"),
+    R("The Jesus Lizard", "a tight lurching bass line, sharp guitar, sleaze"),
+  ],
+  "coldwave": [
+    R("The Soft Moon", "racing drum machine, chorused bass, panic"),
+    R("Automatic", "deadpan bass and synth, dry drums, no guitar"),
+    R("Zola Jesus", "huge gothic pads, industrial drums, a soaring line"),
+    R("Martin Dupont", "delicate French synth pop, clarinet-like colours"),
+    R("Xeno & Oaklander", "live analog sequences, elegant and icy"),
+    R("Clan of Xymox", "layered minor-key synths, dance beat, melancholy"),
+  ],
+  "dance-punk": [
+    R("LCD Soundsystem", "one groove built patiently until it overwhelms"),
+    R("The Rapture", "jagged guitar, disco hats, nervous energy"),
+    R("!!!", "long sweaty funk jam, percussion breaks"),
+    R("Yeah Yeah Yeahs", "no bass, sharp guitar, big drums, swagger"),
+    R("ESG", "bass, drums, congas and nothing else"),
+    R("Liquid Liquid", "interlocking percussion and one unforgettable bass line"),
+  ],
+  "witch-house": [
+    R("Salem", "crushed choir-like synths, dragging drums, dread and beauty"),
+    R("oOoOO", "ghostly pop fragments, brittle drums"),
+    R("Balam Acab", "watery sub bass, tiny high voices, tenderness"),
+    R("Holy Other", "slow breathing chords, sorrow, huge side-chained space"),
+    R("White Ring", "juke-speed hats against funeral synths"),
+  ],
+  "wonky": [
+    R("Rustie", "maximal bright synth, sudden stops, game-like joy"),
+    R("Hudson Mohawke", "off-kilter drums, brassy stacked chords"),
+    R("Lunice", "bare swaggering 808s, playful gaps"),
+    R("Slugabed", "fat squelching bass, crushed cartoon melody"),
+    R("Joker", "purple funk: g-funk leads over dubstep weight"),
+    R("Zomby", "tiny looping arpeggio, 8-bit tones, cut off mid-thought"),
+  ],
+  "alternative-rnb": [
+    R("Kelela", "club drums under suspended chords, cool distance"),
+    R("FKA twigs", "clicking fragile percussion, sudden silence, tension"),
+    R("Tirzah", "a rough two-chord loop, almost unfinished, very close"),
+    R("Jessy Lanza", "light footwork-touched drums, soft synths, playful air"),
+    R("Frank Ocean", "drums nearly gone, organ or guitar, drifting form"),
+    R("The Weeknd's first tapes", "dark indie-like samples, slow heavy drums, haze"),
+  ],
+  "chillwave": [
+    R("Toro Y Moi", "funk bass and dusty drums under washed-out chords"),
+    R("Washed Out", "slow looped haze, heavy side-chain, longing"),
+    R("Memory Tapes", "guitar and disco pulse, a long bright build"),
+    R("Neon Indian", "warped detuned leads, game noises, a real hook"),
+    R("Com Truise", "crunchy chopped synth funk"),
+  ],
+  "outsider-house": [
+    R("Anthony Naples", "simple warm loop, scuffed drums, light touch"),
+    R("Huerco S.", "house buried in fog until only the outline is left"),
+    R("Galcher Lustwerk", "murmured cool, soft pads, night-drive bass"),
+    R("Actress", "house through static, unfinished and tender"),
+    R("Delroy Edwards", "ghetto house on a dying tape deck"),
+    R("Moodymann", "loose drums, soul dust, teasing"),
+  ],
+  "beat-scene": [
+    R("Flying Lotus", "side-chained harps and dust, jazz bass, cosmic swerves"),
+    R("Teebs", "smeared bells and birdsong haze, soft clatter"),
+    R("Nosaj Thing", "clean mournful synths, precise drums, space"),
+    R("Samiyam", "short grimy loops, blunt off-grid drums"),
+    R("Ras G", "afro-space noise, heavy dub bass, crackle"),
+    R("Daedelus", "orchestral samples cut up at rave speed"),
+    R("Shigeto", "live-feeling drums under warm glassy keys"),
+  ],
+  "cinematic-soul": [
+    R("Surprise Chef", "spare drums, moody guitar, keys left hanging"),
+    R("El Michels Affair", "gritty horns and organ, hip hop attitude"),
+    R("Khruangbin", "singing bass, reverbed guitar, no hurry"),
+    R("Menahan Street Band", "warm brass themes, heavy tight drums"),
+    R("David Axelrod", "grand strings and choir over hard funk drums"),
+    R("Adrian Quesada", "latin psychedelia, fuzz, farfisa-like organ"),
+  ],
+  "london-jazz": [
+    R("Nubya Garcia", "searching tenor-like lead over reggae-weight bass"),
+    R("Yussef Dayes", "the drums lead: fluid, fast, melodic"),
+    R("Kamaal Williams", "squelching keys, house pulse, rough edges"),
+    R("Moses Boyd", "afrobeat and grime drums meeting jazz horns"),
+    R("Ezra Collective", "joyful dancehall and afrobeat brass"),
+    R("4hero and the Co-Op nights", "syncopated broken drums, lush soul chords"),
+  ],
 };
 
 // The house's own taste: these are drawn more often than the rest of their
 // genre's list (3 and 2 to 1), when a song is drawn in the house style
 // (variety.mjs). It decides which version of a genre, never which genre.
 export const HOUSE_MOST = new Set([
+  "Khruangbin", "Yussef Dayes", "Kamaal Williams", "Automatic", "Beak>",
   "early Blawan", "Blawan", "Container", "Emptyset", "Pete Swanson",
   "Powell", "Oh Sees", "King Gizzard & The Lizard Wizard", "King Gizzard's heavy side", "Can",
   "Sleep", "Sleep's Dopesmoker", "Earth", "Earth's second album", "Ty Segall",
@@ -1258,6 +1362,11 @@ export const HOUSE_MOST = new Set([
   "Erykah Badu", "Charli xcx", "osquinn", "Billy Woods's producers",
 ]);
 export const HOUSE_MORE = new Set([
+  "Hudson Mohawke", "Lunice", "Slugabed", "FKA twigs", "Tirzah",
+  "Jessy Lanza", "Toro Y Moi", "Memory Tapes", "Washed Out", "Nosaj Thing",
+  "Samiyam", "Ras G", "Shigeto", "Balam Acab", "Liars",
+  "Yeah Yeah Yeahs", "!!!", "The Soft Moon", "Zola Jesus", "Anthony Naples",
+  "The Weeknd's first tapes", "Neon Indian", "Sonic Youth",
   "Rustie", "Cashmere Cat", "Moon Duo", "The Black Angels", "Wooden Shjips",
   "Tame Impala", "The Brian Jonestown Massacre", "A Place To Bury Strangers", "Beach House", "Animal Collective",
   "Actress", "FaltyDL", "Jacques Greene", "Gold Panda", "Burial",
@@ -1278,7 +1387,7 @@ const norm = (s) => ` ${String(s || "").toLowerCase().replace(/[^a-z0-9&]+/g, " 
 
 // Genre names that are also everyday words for a part or a sound: "techno with
 // a drone under it" is not a drone song. Typed, they need to be the song.
-const EVERYDAY = new Set(["drone", "wave", "swing", "soul", "trap", "drill", "glitch", "house", "pop", "rock", "funk", "blues", "dub", "ambient", "cinematic", "experimental", "metal"]);
+const EVERYDAY = new Set(["wonky", "drone", "wave", "swing", "soul", "trap", "drill", "glitch", "house", "pop", "rock", "funk", "blues", "dub", "ambient", "cinematic", "experimental", "metal"]);
 
 /** The genre a request names, by its longest name, or undefined. The genre
  *  tab's own request names it in its first line, and a genre in the note after
