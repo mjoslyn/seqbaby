@@ -231,9 +231,9 @@ export const TOOLS = [
   // ---- engines -----------------------------------------------------------------
   {
     name: "list_engines", title: "List engines",
-    description: "Every sound engine: key, label, group, what it sounds like (`sound`) and how recorded it sounds (`kind`: recorded, modelled, analog, digital, raw, drum, utility; a raw one needs the filter, an envelope and the rack or it sounds like a video game). Use describe_engine for what a given one's sliders and panel do. The compose guide says which to reach for.",
+    description: "Every sound engine: key, label, group, what it sounds like (`sound`) and how recorded it sounds (`kind`: recorded, modelled, analog, digital, raw, drum, utility; a raw one needs the filter, an envelope and the rack or it sounds like a video game), and the real instrument it is modelled on (`basedOn`), if any. Use describe_engine for what a given one's sliders and panel do. The compose guide says which to reach for.",
     inputSchema: { group: z.string().optional().describe("filter by group: plaits, drum / synth, Emulators, texture, wavetable, sampler, midi, bus") },
-    handler: (ctx, { group }) => sb.describeEngines().filter(e => !group || e.group.toLowerCase() === group.toLowerCase()).map(e => ({ key: e.key, label: e.label, group: e.group, kind: e.character?.kind, sound: e.character?.sound, sliders: Object.fromEntries(Object.entries(e.sliders).map(([k, v]) => [k, v.label])), presets: e.presets.map(p => p.name) })),
+    handler: (ctx, { group }) => sb.describeEngines().filter(e => !group || e.group.toLowerCase() === group.toLowerCase()).map(e => ({ key: e.key, label: e.label, group: e.group, kind: e.character?.kind, sound: e.character?.sound, basedOn: e.character?.basedOn, sliders: Object.fromEntries(Object.entries(e.sliders).map(([k, v]) => [k, v.label])), presets: e.presets.map(p => p.name) })),
   },
   {
     name: "describe_engine", title: "Describe engine",

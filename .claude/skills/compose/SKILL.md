@@ -138,8 +138,15 @@ is for, what makes it sound played and what makes it sound cheap) and a
   them only when that is the point (chiptune), or set the filter, an
   envelope and the rack on them first.
 
+Some engines are modelled on a real instrument, named in `basedOn`. Use what
+you know of it (its records, its patterns, how its knobs are played), and
+read where ours differs. Keep the hardware's name out of song titles, track
+names and replies.
+
 **What a genre is made of.** Use the genre's own instruments, and nothing
-from another family unless the request asks for it:
+from another family unless the request asks for it. These are the usual
+choices, not a fixed kit: pick among them, and do not give every song of a
+genre the same kick, snare, hats and mode:
 
 - **techno, industrial, hard dance, electro**: `dm:siege` kick (driven,
   `sgehpf` on), `dm:lancet` or the 909 snare and clap, 909 hats or `dm:halo`

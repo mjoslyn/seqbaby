@@ -21,6 +21,7 @@
 
 import * as sb from "../public/js/songBuilder.js";
 import { GROOVE_NAMES } from "./groove.mjs";
+import { startsFresh } from "./variety.mjs";
 
 export const PLANNER_EFFORT = process.env.COMPOSE_PLANNER_EFFORT || "medium";
 const MAX_TRACKS = 14;
@@ -32,7 +33,7 @@ const SAME_AS = /^same as\s+(.+?)\s*\.?$/i;
 export function catalogText() {
   return sb.describeEngines()
     .filter((e) => e.type !== "midi" && e.type !== "custom" && e.type !== "saved")
-    .map((e) => `${e.key} [${e.character?.kind ?? e.group}] ${e.character?.sound ?? e.label}${e.presets.length ? ` | presets: ${e.presets.map((p) => p.name).join(", ")}` : ""}`)
+    .map((e) => `${e.key} [${e.character?.kind ?? e.group}] ${e.character?.sound ?? e.label}${e.character?.basedOn ? ` | based on: ${e.character.basedOn}` : ""}${e.presets.length ? ` | presets: ${e.presets.map((p) => p.name).join(", ")}` : ""}`)
     .join("\n");
 }
 
@@ -45,7 +46,7 @@ The studio's compose guide follows. It is written for the model that builds, and
 ${guide}
 </guide>
 
-The engines (key [kind] what it sounds like | presets):
+The engines (key [kind] what it sounds like | the real instrument it is based on | presets). Use what you know of the real instrument: its records, its patterns, how its knobs are played. Never put a hardware brand or model name in the title or a track's name.
 ${catalogText()}
 
 Reply with ONE JSON object and nothing else (no prose, no code fence), in this shape:
@@ -85,13 +86,13 @@ Rules:
 }
 
 /** What the planner is sent: the request, and the song when it has music. */
-export function planBrief(message, session) {
+export function planBrief(message, session, variety = "") {
   const song = session && typeof session === "object" ? sb.fromBlob(session) : null;
   const has = (song?.tracks || []).some((t) => (t.patterns || []).some((p) => p?.steps?.some(Boolean)));
   const context = has
     ? `\n\nThe song open now (the request may build on it or replace it):\n${JSON.stringify(sb.summarize(song))}`
     : "";
-  return `Plan a song for this request:\n<request>\n${String(message || "").slice(0, 12000)}\n</request>${context}`;
+  return `Plan a song for this request:\n<request>\n${String(message || "").slice(0, 12000)}\n</request>${context}${variety ? `\n\n${variety}` : ""}`;
 }
 
 const str = (v, max = MAX_TEXT) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -293,9 +294,6 @@ ${planText(plan)}
 </plan>`;
 }
 
-// A request that replaces what is open: the genre tab's, or one that says so.
-const REPLACES = /\bfrom scratch\b|\breplac(e|ing)\b|\bnew song\b|\bstart (over|again|fresh)\b/i;
-
 /**
  * The plan written into a song by code: the tempo, the scale, each track with
  * its engine and preset, every part the plan spells out (its steps and notes
@@ -311,9 +309,7 @@ const REPLACES = /\bfrom scratch\b|\breplac(e|ing)\b|\bnew song\b|\bstart (over|
  */
 export function scaffoldPlan(plan, { message = "", session = null } = {}) {
   if (!plan?.tracks?.length || !plan.sections?.length) return null;
-  const open = session && typeof session === "object" ? sb.fromBlob(session) : null;
-  const hasMusic = (open?.tracks || []).some((t) => (t.patterns || []).some((p) => p?.steps?.some(Boolean)));
-  if (hasMusic && !REPLACES.test(String(message || ""))) return null;
+  if (!startsFresh(message, session)) return null;
   try {
     const song = sb.newSong({ bpm: plan.bpm, swing: Math.max(0, Math.min(1, plan.swing || 0)), scale: plan.scale || null });
     const made = [], left = [];
@@ -444,7 +440,7 @@ export function planGaps(song, plan) {
  * Ask for a plan: one request, checked, sent back once with its errors.
  * @returns {Promise<{ plan: any, usage: { in: number, out: number, cacheRead: number, cacheWrite: number } } | null>}
  */
-export async function makePlan({ anthropic, model, message, session, guide, effort = PLANNER_EFFORT, usage = null }) {
+export async function makePlan({ anthropic, model, message, session, guide, variety = "", effort = PLANNER_EFFORT, usage = null }) {
   const spent = usage || { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 };
   const add = (u) => {
     if (!u) return;
@@ -453,7 +449,7 @@ export async function makePlan({ anthropic, model, message, session, guide, effo
     if (u.cost_usd) spent.usd = (spent.usd || 0) + u.cost_usd;
   };
   const system = plannerSystem(guide);
-  const messages = [{ role: "user", content: planBrief(message, session) }];
+  const messages = [{ role: "user", content: planBrief(message, session, variety) }];
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
       const res = await anthropic.messages

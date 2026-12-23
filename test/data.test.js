@@ -554,3 +554,12 @@ test("a stored value can never point at an R2 object outside its own row", async
   env.DB.sqlite.prepare("update songs set data = ? where id = ?").run(JSON.stringify(forged), saved.id);
   await assert.rejects(songs.loadSong(env, alice, saved.id));
 });
+
+test("a compose turn's memory reads the caller's own songs, never anyone else's, public or not", async () => {
+  const { env, alice, bob } = await world();
+  await songs.saveNamedSong(env, alice, { title: "mine", data: session(1), isPublic: false, tags: ["acid"] });
+  await songs.saveNamedSong(env, bob, { title: "his", data: session(2), isPublic: true });
+  const got = await songs.recentSongFacts(env, alice);
+  assert.deepEqual(got, [{ title: "mine", genre: "acid", bpm: 121, key: null, engines: ["dm:silverbox"] }]);
+  assert.deepEqual(await songs.recentSongFacts(env, null), []);
+});

@@ -130,6 +130,7 @@ env / fx / eq / comp / mod / automation per track.
 │   ├── audition.mjs           plays a song in a headless browser and reads the meters
 │   ├── polish.mjs             a compose turn's mix and feel pass, in code (levels by role, the groove)
 │   ├── groove.mjs             the groove: one timing and accent map every part of a song shares
+│   ├── variety.mjs            what keeps a new song from being the last one: song memory + random starting ideas
 │   ├── hearing.mjs            the studio's meter report, checked and read as notes for the model
 │   ├── loudness.mjs           levels in code: the fader for a role from how loud each sound measured (loudnessData.mjs,
 │   │                          made by scripts/make-loudness.mjs), and the rebalance after a listen
@@ -6852,6 +6853,25 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ list
   `composeReport(db, {by: "planner"})` compares composer / planner pairs and
   `compose:eval --planner on` runs a set with it. `COMPOSE_PLANNER_EFFORT`
   (medium; it was high, and one plan took 290s). `test/composePlanner.test.js`.
+- **Variety is decided in code** (`mcp/variety.mjs`, `test/composeVariety.test.js`).
+  Each turn starts from nothing, so the same ask gave nearly the same song
+  (measured on 51 techno songs: the lancet on 94%, the halo 86%, the siege
+  84%, the drone 69%). A whole song started fresh (`wantsSong` and
+  `startsFresh`) is sent two things after its request, in the planner's
+  brief or in the turn's own message when unplanned: MEMORY, the last ten
+  songs (title, genre, tempo, key, engines with presets) with the engines
+  and modes in half of them or more named as habits to break; and SPARKS,
+  two starting ideas drawn at random from different kinds (`SPARKS`: hook,
+  rhythm, harmony, form, sound), genre-neutral on purpose. The request wins
+  over both. The memory is `built` in the bucket's `ComposeLimits` object
+  (every song a turn built, kept or not, so building again differs; free and
+  unlocked visitors have one too), then the account's saved songs
+  (`recentSongFacts`, owner only, no presets). The run record keeps what a
+  turn was sent (`review.variety`). `compose:eval --vary` does the same.
+- **`basedOn`** (`ENGINE_CHARACTER`, engineData.js) names the instrument an
+  engine is modelled on and where ours differs, for the planner's catalog,
+  `list_engines` and `describe_engine`. Only engines with a real source have
+  one. The hardware's names stay out of titles, track names and replies.
 - **There is no review step.** A second model call used to read the
   finished song against the request and send notes back (`mcp/critic.mjs`,
   the admin row's `review`); it was taken out. The `critic`, `critic_notes`,
