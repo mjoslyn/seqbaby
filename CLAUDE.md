@@ -6867,11 +6867,15 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ list
   songs (title, genre, tempo, key, engines with presets) with the engines
   and modes in half of them or more named as habits to break; and SPARKS,
   two starting ideas drawn at random from different kinds (`SPARKS`: hook,
-  rhythm, harmony, form, sound), genre-neutral on purpose; and one REFERENCE where the genre has a list
-  (`mcp/references.mjs`: over 80 genres, five or more artists, labels or
+  rhythm, harmony, form, sound), genre-neutral on purpose; and one REFERENCE from the genre's list
+  (`mcp/references.mjs`: all 170 genres, five or more artists, labels or
   scenes each, with what to take from them), drawn at random, not one the
   remembered songs had while there is another. An approach, never a tune, and
-  the name stays out of what is written. The request wins over all of it. The memory is `built` in the bucket's `ComposeLimits` object
+  the name stays out of what is written. Three songs in four are also drawn in the HOUSE STYLE
+  (`drawVariety`): `HOUSE_STYLE`'s notes (and a line of techno's own), one
+  spark from `HOUSE_SPARKS`, and the reference drawn with the house's
+  favourites weighted (`HOUSE_MOST` 3, `HOUSE_MORE` 2). It leans how a genre
+  is made, never which genre. The request wins over all of it. The memory is `built` in the bucket's `ComposeLimits` object
   (every song a turn built, kept or not, so building again differs; free and
   unlocked visitors have one too), then the account's saved songs
   (`recentSongFacts`, owner only, no presets). The run record keeps what a

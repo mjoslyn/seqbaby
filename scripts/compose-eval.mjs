@@ -30,8 +30,7 @@ import fs from "node:fs";
 import * as sb from "../public/js/songBuilder.js";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
 import { genreAsk, genreById } from "../app/songs/genres.js";
-import { drawReference } from "../mcp/references.mjs";
-import { drawSparks, mergeMemory, rememberSong } from "../mcp/variety.mjs";
+import { drawVariety, mergeMemory, rememberSong } from "../mcp/variety.mjs";
 import { turnSpend } from "../lib/data/composeTurns.js";
 
 const args = process.argv.slice(2);
@@ -75,7 +74,7 @@ for (const c of picked) {
   const row = { name: c.name };
   try {
     const recent = mergeMemory(built, []);
-    const reference = flag("vary") ? drawReference(c.message, recent) : null;
+    const variety = flag("vary") ? drawVariety({ message: c.message, recent }) : null;
     const out = await runComposeTurn({
       apiKey: process.env.ANTHROPIC_API_KEY,
       // A --model, or --planner id with a vendor in it ("openai/gpt-5")
@@ -85,11 +84,11 @@ for (const c of picked) {
       message: c.message,
       session: JSON.parse(JSON.stringify(sb.newSong())),
       unnamed: true,
-      ...(flag("vary") ? { variety: { recent, sparks: drawSparks(), reference } } : {}),
+      variety,
       ...(typeof flag("planner") === "string" ? { planner: flag("planner") } : {}),
     });
     const song = sb.fromBlob(out.session);
-    built = [rememberSong(out.session, { title: out.title, genre: out.genre, ref: reference?.name }), ...built];
+    built = [rememberSong(out.session, { title: out.title, genre: out.genre, ref: variety?.reference?.name }), ...built];
     const notes = sb.productionNotes(song);
     const spend = turnSpend(out.model, out.usage);
     Object.assign(row, {

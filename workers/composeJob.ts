@@ -33,8 +33,7 @@ import {
 import { describeTurnFailure, isOutOfCredit } from "../lib/composeKey.js";
 import { isOpenRouterError } from "../lib/openRouter.js";
 import { dropDaily, dropWindow, takeDaily, takeWindow, windowLeft } from "../lib/freeCompose.js";
-import { drawReference } from "../mcp/references.mjs";
-import { drawSparks, mergeMemory, rememberSong, MEMORY_MAX } from "../mcp/variety.mjs";
+import { drawVariety, mergeMemory, rememberSong, MEMORY_MAX } from "../mcp/variety.mjs";
 import { recentSongFacts } from "../lib/data/songs.js";
 import { recordTurn } from "../lib/data/composeTurns.js";
 import { recordingOn, saveRun } from "../lib/data/composeRuns.js";
@@ -310,13 +309,13 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       runInput = job;
       model = job.model || DEFAULT_MODEL;
       const recent = await this.recentSongs();
-      const reference = drawReference(job.message, recent);
+      const variety = drawVariety({ message: job.message, recent });
       const out = await runComposeTurn({
         apiKey,
         openRouterKey,
         usage,
         ...jobTurnArgs(job, { deployPlanner: this.env.COMPOSE_PLANNER }),
-        variety: { recent, sparks: drawSparks(), reference },
+        variety,
         soundsKey: this.env.FREESOUND_API_KEY || null,
         ...(panelEars || serverEars ? { listen: (session: unknown) => this.listen(id, job, session) } : {}),
         // Persisted as it happens: the point of a job that runs for minutes is
@@ -332,7 +331,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       });
       if (!brought) await clearSiteOutOfBudget(this.env.DB).catch(() => {});
       await this.env.BLOBS.put(resultKey(id), JSON.stringify(out.session));
-      if (out.fresh && out.changed) await this.remember(out, reference?.name);
+      if (out.fresh && out.changed) await this.remember(out, variety.reference?.name);
       await this.finish(id, {
         status: "done",
         reply: out.reply,

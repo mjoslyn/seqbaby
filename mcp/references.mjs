@@ -8,7 +8,7 @@
 // A list is for the spread, not for the best five: each entry should pull the
 // genre somewhere the others do not. `how` says what to take from it, so what
 // is borrowed is an approach (drums, space, form, sound) and never a tune.
-// A genre with no list goes without.
+// Every genre has one.
 //
 // Pure, and tested in test/composeVariety.test.js.
 
@@ -25,6 +25,7 @@ export const REFERENCES = {
     R("Orphx", "modular pulses locked in polyrhythm, tension built by small changes instead of drops"),
     R("Regis and Downwards", "stripped loops, a hard syncopated kick pattern, post-punk coldness"),
     R("Container", "a drum machine and a tape deck overdriven into one snarling riff, short and frantic, noise-rock energy, blunt cuts instead of builds"),
+    R("Emptyset", "overloaded low tones as rhythm, huge silences between"),
   ],
   "berlin": [
     R("Basic Channel", "chords dissolved in filter and echo, almost no events, the mix itself moving"),
@@ -46,6 +47,8 @@ export const REFERENCES = {
     R("Autechre in the mid 90s", "cold metallic percussion as melody, patterns that mutate each pass"),
     R("Aphex Twin's ambient side", "one very simple tune, warm and slightly wrong, over quiet busy drums"),
     R("Mouse on Mars", "wet, comic, organic noises that turn out to be the groove"),
+    R("Clark", "bruised drums, sudden bright melody, big swerves"),
+    R("Lone", "glowing rave chords, tumbling hip hop drums"),
   ],
   "hard-techno": [
     R("Schranz in Frankfurt around 2000", "compressed loops, relentless filtered percussion, no melody at all"),
@@ -95,6 +98,8 @@ export const REFERENCES = {
     R("Sepalcure", "warm house chords inside broken drums, a little sunlight"),
     R("Joy Orbison", "a rush of filtered chords and vocal chops, a joyful drop"),
     R("Synkro", "slow glassy pads, deep soft sub, nearly ambient"),
+    R("FaltyDL", "jumpy drums, jazz samples, New York bustle"),
+    R("Jacques Greene", "r&b voice slivers, bright synth swell, house drive"),
   ],
   "chicago": [
     R("Trax Records", "cheap machines pushed hard, a bass riff and a clap, rough edges left in"),
@@ -165,6 +170,7 @@ export const REFERENCES = {
     R("Moodymann", "a dusty looped fragment, loose drums, long moody teasing"),
     R("Nu Groove Records", "quirky New York basics, one odd synth line, dreamy pads"),
     R("DJ Koze", "warm strange little details, a melody that wanders in sideways"),
+    R("Daphni", "a raw loop pushed too far, rough filter moves"),
   ],
   "deep-house": [
     R("Larry Heard", "suspended chords and a tender bass, nothing in a hurry"),
@@ -172,6 +178,7 @@ export const REFERENCES = {
     R("Prescription Records", "lush pads over tough drums, mystical and patient"),
     R("Smallville in Hamburg", "soft rounded sounds, melancholy, a slow rolling groove"),
     R("Glenn Underground", "jazz keys soloing over a disco-rooted bass"),
+    R("Mr. Fingers", "a singing bass, glassy chords, patience"),
   ],
   "tech-house": [
     R("Mr. G", "fat low end, tiny loop, dubby stabs, endless head-nod"),
@@ -228,6 +235,7 @@ export const REFERENCES = {
     R("Joey Beltram", "a snarling synth riff, big and simple, menacing drums"),
     R("Donato Dozzy", "liquid hypnosis, soft edges, slow psychedelic drift"),
     R("Speedy J", "industrial scale and funk, distortion shaped with care"),
+    R("Actress", "techno heard through fog and static, half-finished, oddly tender"),
   ],
   "uk-techno": [
     R("Surgeon", "off-centre percussion and bleeps with funk in them"),
@@ -235,6 +243,7 @@ export const REFERENCES = {
     R("Livity Sound", "syncopated drums with no straight kick, dub space"),
     R("Karenn", "two people jamming on machines, rough, swinging and alive"),
     R("Luke Slater", "deep driving loops, crisp and widescreen"),
+    R("Blawan", "bent metal voices, stumbling swing, humour"),
   ],
   "industrial-hardcore": [
     R("The Outside Agency", "crushed kicks in broken patterns, bleak film atmosphere"),
@@ -249,6 +258,8 @@ export const REFERENCES = {
     R("Vatican Shadow", "grim looping drums, military tape haze"),
     R("Powell", "dry post-punk samples, awkward gaps, sarcasm"),
     R("Pete Swanson", "a techno pulse buried and fighting out of distortion"),
+    R("Emptyset", "bass tones overloaded until they become rhythm"),
+    R("Blawan", "rubbery distorted synth voices, lurching drums, mischief"),
   ],
   "melodic-techno": [
     R("Innervisions", "warm arpeggio, patient house pulse, one emotional lead"),
@@ -263,6 +274,7 @@ export const REFERENCES = {
     R("Dopplereffekt", "cold scientific minimalism, one stark synth line"),
     R("Bunker Records", "dirty, squatty acid electro, tape grime"),
     R("Egyptian Lover", "party 808, vocoder-like hook, handclaps"),
+    R("The Other People Place", "gentle, human, melancholy machine funk"),
   ],
   "ebm": [
     R("DAF", "one sweating sequencer bass, live hard drums, nothing else"),
@@ -298,6 +310,7 @@ export const REFERENCES = {
     R("Skream around 2006", "a memorable synth tune over deep bass"),
     R("Loefah", "half-time drums, almost nothing else, sheer weight"),
     R("Kode9 and Hyperdub", "sour synths, uneasy space, future dread"),
+    R("Mala", "hand percussion, meditative sub, slow release"),
   ],
   "garage": [
     R("MJ Cole", "jazz-tinged chords, polish, swinging drums"),
@@ -319,6 +332,7 @@ export const REFERENCES = {
     R("Tunng", "creaky acoustic guitar with clicks and odd noises"),
     R("Bibio", "worn tape guitar, birdsong warmth, gentle hip hop beat"),
     R("The Books", "found speech and plucked strings as rhythm"),
+    R("Animal Collective", "chant loops, splashing percussion"),
   ],
   "grime": [
     R("Wiley's eskibeat", "icy square bass, huge gaps, no kick where you want one"),
@@ -403,6 +417,7 @@ export const REFERENCES = {
     R("J Dilla", "drums that lean late, a loop flipped strangely"),
     R("RZA", "detuned strings and piano, grime, empty space"),
     R("Marley Marl", "a crunching drum break and one blast of funk"),
+    R("Outkast", "live funk bass, fast drums, hook from nowhere"),
   ],
   "lofi": [
     R("Nujabes", "jazz piano, flowing melody, graceful drums"),
@@ -410,6 +425,7 @@ export const REFERENCES = {
     R("Madlib", "smoky jazz dust, uneven edges"),
     R("Knxwledge", "r&b slivers, tape speed shifts, brevity"),
     R("Fat Jon", "calm electric keys, crisp drums, space"),
+    R("Teebs", "smeared harps and bells, soft clatter"),
   ],
   "trap": [
     R("Lex Luger", "orchestral menace, brass stabs, rapid hats"),
@@ -438,6 +454,8 @@ export const REFERENCES = {
     R("DJ Krush", "sparse smoky drums, a lone breathy melody"),
     R("cLOUDDEAD", "drifting organ haze, drums that come and go"),
     R("Madvillain", "short odd loops, comic-book oddness"),
+    R("Shabazz Palaces", "floating bass, thumb-piano-like tones, form that wanders"),
+    R("Billy Woods's producers", "murky loops, drums half missing, dread and wit"),
   ],
   "synthpop": [
     R("early Depeche Mode", "several tiny interlocking synth lines, no chords"),
@@ -445,6 +463,8 @@ export const REFERENCES = {
     R("The Human League around 1981", "big plain hooks, drum machine drama"),
     R("Pet Shop Boys", "disco pulse, wistful chords, dry wit"),
     R("Yellow Magic Orchestra", "exotic clean melodies, precise funk"),
+    R("Junior Boys", "clipped syncopated drums, hushed sad chords, air"),
+    R("Chromatics", "slow drum machine, picked guitar, neon noir"),
   ],
   "neo-soul": [
     R("D'Angelo's Voodoo", "drums dragging behind the bass, everything low and close"),
@@ -452,6 +472,7 @@ export const REFERENCES = {
     R("Jill Scott and A Touch of Jazz", "electric piano, live crisp drums, warmth"),
     R("Hiatus Kaiyote", "shifting meters, twisting chords, sudden turns"),
     R("Slum Village", "a filtered bass and a claps-behind-the-beat loop"),
+    R("Little Dragon", "elastic electronic groove, crooked keys"),
   ],
   "dream-pop": [
     R("Cocteau Twins", "chorused shimmering guitars, a drum machine, bliss"),
@@ -466,6 +487,8 @@ export const REFERENCES = {
     R("Can", "a circular drum groove, everyone else drifting over it"),
     R("Jimi Hendrix's studio side", "backwards guitar, panning, liquid lead"),
     R("The Zombies", "baroque keys, minor-key elegance"),
+    R("King Gizzard & The Lizard Wizard", "a motorik loop with a new gimmick: odd meter, microtone-like bends, songs that join up"),
+    R("Unknown Mortal Orchestra", "cassette soul, wobbling guitar, dry funk drums"),
   ],
   "neo-psych": [
     R("Tame Impala", "compressed huge drums, phased synths, a sweet tune"),
@@ -473,6 +496,7 @@ export const REFERENCES = {
     R("The Brian Jonestown Massacre", "jangling layers, tambourine, a lazy loop"),
     R("Animal Collective", "overlapping loops, watery noise, joy"),
     R("Broadcast", "library-music keys, crisp jazz drums, eerie calm"),
+    R("The Black Angels", "tremolo guitar, tom-heavy pulse, dark drone"),
   ],
   "heavy-psych": [
     R("Blue Cheer", "blown amps, crude blues riff, no subtlety"),
@@ -487,6 +511,7 @@ export const REFERENCES = {
     R("Slowdive", "slow oceanic reverb, sorrow"),
     R("Swirlies", "lo-fi noise, odd stops, tape fragments"),
     R("Lush", "bright chiming chords, pop shape"),
+    R("A Place To Bury Strangers", "screeching feedback over a cold drum machine"),
   ],
   "krautrock": [
     R("Neu!", "one steady motorik beat, open chords, horizon"),
@@ -494,6 +519,7 @@ export const REFERENCES = {
     R("Cluster", "gentle malfunctioning electronics, pastoral loops"),
     R("Harmonia", "drum box, guitar and keys weaving, sunny haze"),
     R("Faust", "abrupt collage, humour, noise beside folk song"),
+    R("Moon Duo", "drum machine and organ boogie that never turns"),
   ],
   "funk": [
     R("James Brown's band", "everything on the one, guitar scratch, horn punctuation"),
@@ -529,6 +555,7 @@ export const REFERENCES = {
     R("Mahavishnu Orchestra", "odd meters at full speed, unison lines"),
     R("Return to Forever", "bright Latin keys, quick turns"),
     R("Miles Davis's electric bands", "murky two-chord vamp, stabs from the dark"),
+    R("Thundercat", "racing melodic bass, soft-rock chords, humour"),
   ],
   "dub": [
     R("King Tubby", "drum and bass alone, sudden echo throws, filter sweeps"),
@@ -536,6 +563,7 @@ export const REFERENCES = {
     R("Scientist", "clean crisp drums, playful effects, deep space"),
     R("Augustus Pablo", "a lonely melodica-like tune in a minor key"),
     R("On-U Sound", "industrial percussion, heavy treatment, collage"),
+    R("Mungo's Hi Fi", "digital bounce, playful effects"),
   ],
   "afrobeat": [
     R("Fela Kuti", "interlocking guitars, long horn theme, a slow build"),
@@ -585,6 +613,8 @@ export const REFERENCES = {
     R("Casino Versus Japan", "fogged warm loops, simple beats"),
     R("Ghost Box Records", "library-music tunes, eerie public-information cheer"),
     R("Ulrich Schnauss", "dense shimmering layers, big yearning chords"),
+    R("Oneohtrix Point Never", "soft synth memories, sampled voices, uncanny cuts"),
+    R("Gold Panda", "chopped plucked strings, crackle, warm swing"),
   ],
   "algorithmic-idm": [
     R("Autechre", "patterns rewriting themselves, tactile metal, hidden groove"),
@@ -606,6 +636,7 @@ export const REFERENCES = {
     R("Tricky", "claustrophobic loops, mutter, wrong-sounding layers"),
     R("DJ Shadow", "epic drum break collage, mournful piano"),
     R("Smith & Mighty", "dub weight, soul fragments, bare breaks"),
+    R("James Blake", "gospel piano, sub bass, drums dropping away"),
   ],
   "dark-ambient": [
     R("Lustmord", "immense low rumble, cavern space, no rhythm"),
@@ -614,29 +645,663 @@ export const REFERENCES = {
     R("Deathprod", "worn, scratched, grieving noise loops"),
     R("Raime", "slow funeral drums, bowed metal, emptiness"),
   ],
+  "new-beat": [
+    R("Confetti's", "a silly shouted hook, slow heavy EBM drums"),
+    R("Lords of Acid", "sleazy bass sequence, acid line, camp menace"),
+    R("A Split-Second", "EBM records played too slow, dragging weight"),
+    R("Amnesia", "dramatic synth stabs, sampled voices, a plodding strut"),
+    R("the Antwerp and Ghent clubs", "dark chords, slow 909, a hypnotic bass"),
+  ],
+  "ritual-techno": [
+    R("Muslimgauze", "hand drums looped and distorted, sudden dropouts, dub dust"),
+    R("Vatican Shadow", "grim repeating drums in tape haze"),
+    R("Cut Hands", "dense clattering percussion and nothing else"),
+    R("Shackleton", "tuned hand percussion, deep bass, winding spells"),
+    R("Demdike Stare", "crackling found loops, heavy slow drums, dread"),
+  ],
+  "goa": [
+    R("Hallucinogen", "liquid acid lines weaving, constant morphing"),
+    R("Man With No Name", "big melodic riffs, euphoric layers"),
+    R("Astral Projection", "eastern scales stacked in counterpoint"),
+    R("Pleiadians", "dense, cosmic, restless arpeggios"),
+    R("Etnica", "hypnotic drive, one melody unfolding slowly"),
+  ],
+  "happy-hardcore": [
+    R("Hixxy", "racing piano, a singalong lead, pure joy"),
+    R("Slipmatt", "breakbeats still in it, rave stabs"),
+    R("Force & Styles", "big sentimental chords, a tender break"),
+    R("Scott Brown", "tougher kick, bouncy synth hook"),
+    R("DJ Sharkey", "trancey leads, mischievous switches"),
+  ],
+  "eurodance": [
+    R("Snap!", "a heavy slow groove, one massive riff"),
+    R("Culture Beat", "minor-key synth hook, rap-like rhythm part, drive"),
+    R("2 Unlimited", "a stadium synth riff repeated without shame"),
+    R("Corona", "bouncing piano and bass, sunny melancholy"),
+    R("La Bouche", "soulful chorus shape, tight offbeat bass"),
+  ],
+  "hands-up": [
+    R("Cascada", "a bright plucked lead, simple big chorus"),
+    R("Basshunter", "cheerful game-like melody, offbeat bass"),
+    R("Italobrothers", "cheesy tune, fast bounce"),
+    R("Rocco", "harder kick, trancey break"),
+    R("Special D", "a nagging hook, no subtlety"),
+  ],
+  "brostep": [
+    R("Skrillex", "talking bass call and answer, melodic break, shock edits"),
+    R("Rusko", "cheeky wobble bass, reggae offbeats, fun"),
+    R("Doctor P", "a comic simple bass tune"),
+    R("Knife Party", "electro house drive, horror-film tension"),
+    R("Eptic", "savage, clipped, rhythm-first bass"),
+  ],
+  "riddim": [
+    R("Subfiltronik", "one bass sound, relentless repetition"),
+    R("Infekt", "clean triplet bass figures, bounce"),
+    R("Bukez Finezt", "sparse, swampy, heavy pauses"),
+    R("Coffi", "minimal swing, tight chopped growls"),
+    R("Deep Medi Musik", "a dubwise version, space around each hit"),
+  ],
+  "halftime": [
+    R("Ivy Lab", "crunchy hip hop drums, thick odd bass, sly humour"),
+    R("Alix Perez", "deep warm subs, quiet menace, polish"),
+    R("Om Unit", "footwork speed felt slow, dubby and tribal"),
+    R("Dub Phizix", "bare drums, a bouncing bass, big gaps"),
+    R("Eprom", "squelching synth detail, psychedelic lurch"),
+  ],
+  "bassline": [
+    R("T2", "a pitched hook over warped organ bass"),
+    R("DJ Q", "swinging drums, bright r&b chords, rubber bass"),
+    R("Jamie Duggan", "rough warehouse energy, fast bass switches"),
+    R("Niche in Sheffield", "speedy four-four, bouncing bass riff, cheap keys"),
+    R("Flava D", "modern weight, garage swing, playful bass"),
+  ],
+  "wave": [
+    R("Salem", "dragging trap drums, choir-like synths, everything distorted"),
+    R("Holy Other", "slow, breathy, sorrowful, sidechained haze"),
+    R("Clams Casino", "huge blurred voices over hard slow drums"),
+    R("the Wavepool compilations", "cold bright arpeggio, deep 808, night-time"),
+    R("oOoOO", "pop ghosts, brittle drums, unease"),
+  ],
+  "miami-bass": [
+    R("2 Live Crew", "party chant rhythm, booming 808, cheek"),
+    R("DJ Magic Mike", "sub bass tests, scratching, speed"),
+    R("Maggotron", "sci-fi electro, vocoder-like riffs"),
+    R("Bass 305", "instrumental low-end showpieces, eerie pads"),
+    R("Trina-era Slip-N-Slide", "tougher swagger, tight hats, simple hook"),
+  ],
+  "phonk": [
+    R("DJ Smokey", "hazy samples, cowbell, slurred tempo"),
+    R("Soudiere", "smooth dark soul loop under Memphis drums"),
+    R("SpaceGhostPurrp", "murky, crude, game-sound menace"),
+    R("Kordhell and drift phonk", "distorted cowbell lead at speed"),
+    R("Mr. Sisco", "jazz-tinged loop, tape dirt, laid-back drums"),
+  ],
+  "cloud-rap": [
+    R("Clams Casino", "wordless voices smeared into chords, hard drums"),
+    R("Main Attrakionz", "dreamy looped haze, casual drums"),
+    R("Yung Lean's early records", "icy sad synths, wistful simple tune"),
+    R("Friendzone", "bright new-age sparkle, light 808"),
+    R("A$AP Rocky's debut", "slow syrupy grandeur, dark space"),
+  ],
+  "west-coast": [
+    R("Dr. Dre", "a whining high lead, deep synth bass, laid-back clap"),
+    R("DJ Quik", "live funk bass, clean guitar, musical detail"),
+    R("Battlecat", "talkbox-like chords, warm Moog-style bass, cruising"),
+    R("Warren G", "smooth electric piano, soft swing"),
+    R("Above the Law", "darker funk loop, slow roll"),
+  ],
+  "jazz-rap": [
+    R("A Tribe Called Quest", "upright bass loop, crisp drums, lightness"),
+    R("Digable Planets", "cool horn phrases, brushed swing"),
+    R("Guru's Jazzmatazz", "live soloing over a steady loop"),
+    R("Kendrick Lamar's jazz record", "restless live band, sudden turns"),
+    R("Madlib", "dusty Blue Note fragments, uneven edges"),
+  ],
+  "pop": [
+    R("Max Martin", "melody maths: every section a hook, nothing wasted"),
+    R("Robyn", "a sad tune over a dance pulse"),
+    R("Prince", "dry drum machine, one funk riff, empty space"),
+    R("Charli xcx", "abrasive sound, sweet simple tune, short"),
+    R("Kate Bush", "a strange rhythm idea, theatre, an unexpected chord"),
+  ],
+  "electropop": [
+    R("Little Dragon", "supple odd groove, warm bass, crooked melody"),
+    R("Goldfrapp", "glam stomp, buzzing synths"),
+    R("Ladytron", "cold layered synths, detached drive"),
+    R("Yacht", "dance-punk bass, handclaps, wit"),
+    R("La Roux", "thin bright 80s synths, tight falsetto-like hook"),
+  ],
+  "rnb": [
+    R("Timbaland and Aaliyah", "stuttering drums, odd noises as percussion, silk on top"),
+    R("The Neptunes", "four sounds and a lot of air, dry snare, clavinet-like hook"),
+    R("Kelela", "club drums under floating chords, cool distance"),
+    R("Jam & Lewis", "rich pads, crisp drum machine, patient build"),
+    R("Frank Ocean", "drums nearly gone, a guitar or organ, drifting form"),
+  ],
+  "new-jack-swing": [
+    R("Teddy Riley", "swung sixteenth drums, orchestra hits, busy bass"),
+    R("Bell Biv DeVoe", "hip hop toughness, sparse synth bass"),
+    R("Janet Jackson's Rhythm Nation", "industrial-tinged drums, militant funk"),
+    R("Guy", "gospel chords over hard swing"),
+    R("Bobby Brown", "a big snare, brassy stabs, swagger"),
+  ],
+  "hyperpop": [
+    R("SOPHIE", "sounds like rubber and metal, huge contrast, no pads"),
+    R("A. G. Cook", "cute melody, supersaws switched on and off abruptly"),
+    R("100 gecs", "collage of styles, crushed drums, a dumb great tune"),
+    R("underscores", "guitars and glitch, proper songcraft"),
+    R("osquinn", "small bedroom melancholy, clipped 808, quick edits"),
+  ],
+  "kpop": [
+    R("Teddy Park", "a drop made of one exotic riff, mode switches"),
+    R("SHINee and LDN Noise", "UK garage and house chords, elegance"),
+    R("NewJeans", "light Jersey or garage drums, understated sweet chords"),
+    R("f(x)", "electro oddness, asymmetrical song shape"),
+    R("aespa", "metallic bass, section-to-section shocks"),
+  ],
+  "indie-dance": [
+    R("LCD Soundsystem", "live bass and cowbell, one build that takes the whole song"),
+    R("The Juan Maclean", "acid touches, handmade disco, long tension"),
+    R("Primal Scream's Screamadelica", "gospel piano, dub space, loose beat"),
+    R("Hot Chip", "tender chords, wonky percussion"),
+    R("The Rapture", "yelping guitar, disco hats, nervous energy"),
+  ],
+  "rock": [
+    R("The Velvet Underground", "two chords, tom-like steady beat, drone and scrape"),
+    R("Led Zeppelin", "one giant riff, drums with room, light and shade"),
+    R("The Rolling Stones", "loose interlocking guitars, drums slightly behind"),
+    R("Pixies", "quiet verse, violent chorus, odd bar lengths"),
+    R("Queens of the Stone Age", "robotic riff, dry fuzz, a sly swing"),
+  ],
+  "punk": [
+    R("Ramones", "downstrokes, two minutes, a bubblegum tune"),
+    R("Buzzcocks", "speed with a lovesick melody"),
+    R("Wire", "a minute long, one idea, stop"),
+    R("Amyl and the Sniffers", "pub-rock riffs, sprinting drums"),
+    R("Bad Brains", "hardcore velocity broken by dub"),
+  ],
+  "acid-rock": [
+    R("Jefferson Airplane", "marching bass, eastern-tinged lead, slow climb"),
+    R("Quicksilver Messenger Service", "long shimmering guitar duel"),
+    R("Iron Butterfly", "a heavy organ riff, drum feature"),
+    R("Country Joe and the Fish", "reedy organ, wandering blues"),
+    R("Ty Segall", "fuzz blowouts, garage speed, sweet tune inside"),
+  ],
+  "stoner-rock": [
+    R("Kyuss", "bass-amp guitars, desert swing, long riffs"),
+    R("Sleep", "one monumental riff, glacial patience"),
+    R("Fu Manchu", "cowbell, cruising tempo, fuzz"),
+    R("Monolord", "crushing slow groove, buried melody"),
+    R("King Gizzard's heavy side", "galloping riff, odd meters, humour"),
+  ],
+  "space-rock": [
+    R("Hawkwind", "a motor riff and electronic swoops"),
+    R("Moon Duo", "drum machine boogie, organ drone, fuzz lead"),
+    R("Spiritualized", "gospel swell from near silence"),
+    R("Loop", "one brutal circling riff"),
+    R("Wooden Shjips", "a locked two-note groove, solo dissolving over it"),
+  ],
+  "psych-folk": [
+    R("The Incredible String Band", "wandering tune, odd instruments, shifting time"),
+    R("Vashti Bunyan", "tiny, hushed, fingerpicked"),
+    R("Espers", "autumn drones, cello, slow dread"),
+    R("Akron/Family", "campfire chant into noise"),
+    R("Linda Perhacs", "floating open tunings, layered voices"),
+  ],
+  "garage-psych": [
+    R("Oh Sees", "two drummers, motorik sprint, fuzz explosions and jazz detours"),
+    R("The Seeds", "two chords, cheap organ, sneer"),
+    R("The Black Angels", "dark tremolo guitar, pounding toms, drone"),
+    R("Castle Face Records", "scrappy speed, slapback, giddy riffs"),
+    R("The Limi\u00f1anas", "spoken-song cool, one bass riff, sixties fuzz"),
+    R("Ty Segall", "glam stomp, blown-out fuzz, sweet harmony"),
+  ],
+  "metal": [
+    R("Black Sabbath", "a slow tritone riff with swing in the drums"),
+    R("Metallica", "tight palm-muted gallop, many riffs, long form"),
+    R("Meshuggah", "a low riff in odd groups over a steady cymbal"),
+    R("Deafheaven", "blast drums under glowing chords"),
+    R("Iron Maiden", "galloping bass, twin guitar harmony"),
+  ],
+  "doom": [
+    R("Electric Wizard", "filthy fuzz, horror-film slowness"),
+    R("Candlemass", "grand tragic melody, stately riffs"),
+    R("Earth", "slow clean twang, desert emptiness"),
+    R("Windhand", "a sorrowful tune under enormous guitars"),
+    R("Saint Vitus", "raw, miserable, plain"),
+  ],
+  "drone-metal": [
+    R("Sunn O)))", "chords held until the room shakes, no drums"),
+    R("Earth's second album", "one riff stretched for half an hour"),
+    R("Boris", "a drone that finally breaks into rhythm"),
+    R("Nadja", "fuzz washes, drum machine far below"),
+    R("Sleep's Dopesmoker", "a chant-like riff, endless procession"),
+  ],
+  "surf": [
+    R("Dick Dale", "tremolo-picked eastern scale at speed"),
+    R("The Ventures", "clean twang, neat tune, tight drums"),
+    R("Link Wray", "slow menace, distorted chords"),
+    R("Man or Astro-man?", "sci-fi noises, frantic picking"),
+    R("La Luz", "gentle harmonies, moonlit minor chords"),
+  ],
+  "blues": [
+    R("Howlin' Wolf", "one-chord riff, raw push, menace"),
+    R("John Lee Hooker", "a boogie that ignores bar lines, foot stamp"),
+    R("R.L. Burnside", "hypnotic hill-country drone, repeated lick"),
+    R("Muddy Waters", "stop-time riff, slide answers"),
+    R("Jessica-Mae Hemphill", "loose hand drums, trance guitar"),
+  ],
+  "indie": [
+    R("Pavement", "slack tuning, lazy drums, a tune by accident"),
+    R("Broken Social Scene", "many guitars, a slow communal swell"),
+    R("Car Seat Headrest", "long restless form, quiet to shouting"),
+    R("TV on the Radio", "drum machine and fuzz, doo-wop harmony"),
+    R("Wednesday", "country slide against a wall of noise"),
+  ],
+  "math-rock": [
+    R("Battles", "looped stabs, a stomping drummer, toy-like tune"),
+    R("American Football", "chiming interlocked guitars, sad and soft"),
+    R("Slint", "spidery quiet, sudden violence"),
+    R("Don Caballero", "drums as lead, knotted patterns"),
+    R("black midi", "lurching stops, manic precision"),
+  ],
+  "nu-disco": [
+    R("Lindstr\u00f8m", "long cosmic arpeggio, patient build"),
+    R("Todd Terje", "a cheeky synth tune, tropical bounce"),
+    R("Metro Area", "dry elegant bass and handclaps, few parts"),
+    R("Daphni", "raw loop of old funk, abrupt filter play"),
+    R("Hercules and Love Affair", "house drums, trumpet, torch-song mood"),
+  ],
+  "jazz": [
+    R("Duke Ellington", "colour from the voicing, a call between sections"),
+    R("Charles Mingus", "blues shout, tempo changes, collective noise"),
+    R("Ahmad Jamal", "space, vamp, dynamics as drama"),
+    R("Sun Ra", "swing with one foot in space, odd electric keys"),
+    R("Makaya McCraven", "live playing cut into hip hop loops"),
+  ],
+  "hard-bop": [
+    R("Art Blakey", "press rolls, shuffling fire, bold two-horn tune"),
+    R("Horace Silver", "gospel piano riff, catchy head"),
+    R("Lee Morgan", "a funky boogaloo vamp"),
+    R("Hank Mobley", "relaxed long lines, medium swing"),
+    R("Cannonball Adderley", "soulful, blues-soaked, generous"),
+  ],
+  "cool-jazz": [
+    R("Gerry Mulligan", "no piano, two lines in counterpoint"),
+    R("Chet Baker", "a fragile tune, brushes, little else"),
+    R("Dave Brubeck", "an odd meter worn lightly"),
+    R("Lennie Tristano", "long even lines, cool abstraction"),
+    R("Miles Davis's nonet", "low soft brass, arranged like clouds"),
+  ],
+  "swing-big-band": [
+    R("Count Basie", "a riff passed around, sparse piano, easy four"),
+    R("Duke Ellington", "growling brass, exotic chords"),
+    R("Benny Goodman", "clarinet on top, driving toms"),
+    R("Chick Webb", "drum-led, fast, dance-floor joy"),
+    R("Jimmie Lunceford", "a two-beat bounce, sly precision"),
+  ],
+  "gypsy-jazz": [
+    R("Django Reinhardt", "chugging rhythm guitar, darting solos"),
+    R("Stephane Grappelli", "a singing violin-like lead, light swing"),
+    R("Bireli Lagrene", "fiery speed, modern harmony"),
+    R("the Samois-sur-Seine jam sessions", "waltz feel, minor melody, close and dry"),
+    R("Tchavolo Schmitt", "raw attack, wild vibrato"),
+  ],
+  "latin-jazz": [
+    R("Tito Puente", "timbales out front, blasting mambo brass"),
+    R("Cal Tjader", "cool vibes over warm congas"),
+    R("Eddie Palmieri", "percussive piano montuno, dissonant tension"),
+    R("Mongo Santamaria", "a conga groove with a soul riff"),
+    R("Machito", "big band force on clave"),
+  ],
+  "smooth-jazz": [
+    R("Grover Washington Jr.", "a sax tune over soft slow funk"),
+    R("Bob James", "electric piano, neat arrangement, hip hop's favourite calm"),
+    R("George Benson", "octave guitar, warm strings"),
+    R("Sade's band", "understated bass, bossa-like drums, restraint"),
+    R("Roy Ayers", "sunny vibes, loose bass, haze"),
+  ],
+  "jazz-ballad": [
+    R("Ben Webster", "breath before the note, slow vibrato"),
+    R("Bill Evans", "inner voices moving, silence, tenderness"),
+    R("Johnny Hartman with Coltrane", "a plain tune, gentle answers"),
+    R("Billie Holiday", "a melody placed late and small"),
+    R("Paul Desmond", "a dry clear line, very few notes"),
+  ],
+  "spiritual-jazz": [
+    R("Alice Coltrane", "harp sweeps, drone bass, devotion"),
+    R("Pharoah Sanders", "two chords, bells, a slow rise to a cry"),
+    R("Kamasi Washington", "choir-like layers, big drums, grandeur"),
+    R("Nubya Garcia", "dub-weight bass, warm searching tenor"),
+    R("Shabaka and the Ancestors", "chant-like themes, urgent hand percussion"),
+  ],
+  "free-jazz": [
+    R("Ornette Coleman", "a folk-like tune, then no chords at all"),
+    R("Albert Ayler", "a hymn shouted until it breaks"),
+    R("Cecil Taylor", "piano as drum kit, dense waves"),
+    R("Art Ensemble of Chicago", "small instruments, silence, theatre"),
+    R("Peter Brotzmann", "full force from the first second"),
+  ],
+  "nu-jazz": [
+    R("St Germain", "a jazz riff on a deep house loop"),
+    R("Jazzanova", "broken beat, lush arrangement, detail"),
+    R("The Cinematic Orchestra", "brushed drums, double bass, film strings"),
+    R("Yussef Kamaal", "broken-beat live drums, hazy keys, bass forward"),
+    R("Emma-Jean Thackray", "brass, chant and heavy bass groove"),
+  ],
+  "jazz-waltz": [
+    R("Bill Evans", "a rippling light three, inner voices"),
+    R("John Coltrane's My Favorite Things", "a drone and a turning tune, endless"),
+    R("Toots Thielemans", "a wistful whistled melody"),
+    R("Wayne Shorter", "a waltz with shadowy chords"),
+    R("Max Roach", "hard swing in three, drums forward"),
+  ],
+  "dixieland": [
+    R("King Oliver", "two cornets weaving, breaks"),
+    R("Louis Armstrong's Hot Five", "a leading horn, stop-time, joy"),
+    R("Jelly Roll Morton", "carefully arranged contrasts, piano strut"),
+    R("Preservation Hall", "old, rough and unhurried"),
+    R("Sidney Bechet", "a soaring reed line over everything"),
+  ],
+  "ragtime": [
+    R("Scott Joplin", "stately left hand, singing syncopated right"),
+    R("James Scott", "bright, dense, leaping"),
+    R("Joseph Lamb", "long phrases, wistful harmony"),
+    R("Eubie Blake", "faster, showy, on the way to stride"),
+    R("Jelly Roll Morton", "a ragged swing, bluesy bends"),
+  ],
+  "acid-jazz": [
+    R("The Brand New Heavies", "tight funk band, horn stabs, clean guitar"),
+    R("Galliano", "spoken groove, percussion, organ"),
+    R("James Taylor Quartet", "Hammond lead, spy-film drive"),
+    R("US3", "a hard-bop horn sample on hip hop drums"),
+    R("Corduroy", "cheesy sixties library keys, fast funk"),
+  ],
+  "soul": [
+    R("Al Green", "dry close drums, soft organ, horns in whispers"),
+    R("Stax Records", "lean band, guitar in the gaps, raw push"),
+    R("Curtis Mayfield", "wah guitar, congas, strings, a social groove"),
+    R("Erykah Badu", "slow jazz chords, deep pocket"),
+    R("Surprise Chef", "instrumental: spare drums, moody guitar, vibes-like keys"),
+  ],
+  "gospel": [
+    R("Kirk Franklin", "big choir hits, hip hop drums, modulation"),
+    R("Mahalia Jackson", "slow free time, organ and piano only"),
+    R("The Staple Singers", "tremolo guitar, one deep steady groove"),
+    R("Clark Sisters", "dense harmony, funk bass"),
+    R("Rance Allen", "rock and soul heat under church chords"),
+  ],
+  "motown": [
+    R("Holland-Dozier-Holland", "four on the snare, baritone sax-like bass, urgent hook"),
+    R("James Jamerson's bass lines", "a melodic wandering bass as the star"),
+    R("Norman Whitfield", "long psychedelic funk, wah, sparse drama"),
+    R("Smokey Robinson", "elegant chords, gentle guitar, a clever turn"),
+    R("Marvin Gaye's What's Going On", "congas, layered voices, floating bass"),
+  ],
+  "reggaeton": [
+    R("DJ Playero's tapes", "raw dembow loop, dancehall borrowings"),
+    R("Luny Tunes", "dramatic synth strings, plucked hook, heavy kick"),
+    R("Tego Calderon", "bomba percussion, funk and humour"),
+    R("Bad Bunny's stranger songs", "sad trap chords, mid-song beat changes"),
+    R("Tainy", "airy pads, crisp dembow, pop sense"),
+  ],
+  "dembow": [
+    R("El Alfa", "frantic loop, one-word hook, rubber bass"),
+    R("Chimbala", "bouncing simple riff, party speed"),
+    R("Bulin 47", "darker, tougher, sparse"),
+    R("Rochy RD", "raw street loop, siren-like synth"),
+    R("DJ Scuff", "chopped classic riddims, wild fills"),
+  ],
+  "baile-funk": [
+    R("DJ Marlboro", "electro drums, a shouted hook, rough edits"),
+    R("MC Bin Laden's producers", "one absurd sound as the beat"),
+    R("DJ Arana and the Sao Paulo sound", "piercing tones, distorted bass, violence of contrast"),
+    R("150 BPM Rio", "rolling hand-drum loop, speed"),
+    R("Deize Tigrona", "raw call and answer, tamborzao swing"),
+  ],
+  "afrobeats": [
+    R("Wizkid", "light bouncing drums, soft guitar, ease"),
+    R("Burna Boy", "horns, reggae weight, stride"),
+    R("P2J", "warm chords, crisp shaker, air"),
+    R("Sarz", "a strange synth hook, clean syncopation"),
+    R("Tems's records", "slow sway, minor chords, space"),
+  ],
+  "bossa": [
+    R("Joao Gilberto", "guitar and hush, chords doing the rhythm"),
+    R("Antonio Carlos Jobim", "a circling melody over sliding chords"),
+    R("Astrud Gilberto", "cool, small, soft sax answers"),
+    R("Joao Donato", "playful electric keys, a samba tilt"),
+    R("Marcos Valle", "sunny funk and strings on the same chords"),
+  ],
+  "samba": [
+    R("Cartola", "a sad beautiful tune, cavaquinho, few drums"),
+    R("Beth Carvalho", "a pagode circle, handclaps, joy"),
+    R("Escola de samba drum corps", "massed percussion, breaks on a signal"),
+    R("Jorge Ben", "a scratching guitar groove, chant hook"),
+    R("Clara Nunes", "Afro-Brazilian percussion, wide melody"),
+  ],
+  "salsa": [
+    R("Fania All-Stars", "brass battle, long montuno, heat"),
+    R("Willie Colon", "trombones in the low register, street drama"),
+    R("Hector Lavoe", "a story, then an open coro section"),
+    R("Eddie Palmieri", "obsessive piano figure, rising tension"),
+    R("Celia Cruz", "bright horns, unstoppable clave"),
+  ],
+  "cumbia": [
+    R("Andres Landero", "accordion, scraper and drum, rural drive"),
+    R("Los Mirlos", "surf guitar in the jungle, wah and echo"),
+    R("Celso Pina", "accordion with dub and hip hop weight"),
+    R("Quantic's Colombian records", "vintage brass, dusty drums"),
+    R("Damas Gratis", "cheap keytar lead, rough street beat"),
+  ],
+  "flamenco": [
+    R("Paco de Lucia", "lightning runs, sudden silence, new harmony"),
+    R("Camaron de la Isla", "a raw line over sparse guitar and palms"),
+    R("Rosalia's early records", "handclaps as the whole drum kit, 808 beneath"),
+    R("Tomatito", "warm chords, dancing buleria accents"),
+    R("Sabicas", "stern classical clarity"),
+  ],
+  "bhangra": [
+    R("Panjabi MC", "a tumbi riff over a hip hop bass"),
+    R("Malkit Singh", "dhol drive, village celebration"),
+    R("Bally Sagoo", "dub and house production, film strings"),
+    R("Heera Group", "80s synths and dhol"),
+    R("Tigerstyle", "hard drums, scratching, bass weight"),
+  ],
+  "arabic": [
+    R("Cheb Khaled", "rai: synth lead, rolling percussion, party"),
+    R("Omar Souleyman", "racing keyboard lines, dabke stamp"),
+    R("Umm Kulthum's orchestra", "unison strings, long tension, repeated phrase"),
+    R("Rachid Taha", "punk guitar and oud, attitude"),
+    R("Acid Arab", "quarter-tone-like lead against acid bass"),
+  ],
+  "balkan": [
+    R("Goran Bregovic", "wedding brass, sudden tempo jumps"),
+    R("Fanfare Ciocarlia", "breakneck horns, no pause"),
+    R("Boban Markovic", "soulful trumpet, odd-meter funk"),
+    R("Beirut", "slow wistful brass and accordion, waltz"),
+    R("Shantel", "brass riffs on club drums"),
+  ],
+  "kpop-trot": [
+    R("Tatsuro Yamashita", "sparkling rhythm guitar, stacked chords, summer"),
+    R("Mariya Takeuchi", "a bittersweet tune, strings, clean drums"),
+    R("Haruomi Hosono", "exotic, funny, soft-focus funk"),
+    R("Anri", "bright slap bass, brass, night drive"),
+    R("Taeko Onuki", "cool elegant harmony, light electronics"),
+  ],
+  "reggae": [
+    R("The Wailers in the early 70s", "bass melody first, organ bubble, restraint"),
+    R("Sly & Robbie", "rockers drums, tough minimal bass"),
+    R("Studio One", "a rough, warm, perfect bass riff"),
+    R("Burning Spear", "two chords, horns, trance"),
+    R("Sugar Minott", "sweet tune over a recycled heavy riddim"),
+  ],
+  "dancehall": [
+    R("King Jammy", "cheap digital bass riff, bare drums"),
+    R("Steely & Clevie", "snappy syncopation, one odd keyboard sound"),
+    R("Dave Kelly", "a riddim built on one strange percussive hook"),
+    R("Popcaan and Dre Skull", "airy melancholy synths, light drums"),
+    R("The Bug", "distorted sub, menace, blunt drums"),
+  ],
+  "ska": [
+    R("The Skatalites", "jazz horns over a skipping offbeat"),
+    R("The Specials", "punk edge, organ, a gloomy tune you can dance to"),
+    R("Prince Buster", "rough vocal chants, stomping piano"),
+    R("Madness", "music-hall piano, comic timing"),
+    R("Desmond Dekker", "sweet harmony, quick light drums"),
+  ],
+  "steppers": [
+    R("Jah Shaka", "four-square kick, siren, endless meditation"),
+    R("Iration Steppas", "huge distorted sub, techno-like drive"),
+    R("Mungo's Hi Fi", "bright digital riddim, sound-system bounce"),
+    R("Alpha & Omega", "thick murky mix, eastern melody"),
+    R("Zion Train", "flutes and brass over driving bass"),
+  ],
+  "darksynth": [
+    R("Carpenter Brut", "metal riffs on synths, slasher glee"),
+    R("Perturbator", "grinding bass, dystopian long form"),
+    R("Dance with the Dead", "horror theme, galloping drums"),
+    R("Gost", "black-metal violence, choirs"),
+    R("Health", "crushed drums, pretty ghostly tune"),
+  ],
+  "new-wave": [
+    R("Talking Heads", "interlocking funk parts, nervous guitar"),
+    R("Devo", "jerky meter, robot riff, deadpan"),
+    R("The B-52's", "surf guitar tuning, cheap organ, party absurdity"),
+    R("New Order", "a high melodic bass, sequencer, plain sadness"),
+    R("Blondie", "drum machine disco with a rock band's snap"),
+  ],
+  "chiptune": [
+    R("Rob Hubbard", "a long dramatic C64 suite, wild arpeggios"),
+    R("Yuzo Koshiro", "house and techno through a games console"),
+    R("Anamanaguchi", "punk-pop speed with real drums"),
+    R("Koji Kondo", "a tune you know after one hearing, light swing"),
+    R("Tim Follin", "impossible prog complexity on three voices"),
+  ],
+  "vaporwave": [
+    R("Macintosh Plus", "pop slowed until it is a dream, chopped phrases"),
+    R("Oneohtrix Point Never's Eccojams", "one tiny loop repeated until it hurts"),
+    R("Saint Pepsi", "filtered funk joy, bright and fast"),
+    R("2814", "rain, neon pads, city distance"),
+    R("death's dynamic shroud", "frantic cut-up, sudden beauty"),
+  ],
+  "electro-funk": [
+    R("Afrika Bambaataa", "808, orchestra stab, a borrowed European melody"),
+    R("Zapp", "talkbox-like lead, thick synth bass, claps"),
+    R("Dam-Funk", "slow boogie, starry chords, handmade drums"),
+    R("Cameo", "a dry snare and one popping bass riff"),
+    R("Mantronix", "quick edits, tough drum machine programming"),
+  ],
+  "berlin-school": [
+    R("Tangerine Dream", "sequencer patterns drifting out of step, mellotron-like fog"),
+    R("Klaus Schulze", "one chord, twenty minutes, slow filter weather"),
+    R("Manuel Gottsching", "two chords and an improvising guitar"),
+    R("Michael Hoenig", "crisp interlocking sequences, clear shape"),
+    R("Node", "modular riffs, live tension"),
+  ],
+  "drone": [
+    R("La Monte Young", "pure intervals held, the ear does the moving"),
+    R("Eliane Radigue", "change too slow to notice happening"),
+    R("Stars of the Lid", "soft orchestral swells, no edges"),
+    R("Phill Niblock", "close clashing tones, beating"),
+    R("Tim Hecker", "organ and noise eroding each other"),
+  ],
+  "drill-n-bass": [
+    R("Squarepusher", "live slap-style bass, jazz chords, shredded drums"),
+    R("Luke Vibert as Plug", "jungle with jokes and easy-listening samples"),
+    R("Aphex Twin", "a lullaby above impossible drums"),
+    R("Animals on Wheels", "jazzy fragments, woody percussion"),
+    R("Mu-Ziq", "grand sentimental chords, crunching breaks"),
+  ],
+  "downtempo": [
+    R("Kruder & Dorfmeister", "smoky dub space, jazz bass, long fades"),
+    R("Thievery Corporation", "sitar or bossa colours, dub bass"),
+    R("Bonobo", "plucked acoustic loops, careful drums, swell"),
+    R("Nightmares on Wax", "soul loop, heavy lazy drums"),
+    R("Boards of Canada", "worn chords, crunchy slow beat"),
+  ],
+  "cinematic": [
+    R("Bernard Herrmann", "short obsessive cells, low woodwind, dread"),
+    R("Ennio Morricone", "one odd solo instrument over a gallop"),
+    R("Vangelis", "slow brass-like synth, reverb, melancholy"),
+    R("Hildur Gudnadottir", "low cello-like tones, near stillness"),
+    R("Cliff Martinez", "glassy pulses, neon patience"),
+  ],
+  "new-age": [
+    R("Laraaji", "shimmering zither-like cascades, open tuning"),
+    R("Hiroshi Yoshimura", "clear small notes, daylight"),
+    R("Suzanne Ciani", "wave-like synths, romantic tune"),
+    R("Steve Roach", "desert drones, deep slow breath"),
+    R("Iasos", "celestial glissandi, weightless"),
+  ],
+  "musique": [
+    R("Pierre Schaeffer", "recorded noises arranged as phrases"),
+    R("Delia Derbyshire", "tape-cut tones, eerie little tune"),
+    R("Laurie Spiegel", "patterns transforming by simple rules"),
+    R("Nurse With Wound", "surreal collage, silence, dread and comedy"),
+    R("Matmos", "a whole song from one kind of object"),
+  ],
 };
+
+// The house's own taste: these are drawn more often than the rest of their
+// genre's list (3 and 2 to 1), when a song is drawn in the house style
+// (variety.mjs). It decides which version of a genre, never which genre.
+export const HOUSE_MOST = new Set([
+  "early Blawan", "Blawan", "Container", "Emptyset", "Pete Swanson",
+  "Powell", "Oh Sees", "King Gizzard & The Lizard Wizard", "King Gizzard's heavy side", "Can",
+  "Sleep", "Sleep's Dopesmoker", "Earth", "Earth's second album", "Ty Segall",
+  "Castle Face Records", "The Limiñanas", "La Luz", "Amyl and the Sniffers", "Wednesday",
+  "Unknown Mortal Orchestra", "Mount Kimbie", "Overmono", "Oneohtrix Point Never", "Oneohtrix Point Never's Eccojams",
+  "Flying Lotus", "Aphex Twin", "Aphex Twin's ambient side", "Aphex Twin's Analord records", "Clark",
+  "Lone", "Salem", "Daphni", "DJ Koze", "Surprise Chef",
+  "Nubya Garcia", "Emma-Jean Thackray", "Makaya McCraven", "Tony Allen", "Little Dragon",
+  "Erykah Badu", "Charli xcx", "osquinn", "Billy Woods's producers",
+]);
+export const HOUSE_MORE = new Set([
+  "Rustie", "Cashmere Cat", "Moon Duo", "The Black Angels", "Wooden Shjips",
+  "Tame Impala", "The Brian Jonestown Massacre", "A Place To Bury Strangers", "Beach House", "Animal Collective",
+  "Actress", "FaltyDL", "Jacques Greene", "Gold Panda", "Burial",
+  "James Blake", "Jamie xx", "Four Tet", "Caribou", "Boards of Canada",
+  "Teebs", "Kelela", "Frank Ocean", "Robyn", "Junior Boys",
+  "Chromatics", "LCD Soundsystem", "The Juan Maclean", "The Rapture", "Yacht",
+  "Hercules and Love Affair", "Pavement", "Car Seat Headrest", "TV on the Radio", "Beirut",
+  "Outkast", "Shabazz Palaces", "Madlib", "J Dilla", "RZA",
+  "DJ Shadow", "A Tribe Called Quest", "Kendrick Lamar's jazz record", "Hiatus Kaiyote", "Thundercat",
+  "Kamasi Washington", "Fela Kuti", "Antibalas", "Massive Attack", "Portishead",
+  "Moodymann", "Mr. Fingers", "Mala", "Mungo's Hi Fi", "Sugar Minott",
+  "Popcaan and Dre Skull", "The Bug", "DJ Rashad", "SOPHIE", "oOoOO",
+  "Dam-Funk", "Health", "Thievery Corporation",
+]);
+const weightOf = (r) => (HOUSE_MOST.has(r.name) ? 3 : HOUSE_MORE.has(r.name) ? 2 : 1);
 
 const norm = (s) => ` ${String(s || "").toLowerCase().replace(/[^a-z0-9&]+/g, " ").trim()} `;
 
-/** The genre a request names, by its longest name, when it has a list. The
- *  genre tab's own request names it in its first line, and a genre in the note
- *  after it ("Also: a hard techno kick") is not the song's. */
-export function referencedGenre(message) {
+// Genre names that are also everyday words for a part or a sound: "techno with
+// a drone under it" is not a drone song. Typed, they need to be the song.
+const EVERYDAY = new Set(["drone", "wave", "swing", "soul", "trap", "drill", "glitch", "house", "pop", "rock", "funk", "blues", "dub", "ambient", "cinematic", "experimental", "metal"]);
+
+/** The genre a request names, by its longest name, or undefined. The genre
+ *  tab's own request names it in its first line, and a genre in the note after
+ *  it ("Also: a hard techno kick") is not the song's. */
+export function genreOf(message) {
   const tab = /^Build a complete (.+?) song from scratch/i.exec(String(message || ""));
-  const m = norm(tab ? tab[1] : message);
-  // Every genre is looked for, not only those with a list: "acid techno" must
-  // not be read as some shorter name inside it.
-  const hit = GENRES.filter((g) => m.includes(norm(g.name))).sort((a, b) => b.name.length - a.name.length)[0];
-  return hit && REFERENCES[hit.id] ? hit.id : null;
+  if (tab) return GENRES.find((g) => norm(g.name) === norm(tab[1]));
+  const m = norm(message);
+  const said = (g) => EVERYDAY.has(g.name)
+    ? new RegExp(` ${g.name} (song|track|tune|loop|beat|piece|music|anthem|banger) `).test(m)
+    : m.includes(norm(g.name));
+  return GENRES.filter(said).sort((a, b) => b.name.length - a.name.length)[0];
 }
 
 /** One way into the genre asked for, or null: at random, and not one a
- *  remembered song had while there is another. */
-export function drawReference(message, recent = [], random = Math.random) {
-  const list = REFERENCES[referencedGenre(message)];
+ *  remembered song had while there is another. `house` leans the draw. */
+export function drawReference(message, recent = [], random = Math.random, { house = false } = {}) {
+  const list = REFERENCES[genreOf(message)?.id];
   if (!list) return null;
   const used = new Set((recent || []).map((s) => s?.ref).filter(Boolean));
   const left = list.filter((r) => !used.has(r.name));
   const from = left.length ? left : list;
-  return from[Math.min(from.length - 1, Math.floor(random() * from.length))];
+  const weight = house ? weightOf : () => 1;
+  let at = random() * from.reduce((n, r) => n + weight(r), 0);
+  return from.find((r) => (at -= weight(r)) < 0) ?? from[from.length - 1];
 }

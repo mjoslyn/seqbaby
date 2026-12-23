@@ -5,12 +5,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as sb from "../public/js/songBuilder.js";
 import { ENGINE_CHARACTER } from "../public/js/engineData.js";
-import { SPARKS, drawSparks, habits, mergeMemory, rememberSong, startsFresh, varietyText } from "../mcp/variety.mjs";
-import { REFERENCES, drawReference, referencedGenre } from "../mcp/references.mjs";
+import { HOUSE_SHARE, HOUSE_SPARKS, SPARKS, drawVariety, drawSparks, habits, mergeMemory, rememberSong, startsFresh, varietyText } from "../mcp/variety.mjs";
+import { REFERENCES, HOUSE_MORE, HOUSE_MOST, drawReference, genreOf } from "../mcp/references.mjs";
 import { GENRES, genreAsk, genreById } from "../app/songs/genres.js";
 import { catalogText, planBrief } from "../mcp/planner.mjs";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
 
+const gid = (m) => genreOf(m)?.id ?? null;
 const blob = (song) => JSON.parse(JSON.stringify(song));
 const kindOf = (s) => Object.keys(SPARKS).find((k) => SPARKS[k].includes(s));
 
@@ -102,21 +103,26 @@ test("basedOn reaches the planner's catalog and describe_engine", () => {
 
 test("the job hands a turn its variety, and remembers what it built", () => {
   const src = readFileSync(new URL("../workers/composeJob.ts", import.meta.url), "utf8");
-  assert.match(src, /variety: \{ recent, sparks: drawSparks\(\), reference \}/);
-  assert.match(src, /if \(out\.fresh && out\.changed\) await this\.remember\(out, reference\?\.name\)/);
+  assert.match(src, /drawVariety\(\{ message: job\.message, recent \}\)/);
+  assert.match(src, /if \(out\.fresh && out\.changed\) await this\.remember\(out, variety\.reference\?\.name\)/);
 });
 
 test("references: known genres, at least five distinct each, and every genre tab request finds its own", () => {
+  for (const g of GENRES) assert.ok(REFERENCES[g.id], `${g.id} has no list`);
   for (const [id, list] of Object.entries(REFERENCES)) {
     assert.ok(GENRES.some((g) => g.id === id), id);
     assert.ok(list.length >= 5, id);
     assert.equal(new Set(list.map((r) => r.name)).size, list.length, id);
     assert.ok(list.every((r) => r.how), id);
-    assert.equal(referencedGenre(genreAsk(genreById(id))), id);
+    assert.equal(gid(genreAsk(genreById(id))), id);
   }
-  assert.equal(referencedGenre(genreAsk(genreById("acid"), "a rhythmic noise snare")), "acid");
+  assert.equal(gid(genreAsk(genreById("acid"), "a rhythmic noise snare")), "acid");
   // a longer genre name is not read as a shorter one inside it
-  assert.equal(referencedGenre("build a drone metal song"), null);
+  assert.equal(gid("build a drone metal song"), "drone-metal");
+  // an everyday word is a genre only when it is the song
+  assert.equal(gid("something slow with a drone and some swing"), null);
+  assert.equal(gid("a techno song with a drone"), "techno");
+  assert.equal(gid("make a drone piece"), "drone");
   assert.equal(drawReference("something sad and slow"), null);
 });
 
@@ -129,4 +135,22 @@ test("a reference is not one the last songs had, until they are all used", () =>
   const text = varietyText({ reference: REFERENCES.acid[0] });
   assert.match(text, /Phuture/);
   assert.match(text, /never a melody/);
+});
+
+test("the house style: three songs in four, a lean on the reference, techno's own line only for techno", () => {
+  const all = new Set(Object.values(REFERENCES).flat().map((r) => r.name));
+  for (const n of [...HOUSE_MOST, ...HOUSE_MORE]) assert.ok(all.has(n), `${n} is in no list`);
+  for (const n of HOUSE_MOST) assert.ok(!HOUSE_MORE.has(n), n);
+  const message = genreAsk(genreById("industrial-techno"));
+  const drawn = Array.from({ length: 8000 }, () => drawVariety({ message }));
+  const inHouse = drawn.filter((v) => v.style.length);
+  assert.ok(Math.abs(inHouse.length / drawn.length - HOUSE_SHARE) < 0.03);
+  assert.ok(inHouse.every((v) => HOUSE_SPARKS.includes(v.sparks[0]) && v.sparks.length === 2 && /raw, funny/.test(v.style.at(-1))));
+  assert.ok(drawn.filter((v) => !v.style.length).every((v) => v.sparks.every((s) => kindOf(s))));
+  const share = (vs, n) => vs.filter((v) => v.reference.name === n).length / vs.length;
+  // Container is 3 of 13 in the house style, 1 of 7 out of it
+  assert.ok(Math.abs(share(inHouse, "Container") - 3 / 13) < 0.03);
+  assert.ok(Math.abs(share(drawn.filter((v) => !v.style.length), "Container") - 1 / 7) < 0.04);
+  const bossa = Array.from({ length: 50 }, () => drawVariety({ message: genreAsk(genreById("bossa")) }));
+  assert.ok(bossa.every((v) => !v.style.some((s) => /Techno/.test(s))));
 });

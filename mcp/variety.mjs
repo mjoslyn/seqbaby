@@ -12,10 +12,13 @@
 //           turn builds, kept or not, then the account's saved songs.
 //   reference  one way into the genre asked for (mcp/references.mjs).
 //   sparks  two starting ideas drawn at random, from different kinds.
+//   house   the site's own taste, on three songs in four: a few notes, one
+//           spark of its own, and a lean in which reference is drawn.
 //
 // All give way to the request. Pure, and tested in test/composeVariety.test.js.
 
 import * as sb from "../public/js/songBuilder.js";
+import { drawReference, genreOf } from "./references.mjs";
 import { NOTE_NAMES } from "../public/js/constants.js";
 
 /** How many songs are remembered, and shown. */
@@ -77,6 +80,43 @@ export const SPARKS = {
     "two parts share one engine with very different patches, and trade phrases",
   ],
 };
+
+// The house style. A lean inside whatever genre was asked for, so it is about
+// how things are played and made, not about instruments or tempo.
+export const HOUSE_STYLE = [
+  "Hypnotic, with something wrong in it: a groove that repeats, and one detail that keeps misbehaving.",
+  "Drums that sound played: swing, ghost notes, a hit out of place now and then.",
+  "Saturated and coloured sound over clean and glossy: tape wobble, fuzz, detune, worn edges.",
+  "Bass that carries melody. Bittersweet harmony with coloured chords, rather than plain dark minor.",
+  "Songs that mutate or swerve into something else, rather than build up and drop.",
+];
+// Techno's own line: noisy and alive, not grim.
+const HOUSE_TECHNO = "Techno here is raw, funny and broken: an overdriven machine riff, rubbery bent sounds, drums that stumble and recover, short blunt cuts. Not solemn, not cinematic, no furnace-and-cathedral gloom.";
+export const HOUSE_SPARKS = [
+  "three loops of different lengths (say 16, 12 and 10 steps), and let their overlaps write the arrangement",
+  "a motor beat that never stops while everything on top of it changes colour",
+  "halfway through, the song swerves: same tempo, a different groove, and it does not go back",
+  "one part is badly behaved: it drops out, repeats itself or bends out of tune at the wrong moments",
+  "the bass has the tune, and the lead only comments on it",
+  "a pretty tune played on an ugly, overdriven sound",
+  "dub thinking: parts vanish and only their echoes stay, the bass and drums carry on",
+  "two drum parts on different kits, slightly disagreeing",
+  "everything wobbles a little: slow pitch drift on the chords, worn tape on the drums, a dry steady bass",
+  "a warm, slightly wrong chord sequence, over drums much rougher than it deserves",
+];
+/** How many songs are drawn in the house style. */
+export const HOUSE_SHARE = 0.75;
+
+/** Everything a new song is sent: what `runComposeTurn` takes as `variety`.
+ * @param {{ message?: string, recent?: any[], random?: () => number }} [from] */
+export function drawVariety({ message = "", recent = [], random = Math.random } = {}) {
+  const house = random() < HOUSE_SHARE;
+  const sparks = house
+    ? [HOUSE_SPARKS[Math.min(HOUSE_SPARKS.length - 1, Math.floor(random() * HOUSE_SPARKS.length))], ...drawSparks(1, random)]
+    : drawSparks(2, random);
+  const style = house ? [...HOUSE_STYLE, ...(genreOf(message)?.family === "techno" ? [HOUSE_TECHNO] : [])] : [];
+  return { recent, sparks, style, reference: drawReference(message, recent, random, { house }) };
+}
 
 /** `n` ideas from `n` different kinds. `random` is Math.random's shape. */
 export function drawSparks(n = 2, random = Math.random) {
@@ -153,7 +193,7 @@ export function habits(recent) {
 }
 
 /** All of it, as the lines that go after the request. "" when there is nothing to say. */
-export function varietyText({ recent = [], sparks = [], reference = null } = {}) {
+export function varietyText({ recent = [], sparks = [], style = [], reference = null } = {}) {
   const out = [];
   if (recent.length) {
     const { engines, modes } = habits(recent);
@@ -164,6 +204,12 @@ export function varietyText({ recent = [], sparks = [], reference = null } = {})
     );
     if (engines.length) out.push(`In at least half of them: ${engines.join(", ")}. Leave out at least half of that list and do those jobs another way. The guide's engines for a genre are the usual choice, not the only one.`);
     if (modes.length) out.push(`Most are in ${modes.join(" and ")}: use another mode unless the genre depends on it.`);
+  }
+  if (style.length) {
+    out.push(
+      `${out.length ? "\n" : ""}House style, a lean in how it is played and made. It must still be unmistakably the genre asked for:`,
+      ...style.map((s) => `- ${s}`),
+    );
   }
   if (sparks.length) {
     out.push(
