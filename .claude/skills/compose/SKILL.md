@@ -150,9 +150,9 @@ read where ours differs. Keep the hardware's name out of song titles, track
 names and replies.
 
 **What a genre is made of.** Use the genre's own instruments, and nothing
-from another family unless the request asks for it. These are the usual
-choices, not a fixed kit: pick among them, and do not give every song of a
-genre the same kick, snare, hats and mode:
+from another family unless the request asks for it. These are
+the strongest engines for the job, so start from them. Make a song different
+with its patches, patterns and form, not by trading one for a weaker engine:
 
 - **techno, industrial, hard dance, electro**: `dm:siege` kick (driven,
   `sgehpf` on), `dm:lancet` or the 909 snare and clap, 909 hats or `dm:halo`

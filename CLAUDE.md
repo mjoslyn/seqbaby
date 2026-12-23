@@ -6870,19 +6870,21 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ list
   (measured on 51 techno songs: the lancet on 94%, the halo 86%, the siege
   84%, the drone 69%). A whole song started fresh (`wantsSong` and
   `startsFresh`) is sent up to three things after its request, in the planner's
-  brief or in the turn's own message when unplanned: MEMORY, the last ten
-  songs (title, genre, tempo, key, engines with presets) with the engines
-  and modes in half of them or more named as habits to break; and SPARKS,
-  two starting ideas drawn at random from different kinds (`SPARKS`: hook,
-  rhythm, harmony, form, sound), genre-neutral on purpose; and one REFERENCE from the genre's list
-  (`mcp/references.mjs`: all 183 genres, five or more artists, labels or
-  scenes each, with what to take from them), drawn at random, not one the
-  remembered songs had while there is another. An approach, never a tune, and
-  the name stays out of what is written. Three songs in four are also drawn in the HOUSE STYLE
-  (`drawVariety`): `HOUSE_STYLE`'s notes (and a line of techno's own), one
-  spark from `HOUSE_SPARKS`, and the reference drawn with the house's
-  favourites weighted (`HOUSE_MOST` 3, `HOUSE_MORE` 2). It leans how a genre
-  is made, never which genre. The request wins over all of it. The memory is `built` in the bucket's `ComposeLimits` object
+  brief or in the turn's own message when unplanned: MEMORY, the last five
+  songs (title, genre, tempo and key; never their engines), to write a
+  different title, root, riff, kick pattern and form from; one SPARK, an idea
+  about the hook, the rhythm or the form (`SPARKS`), to take or leave; and one
+  REFERENCE from the genre's list (`mcp/references.mjs`: all 183 genres, five
+  or more artists, labels or scenes each, with what to take from them), drawn
+  at random, not one the remembered songs had while there is another. An
+  approach, never a tune, and the name stays out of what is written. Three
+  draws in four weight the house's favourites (`HOUSE_MOST` 3, `HOUSE_MORE`
+  2). **None of it may argue with the genre's instruments or harmony.** The
+  first version named the engines used most as habits to leave out, asked for
+  other modes and for drums out of character, and added a house style: the
+  next three techno songs had 0, 1 and 2 of the guide's techno engines where
+  the ones before had 6 to 9, and were plainly worse. Vary what is written,
+  not the kit.  is made, never which genre. The request wins over all of it. The memory is `built` in the bucket's `ComposeLimits` object
   (every song a turn built, kept or not, so building again differs; free and
   unlocked visitors have one too), then the account's saved songs
   (`recentSongFacts`, owner only, no presets). The run record keeps what a

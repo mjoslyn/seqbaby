@@ -349,7 +349,7 @@ export async function runComposeTurn({
   soundsKey = /** @type {string | null} */ (null),
   // What keeps a new song from being the last one again (mcp/variety.mjs):
   // `drawVariety`'s. Only a whole song started fresh is told.
-  variety = /** @type {null | { recent?: any[], sparks?: string[], style?: string[], reference?: { name: string, how: string } | null }} */ (null),
+  variety = /** @type {null | { recent?: any[], sparks?: string[], reference?: { name: string, how: string } | null }} */ (null),
   // What the turn cost, summed over its requests. The caller may hand in its
   // own object so a turn that fails partway still says what it spent.
   usage = /** @type {any} */ ({ in: 0, out: 0, cacheRead: 0, cacheWrite: 0 }),

@@ -21,8 +21,9 @@
 // COMPOSE_PLANNER. The three-way comparison is --model haiku, --model haiku
 // --planner on, and --model fable.
 //
-// --vary gives each song what the site gives one (mcp/variety.mjs): two random
-// starting ideas, a reference where the genre has a list, and the songs this run has built so far as its memory.
+// --vary gives each song what the site gives one (mcp/variety.mjs): one random
+// idea, a reference where the genre has a list, and the songs this run has
+// built so far as its memory.
 //
 // It spends real tokens: about a song's worth per case.
 
