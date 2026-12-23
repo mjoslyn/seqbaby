@@ -145,9 +145,10 @@ from another family unless the request asks for it:
   `sgehpf` on), `dm:lancet` or the 909 snare and clap, 909 hats or `dm:halo`
   on its "metal" or "fm" model; `dm:silverbox`, `dm:snarl`, `dm:contagion`,
   `dm:sub` for bass and riffs, `dm:hellsine` for a distorted sine bass or
-  chugging riff; `dm:drone` and `plaits:9` for noise and
-  risers; fuzz, shaper, crush and ringmod. The hook is a riff, a stab, a
-  rhythm or a filter moving, not a melody. No acoustic kits, guitars, winds,
+  chugging riff; fuzz, shaper, crush and ringmod. The hook is a riff, a
+  stab, a rhythm or a filter moving, not a melody. Atmosphere comes from the
+  parts already there: a reverb throw on a stab, a cutoff lane, the kick's
+  own rumble. A bed under everything is not part of the kit. No acoustic kits, guitars, winds,
   voices, bells or mallets.
 - **house, garage, disco**: 909 or siege kick, 909 hats and claps, `dm:sub`
   or `dm:bass`, `dm:tines`, `dm:oracle` or `dm:drift` chords, a vocal chop
@@ -293,6 +294,12 @@ most; the kit comes from the bundled samples and the drum engines.
 
 ### Textures and drones
 
+**Most songs need none of these.** Add a bed only when the request asks for
+one or the genre is built on it (ambient, drone, dark ambient, ritual), at
+most one a song, and leave it out of some sections. Do not fill a spare
+track with a drone, a noise wash or a hum: give the track a part with a
+rhythm, or leave it out.
+
 - `dm:granular` with a `texture`: a held note over a bar, morph the position,
   harm the grain size.
 - `plaits:3` (grain), `plaits:8` (swarm: pads and drones), `plaits:10`
@@ -302,7 +309,9 @@ most; the kit comes from the bundled samples and the drum engines.
 - `dm:drone`: an equation oscillator, a screaming filter, a reverse delay, a
   cloud. It LATCHES: one `x` a bar or every few bars, held until the next,
   not a tie. harm is the cutoff; timb / morph / decay change the rhythm
-  inside the note, not its pitch. Low notes, little reverb on top.
+  inside the note, not its pitch. Low notes, little reverb on top. For
+  songs where the drone is the point; not a stock layer for techno, idm or
+  anything else with a beat.
 
 ### Utility
 
@@ -464,8 +473,8 @@ What each section is:
 - **verse / A / groove**: drums, bass, chords; the lead out or sparse.
 - **build / pre-chorus**: the snare in quarters, then eighths, then
   sixteenths (ratchet on the last bar), a cutoff and a send rising, the kick
-  dropped from the last bar or beat. A noise or drone track rising is the
-  riser.
+  dropped from the last bar or beat. A short noise sweep (`plaits:9`) can be
+  the riser, in the build only.
 - **drop / chorus**: everything, the hook at its fullest. The second one
   adds something the first did not have: a counter-melody, an octave, an
   extra percussion part, more drive.

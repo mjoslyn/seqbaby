@@ -75,6 +75,7 @@ Reply with ONE JSON object and nothing else (no prose, no code fence), in this s
 Rules:
 - Use only engine keys and preset names from the list above. A preset is only a starting point, never the finished sound: every song needs its own patches. With a preset, "sound" names three or four knobs to move away from it and which way; without one (preferred on the analog and drum synths), "sound" is the patch in knob terms. Never two tracks on the same preset.
 - 4 to ${MAX_TRACKS} tracks, each with a distinct job and register. At most one reverb bus, as a track with engine "bus" and role "fx bus".
+- No drone, noise bed or hum as a background layer unless the request asks for one or the genre is built on it (ambient, drone, dark ambient). It is not a default for techno or anything else with a beat: spend the track on a part with a rhythm.
 - "pattern" is a slot 0..31, each section its own slot, in play order. "length" is the pattern's steps (16 a bar, up to 64). "bars" is how many bars chain mode plays it for.
 - For a loop or a beat, one section is the answer. For a song, the sections the request or the genre asks for, and they must differ in ways a listener hears: parts entering and leaving, a part changing, tension and release.
 - Every part in every section is written out or is "same as <an earlier section>" (that section must have a part for the same track). Tracks left out of a section are silent there.
