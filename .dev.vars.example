@@ -16,7 +16,7 @@ BETTER_AUTH_SECRET=change-me-to-a-long-random-string
 # Compose chat on this site's key. Optional: without it, visitors can still
 # compose on a key of their own.
 # ANTHROPIC_API_KEY=sk-ant-xxx
-# ANTHROPIC_MODEL=claude-sonnet-5-5
+# ANTHROPIC_MODEL=claude-sonnet-5-6
 # Effort: medium, and high for a whole song. Either can be set:
 # ANTHROPIC_EFFORT=medium
 # COMPOSE_SONG_EFFORT=high

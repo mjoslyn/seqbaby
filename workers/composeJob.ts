@@ -33,6 +33,8 @@ import {
 import { describeTurnFailure, isOutOfCredit } from "../lib/composeKey.js";
 import { isOpenRouterError } from "../lib/openRouter.js";
 import { dropDaily, dropWindow, takeDaily, takeWindow, windowLeft } from "../lib/freeCompose.js";
+import { drawVariety, mergeMemory, rememberSong, MEMORY_MAX } from "../mcp/variety.mjs";
+import { recentSongFacts } from "../lib/data/songs.js";
 import { recordTurn } from "../lib/data/composeTurns.js";
 import { recordingOn, saveRun } from "../lib/data/composeRuns.js";
 
@@ -94,6 +96,9 @@ export type ComposeProgress = {
   messageLen?: number;
   meta?: { kind?: string; genre?: string | null; seed?: number | null };
 };
+
+/** A song as compose remembers it (mcp/variety.mjs). */
+type BuiltSong = { title: string; genre: string; bpm: number | null; key: string | null; engines: string[]; ref?: string };
 
 /** How long a finished job's progress and song stay readable. */
 const KEEP_MS = 60 * 60 * 1000;
@@ -303,11 +308,14 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       const panelEars = listenOn && !!job.canHear;
       runInput = job;
       model = job.model || DEFAULT_MODEL;
+      const recent = await this.recentSongs();
+      const variety = drawVariety({ message: job.message, recent });
       const out = await runComposeTurn({
         apiKey,
         openRouterKey,
         usage,
         ...jobTurnArgs(job, { deployPlanner: this.env.COMPOSE_PLANNER }),
+        variety,
         soundsKey: this.env.FREESOUND_API_KEY || null,
         ...(panelEars || serverEars ? { listen: (session: unknown) => this.listen(id, job, session) } : {}),
         // Persisted as it happens: the point of a job that runs for minutes is
@@ -323,6 +331,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       });
       if (!brought) await clearSiteOutOfBudget(this.env.DB).catch(() => {});
       await this.env.BLOBS.put(resultKey(id), JSON.stringify(out.session));
+      if (out.fresh && out.changed) await this.remember(out, variety.reference?.name);
       await this.finish(id, {
         status: "done",
         reply: out.reply,
@@ -353,6 +362,38 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
       await this.finish(id, { status: "error", error: describeTurnFailure(e, brought) });
       await this.record(id, { status: "error", model: model ?? undefined, usage });
       await this.keepRun(id, runInput, { status: "error", model, error: String((e as Error)?.message ?? e).slice(0, 2000), usage });
+    }
+  }
+
+  /** The bucket the turn is counted in, which also remembers its songs. */
+  private async limits() {
+    const p = await this.ctx.storage.get<ComposeProgress>("progress");
+    return p ? { p, limits: this.env.COMPOSE_LIMITS.get(this.env.COMPOSE_LIMITS.idFromName(p.bucket)) } : null;
+  }
+
+  /** What this person's last songs were made of (mcp/variety.mjs): what turns
+   *  built for them, kept or not, then what they saved. Failing costs only it. */
+  private async recentSongs(): Promise<any[]> {
+    try {
+      const l = await this.limits();
+      if (!l) return [];
+      const [built, saved] = await Promise.all([
+        l.limits.builtSongs().catch(() => []),
+        recentSongFacts(this.env, l.p.userId, MEMORY_MAX).catch(() => []),
+      ]);
+      return mergeMemory(built, saved);
+    } catch (e) {
+      console.error("[compose job] could not read the last songs", e);
+      return [];
+    }
+  }
+
+  private async remember(out: { session: unknown; title?: string | null; genre?: string | null }, ref?: string) {
+    try {
+      const l = await this.limits();
+      await l?.limits.songBuilt(rememberSong(out.session, { title: out.title, genre: out.genre, ref }));
+    } catch (e) {
+      console.error("[compose job] could not remember the song", e);
     }
   }
 
@@ -425,6 +466,15 @@ export class ComposeLimits extends DurableObject<CloudflareEnv> {
 
   async release(id: string): Promise<void> {
     await this.ctx.storage.put("rec", releaseSlot(await this.ctx.storage.get("rec"), id));
+  }
+
+  // The songs turns built for this bucket, newest first (mcp/variety.mjs).
+  async builtSongs(): Promise<BuiltSong[]> {
+    return (await this.ctx.storage.get<BuiltSong[]>("built")) ?? [];
+  }
+
+  async songBuilt(song: BuiltSong): Promise<void> {
+    await this.ctx.storage.put("built", [song, ...(await this.builtSongs())].slice(0, MEMORY_MAX));
   }
 
   // Free compose (lib/freeCompose.js). A visitor's turns in a rolling window,

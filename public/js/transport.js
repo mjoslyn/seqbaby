@@ -644,6 +644,17 @@ export async function startPlayback(opts = {}) {
         // lookahead plus a swung step ahead: stop clears the highlights, and
         // without it a paint still in flight would re-light a step afterwards.
         const nowSlot = trackSlot(t);
+        // Into a pattern this track has nothing in: a latched note (the
+        // drone's HOLD) ends here. Only the next note lets one go, and there
+        // is none, so it used to drone on through every section it was left
+        // out of. Only one the sequence played: a hand-held note is left be.
+        if (t._heldSlot !== nowSlot) {
+          t._heldSlot = nowSlot;
+          if (t._seqHeld && !liveGeneratorOf(t) && !t.steps.some(Boolean)) {
+            t._seqHeld = false;
+            try { t.voice.releaseHeld?.(stepTime); } catch {}
+          }
+        }
         scheduleAtAudible(() => { if (state.playing) paintTrackNow(t, idx, nowSlot); }, stepTime, lat);
         // A bus stops here every step: it has just run its automation, and
         // everything below this line is about firing a note.
@@ -663,6 +674,7 @@ export async function startPlayback(opts = {}) {
           && !stepFires({ prob: t.probs?.[idx], cond: t.conds?.[idx], pass: Math.floor(count / t.length), fill: state.fill, seed: t.id | 0, step: idx })) {
           slot++; continue;
         }
+        t._seqHeld = true;
         const span = gate.span;
         // A syllable written on the step (vox.js sings it in place of the
         // lyric's next one); "" lets the lyric go on.

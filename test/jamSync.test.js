@@ -195,3 +195,12 @@ test("a patch from another format version is refused", () => {
   const r = applySessionPatch(session(), { v: 99, from: 2, n: 2, keys: {}, d: null });
   assert.equal(r.ok, false);
 });
+
+test("a patch cannot swap an object's prototype", () => {
+  const d = JSON.parse('{"obj":{"__proto__":{"set":{"evil":1}},"x":{"obj":{"constructor":{"set":2},"y":{"set":3}}}}}');
+  const out = patchValue({ x: {} }, d);
+  assert.equal(Object.getPrototypeOf(out), Object.prototype);
+  assert.equal(out.evil, undefined);
+  assert.equal(out.x.y, 3);
+  assert.equal(Object.hasOwn(out.x, "constructor"), false);
+});

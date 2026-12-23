@@ -21,6 +21,7 @@ import { polishSong, wantsMechanical, wasLevelled } from "./polish.mjs";
 import { hearingNotes, hearingNudge, sanitizeReport } from "./hearing.mjs";
 import { balanceFromReport } from "./loudness.mjs";
 import { normalizeGroove } from "./groove.mjs";
+import { startsFresh, varietyText } from "./variety.mjs";
 import { makePlan, planGaps, plannedMessage, scaffoldPlan, scaffoldedMessage } from "./planner.mjs";
 
 // What a turn runs on when its caller doesn't say, which is every compose
@@ -346,6 +347,9 @@ export async function runComposeTurn({
   // A freesound.org API key: with one, the turn can search for recorded
   // sounds and put them on sampler tracks (search_sounds, add_sound_track).
   soundsKey = /** @type {string | null} */ (null),
+  // What keeps a new song from being the last one again (mcp/variety.mjs):
+  // `drawVariety`'s. Only a whole song started fresh is told.
+  variety = /** @type {null | { recent?: any[], sparks?: string[], reference?: { name: string, how: string } | null }} */ (null),
   // What the turn cost, summed over its requests. The caller may hand in its
   // own object so a turn that fails partway still says what it spent.
   usage = /** @type {any} */ ({ in: 0, out: 0, cacheRead: 0, cacheWrite: 0 }),
@@ -374,6 +378,8 @@ export async function runComposeTurn({
   const asked = wantsSong(message) ? plannerModelFor(builder ? "" : PLAN_BUILDER, planner) : null;
   const plannerModel = asked && reach(asked) && reach(build) ? asked : null;
   let plan = null;
+  const fresh = wantsSong(message) && startsFresh(message, session);
+  const varied = variety && fresh ? varietyText(variety) : "";
   // The turn's clock starts before the plan: the plan is one long request,
   // and a time that left it out read a nine minute song as four.
   const startedAt = Date.now();
@@ -381,7 +387,7 @@ export async function runComposeTurn({
   if (plannerModel) {
     await onEvent({ type: "tool", name: "plan", ok: true, summary: "planning the song" });
     const pu = usage.planner = { model: plannerModel, in: 0, out: 0, cacheRead: 0, cacheWrite: 0 };
-    plan = (await makePlan({ anthropic, model: plannerModel, message, session, guide: composeGuide(), usage: pu }))?.plan ?? null;
+    plan = (await makePlan({ anthropic, model: plannerModel, message, session, guide: composeGuide(), variety: varied, usage: pu }))?.plan ?? null;
     planMs = Date.now() - startedAt;
     await onEvent({ type: "tool", name: "plan", ok: !!plan, summary: plan ? `planned: ${plan.tracks.length} tracks, ${plan.sections.length} section${plan.sections.length === 1 ? "" : "s"}` : "couldn't plan it this time, building without a plan" });
     // Planned, the song is built on haiku; unplanned, on the turn's model.
@@ -408,7 +414,7 @@ export async function runComposeTurn({
     if (plan.groove && !ctx.groove) ctx.groove = normalizeGroove({ feel: plan.groove });
     await onEvent({ type: "tool", name: "plan", ok: true, summary: `wrote the plan's parts: ${built.made.length} track${built.made.length === 1 ? "" : "s"}, ${plan.sections.length} section${plan.sections.length === 1 ? "" : "s"}` });
   }
-  const ask = !plan ? message : built ? scaffoldedMessage(message, plan, built) : plannedMessage(message, plan);
+  const ask = !plan ? (varied ? `${message}\n\n${varied}` : message) : built ? scaffoldedMessage(message, plan, built) : plannedMessage(message, plan);
 
   // A conversation must begin with a user turn. The transcript this comes from
   // does not reliably: a failed turn leaves a user message whose reply was an
@@ -676,6 +682,8 @@ export async function runComposeTurn({
     // and leave the song exactly as it was, and that is still nothing to
     // reload for.
     changed: after !== before,
+    // A whole song started from nothing, for the memory of what was made.
+    fresh,
     // The name the turn gave the song, if it gave one.
     title: ctx.songName || null,
     // And the genre it said the song is, as a tag for it.
@@ -697,6 +705,8 @@ export async function runComposeTurn({
     // cannot say: the plan, what each check said, and every call made.
     review: {
       plan,
+      // null unless this turn wrote a new song with it.
+      variety: varied ? variety : null,
       productionFirst: lintFirstNotes,
       productionLast: after !== before ? sb.productionNotes(ctx.song) : null,
       polished,

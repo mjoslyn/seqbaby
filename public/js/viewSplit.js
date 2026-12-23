@@ -35,7 +35,8 @@ function measureTransport() {
   if (!bar) return;
   measured = true;
   const root = document.documentElement;
-  new ResizeObserver(() => { root.style.setProperty("--sq-transport-h", `${bar.offsetHeight}px`); stick(); }).observe(bar);
+  new ResizeObserver(() => { root.style.setProperty("--sq-transport-h", `${bar.offsetHeight}px`); stick(); })
+    .observe(bar, { box: "border-box" });   // its padding differs by view
   // A view's own toolbar sticks to the top of its pane, but the WINDOW can
   // scroll a little too (the page is a bit taller than the section), which
   // slides the pane's top under the pinned transport and the toolbar with

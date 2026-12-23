@@ -542,3 +542,24 @@ test("a shared playlist is read by its share id and nothing else", async () => {
   await playlists.deletePlaylist(env, alice, "friday");
   assert.equal(await playlists.getSharedPlaylist(env, again.id), null, "deleted, the link is dead");
 });
+
+test("a stored value can never point at an R2 object outside its own row", async () => {
+  const { env, alice } = await world();
+  await env.BLOBS.put("compose-runs/2026-12-01/secret.json", JSON.stringify({ secret: "someone's prompt" }));
+  const forged = { $r2: "compose-runs/2026-12-01/secret.json" };
+  await assert.rejects(songs.saveSong(env, alice, { title: "x", data: forged }), "a song cannot be saved as a pointer");
+  await assert.rejects(patches.putPatch(env, alice, "x", forged), "nor can a patch");
+  // A row written before the check (or by hand) is not followed either.
+  const saved = await songs.saveSong(env, alice, { title: "y", data: session() });
+  env.DB.sqlite.prepare("update songs set data = ? where id = ?").run(JSON.stringify(forged), saved.id);
+  await assert.rejects(songs.loadSong(env, alice, saved.id));
+});
+
+test("a compose turn's memory reads the caller's own songs, never anyone else's, public or not", async () => {
+  const { env, alice, bob } = await world();
+  await songs.saveNamedSong(env, alice, { title: "mine", data: session(1), isPublic: false, tags: ["acid"] });
+  await songs.saveNamedSong(env, bob, { title: "his", data: session(2), isPublic: true });
+  const got = await songs.recentSongFacts(env, alice);
+  assert.deepEqual(got, [{ title: "mine", genre: "acid", bpm: 121, key: null, engines: ["dm:silverbox"] }]);
+  assert.deepEqual(await songs.recentSongFacts(env, null), []);
+});

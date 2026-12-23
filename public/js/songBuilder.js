@@ -723,6 +723,73 @@ export function setNotes(song, index, { pattern = 0, notes } = {}) {
   return describePattern(t, patternIndex(pattern));
 }
 
+/** The longest pattern the builder writes. */
+const MAX_STEPS = 64;
+
+/**
+ * A trig condition on copy `c` of a pattern repeated `f` times. A pass of the
+ * longer pattern is `f` of the old one, so "1:2" left as it was would play
+ * two rounds and sit out two. Null: this copy never plays the step.
+ */
+function condForCopy(cond, f, c) {
+  if (cond === "first") return c === 0 ? "first" : null;
+  if (cond === "!first") return c === 0 ? "!first" : "";
+  const m = /^(\d):(\d)$/.exec(cond || "");
+  if (!m) return cond || "";
+  const a = Number(m[1]) - 1, b = Number(m[2]);
+  let every = 1;
+  while ((f * every) % b !== 0) every++;
+  for (let k = 0; k < every; k++) if ((f * k + c) % b === a) return every === 1 ? "" : `${k + 1}:${every}`;
+  return null;
+}
+
+/** A pattern written out `f` times over, lanes and trig conditions included: it sounds as it did. */
+function repeatedPattern(pat, f) {
+  const wide = structuredClone(pat);
+  const n = patternLength(pat);
+  for (const k of PATTERN_ARRAYS) {
+    if (Array.isArray(pat[k])) wide[k] = Array.from({ length: n * f }, (_, i) => structuredClone(pat[k][i % n]));
+  }
+  for (const lane of Object.values(wide.automation || {})) {
+    if (Array.isArray(lane.values)) lane.values = Array.from({ length: n * f }, (_, i) => lane.values[i % n]);
+  }
+  for (let i = 0; i < n * f; i++) {
+    if (!wide.steps[i] || !wide.conds?.[i]) continue;
+    const cond = condForCopy(wide.conds[i], f, Math.floor(i / n));
+    if (cond == null) { wide.steps[i] = 0; wide.lengths[i] = 0; }
+    wide.conds[i] = cond || "";
+  }
+  return wide;
+}
+
+/** How many of a track's steps slot `p` plays before the song moves on; Infinity where it just loops. */
+function stepsPlayed(song, t, p) {
+  const speed = t.speed > 0 ? t.speed : 1;
+  if (song.patternMode === "chain") return (song.patternRepeats?.[p] || 1) * stepsPerBar(song, p) * speed;
+  if (song.patternMode === "arrange") {
+    const bars = (t.arrangement || []).filter(b => b.slot === p).map(b => b.bars);
+    if (bars.length) return Math.max(...bars) * stepsPerBar(song, 0) * speed;
+  }
+  return Infinity;
+}
+
+/**
+ * How many times over a pattern has to be written for `step` to be in it: 2,
+ * 4 ..., or fewer where the section is too short for that. Refused past
+ * MAX_STEPS, or where the section ends before the step comes round.
+ */
+function copiesToReach(song, t, p, n, step) {
+  const max = Math.min(MAX_STEPS, stepsPlayed(song, t, p));
+  let f = 1;
+  while (n * f <= step) f *= 2;
+  if (n * f > max) f = Math.floor(step / n) + 1;
+  if (n * f <= max) return f;
+  const why = n * f > MAX_STEPS ? `a pattern is ${MAX_STEPS} steps at most` : `the section moves on after ${max}, so it would never play`;
+  const pass = Math.floor(step / n) + 1;
+  const hint = n * f > MAX_STEPS && pass <= 8 ? `; for a change on a later round, use step ${step % n} with cond "${pass}:${Math.max(2, 2 ** Math.ceil(Math.log2(pass)))}"` : "";
+  fail(`step must be between 0 and ${n - 1}, got ${step}: pattern ${p} on this track is ${n} steps, and ${why}${hint}`);
+}
+
 /**
  * One step in full. `on` switches it; `note`, `velocity` (0..1), `length` (in
  * steps), `chord` (a chord type: maj, min, min7 ...), `complexity` (chord
@@ -737,9 +804,14 @@ export function setNotes(song, index, { pattern = 0, notes } = {}) {
  */
 export function setStep(song, index, opts = {}) {
   const t = trackAt(song, index);
-  const pat = patternOf(t, opts.pattern ?? 0);
+  const p = patternIndex(opts.pattern ?? 0);
+  const was = patternOf(t, p);
+  const had = patternLength(was);
+  const i = int(opts.step, "step", 0);
+  // A step past the end means the pattern written out longer, not a silence
+  // with one note in it: repeat it until the step is there, then edit.
+  const pat = i < had ? was : repeatedPattern(was, copiesToReach(song, t, p, had, i));
   const n = patternLength(pat);
-  const i = int(opts.step, "step", 0, n - 1);
   if (opts.on != null) { pat.steps[i] = opts.on ? 1 : 0; if (opts.on && !pat.lengths[i]) pat.lengths[i] = 1; }
   if (opts.note !== undefined) pat.notes[i] = opts.note == null ? null : toMidi(opts.note);
   if (opts.velocity != null) pat.velocities[i] = num(opts.velocity, "velocity", 0, 1);
@@ -776,7 +848,11 @@ export function setStep(song, index, opts = {}) {
     pat.extraNotes[i] = opts.extraNotes == null ? null : [].concat(noteList(opts.extraNotes)).map(v => toMidi(v, "extraNotes"));
     pat.extraLengths[i] = null;
   }
-  return describeStep(pat, i);
+  if (pat === was) return describeStep(pat, i);
+  // Put in place only now, so a refused edit leaves the pattern as it was.
+  t.patterns[p] = pat;
+  if (p === (song.activePattern ?? 0)) t.length = n;
+  return { ...describeStep(pat, i), extended: `pattern ${p} on this track was ${had} steps and is now ${n}: what was there, repeated, with this step changed` };
 }
 
 export function clearPattern(song, index, pattern = 0) {

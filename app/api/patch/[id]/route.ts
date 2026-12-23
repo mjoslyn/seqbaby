@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cfEnv } from "@/lib/cf";
 import { first } from "@/lib/data/db.js";
-import { unpackJson } from "@/lib/data/blob.js";
+import { patchPrefix, unpackJson } from "@/lib/data/blob.js";
 
 // GET /api/patch/<uuid> -> { name, config }
 //
@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const row = await first(env.DB, "select name, config from patches where id = ?1 and is_public = 1", id);
     if (!row) return NextResponse.json({ error: "not found" }, { status: 404 });
     return NextResponse.json(
-      { name: row.name, config: await unpackJson(env.BLOBS, row.config) },
+      { name: row.name, config: await unpackJson(env.BLOBS, row.config, patchPrefix(id)) },
       { headers: { "Cache-Control": "public, max-age=60, s-maxage=300" } },
     );
   } catch {

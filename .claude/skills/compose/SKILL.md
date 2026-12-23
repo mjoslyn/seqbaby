@@ -105,6 +105,12 @@ inversion), a strum, and an arp on a chord step. A track's `length` can
 differ from 16 (a 12-step hat against a 16-step kick is a polymeter);
 `speed` 0.5 halves a track's tempo (half-time drums), 2 doubles it.
 
+A `set_step` past a pattern's end writes the pattern out longer, repeating what
+is there, and changes that one step: step 60 on a 32-step pattern makes it 64
+with a change on every other round. The result says so (`extended`); write
+steps, notes and lanes for the new length after that. It is refused when the
+section is over before that step comes round.
+
 `set_step` also decides WHETHER a step plays: `prob` (0..1) makes it sit some
 passes out (hats at 0.7 stop sounding looped; a ghost snare at 0.4 comes and
 goes), and `cond` is a trig condition counted in passes of the pattern:
@@ -138,16 +144,24 @@ is for, what makes it sound played and what makes it sound cheap) and a
   them only when that is the point (chiptune), or set the filter, an
   envelope and the rack on them first.
 
+Some engines are modelled on a real instrument, named in `basedOn`. Use what
+you know of it (its records, its patterns, how its knobs are played), and
+read where ours differs. Keep the hardware's name out of song titles, track
+names and replies.
+
 **What a genre is made of.** Use the genre's own instruments, and nothing
-from another family unless the request asks for it:
+from another family unless the request asks for it. These are
+the strongest engines for the job, so start from them. Make a song different
+with its patches, patterns and form, not by trading one for a weaker engine:
 
 - **techno, industrial, hard dance, electro**: `dm:siege` kick (driven,
   `sgehpf` on), `dm:lancet` or the 909 snare and clap, 909 hats or `dm:halo`
   on its "metal" or "fm" model; `dm:silverbox`, `dm:snarl`, `dm:contagion`,
   `dm:sub` for bass and riffs, `dm:hellsine` for a distorted sine bass or
-  chugging riff; `dm:drone` and `plaits:9` for noise and
-  risers; fuzz, shaper, crush and ringmod. The hook is a riff, a stab, a
-  rhythm or a filter moving, not a melody. No acoustic kits, guitars, winds,
+  chugging riff; fuzz, shaper, crush and ringmod. The hook is a riff, a
+  stab, a rhythm or a filter moving, not a melody. Atmosphere comes from the
+  parts already there: a reverb throw on a stab, a cutoff lane, the kick's
+  own rumble. A bed under everything is not part of the kit. No acoustic kits, guitars, winds,
   voices, bells or mallets.
 - **house, garage, disco**: 909 or siege kick, 909 hats and claps, `dm:sub`
   or `dm:bass`, `dm:tines`, `dm:oracle` or `dm:drift` chords, a vocal chop
@@ -293,6 +307,12 @@ most; the kit comes from the bundled samples and the drum engines.
 
 ### Textures and drones
 
+**Most songs need none of these.** Add a bed only when the request asks for
+one or the genre is built on it (ambient, drone, dark ambient, ritual), at
+most one a song, and leave it out of some sections. Do not fill a spare
+track with a drone, a noise wash or a hum: give the track a part with a
+rhythm, or leave it out.
+
 - `dm:granular` with a `texture`: a held note over a bar, morph the position,
   harm the grain size.
 - `plaits:3` (grain), `plaits:8` (swarm: pads and drones), `plaits:10`
@@ -302,7 +322,9 @@ most; the kit comes from the bundled samples and the drum engines.
 - `dm:drone`: an equation oscillator, a screaming filter, a reverse delay, a
   cloud. It LATCHES: one `x` a bar or every few bars, held until the next,
   not a tie. harm is the cutoff; timb / morph / decay change the rhythm
-  inside the note, not its pitch. Low notes, little reverb on top.
+  inside the note, not its pitch. Low notes, little reverb on top. For
+  songs where the drone is the point; not a stock layer for techno, idm or
+  anything else with a beat.
 
 ### Utility
 
@@ -464,8 +486,8 @@ What each section is:
 - **verse / A / groove**: drums, bass, chords; the lead out or sparse.
 - **build / pre-chorus**: the snare in quarters, then eighths, then
   sixteenths (ratchet on the last bar), a cutoff and a send rising, the kick
-  dropped from the last bar or beat. A noise or drone track rising is the
-  riser.
+  dropped from the last bar or beat. A short noise sweep (`plaits:9`) can be
+  the riser, in the build only.
 - **drop / chorus**: everything, the hook at its fullest. The second one
   adds something the first did not have: a counter-melody, an octave, an
   extra percussion part, more drive.

@@ -14,8 +14,8 @@ test("only listed emails may pick, case and spacing ignored", () => {
 });
 
 test("a picked model must be on the list and the account allowed", () => {
-  assert.equal(pickedModel("claude-sonnet-5-5", true), "claude-sonnet-5-5");
-  assert.equal(pickedModel("claude-sonnet-5-5", false), null);
+  assert.equal(pickedModel("claude-sonnet-5-6", true), "claude-sonnet-5-6");
+  assert.equal(pickedModel("claude-sonnet-5-6", false), null);
   assert.equal(pickedModel("some-other-model", true), null);
   assert.equal(pickedModel(undefined, true), null);
 });

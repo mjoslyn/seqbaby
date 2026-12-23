@@ -45,6 +45,7 @@ import { applySet, applyTrackPatch, serializeSet, serializeTrackPatch } from "./
 import { SET_FORMAT, applyPerf, diffPerf, eventIndexAt, secondsAtStep } from "./setFormat.js";
 import { refreshNoiseBeds, releaseSilencedTracks, setTrackMasterFeed, trackFeedAmount } from "./signal.js";
 import { paintTrackSlotBadge, state, trackSlot } from "./state.js";
+import { PATTERN_COUNT } from "./constants.js";
 import { announceClips, launchClip } from "./clips.js";
 import { setStepHook, startPlayback, stopPlayback } from "./transport.js";
 import { setView } from "./views.js";
@@ -141,34 +142,52 @@ function clickTrackButton(t, cls) {
 }
 
 /** Write a sampled state (whole, or the part that moved) onto the engine. */
+// A recording is somebody else's data: every value it writes back is held to
+// the type the engine keeps there (a slot, a flag), or skipped. Untyped, a
+// string landed in fields the views interpolate into markup.
+const SKIP = Symbol("skip");
+const asSlot = (v) => (v == null ? null : Number.isInteger(v) && v >= 0 && v < PATTERN_COUNT ? v : SKIP);
+const asFlag = (v) => (v == null || typeof v === "boolean" ? v : SKIP);
+const asNum = (v) => (v == null || (typeof v === "number" && Number.isFinite(v)) ? v : SKIP);
+const PATTERN_MODES = ["repeat", "chain", "arrange"];
+
 function restorePerf(p, at) {
-  if (!p) return;
+  if (!p || typeof p !== "object") return;
   let silence = false;
   let repaint = false;
   // The master fx bus first: its own track ("master") is among the refs below.
   // A set recorded before it was sampled has no `master`, and leaves it alone.
   if ("master" in p && !!p.master !== !!masterBus()) { if (p.master) addMasterBus(); else removeMasterBus(); }
   for (const [ref, d] of Object.entries(p.tracks || {})) {
-    if (!d) continue;
+    if (!d || typeof d !== "object") continue;
     const t = trackOf(ref);
     if (!t) continue;
-    if ("slot" in d && d.slot !== trackSlot(t)) { launchClip(t, d.slot, { deferUi: !!state.playing }); repaint = true; }
-    if ("off" in d) { if (d.off && !t._clipOff) silence = true; t._clipOff = d.off; repaint = true; }
-    if ("fz" in d) t._frozen = d.fz;
-    if ("q" in d) t._queuedSlot = d.q;
-    if ("qp" in d) t._queuePhrase = d.qp;
-    if ("mute" in d && !!t.muted !== d.mute) clickTrackButton(t, ".sq-track__mute");
-    if ("solo" in d && !!t.soloed !== d.solo) clickTrackButton(t, ".sq-track__solo");
-    if ("fx" in d && d.fx != null && trackFeedAmount(t) !== d.fx) setTrackMasterFeed(t, d.fx);
+    const slot = "slot" in d ? asSlot(d.slot) : SKIP;
+    if (slot !== SKIP && slot != null && slot !== trackSlot(t)) { launchClip(t, slot, { deferUi: !!state.playing }); repaint = true; }
+    const off = "off" in d ? asFlag(d.off) : SKIP;
+    if (off !== SKIP) { if (off && !t._clipOff) silence = true; t._clipOff = off; repaint = true; }
+    const fz = "fz" in d ? asFlag(d.fz) : SKIP;
+    if (fz !== SKIP) t._frozen = fz;
+    const q = "q" in d ? asSlot(d.q) : SKIP;
+    if (q !== SKIP) t._queuedSlot = q;
+    const qp = "qp" in d ? asFlag(d.qp) : SKIP;
+    if (qp !== SKIP) t._queuePhrase = qp;
+    if ("mute" in d && typeof d.mute === "boolean" && !!t.muted !== d.mute) clickTrackButton(t, ".sq-track__mute");
+    if ("solo" in d && typeof d.solo === "boolean" && !!t.soloed !== d.solo) clickTrackButton(t, ".sq-track__solo");
+    const fx = "fx" in d ? asNum(d.fx) : SKIP;
+    if (fx !== SKIP && fx != null && trackFeedAmount(t) !== fx) setTrackMasterFeed(t, Math.max(0, Math.min(1, fx)));
     paintTrackSlotBadge(t);
   }
-  if ("scene" in p && p.scene != null && p.scene !== state.activePattern) { state.activePattern = p.scene; repaint = true; }
-  if ("queued" in p) { state.queuedPattern = p.queued; repaint = true; }
-  if ("qop" in p) state._queueOnPattern = p.qop;
+  const scene = "scene" in p ? asSlot(p.scene) : SKIP;
+  if (scene !== SKIP && scene != null && scene !== state.activePattern) { state.activePattern = scene; repaint = true; }
+  const queued = "queued" in p ? asSlot(p.queued) : SKIP;
+  if (queued !== SKIP) { state.queuedPattern = queued; repaint = true; }
+  const qop = "qop" in p ? asFlag(p.qop) : SKIP;
+  if (qop !== SKIP) state._queueOnPattern = qop;
   // A set recorded before the fill was sampled has no `fill`, and leaves it alone.
   if ("fill" in p && !!p.fill !== !!state.fill) setFill(!!p.fill);
-  if ("mode" in p && p.mode && p.mode !== state.patternMode) { try { setPatternMode(p.mode); } catch { state.patternMode = p.mode; } }
-  if ("view" in p && p.view && p.view !== state.view && replay?.followView !== false) {
+  if ("mode" in p && PATTERN_MODES.includes(p.mode) && p.mode !== state.patternMode) { try { setPatternMode(p.mode); } catch { state.patternMode = p.mode; } }
+  if ("view" in p && typeof p.view === "string" && /^[a-z]{1,12}$/.test(p.view) && p.view !== state.view && replay?.followView !== false) {
     // a view switch while playing would also switch the pattern mode at the
     // next bar line (views.js): the mode is sampled, so that is not asked for
     setView(p.view);

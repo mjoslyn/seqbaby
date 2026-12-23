@@ -64,7 +64,7 @@ test("a job's input survives its save and load, and reaches the turn", async () 
   const input = {
     id: "j1", userId: "u1", keyHash: null, viewToken: "t", bucket: "users/u1",
     message: "a house song", history: [{ role: "user", content: "hi" }], session: { bpm: 120, tracks: [] },
-    model: "claude-sonnet-5-5", planner: "claude-opus-5-5",
+    model: "claude-sonnet-5-6", planner: "claude-opus-5-6",
     unnamed: true, canHear: true, hearOff: "phone", origin: "https://example.test",
   };
   const load = (i) => JSON.parse(JSON.stringify(storedJobInput(i)));
@@ -75,8 +75,8 @@ test("a job's input survives its save and load, and reaches the turn", async () 
   }
   for (const k of ["userId", "keyHash", "viewToken", "bucket"]) assert.ok(!(k in job), k);
   assert.deepEqual(jobTurnArgs(job, { deployPlanner: "off" }), {
-    model: "claude-sonnet-5-5", message: input.message, history: input.history, session: input.session,
-    unnamed: true, planner: "claude-opus-5-5",
+    model: "claude-sonnet-5-6", message: input.message, history: input.history, session: input.session,
+    unnamed: true, planner: "claude-opus-5-6",
   });
 
   // the planner: the route's choice wins, "off" included; the deploy's only when none was made

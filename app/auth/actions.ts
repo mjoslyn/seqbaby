@@ -6,6 +6,8 @@ import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth";
 import { MIN_PASSWORD } from "@/lib/auth/config.js";
 import { safeNext } from "@/lib/safeNext";
+import { cfEnv } from "@/lib/cf";
+import { AUTH_LIMITED, takeAuthAttempt, type AuthLimitKind } from "@/lib/authLimit";
 
 type ActionState = { error?: string; message?: string };
 
@@ -20,6 +22,14 @@ function authError(e: unknown): { status: number; code: string; message: string 
   };
 }
 
+/** Count an attempt against the account forms' limits (lib/authLimit.ts):
+ *  these actions call auth.api.* directly, which Better Auth's own limiter
+ *  never sees. */
+async function allowed(kind: AuthLimitKind, email: string): Promise<boolean> {
+  const h = await headers();
+  return takeAuthAttempt(await cfEnv(), kind, h.get("cf-connecting-ip"), email);
+}
+
 /** Where a link in an email lands: /auth/confirm sends the visitor on to
  *  `next`, or to the sign-in page when the link failed. */
 const confirmUrl = (next: string) => `/auth/confirm?next=${encodeURIComponent(next)}`;
@@ -28,6 +38,7 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
   const next = safeNext(formData.get("next"));
+  if (!(await allowed("signin", email))) return { error: AUTH_LIMITED };
   try {
     const auth = await getAuth();
     await auth.api.signInEmail({
@@ -52,6 +63,7 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
   const password = String(formData.get("password") || "");
   const next = safeNext(formData.get("next"));
   if (password.length < MIN_PASSWORD) return { error: `password must be at least ${MIN_PASSWORD} characters.` };
+  if (!(await allowed("mail", email))) return { error: AUTH_LIMITED };
   try {
     const auth = await getAuth();
     await auth.api.signUpEmail({
@@ -71,6 +83,7 @@ export async function signInWithMagicLink(_prev: ActionState, formData: FormData
   const email = String(formData.get("email") || "").trim();
   if (!email) return { error: "enter your email first." };
   const next = safeNext(formData.get("next"));
+  if (!(await allowed("mail", email))) return { error: AUTH_LIMITED };
   try {
     const auth = await getAuth();
     await auth.api.signInMagicLink({
@@ -90,6 +103,7 @@ export async function signInWithMagicLink(_prev: ActionState, formData: FormData
 export async function requestPasswordReset(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const email = String(formData.get("email") || "").trim();
   if (!email) return { error: "enter the email you signed up with." };
+  if (!(await allowed("mail", email))) return { error: AUTH_LIMITED };
   try {
     const auth = await getAuth();
     await auth.api.requestPasswordReset({

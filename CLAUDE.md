@@ -69,7 +69,7 @@ env / fx / eq / comp / mod / automation per track.
 │   ├── Preloader.tsx + preloaderMarkup.ts  loading overlay: markup + inline driver
 │   ├── login/ settings/ u/[username]/       auth, account settings, public profiles
 │   ├── set/[id]/              the set player: a recorded live set replayed in the studio (SetPlayer.tsx, forkStore.ts)
-│   ├── GroovePicker.tsx + songs/genres.js  the compose panel's `genre` tab: search 170 genres by name / alias / family, pick one, and a compose turn builds a whole song in it
+│   ├── GroovePicker.tsx + songs/genres.js  the compose panel's `genre` tab: search 184 genres by name / alias / family, pick one, and a compose turn builds a whole song in it
 │   ├── ComposeChat.tsx        the in-studio compose panel: ask for a song, in words; a turn's changes land in a review bar (audition / keep), never straight in
 │   ├── JamPanel.tsx           the jam room: who is in it, the connection (a WebSocket to workers/jamRoom.ts), the invite link. The engine half is public/js/jam.js
 │   ├── shareCard.ts + shareCopy.js  the link preview, and its sentences (who shared what)
@@ -130,6 +130,8 @@ env / fx / eq / comp / mod / automation per track.
 │   ├── audition.mjs           plays a song in a headless browser and reads the meters
 │   ├── polish.mjs             a compose turn's mix and feel pass, in code (levels by role, the groove)
 │   ├── groove.mjs             the groove: one timing and accent map every part of a song shares
+│   ├── variety.mjs            what keeps a new song from being the last one: song memory + random starting ideas
+│   ├── references.mjs         artists, labels and scenes to hear a genre through, one drawn per song
 │   ├── hearing.mjs            the studio's meter report, checked and read as notes for the model
 │   ├── loudness.mjs           levels in code: the fader for a role from how loud each sound measured (loudnessData.mjs,
 │   │                          made by scripts/make-loudness.mjs), and the rebalance after a listen
@@ -2216,6 +2218,10 @@ LFO (8 shapes) ──┴──────▲ MOD1 ─────────�
   voice of the old one and slides there; voices nobody claimed are released
   once that instant's events are done (`releasePending`). `gate` is an
   ordinary synth.
+- **A pattern with no notes for the track lets it go too**: on the first step
+  the transport runs in it (`_heldSlot` / `_seqHeld`, transport.js), only a
+  note the sequence played. It used to drone on through every section it was
+  left out of.
 - **Mute and solo let a latched note go** (`releaseSilencedTracks`,
   signal.js, via the voice's `releaseHeld`). Mute withholds the transport's
   next note, which is the only thing that releases a latch, so a muted drone
@@ -4695,6 +4701,13 @@ first     only the first pass                       !first  every pass but it
   leaves it alone, as with arps and nudges.
 - Builder: `setStep`'s `prob` / `cond` (MCP `set_step`), read back in
   `describePattern`'s `detail`.
+- **A `setStep` past the pattern's end extends it by repeating it**
+  (`repeatedPattern`, songBuilder.js; `resizePattern` pads with silence and is
+  `set_track`'s): doubled until the step is there, 64 at most, and only as far
+  as the section plays (`stepsPlayed`), else refused with why. A pass of the
+  longer pattern is several of the old one, so conditions are rewritten per
+  copy (`condForCopy`) and it sounds as it did. Nothing is changed when the
+  edit itself is refused. `planGaps` reads such a pattern as the planned part.
 
 ## Fill and mute scenes (`perform.js`)
 
@@ -6165,7 +6178,7 @@ owner types. They are the song's, not a version's.
   them alone**: the quick save and the compose autosave send none, and
   `tags: []` is the only way a save clears them. A remix copies its source's.
 - **The field is `TagInput`**: chips and an input whose suggestions are the
-  170 genre names (a native `datalist`, so no popup inside a popup). Enter
+  184 genre names (a native `datalist`, so no popup inside a popup). Enter
   or a comma ends a tag, backspace in an empty field takes the last back,
   and what is typed when the field loses focus becomes a tag. In the save
   box (both the first save and `save new`), and under a songs-menu row
@@ -6852,6 +6865,35 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ list
   `composeReport(db, {by: "planner"})` compares composer / planner pairs and
   `compose:eval --planner on` runs a set with it. `COMPOSE_PLANNER_EFFORT`
   (medium; it was high, and one plan took 290s). `test/composePlanner.test.js`.
+- **Variety is decided in code** (`mcp/variety.mjs`, `test/composeVariety.test.js`).
+  Each turn starts from nothing, so the same ask gave nearly the same song
+  (measured on 51 techno songs: the lancet on 94%, the halo 86%, the siege
+  84%, the drone 69%). A whole song started fresh (`wantsSong` and
+  `startsFresh`) is sent up to three things after its request, in the planner's
+  brief or in the turn's own message when unplanned: MEMORY, the last five
+  songs (title, genre, tempo and key; never their engines), to write a
+  different title, root, riff, kick pattern and form from; one SPARK, an idea
+  about the hook, the rhythm or the form (`SPARKS`), to take or leave; and one
+  REFERENCE from the genre's list (`mcp/references.mjs`: all 184 genres, five
+  or more artists, labels or scenes each, with what to take from them), drawn
+  at random, not one the remembered songs had while there is another. An
+  approach, never a tune, and the name stays out of what is written. Three
+  draws in four weight the house's favourites (`HOUSE_MOST` 3, `HOUSE_MORE`
+  2), except in the broad genres (`BROAD`: plain techno, house, jazz ...),
+  which should come back as themselves. **None of it may argue with the genre's instruments or harmony.** The
+  first version named the engines used most as habits to leave out, asked for
+  other modes and for drums out of character, and added a house style: the
+  next three techno songs had 0, 1 and 2 of the guide's techno engines where
+  the ones before had 6 to 9, and were plainly worse. Vary what is written,
+  not the kit.  is made, never which genre. The request wins over all of it. The memory is `built` in the bucket's `ComposeLimits` object
+  (every song a turn built, kept or not, so building again differs; free and
+  unlocked visitors have one too), then the account's saved songs
+  (`recentSongFacts`, owner only, no presets). The run record keeps what a
+  turn was sent (`review.variety`). `compose:eval --vary` does the same.
+- **`basedOn`** (`ENGINE_CHARACTER`, engineData.js) names the instrument an
+  engine is modelled on and where ours differs, for the planner's catalog,
+  `list_engines` and `describe_engine`. Only engines with a real source have
+  one. The hardware's names stay out of titles, track names and replies.
 - **There is no review step.** A second model call used to read the
   finished song against the request and send notes back (`mcp/critic.mjs`,
   the admin row's `review`); it was taken out. The `critic`, `critic_notes`,
@@ -6968,7 +7010,7 @@ The drawer is laid out around the turn's RESULT, not around a chat log:
 Groove is a TAB of the compose drawer (`ask | genre` in its head; the tab
 says `genre` because `groove` is already the name of the track-list view), not a
 button of its own. The tab holds the picker: a search box with autocomplete
-over 170 genres (by name, alias, then family: `searchGenres`), family filter
+over 184 genres (by name, alias, then family: `searchGenres`), family filter
 chips (`GENRE_FAMILIES`), the picked genre's name and usual tempo, an
 optional "anything else" box, `surprise me` and `build`.
 

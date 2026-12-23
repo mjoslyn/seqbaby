@@ -606,7 +606,7 @@ class NamProcessor extends AudioWorkletProcessor {
         const w = b64ToF32(mm.w);
         if (w.length !== mm.n) throw new Error("the capture's weights are cut short");
         const model = buildModel(mm.arch, mm.cfg, w, kernel());
-        const msr = mm.sr || 48000;
+        const msr = Math.min(192000, Math.max(8000, Number(mm.sr) || 48000));
         prewarm(model, mm.arch, msr);
         this.pending = { model, arch: mm.arch, loud: typeof mm.loud === "number" ? mm.loud : null, sr: msr };
         this.port.postMessage({ type: "info", ok: true, name: mm.name, arch: mm.arch, sr: msr, hostSr: sampleRate, simd: !!model.wasm });
@@ -830,6 +830,49 @@ function waveNetSpec(config, sr, depth, top) {
   const spec = { v: 2, arrays, head, cond };
   if (top && outRowsOf("WaveNet", spec) !== 1) throw new NamError("only mono captures are read");
   return { spec, condW };
+}
+
+/** The most weights a capture may carry: NAM's biggest released models are a
+ *  few hundred thousand. */
+export const NAM_MAX_WEIGHTS = 4_000_000;
+
+/**
+ * Whether a capture as a song carries it ({arch, cfg, sr, n, w}) is one the
+ * worklet can build without hanging: a sane rate, a weight count that is the
+ * shape's own, and sizes a model has. A song is somebody else's data, and
+ * the processor sizes its buffers and its prewarm from these numbers.
+ */
+export function namModelSane(m) {
+  try {
+    if (!m || typeof m !== "object" || typeof m.w !== "string") return false;
+    const sr = m.sr == null ? 48000 : Number(m.sr);
+    if (!(sr >= 8000 && sr <= 192000)) return false;
+    if (!Number.isInteger(m.n) || m.n <= 0 || m.n > NAM_MAX_WEIGHTS) return false;
+    if (m.w.length > Math.ceil(m.n / 3) * 16 + 16) return false;
+    const c = m.cfg;
+    const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+    if (m.arch === "LSTM") {
+      if (!(c && int(c.layers, 1, 8) && c.input === 1 && int(c.hidden, 1, 512))) return false;
+    } else if (m.arch === "Linear") {
+      if (!(c && int(c.rf, 1, 1 << 16))) return false;
+    } else if (m.arch === "WaveNet") {
+      const spec = normWN(c);
+      if (!Array.isArray(spec.arrays) || spec.arrays.length > 16) return false;
+      let rf = 0;
+      for (const a of spec.arrays) {
+        if (!Array.isArray(a.d) || a.d.length > 64 || !Array.isArray(a.ks)) return false;
+        if (![a.c, a.b, a.cin, a.cc].every((x) => int(x, 0, 512))) return false;
+        for (let i = 0; i < a.d.length; i++) {
+          if (!int(a.d[i], 1, 1 << 16) || !int(a.ks[i], 1, 64)) return false;
+          rf += a.d[i] * (a.ks[i] - 1);
+        }
+      }
+      if (rf > 1 << 20) return false;
+    } else return false;
+    return namWeightCount(m.arch, c) === m.n;
+  } catch {
+    return false;
+  }
 }
 
 /** How many weights a model of this shape has (a WaveNet's own and its condition model's). */

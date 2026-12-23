@@ -25,10 +25,10 @@ const delta = (d, more = {}) => ({ choices: [{ delta: d, ...more }] });
 
 test("which ids are OpenRouter's, and the deploy's list of them", () => {
   assert.equal(isOpenRouterModel("openai/gpt-5"), true);
-  assert.equal(isOpenRouterModel("claude-sonnet-5-5"), false);
+  assert.equal(isOpenRouterModel("claude-sonnet-5-6"), false);
   assert.equal(isOpenRouterModel(null), false);
   assert.deepEqual(
-    openRouterModels("openai/gpt-5, google/gemini-2.5-pro:free\nopenai/gpt-5 claude-opus-5-5 bad/<id>").map((m) => m.id),
+    openRouterModels("openai/gpt-5, google/gemini-2.5-pro:free\nopenai/gpt-5 claude-opus-5-6 bad/<id>").map((m) => m.id),
     ["openai/gpt-5", "google/gemini-2.5-pro:free"],
   );
   assert.deepEqual(openRouterModels(undefined), []);

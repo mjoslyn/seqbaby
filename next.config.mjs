@@ -7,6 +7,25 @@ const nextConfig = {
   // as raw static ES modules from public/ and never goes through the bundler,
   // so React StrictMode double-mounting would risk double-booting the engine.
   reactStrictMode: false,
+  // On every page and route: no framing by other sites (clickjacking on the
+  // publish / delete / account buttons; the studio's own ?embed frame and the
+  // set player are same-origin, so they keep working), no MIME sniffing, and
+  // only the origin in a Referer sent elsewhere. Not a script-src policy yet:
+  // the preloader is an inline script and the worklets load from Blob URLs,
+  // so that wants its own pass.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   // The studio moved from / to /studio, and / is the homepage now. Every link
   // already sent out names the old place: a share link (`?s=`), a deep link to
   // a song (`?open=`), a jam invite (`?jam=`). Each is sent on with its query

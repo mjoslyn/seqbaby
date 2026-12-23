@@ -635,6 +635,10 @@ button.sq-btn--danger { color: var(--danger); }
     top: calc(var(--sq-topbar-h, 0px) + var(--sq-transport-h, 0px));
     z-index: 9;
   }
+  /* The scale row and the pattern bar read as one block: no divider or
+     padding between them. Only where the pattern bar shows. */
+  body:not(.view-clips):not(.view-arrange):not(.view-piano):not(.view-mix) .sq-transport { padding-bottom: 0; border-bottom: 0; }
+  .sq-pattern-bar { padding-top: 4px; }
 }
 .sq-pattern__grid {
   display: grid;

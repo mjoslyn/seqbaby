@@ -6,7 +6,7 @@ import { buildRepeatNode, repeatModeIndex } from "./repeat.js";
 import { buildFuzzGunNode, fuzzgunPatternIndex } from "./fuzzgun.js";
 import { WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, buildStageNode, stageScaleMask, stageSelectSet, workletStageKnobs } from "./workletStages.js";
 import { buildVocoderNode, vocoderNodeSet } from "./vocoder.js";
-import { NAM_MIC, buildNamNode, namCabFor } from "./nam.js";
+import { NAM_MIC, buildNamNode, namCabFor, namModelSane } from "./nam.js";
 import { NAM_CABS, NAM_KNOBS, NAM_NODE_KNOBS, NAM_NORMS, PRISM_KNOBS, PRISM_SELECTS, REPEAT_KNOBS, REPEAT_MODES, FUZZGUN_KNOBS, FUZZGUN_PATTERN_NAMES, VOCODER_KNOBS, VOCODER_SELECTS, defaultFxConfig as freshFxConfig } from "./soundDefaults.js";
 import { fxChainOrder, fxInstanceIds, fxStageLevel, fxStageOf } from "./constants.js";
 import { currentBpm } from "./lfo.js";
@@ -1285,7 +1285,9 @@ export class FXRack {
       try { this.namNode?.port.postMessage({ type: "norm", on: norm }); } catch {}
     }
     // a capture is its weights: one without them plays nothing and is dropped
-    if ("model" in c) cfg.model = c.model && typeof c.model === "object" && typeof c.model.w === "string" ? c.model : null;
+    // ... and one whose numbers do not add up (a hand-made song) would hang
+    // the audio thread building it (namModelSane)
+    if ("model" in c) cfg.model = namModelSane(c.model) ? c.model : null;
     this._namSyncModel();
     if (c.cab !== undefined && NAM_CABS.includes(c.cab)) cfg.cab = c.cab;
     if ("ir" in c) cfg.ir = c.ir && typeof c.ir === "object" && typeof c.ir.w === "string" ? c.ir : null;

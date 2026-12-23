@@ -21,12 +21,17 @@
 // COMPOSE_PLANNER. The three-way comparison is --model haiku, --model haiku
 // --planner on, and --model fable.
 //
+// --vary gives each song what the site gives one (mcp/variety.mjs): one random
+// idea, a reference where the genre has a list, and the songs this run has
+// built so far as its memory.
+//
 // It spends real tokens: about a song's worth per case.
 
 import fs from "node:fs";
 import * as sb from "../public/js/songBuilder.js";
 import { runComposeTurn } from "../mcp/composeTurn.mjs";
 import { genreAsk, genreById } from "../app/songs/genres.js";
+import { drawVariety, mergeMemory, rememberSong } from "../mcp/variety.mjs";
 import { turnSpend } from "../lib/data/composeTurns.js";
 
 const args = process.argv.slice(2);
@@ -64,10 +69,13 @@ const picked = only && only !== true ? cases.filter((c) => c.name.includes(only)
 if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENROUTER_API_KEY) { console.error("set ANTHROPIC_API_KEY or OPENROUTER_API_KEY (this runs real turns)"); process.exit(1); }
 
 const results = [];
+let built = [];
 for (const c of picked) {
   process.stderr.write(`${c.name} ... `);
   const row = { name: c.name };
   try {
+    const recent = mergeMemory(built, []);
+    const variety = flag("vary") ? drawVariety({ message: c.message, recent }) : null;
     const out = await runComposeTurn({
       apiKey: process.env.ANTHROPIC_API_KEY,
       // A --model, or --planner id with a vendor in it ("openai/gpt-5")
@@ -77,9 +85,11 @@ for (const c of picked) {
       message: c.message,
       session: JSON.parse(JSON.stringify(sb.newSong())),
       unnamed: true,
+      variety,
       ...(typeof flag("planner") === "string" ? { planner: flag("planner") } : {}),
     });
     const song = sb.fromBlob(out.session);
+    built = [rememberSong(out.session, { title: out.title, genre: out.genre, ref: variety?.reference?.name }), ...built];
     const notes = sb.productionNotes(song);
     const spend = turnSpend(out.model, out.usage);
     Object.assign(row, {
