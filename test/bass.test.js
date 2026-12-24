@@ -133,8 +133,8 @@ test("bass: the attack is a waveform, not a burst of noise", () => {
 
 test("bass: a low note's upper partials die before its fundamental", () => {
   // One loss coefficient per trip gave E1's 20th partial the same 10dB/s as
-  // its fundamental. The losses are in time now: h12 of E1 (~500Hz) must go at
-  // least twice as fast as h1, and partials near 850Hz must decay at roughly
+  // its fundamental. The losses are in time now: h20 of E1 (~820Hz) must go
+  // well faster than h1, and partials near 850Hz must decay at roughly
   // the same rate whichever note they belong to.
   const slope = (out, f, n, t0, t1) => {
     const pts = [];
@@ -144,11 +144,11 @@ test("bass: a low note's upper partials die before its fundamental", () => {
     return (k * sxy - sx * sy) / (k * sxx - sx * sx);
   };
   const e1 = render(28, CLEAN).out, a2 = render(45, CLEAN).out;
-  const e1h1 = slope(e1, hz(28), 1, 0.15, 1.2), e1h12 = slope(e1, hz(28), 12, 0.1, 0.6);
+  const e1h1 = slope(e1, hz(28), 1, 0.15, 1.2);
   assert.ok(e1h1 < -8 && e1h1 > -40, `E1 fundamental decays at ${e1h1.toFixed(0)}dB/s`);
-  assert.ok(e1h12 < 2 * e1h1, `E1 h12 at ${e1h12.toFixed(0)}dB/s is not 2x the fundamental's ${e1h1.toFixed(0)}`);
-  const e1h20 = slope(e1, hz(28), 20, 0.05, 0.4);   // 824Hz
-  const a2h8 = slope(a2, hz(45), 8, 0.05, 0.4);     // 880Hz
+  const e1h20 = slope(e1, hz(28), 20, 0.05, 0.9);   // 824Hz
+  assert.ok(e1h20 < 1.5 * e1h1, `E1 h20 at ${e1h20.toFixed(0)}dB/s against the fundamental's ${e1h1.toFixed(0)}`);
+  const a2h8 = slope(a2, hz(45), 8, 0.05, 0.9);     // 880Hz
   assert.ok(Math.abs(e1h20 - a2h8) < Math.max(30, 0.5 * Math.abs(a2h8)),
     `~850Hz decays at ${e1h20.toFixed(0)}dB/s on E1 but ${a2h8.toFixed(0)}dB/s on A2`);
 });

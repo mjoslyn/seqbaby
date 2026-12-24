@@ -107,6 +107,8 @@ typedef struct {
   double bright;                                          // dB of bright cap across the volume
   double pwr, bias, sagR, sagT;                           // drive into the output pair, bias (AB..A), supply
   double resDb, topDb, topF;                              // speaker impedance: bump at 110Hz, rise above topF
+  double low;                                             // bass amps: where the output transformer starts (0: a guitar's)
+  double mf, mdb, blend;                                  // a voicing bell; and clean lows mixed back under the dirt
 } Amp;
 static const Amp AMPS[] = {
   // big American combo: one stage, the scooped stack, a recovery stage, big clean output
@@ -122,6 +124,17 @@ static const Amp AMPS[] = {
   // modern: four in a row, lows cut early so mutes stay tight, put back at the speaker
   { "hi", 4, 3, {{1800,.68e-6,1.0e-9,68e3,9500,.36},{1800,1e-6,2.2e-9,330e3,8500,.22},{39000,.1e-6,20e-9,330e3,8000,.30},{820,100e-6,22e-9,220e3,8000,.75}}, .55,.42,.6, 1, .20, 0, .75, .28, .06, .08, 7, 5, 2600 },
   // jazz: transistors. Clean until the rails, and the rails are a long way off
+  // ---- bass amps: transformers and speakers that go an octave lower
+  // flip-top: two stages and a small cathode-biased pair, all middle, breaks up round
+  { "flip", 2, 0, {{1500,25e-6,47e-9,68e3,6500,.60},{1500,25e-6,47e-9,150e3,5500,.20}}, .5,.5,.5, -1, .026, 0, 1.6, .5, .22, .14, 4, 0, 2400, 26, 420, 3 },
+  // valve stack: a lot of bottles. Clean and wide until the preamp gives, then it growls
+  { "svt", 3, 1, {{1500,25e-6,47e-9,68e3,9000,.045},{1500,25e-6,47e-9,100e3,9000,.12},{1500,25e-6,47e-9,220e3,8000,.32}}, .5,.5,.5, -1, .06, 1, 1.15, .4, .10, .12, 4, 2, 2600, 24, 650, -3 },
+  // British head: the plexi's circuit with bigger caps, driven at the output
+  { "pig", 2, 1, {{1500,25e-6,22e-9,68e3,8000,.08},{820,100e-6,47e-9,220e3,8000,.70}}, .5,.8,.75, 1, .14, 1, 1.5, .4, .16, .10, 4, 2, 2400, 28, 700, 2 },
+  // solid state: transistors with a hard edge and a lift where the strings bite
+  { "gk", 0, -1, {{0}}, .5,.5,.5, -1, 1.0, 0, 3, .9, .02, .10, 2, 1, 3000, 22, 1900, 4 },
+  // grit: a modern overdriven preamp, everything under 200Hz kept clean and put back
+  { "grit", 3, 2, {{2700,.68e-6,2.2e-9,68e3,9000,.20},{4700,1e-6,4.7e-9,330e3,7000,.30},{1500,25e-6,22e-9,220e3,6000,.22}}, .5,.5,.5, -1, .30, 0, .8, .4, .04, .10, 3, 1, 2600, 24, 900, 2, .9 },
   { "jazz", 0, -1, {{0}}, .45,.6,.5, 0, 1.0, 1, 5, .9, .02, .10, 2, 1, 3000 },
 };
 static double softplus(double x) { return x > 40 ? x : log1p(exp(x)); }
@@ -140,8 +153,9 @@ int main(int argc, char **argv) {
   else tmb(&stack, A->t, A->m, lt, 250e3, 250e3, 10e3, 100e3, 250e-12, 100e-9, 47e-9);
   BQ up[4], dn[4]; const double q8[4] = { .5098, .6013, .9000, 2.5629 };
   for (int i = 0; i < 4; i++) up[i] = dn[i] = rbj('l', 20500, q8[i], 0);
-  BQ bright = rbj('s', 1800, .7, A->bright), hp = rbj('h', 45, .7, 0), otl = rbj('l', 11000, .6, 0), pre = rbj('h', 25, .7, 0);
-  BQ res = rbj('p', 110, 1.0, A->resDb), top = rbj('s', A->topF, .7, A->topDb);
+  BQ bright = rbj('s', 1800, .7, A->bright), hp = rbj('h', A->low ? A->low : 45, .7, 0), otl = rbj('l', 11000, .6, 0), pre = rbj('h', 25, .7, 0);
+  BQ res = rbj('p', A->low ? 62 : 110, 1.0, A->resDb), top = rbj('s', A->topF, .7, A->topDb);
+  BQ mid = rbj('p', A->mf ? A->mf : 1000, .8, A->mdb), lo1 = rbj('l', 200, .7, 0), hi1 = rbj('h', 200, .7, 0);
   double B = 1, dcx = 0, dcy = 0; float x;
   double i0 = pow(softplus(A->bias * 6) / 6, 1.5);
   long warm = 48000;                                       // settle the supplies and caps on silence
@@ -152,10 +166,11 @@ int main(int argc, char **argv) {
       double u = o ? 0 : x * OS;
       for (int i = 0; i < 4; i++) u = bq(&up[i], u);
       u = bq(&pre, u);
-      if (A->n == 0) { u = f3(&stack, u) * 6; u = u / pow(1 + pow(fabs(u) / 3, 4), .25); }
+      double keep = 0; if (A->blend) { keep = bq(&lo1, u); keep *= 4; keep = keep / sqrt(1 + keep * keep / 1.5); u = bq(&hi1, u); }
+      if (A->n == 0) { u = fmv >= 0 ? f3(&stack, u) * 6 : bq(&mid, u) * 1.6; u = u / pow(1 + pow(fabs(u) / 3, 4), .25); }
       for (int i = 0; i < A->n; i++) {
         u = tri_run(&T[i], u);
-        if (i == A->stackAt) { if (fmv >= 0) u = f3(&stack, u); u = bq(&bright, u) * A->vol; }
+        if (i == A->stackAt) { if (fmv >= 0) u = f3(&stack, u); u = bq(&bright, u) * A->vol; if (A->mdb) u = bq(&mid, u); }
       }
       // phase inverter, then two halves of an output stage pulling in turn
       double d = u * A->pwr * .25; d = d / pow(1 + pow(fabs(d) / 2.6, 3), 1. / 3);
@@ -165,6 +180,7 @@ int main(int argc, char **argv) {
       B += ((1 - A->sagR * fmax(0, ia + ib - 2 * i0)) - B) / (A->sagT * FS);
       double p = bq(&otl, bq(&hp, ia - ib));
       p = bq(&top, bq(&res, p));
+      if (A->blend) p = .55 * p + A->blend * keep;
       for (int i = 0; i < 4; i++) p = bq(&dn[i], p);
       y = p;
     }

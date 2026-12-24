@@ -2492,7 +2492,8 @@ function wireFxReadouts(root, prefix, cfgOf) {
 function namRackOf(t, id) { return isFxInstanceId(id) ? t.fxRack?._extra?.[id] : t.fxRack; }
 
 let _namAmps = null;
-const namAmps = () => (_namAmps ??= import("./namAmps.js").then((m) => m.NAM_AMPS).catch((e) => { _namAmps = null; throw e; }));
+const namAmps = () => (_namAmps ??= Promise.all([import("./namAmps.js"), import("./namBassAmps.js")])
+  .then(([g, b]) => [...g.NAM_AMPS.map((a) => ({ ...a, group: "guitar" })), ...b.NAM_BASS_AMPS.map((a) => ({ ...a, group: "bass" }))]).catch((e) => { _namAmps = null; throw e; }));
 
 function wireNamRow(t, row, id) {
   if (row._namPaint) return;
@@ -2555,7 +2556,11 @@ function wireNamRow(t, row, id) {
   // time a row needs the list.
   if (pick) {
     const fill = () => namAmps().then((amps) => {
-      if (pick.options.length < 2) for (const a of amps) { const o = new Option(a.name, a.id); o.title = a.tip; pick.add(o); }
+      if (pick.options.length < 2) for (const g of ["guitar", "bass"]) {
+        const og = document.createElement("optgroup"); og.label = g;
+        for (const a of amps) if (a.group === g) { const o = new Option(a.name, a.id); o.title = a.tip; og.append(o); }
+        pick.append(og);
+      }
       paint();
     }).catch(() => { pick.hidden = true; });
     fill();

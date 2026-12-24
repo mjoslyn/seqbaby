@@ -1026,7 +1026,7 @@ export const BASS_NUM_CTLS = [
 
 /** Select controls: [short key, default, [values]]. */
 export const BASS_SEL_CTLS = [
-  ["amp",   "svt",   ["di", "flip", "svt", "gk"]],
+  ["amp",   "svt",   ["di", "flip", "svt", "pig", "gk", "grit"]],
   ["cab",   "8x10",  ["8x10", "4x10", "1x15", "2x12", "di"]],
   ["pkupt", "p",     ["j", "p", "mm"]],
   ["strs",  "round", ["round", "flat"]],
@@ -1076,7 +1076,7 @@ const BASS_TONES = {
   "pick grind": {
     d: "a plectrum by the bridge, roundwounds, and a solid-state amp with all the mids in",
     drive: 0.72, tone: 0.85, comp: 0.35, sustain: 0.45,
-    p: { pick: 0.05, attack: 1, stiff: 0.6, pkup: 0.05, mute: 0.1, fret: 0.4,
+    p: { pick: 0.11, attack: 1, stiff: 0.6, pkup: 0.08, mute: 0.1, fret: 0.4,
          grind: 0.6, xover: 0.35, sub: 0,
          bass: 0.5, lomid: 0.45, himid: 0.7, treb: 0.7, hpf: 0.3, mic: 0.6,
          amp: "gk", cab: "4x10", pkupt: "j", strs: "round" },
@@ -1084,7 +1084,7 @@ const BASS_TONES = {
   "slap funk": {
     d: "thumb against the frets, fresh roundwounds, mids scooped out and compressed hard, all the clank left in",
     drive: 0.3, tone: 0.95, comp: 0.75, sustain: 0.6,
-    p: { pick: 0.04, attack: 0.85, stiff: 0.7, pkup: 0.06, mute: 0, fret: 0.85,
+    p: { pick: 0.12, attack: 0.85, stiff: 0.7, pkup: 0.09, mute: 0, fret: 0.6,
          grind: 0.1, xover: 0.5, sub: 0,
          bass: 0.72, lomid: 0.25, himid: 0.35, treb: 0.85, hpf: 0.25, mic: 0.7,
          amp: "di", cab: "4x10", pkupt: "mm", strs: "round" },
@@ -1116,10 +1116,10 @@ const BASS_TONES = {
   "growl": {
     d: "a jazz bass on the bridge pickup with the mids up and just enough dirt to snarl, nasal and forward",
     drive: 0.6, tone: 0.8, comp: 0.4, sustain: 0.6,
-    p: { pick: 0.07, attack: 0.55, stiff: 0.55, pkup: 0.05, mute: 0, fret: 0.35,
+    p: { pick: 0.13, attack: 0.55, stiff: 0.55, pkup: 0.07, mute: 0, fret: 0.35,
          grind: 0.4, xover: 0.45, sub: 0,
          bass: 0.45, lomid: 0.4, himid: 0.72, treb: 0.62, hpf: 0.28, mic: 0.55,
-         amp: "svt", cab: "8x10", pkupt: "j", strs: "round" },
+         amp: "pig", cab: "8x10", pkupt: "j", strs: "round" },
   },
   "octave sub": {
     d: "an octaver under the note with the top filtered off, half bass and half synth",
@@ -1132,10 +1132,18 @@ const BASS_TONES = {
   "pop punk": {
     d: "plectrum, roundwounds, the mids pulled out and the top wound up until every note is an attack, bright and fast",
     drive: 0.65, tone: 0.9, comp: 0.55, sustain: 0.3,
-    p: { pick: 0.06, attack: 1, stiff: 0.6, pkup: 0.07, mute: 0.2, fret: 0.5,
+    p: { pick: 0.12, attack: 1, stiff: 0.6, pkup: 0.1, mute: 0.2, fret: 0.5,
          grind: 0.45, xover: 0.4, sub: 0,
          bass: 0.68, lomid: 0.3, himid: 0.5, treb: 0.82, hpf: 0.35, mic: 0.65,
          amp: "gk", cab: "4x10", pkupt: "p", strs: "round" },
+  },
+  "modern grit": {
+    d: "fingers into an overdriven preamp with everything under it kept clean, a full bottom and a filthy top",
+    drive: 0.6, tone: 0.75, comp: 0.5, sustain: 0.55,
+    p: { pick: 0.16, attack: 0.6, stiff: 0.5, pkup: 0.1, mute: 0, fret: 0.3,
+         grind: 0, xover: 0.4, sub: 0,
+         bass: 0.58, lomid: 0.42, himid: 0.55, treb: 0.55, hpf: 0.25, mic: 0.5,
+         amp: "grit", cab: "8x10", pkupt: "mm", strs: "round" },
   },
 };
 
