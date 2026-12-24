@@ -74,7 +74,7 @@ const FX = [
   ["auto-wah", "a wah that follows the envelope of what you play."],
   ["chorus", "chorus, with rate and depth."],
   ["phaser", "phaser, with rate and depth."],
-  ["flanger", "flanger, with rate and feedback."],
+  ["flanger", "a flanger modelled on a rack unit from 1980: two analog delay lines, regeneration up to a howl, a manual sweep, an envelope follower and a long delay for doubling."],
   ["pitch shift", "a pitch shifter, in semitones."],
   ["beat repeat", "a beat repeat and a slicer, clocked by the sequencer, so repeats and swapped slices land on the grid."],
   ["prism", "four modules in one stage: a character, a movement, a diffusion and a texture, each with five modes."],

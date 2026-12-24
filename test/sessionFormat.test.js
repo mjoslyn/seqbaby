@@ -19,7 +19,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { migrateLegacyNames, migrateModKey, migrateTrackNames, SET_VERSION, validateSet } from "../public/js/sessionFormat.js";
+import { NEW_FLANGER, OLD_FLANGER, migrateLegacyNames, migrateModKey, migrateTrackNames, SET_VERSION, validateSet } from "../public/js/sessionFormat.js";
 
 const track = (over = {}) => ({ engineKey: "plaits:0", length: 16, ...over });
 const session = (over = {}) => ({ _version: SET_VERSION, bpm: 120, swing: 0, tracks: [track()], ...over });
@@ -330,4 +330,20 @@ test("a prism written before the routing existed plays as the chain it was", () 
   assert.equal("route" in td.fxConfig.delay, false);
   // one that names its routing keeps it
   assert.equal(migrateTrackNames({ fxConfig: { prism: { route: "split" } } }).fxConfig.prism.route, "split");
+});
+
+test("a flanger from before the model keeps its sweep where it was used, and takes the new defaults where it was not", async () => {
+  const { workletStageDefaults } = await import("../public/js/fxStageSpecs.js");
+  assert.deepEqual(NEW_FLANGER, workletStageDefaults().flanger);
+  const old = (wet) => ({ fxConfig: { flanger: { wet, rate: 0.2, fbk: 0.7 } } });
+  const td = migrateTrackNames({ ...old(0.4), baseSound: old(0), patterns: [{ sound: old(1) }] });
+  assert.deepEqual(td.fxConfig.flanger, { wet: 0.4, rate: 0.2, fbk: 0.7, ...OLD_FLANGER });
+  assert.deepEqual(td.baseSound.fxConfig.flanger, NEW_FLANGER);
+  assert.equal(td.patterns[0].sound.fxConfig.flanger.width, 0);
+  const again = JSON.stringify(td); migrateTrackNames(td); assert.equal(JSON.stringify(td), again);
+  // at zero on the knob, but a lane or an lfo brings it in: that is using it
+  const lane = migrateTrackNames({ ...old(0), patterns: [{ automation: { "fx.flanger": { enabled: true, values: [1] } } }] });
+  assert.equal(lane.fxConfig.flanger.depth, OLD_FLANGER.depth);
+  const lfo = migrateTrackNames({ ...old(0), lfoConfig: { flanger: { enabled: true } } });
+  assert.equal(lfo.fxConfig.flanger.depth, OLD_FLANGER.depth);
 });

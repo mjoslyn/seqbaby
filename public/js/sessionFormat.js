@@ -189,6 +189,32 @@ function migrateRepeatPitch(o) {
   return moved;
 }
 
+// The flanger became a model of an analog unit (stageSources.js) with a depth,
+// a manual delay, two lines and a polarity. The old one was a sine from 0.5 to
+// 5ms, the same on both sides, so a sound that USED it (it was up, or `held`:
+// something drives it) says that in the new knobs. One lying at zero gets
+// the new defaults (every old song carries one), written out rather than
+// dropped: a patch or a locked pattern has to switch a running flanger off.
+// Known by having no `mode`.
+export const OLD_FLANGER = { depth: 0.65, manual: 0.29, width: 0, follow: 0, mode: "flange", phase: "plus" };
+export const NEW_FLANGER = { wet: 0, mode: "flange", phase: "plus", rate: 0.06, depth: 0.8, manual: 0.3, fbk: 0.55, width: 0.5, follow: 0 };
+function migrateFlanger(o, held) {
+  const fc = o?.fxConfig;
+  if (!fc || typeof fc !== "object") return;
+  for (const k of Object.keys(fc)) {
+    if (k !== "flanger" && !/^flanger#[0-9]+$/.test(k)) continue;
+    const c = fc[k];
+    if (!c || typeof c !== "object" || c.mode != null) continue;
+    fc[k] = Number(c.wet) > 0 || held ? { wet: 0, rate: 0.3, fbk: 0.5, ...OLD_FLANGER, ...c } : { ...NEW_FLANGER };
+  }
+}
+/** Whether an LFO or a lane anywhere on a track works its flanger. */
+function flangerHeld(td) {
+  const lfo = (o) => Object.entries(o?.lfoConfig || {}).some(([k, c]) => /^flanger/.test(k) && c?.enabled);
+  const pats = Array.isArray(td?.patterns) ? td.patterns : [];
+  return lfo(td) || lfo(td?.baseSound) || pats.some(p => lfo(p?.sound) || Object.keys(p?.automation || {}).some(k => /^fx\.flanger/.test(k)));
+}
+
 // The amp's drive was an input gain in front of every stage. With the chain
 // reorderable it became a stage of its own, gain, placeable anywhere: a sound
 // that turned the old knob gets a gain stage holding that drive at the TOP of
@@ -273,7 +299,7 @@ export function migrateOracleModel(params) {
 }
 
 /** A sound snapshot, or anything shaped like one (a track, a saved patch). */
-function migrateSoundNames(o, engineKey) {
+function migrateSoundNames(o, engineKey, flanging) {
   if (!o || typeof o !== "object") return false;
   if (engineKey === "dm:contagion") migrateContagionSplit(o.params);
   if (engineKey === "dm:ladder") migrateLadderFilter(o.params);
@@ -282,6 +308,7 @@ function migrateSoundNames(o, engineKey) {
   renameKeys(o.lfoConfig, migrateModKey);
   migrateCrushRate(o);
   migratePrismRoute(o);
+  migrateFlanger(o, flanging);
   migrateAmpDrive(o);
   return migrateRepeatPitch(o);
 }
@@ -295,8 +322,9 @@ export function migrateTrackNames(td) {
   if (!td || typeof td !== "object") return td;
   if (LEGACY_ENGINE_KEYS[td.engineKey]) td.engineKey = LEGACY_ENGINE_KEYS[td.engineKey];
   const ek = td.engineKey;
-  const repeatMoved = migrateSoundNames(td, ek);   // the live sound
-  migrateSoundNames(td.baseSound, ek); // the sound every unlocked pattern shares
+  const fl = flangerHeld(td);
+  const repeatMoved = migrateSoundNames(td, ek, fl);   // the live sound
+  migrateSoundNames(td.baseSound, ek, fl); // the sound every unlocked pattern shares
   for (const p of Array.isArray(td.patterns) ? td.patterns : []) {
     if (!p || typeof p !== "object") continue;
     renameKeys(p.automation, migrateModKey);
@@ -305,7 +333,7 @@ export function migrateTrackNames(td) {
     if (lane && Array.isArray(lane.values)) {
       lane.values = lane.values.map(v => (Number.isFinite(Number(v)) ? 0.5 - Math.min(1, Math.max(0, Number(v))) / 4 : v));
     }
-    migrateSoundNames(p.sound, ek);   // a p-locked pattern's own sound
+    migrateSoundNames(p.sound, ek, fl);   // a p-locked pattern's own sound
   }
   return td;
 }

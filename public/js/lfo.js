@@ -313,7 +313,6 @@ export function getModTarget(t, key) {
     case "autowah":      return rack.autowah?.wet ?? null;
     case "chorus":       return rack.chorus?.wet ?? null;
     case "phaser":       return rack.phaser?.wet ?? null;
-    case "flanger":      return rack.flangerWet?.gain ?? null;
     case "pitch":        return rack.pitchshift?.wet ?? null;
     // sub-params
     case "fuzz_drive":   return rack.fuzzDrive?.gain ?? null;
@@ -326,8 +325,6 @@ export function getModTarget(t, key) {
     case "chorus_rate":  return rack.chorus?.frequency ?? null;
     case "chorus_depth": return rack.chorus?.depth ?? null;  // may not be Signal — returns null if so
     case "phaser_rate":  return rack.phaser?.frequency ?? null;
-    case "flanger_rate": return rack.flangerLFO?.frequency ?? null;
-    case "flanger_fbk":  return rack.flangerFeedback?.gain ?? null;
     case "delay_time":   return rack.delay?.delayTime ?? null;
     case "delay_fbk":    return rack.delay?.feedback ?? null;
   }

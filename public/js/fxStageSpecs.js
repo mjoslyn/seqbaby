@@ -1,5 +1,5 @@
 // ---- The worklet stages, as data ---------------------------------------------
-// Eight rack stages share one path through the app (workletStages.js): each is
+// Nine rack stages share one path through the app (workletStages.js): each is
 // an AudioWorklet node inside the rack's linear wet/dry crossfade, every knob a
 // 0..1 k-rate AudioParam, every select a message. What each one IS lives here,
 // once: its knobs (default, label, what it does), its selects, whether it takes
@@ -39,6 +39,22 @@ export const WORKLET_STAGE_SPECS = {
     selects: {
       shape: [["duck", "gate", "saw", "ramp", "trance"], "duck", "shape",
         "duck pulls down on the beat and lets go, gate cuts each beat in half, saw falls, ramp rises, trance chops sixteenths in a fixed pattern"],
+    },
+  },
+  flanger: {
+    label: "flanger", color: "#7adfc8",
+    tip: "two analog delay lines swept against the track: jets and hollow whooshes, or a doubler with the long delay",
+    knobs: {
+      rate:   [0.06, "rate",   "how fast it sweeps: one pass in twenty seconds up to four a second"],
+      depth:  [0.8,  "depth",  "how far the sweep travels; zero parks it wherever manual is"],
+      manual: [0.3,  "manual", "where the delay sits: short and metallic at the bottom, long and full at the top. Sweep it by hand with depth down"],
+      fbk:    [0.55, "fbk",    "regeneration: how much goes round again, up to a howl that takes seconds to die"],
+      width:  [0.5,  "width",  "the right side's sweep against the left's: together at zero, crossing over at the top"],
+      follow: [0,    "follow", "the track's own level pushes the sweep upwards, so louder notes whoosh further"],
+    },
+    selects: {
+      mode:  [["flange", "double"], "flange", "delay", "flange: the short delay. double: the long one, for doubling and slapback"],
+      phase: [["plus", "minus"], "plus", "phase", "plus rings on the harmonics; minus turns the delayed signal over, hollow and thinner in the bass"],
     },
   },
   resonator: {
@@ -158,6 +174,11 @@ export const SHIMMER_INTERVALS = [5, 7, 12, 19, 24];
 export const RESONATOR_CHORDS = {
   unison: [0], octaves: [0, 12], fifths: [0, 7, 12], major: [0, 4, 7], minor: [0, 3, 7], sus: [0, 5, 7],
 };
+/** The flanger's two delay ranges, in seconds, and how much of each a full
+ *  sweep covers (a doubler that swept its whole range would be a siren). */
+export const FLANGER_RANGES = { flange: [0.00035, 0.012, 1], double: [0.012, 0.05, 0.15] };
+/** The sweep's speed in Hz at a knob position: the knob it always had. */
+export const flangerHz = (v) => 0.05 + 3.95 * Math.min(1, Math.max(0, Number(v) || 0));
 export const pickFrom = (list, v) => list[Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * (list.length - 1))];
 
 /**

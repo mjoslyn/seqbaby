@@ -332,11 +332,6 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
       rack.config.shaper.preamp = vv;
       ramp(rack.shaperPreamp?.gain, shaperPreampGain(vv), shaperPreampGain(vn));
       return;
-    case "fx.flanger":
-      rack.config.flanger.wet = vv;
-      ramp(rack.flangerWet?.gain, vv, vn);
-      ramp(rack.flangerDry?.gain, 1 - vv, 1 - vn);
-      return;
     case "fx.crush":
       rack.config.crush.wet = vv;
       ramp(rack.crushWetBus?.gain, vv, vn);
@@ -403,14 +398,6 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
     case "fx.phaser.rate":
       rack.config.phaser.rate = vv;
       ramp(rack.phaser?.frequency, 0.05 + vv * 3.95, 0.05 + vn * 3.95);
-      return;
-    case "fx.flanger.rate":
-      rack.config.flanger.rate = vv;
-      ramp(rack.flangerLFO?.frequency, 0.05 + vv * 3.95, 0.05 + vn * 3.95);
-      return;
-    case "fx.flanger.fbk":
-      rack.config.flanger.fbk = vv;
-      ramp(rack.flangerFeedback?.gain, vv * 0.9, vn * 0.9);
       return;
     case "fx.delay.time":
       // The time only: a synced delay stays synced, so the next write through

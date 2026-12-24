@@ -32,7 +32,6 @@ export function defaultFxConfig() {
     autowah:    { wet: 0, sens: 0.5, range: 0.5 },
     chorus:     { wet: 0, rate: 0.5, depth: 0.5 },
     phaser:     { wet: 0, rate: 0.3, depth: 0.5 },
-    flanger:    { wet: 0, rate: 0.3, fbk: 0.5 },
     pitchshift: { wet: 0, semitones: 0 },
     // Beat repeat / slicer (repeat.js), clocked by the transport. The discrete
     // knobs (interval, offset, gate, grid) are 0..1 positions on the lists
@@ -67,7 +66,7 @@ export function defaultFxConfig() {
     delay:      { time: 0.375, fbk: 0.35, wet: 0, sync: false, div: 0.5 },
     reverb:     { decay: 2, wet: 0 },
     // The worklet stages (fxStageSpecs.js): tape stop, pump, resonator,
-    // harmonizer, ott, rotary, shimmer, talk box. Off, every knob at rest.
+    // harmonizer, ott, flanger, rotary, shimmer, talk box. Off, every knob at rest.
     ...workletStageDefaults(),
   };
 }

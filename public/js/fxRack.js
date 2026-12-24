@@ -38,7 +38,7 @@ export const FX_APPLY = {
   amp: "applyAmp", gain: "applyGain", pan: "applyPan", vinyl: "applyVinyl", cassette: "applyCassette", fuzz: "applyFuzz",
   ringmod: "applyRingMod", shaper: "applyWaveShaper", crush: "applyCrush",
   autowah: "applyAutoWah", chorus: "applyChorus", phaser: "applyPhaser",
-  flanger: "applyFlanger", pitchshift: "applyPitchShift", vocoder: "applyVocoder", repeat: "applyRepeat", fuzzgun: "applyFuzzGun", prism: "applyPrism", nam: "applyNam",
+  pitchshift: "applyPitchShift", vocoder: "applyVocoder", repeat: "applyRepeat", fuzzgun: "applyFuzzGun", prism: "applyPrism", nam: "applyNam",
   delay: "applyDelay", reverb: "applyReverb",
   ...Object.fromEntries(WORKLET_STAGE_KEYS.map(k => [k, `applyStage_${k}`])),
 };
@@ -92,7 +92,6 @@ export class FXRack {
     if (!config.ringmod)    config.ringmod    = { wet: 0, freq: 0.35 };
     if (!config.autowah)    config.autowah    = { wet: 0, sens: 0.5, range: 0.5 };
     if (!config.phaser)     config.phaser     = { wet: 0, rate: 0.3, depth: 0.5 };
-    if (!config.flanger)    config.flanger    = { wet: 0, rate: 0.3, fbk: 0.5 };
     if (!config.pitchshift) config.pitchshift = { wet: 0, semitones: 0 };
     // Filled field by field, not only when absent: a sparse song (the song
     // builder writes only what was set) can carry a prism with just its mix.
@@ -316,30 +315,6 @@ export class FXRack {
       wet: config.phaser.wet ?? 0,
     });
 
-    // flanger: native short feedback-delay + LFO-modulated delay time
-    this.flangerIn = ctx.createGain();
-    this.flangerDry = ctx.createGain();
-    this.flangerWet = ctx.createGain();
-    this.flangerSum = ctx.createGain();
-    this.flangerDelayNode = ctx.createDelay(0.02);
-    this.flangerDelayNode.delayTime.value = 0.003;
-    this.flangerFeedback = ctx.createGain();
-    this.flangerFeedback.gain.value = 0.5;
-    this.flangerLFO = new Tone.LFO({
-      frequency: 0.05 + (config.flanger.rate ?? 0.3) * 3.95,
-      min: 0.0005,
-      max: 0.005,
-      type: "sine",
-    }).start();
-    this.flangerLFO.connect(this.flangerDelayNode.delayTime);
-    this.flangerIn.connect(this.flangerDry);
-    this.flangerIn.connect(this.flangerDelayNode);
-    this.flangerDelayNode.connect(this.flangerFeedback);
-    this.flangerFeedback.connect(this.flangerDelayNode);
-    this.flangerDelayNode.connect(this.flangerWet);
-    this.flangerDry.connect(this.flangerSum);
-    this.flangerWet.connect(this.flangerSum);
-
     this.pitchshift = new Tone.PitchShift({
       pitch: config.pitchshift.semitones ?? 0,
       windowSize: 0.1,
@@ -413,7 +388,7 @@ export class FXRack {
     this.fuzzgunDryBus.connect(this.fuzzgunSum);
     this.fuzzgunWetBus.connect(this.fuzzgunSum);
 
-    // ── the worklet stages (workletStages.js): one shape for all eight ──
+    // ── the worklet stages (workletStages.js): one shape for all nine ──
     // in → node → wet, beside a dry bus, both into a sum; `wet` the linear
     // crossfade. With no node (not registered yet) the input goes straight
     // to the wet bus and the stage passes its signal.
@@ -601,7 +576,6 @@ export class FXRack {
       { key: "autowah",    ins: [toneIn(this.autowah)],                 out: this.autowah },
       { key: "chorus",     ins: [toneIn(this.chorus)],                  out: this.chorus },
       { key: "phaser",     ins: [toneIn(this.phaser)],                  out: this.phaser },
-      { key: "flanger",    ins: [this.flangerIn],                       out: this.flangerSum },
       { key: "pitchshift", ins: [toneIn(this.pitchshift)],              out: this.pitchshift },
       { key: "vocoder",    ins: [this.vocoderDryBus, this.vocoderIn],   out: this.vocoderSum },
       { key: "repeat",     ins: [this.repeatDryBus, this.repeatIn],     out: this.repeatSum },
@@ -642,7 +616,6 @@ export class FXRack {
     this.applyAutoWah(config.autowah);
     this.applyChorus(config.chorus);
     this.applyPhaser(config.phaser);
-    this.applyFlanger(config.flanger);
     this.applyPitchShift(config.pitchshift);
     this.applyCrush(config.crush);
     this.applyRepeat(config.repeat);
@@ -1030,23 +1003,6 @@ export class FXRack {
       try { this.phaser.octaves = 1 + depth * 5; } catch {}
     }
     this._updateStage("phaser");
-  }
-
-  applyFlanger({ wet, rate, fbk }) {
-    if (wet !== undefined) {
-      this.config.flanger.wet = wet;
-      this.flangerDry.gain.value = 1 - wet;
-      this.flangerWet.gain.value = wet;
-    }
-    if (rate !== undefined) {
-      this.config.flanger.rate = rate;
-      try { this.flangerLFO.frequency.value = 0.05 + rate * 3.95; } catch {}
-    }
-    if (fbk !== undefined) {
-      this.config.flanger.fbk = fbk;
-      this.flangerFeedback.gain.value = Math.max(0, Math.min(0.9, fbk * 0.9));
-    }
-    this._updateStage("flanger");
   }
 
   applyPitchShift({ wet, semitones }) {
@@ -1529,14 +1485,6 @@ export class FXRack {
     try { this.shaperPreamp.disconnect(); } catch {}
     try { this.shaperNode.disconnect(); } catch {}
     try { this.shaperPost.disconnect(); } catch {}
-    try { this.flangerIn.disconnect(); } catch {}
-    try { this.flangerDry.disconnect(); } catch {}
-    try { this.flangerWet.disconnect(); } catch {}
-    try { this.flangerDelayNode.disconnect(); } catch {}
-    try { this.flangerFeedback.disconnect(); } catch {}
-    try { this.flangerSum.disconnect(); } catch {}
-    try { this.flangerLFO.stop(); } catch {}
-    try { this.flangerLFO.dispose(); } catch {}
     try { this.output.disconnect(); } catch {}
     try { this.autowah.dispose(); } catch {}
     try { this.chorus.dispose(); } catch {}

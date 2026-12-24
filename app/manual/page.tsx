@@ -1676,6 +1676,19 @@ export default function ManualPage() {
             records. With the transport stopped it keeps firing at the last tempo.
           </p>
           <p>
+            The <span className={styles.ui}>flanger</span> is a model of a rack unit
+            from 1980, two analog delay lines swept against the track.{" "}
+            <span className={styles.ui}>manual</span> sets where the delay sits and{" "}
+            <span className={styles.ui}>depth</span> how far it sweeps from there, so
+            with depth down you can sweep it by hand.{" "}
+            <span className={styles.ui}>fbk</span> feeds it back on itself, up to a howl.{" "}
+            <span className={styles.ui}>width</span> sweeps the two sides apart, and{" "}
+            <span className={styles.ui}>follow</span> lets louder notes push the sweep.
+            Set <span className={styles.ui}>delay</span> to double for a longer delay
+            that thickens instead of whooshing. A wet of about half cuts the deepest
+            notches.
+          </p>
+          <p>
             Eight more stages sit in the same rack.{" "}
             <span className={styles.ui}>tape stop</span> slows the track to a halt and
             spins it back up, every few bars on the bar line or when you pull{" "}

@@ -1,8 +1,8 @@
-// ---- The worklet stages: one path into the rack for eight effects -------------
-// tape stop, pump, resonator, harmonizer, ott, rotary, shimmer, talk box. What
+// ---- The worklet stages: one path into the rack for nine effects -------------
+// tape stop, pump, resonator, harmonizer, ott, flanger, rotary, shimmer, talk box. What
 // each one is (knobs, selects, clock, notes) is fxStageSpecs.js; their DSP is
 // stageSources.js. This is the browser half: registering the processors (one
-// Blob URL for all eight), building a stage's node, the select messages, the
+// Blob URL for all nine), building a stage's node, the select messages, the
 // knobs' readouts, and putting their rows into the track template.
 //
 // In the rack each stage is the shape crush and prism have: an input gain into
@@ -12,7 +12,7 @@
 
 import {
   HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATE_LABELS, PUMP_RATES, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
-  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, pickFrom, workletStageKnobs, workletStageRowHtml, workletStageSelects,
+  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, flangerHz, pickFrom, workletStageKnobs, workletStageRowHtml, workletStageSelects,
 } from "./fxStageSpecs.js";
 import { allStagesSource } from "./stageSources.js";
 
@@ -91,6 +91,7 @@ export const STAGE_READOUTS = {
     second: (v, cfg) => (cfg?.mode === "fixed" ? semiName(pickFrom(HARMONIZER_SEMIS, v)) : degName(pickFrom(HARMONIZER_DEGREES, v))),
   },
   ott: { low: (v) => db(v, 12), mid: (v) => db(v, 12), high: (v) => db(v, 12), out: (v) => db(v, 24) },
+  flanger: { rate: (v) => { const hz = flangerHz(v); return hz < 1 ? `${(1 / hz).toFixed(1)} s` : `${hz.toFixed(1)} hz`; } },
   rotary: { speed: (v) => (Number(v) < 0.02 ? "stopped" : Number(v) < 0.5 ? "slow-" : Number(v) < 0.52 ? "slow" : Number(v) > 0.98 ? "fast" : "fast-") },
   shimmer: {
     decay: (v) => `${(0.5 * Math.pow(30, Number(v))).toFixed(1)} s`,
