@@ -535,7 +535,7 @@ export function setEngineKey(t, newKey) {
     t.voice.setEngine(newKey);
   } else {
     disposeLFOs(t);
-    t.voice.dispose();
+    const oldVoice = t.voice;   // let go below, once the new one is connected (routeVoiceToRack says why)
     ensureFxRack(t);
     t.voice = buildVoiceForEngine(state.audioCtx, newKey, t.params, t);
     if (t.voice.type === "midi") {
@@ -545,6 +545,7 @@ export function setEngineKey(t, newKey) {
     }
     if (t.voice.setGlide) t.voice.setGlide(t.glide);
     routeVoiceToRack(t);
+    oldVoice.dispose();
     applySampleSpeed(t);
     syncAllLFOs(t);
   }

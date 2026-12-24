@@ -7849,6 +7849,11 @@ through a 6ms fade on its gain).
   round-robin line was modulated every fourth note. Anything new that
   connects to or schedules a param from `getAudioParam` should go through
   `fanOf` too. `test/paramFan.test.js`.
+- **A new voice is routed before the old one is disposed** (session.js's two
+  loaders, `setEngineKey`). Disposed first, the track's filter had no input
+  for a moment and Chrome sometimes left it switched off: a silent track, its
+  voice playing, about 1 load in 20. `test/voiceSwap.test.js` holds the order;
+  only a real browser shows the fault.
 - **`canModulate` gates the mod picker** — new mod targets need `LFO_KEYS` +
   `getModTarget` + `LFO_AMP_SCALE` + `canModulate`, and a `getAudioParam(key)`
   on the voice/builder for voice-internal params.
