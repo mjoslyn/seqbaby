@@ -1076,9 +1076,9 @@ const BASS_TONES = {
   "pick grind": {
     d: "a plectrum by the bridge, roundwounds, and a solid-state amp with all the mids in",
     drive: 0.72, tone: 0.85, comp: 0.35, sustain: 0.45,
-    p: { pick: 0.11, attack: 1, stiff: 0.6, pkup: 0.08, mute: 0.1, fret: 0.4,
-         grind: 0.6, xover: 0.35, sub: 0,
-         bass: 0.5, lomid: 0.45, himid: 0.7, treb: 0.7, hpf: 0.3, mic: 0.6,
+    p: { pick: 0.11, attack: 1, stiff: 0.6, pkup: 0.12, mute: 0.1, fret: 0.4,
+         grind: 0.42, xover: 0.35, sub: 0,
+         bass: 0.72, lomid: 0.45, himid: 0.6, treb: 0.7, hpf: 0.15, mic: 0.6,
          amp: "gk", cab: "4x10", pkupt: "j", strs: "round" },
   },
   "slap funk": {
@@ -1134,7 +1134,7 @@ const BASS_TONES = {
     drive: 0.65, tone: 0.9, comp: 0.55, sustain: 0.3,
     p: { pick: 0.12, attack: 1, stiff: 0.6, pkup: 0.1, mute: 0.2, fret: 0.5,
          grind: 0.45, xover: 0.4, sub: 0,
-         bass: 0.68, lomid: 0.3, himid: 0.5, treb: 0.82, hpf: 0.35, mic: 0.65,
+         bass: 0.76, lomid: 0.3, himid: 0.5, treb: 0.82, hpf: 0.2, mic: 0.65,
          amp: "gk", cab: "4x10", pkupt: "p", strs: "round" },
   },
   "modern grit": {
