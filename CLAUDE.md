@@ -178,7 +178,7 @@ env / fx / eq / comp / mod / automation per track.
 - `fuzzgun.js` — the fuzz gun: the track fired as shots of octave fuzz on
   the transport's grid, each with a falling zap, one AudioWorklet rack
   stage clocked as repeat.js is. See the fuzz gun section below.
-- `fxStageSpecs.js` / `stageSources.js` / `workletStages.js` — eight rack
+- `fxStageSpecs.js` / `stageSources.js` / `workletStages.js` — nine rack
   stages on one path: tape stop, pump, resonator, harmonizer, ott, rotary,
   shimmer, talk box. `fxStageSpecs.js` is what each one is, as data (knobs,
   selects, clock, notes, colour; **no imports**); `stageSources.js` their
@@ -1010,7 +1010,7 @@ in ─▶ FUZZ (asymmetric + rectified octave, 2x) ─▶ ZAP (svf lowpass, fall
 
 ## The worklet stages (`fxStageSpecs.js` + `stageSources.js` + `workletStages.js`)
 
-Eight rack stages that share one path through the app, so a ninth is a table
+Nine rack stages that share one path through the app, so a tenth is a table
 entry and a processor rather than fifteen files of wiring:
 
 | stage | what it does | clock / notes |
@@ -1020,6 +1020,7 @@ entry and a processor rather than fifteen files of wiring:
 | `resonator` | up to eight tuned comb strings the track strikes, on its notes or fixed, stacked by a chord select | notes |
 | `harmonizer` | two pitch-shifted voices, in the song's key on the track's notes, or fixed semitones | notes + scale |
 | `ott` | three bands (split so they always sum back) compressed down above -20dB and up below -32dB | |
+| `flanger` | two analog delay lines swept against the track, regeneration, a long delay for doubling | |
 | `rotary` | a horn and a drum spinning with a rotor's inertia, level and doppler per mic | |
 | `shimmer` | a four-line FDN with a pitch shifter in a second feedback path: the tail climbs | |
 | `talkbox` | three formants on a vowel knob, or a new vowel each step (`seq`), gliding | clock |
@@ -1041,7 +1042,7 @@ entry and a processor rather than fifteen files of wiring:
   ones, `notes` the note ones, with the song's scale as a 12-bit mask
   (`setStageScaleSource`, transport.js). LFO (`<key>` / `<key>_<knob>`) and
   lane (`fx.<key>` / `fx.<key>.<knob>`) lookups are generic over `rack.ws`.
-- **One Blob URL registers all eight** (`loadWorkletStages`, from
+- **One Blob URL registers all nine** (`loadWorkletStages`, from
   `loadWorklet()`); each processor is wrapped in its own block so their
   helpers cannot collide, after a shared prelude (`STAGE_PRELUDE`: the step
   clock, a notes queue, the selects, `tick()`).
@@ -1053,6 +1054,20 @@ entry and a processor rather than fifteen files of wiring:
 - **The harmonizer's window is an even number of the note's periods**
   (`onChord`): a two-tap shifter whose half window is an odd number of
   half-periods cancels the shifted note outright.
+- **The flanger is after the Dynacord TAM 21** (it was a sine-swept native
+  delay). What is known of the machine is its panel (two lines, short / long
+  delay, regeneration, a manual knob, a triangle sweep with depth, an envelope
+  follower) and an effect path of 30Hz..12.5kHz; the delay times, the overload
+  and the regeneration's top are reasoned. The sweep is a straight line in the
+  LOG of the delay (it moves the lines' clock), 0.35..12ms on `flange`,
+  12..50ms on `double` where a full depth covers 0.15 of it; the band limits
+  and a soft clip sit inside the loop; `fbk` tops out at a loop gain of 0.984,
+  so a howl always dies; `phase` minus turns the delayed signal over; `width`
+  is the right line's phase against the left's. `rate` and `fbk` keep the old
+  keys and the old Hz. `migrateFlanger` (sessionFormat.js, keyed on `mode`
+  being absent) gives a sound that used the old one its range and mono sweep,
+  and an unused one the new defaults (`NEW_FLANGER`, held to the spec by a
+  test).
 - **The shimmer's climb is highpassed and lowpassed** inside its loop, and
   fed into the tank along a vector that is not a mode of the Hadamard mix: a
   uniform vector only ever visits two lines, and DC went round and locked up.
@@ -1061,7 +1076,8 @@ entry and a processor rather than fifteen files of wiring:
   each one claims (the stop's pitch and silence on the bar line and the
   brake, the duck and the gate, the strings' pitch, a fixed fifth and a
   scale third, OTT up / down / flat, the rotor's tremolo, the shimmer's climb
-  and death, the vowels and the step sequence).
+  and death, the vowels and the step sequence, the flanger's notches, sweep,
+  polarity, width, howl and range change).
 
 ## NAM (`nam.js`) — a Neural Amp Modeler capture as a rack stage
 
@@ -7833,6 +7849,11 @@ through a 6ms fade on its gain).
   round-robin line was modulated every fourth note. Anything new that
   connects to or schedules a param from `getAudioParam` should go through
   `fanOf` too. `test/paramFan.test.js`.
+- **A new voice is routed before the old one is disposed** (session.js's two
+  loaders, `setEngineKey`). Disposed first, the track's filter had no input
+  for a moment and Chrome sometimes left it switched off: a silent track, its
+  voice playing, about 1 load in 20. `test/voiceSwap.test.js` holds the order;
+  only a real browser shows the fault.
 - **`canModulate` gates the mod picker** — new mod targets need `LFO_KEYS` +
   `getModTarget` + `LFO_AMP_SCALE` + `canModulate`, and a `getAudioParam(key)`
   on the voice/builder for voice-internal params.
@@ -7865,8 +7886,7 @@ through a 6ms fade on its gain).
   moved and a Tone.Param (`delay.wet`, `crusher.bits`, …) never coming back at
   all. Every LFO here is summed ON TOP of the slider, so both mod sources go
   through `connectMod` (lfo.js) and `Tone.connect`, the raw graph connect with
-  no override step. The rack's own internal LFOs (vinyl wow, cassette flutter,
-  flanger) connect Tone's way on purpose: there the LFO's min/max ARE the
+  no override step. The rack's own internal LFOs (vinyl wow, cassette flutter) connect Tone's way on purpose: there the LFO's min/max ARE the
   delay time and there is no base to keep.
 - **A track has one rhythm source.** The euclid ring and the chance generator
   both answer "what does this step play", so `stepSource.js` keeps them

@@ -839,6 +839,12 @@ export function setEQ(t, band, db) {
 
 /**
  * Wire a track's voice through filter -> eq -> compressor -> fx -> master.
+ *
+ * Replacing a voice: route the NEW one before disposing the old. With the old
+ * one gone first the filter has nothing connected for a moment, and Chrome,
+ * which switches a node off when its last input goes, now and then left it
+ * off for good: the voice sounding, the filter's output silent, 8 track loads
+ * in 130 (none in 262 with the overlap).
  * @param {Track} t
  */
 export function routeVoiceToRack(t) {

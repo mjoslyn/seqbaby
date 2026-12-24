@@ -468,7 +468,6 @@ export function resetFxDry(t) {
   if (!cfg.ringmod)    cfg.ringmod    = { wet: 0, freq: 0.35 };
   if (!cfg.autowah)    cfg.autowah    = { wet: 0, sens: 0.5, range: 0.5 };
   if (!cfg.phaser)     cfg.phaser     = { wet: 0, rate: 0.3, depth: 0.5 };
-  if (!cfg.flanger)    cfg.flanger    = { wet: 0, rate: 0.3, fbk: 0.5 };
   if (!cfg.pitchshift) cfg.pitchshift = { wet: 0, semitones: 0 };
   if (!cfg.shaper)     cfg.shaper     = { wet: 0, amount: 0.5 };
   cfg.vinyl.amount      = 0;
@@ -479,7 +478,7 @@ export function resetFxDry(t) {
   cfg.autowah.wet       = 0;
   cfg.chorus.wet        = 0;
   cfg.phaser.wet        = 0;
-  cfg.flanger.wet       = 0;
+  if (cfg.flanger) cfg.flanger.wet = 0;
   cfg.pitchshift.wet    = 0;
   cfg.delay.wet         = 0;
   cfg.reverb.wet        = 0;
@@ -497,7 +496,6 @@ export function resetFxDry(t) {
     t.fxRack.applyAutoWah(cfg.autowah);
     t.fxRack.applyChorus(cfg.chorus);
     t.fxRack.applyPhaser(cfg.phaser);
-    t.fxRack.applyFlanger(cfg.flanger);
     t.fxRack.applyPitchShift(cfg.pitchshift);
     t.fxRack.applyDelay(cfg.delay);
     t.fxRack.applyReverb(cfg.reverb);
@@ -537,7 +535,7 @@ export function setEngineKey(t, newKey) {
     t.voice.setEngine(newKey);
   } else {
     disposeLFOs(t);
-    t.voice.dispose();
+    const oldVoice = t.voice;   // let go below, once the new one is connected (routeVoiceToRack says why)
     ensureFxRack(t);
     t.voice = buildVoiceForEngine(state.audioCtx, newKey, t.params, t);
     if (t.voice.type === "midi") {
@@ -547,6 +545,7 @@ export function setEngineKey(t, newKey) {
     }
     if (t.voice.setGlide) t.voice.setGlide(t.glide);
     routeVoiceToRack(t);
+    oldVoice.dispose();
     applySampleSpeed(t);
     syncAllLFOs(t);
   }

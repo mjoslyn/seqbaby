@@ -673,7 +673,7 @@ export function loadTrackFromData(t, td) {
   }
   if (state.ready) {
     disposeLFOs(t);
-    if (t.voice) t.voice.dispose();
+    const oldVoice = t.voice;   // let go below, once the new one is connected (routeVoiceToRack says why)
     ensureFxRack(t);
     t.fxRack?.applyConfig();
     t.voice = buildVoiceForEngine(state.audioCtx, t.engineKey, t.params, t);
@@ -684,6 +684,7 @@ export function loadTrackFromData(t, td) {
     }
     if (t.voice.setGlide) t.voice.setGlide(t.glide);
     routeVoiceToRack(t);
+    oldVoice?.dispose();
     // The filter node, like the eq's bands just below, was built by createTrack's
     // own eager ensureAudio pass (or a previous engine's routeVoiceToRack) before
     // this track's real filter settings landed on `t.filter` — ensureFilter only
@@ -1199,7 +1200,7 @@ export function applyTrackPatch(t, patch) {
 
   if (state.ready) {
     disposeLFOs(t);
-    if (t.voice) t.voice.dispose();
+    const oldVoice = t.voice;   // let go below, once the new one is connected (routeVoiceToRack says why)
     ensureFxRack(t);
     t.fxRack?.applyConfig();
     t.voice = buildVoiceForEngine(state.audioCtx, t.engineKey, t.params, t);
@@ -1210,6 +1211,7 @@ export function applyTrackPatch(t, patch) {
     }
     if (t.voice.setGlide) t.voice.setGlide(t.glide);
     routeVoiceToRack(t);
+    oldVoice?.dispose();
     // The filter node, like the eq's bands just below, was built by createTrack's
     // own eager ensureAudio pass (or a previous engine's routeVoiceToRack) before
     // this track's real filter settings landed on `t.filter` — ensureFilter only

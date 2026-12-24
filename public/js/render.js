@@ -1871,7 +1871,6 @@ export function applyFxToTrack(t, fx) {
   if (!cfg.ringmod)    cfg.ringmod    = { wet: 0, freq: 0.35 };
   if (!cfg.autowah)    cfg.autowah    = { wet: 0, sens: 0.5, range: 0.5 };
   if (!cfg.phaser)     cfg.phaser     = { wet: 0, rate: 0.3, depth: 0.5 };
-  if (!cfg.flanger)    cfg.flanger    = { wet: 0, rate: 0.3, fbk: 0.5 };
   if (!cfg.pitchshift) cfg.pitchshift = { wet: 0, semitones: 0 };
   const readUnit = (group, keys) => {
     if (!fx[group] || typeof fx[group] !== "object") return;
@@ -1887,7 +1886,6 @@ export function applyFxToTrack(t, fx) {
   readUnit("autowah",  ["wet","sens","range"]);
   readUnit("chorus",   ["wet","rate","depth"]);
   readUnit("phaser",   ["wet","rate","depth"]);
-  readUnit("flanger",  ["wet","rate","fbk"]);
   if (fx.pitchshift && typeof fx.pitchshift === "object") {
     const w = Number(fx.pitchshift.wet);       if (Number.isFinite(w)) cfg.pitchshift.wet       = Math.max(0, Math.min(1, w));
     const s = Number(fx.pitchshift.semitones); if (Number.isFinite(s)) cfg.pitchshift.semitones = Math.max(-24, Math.min(24, Math.round(s)));
@@ -1956,7 +1954,6 @@ export function applyFxToTrack(t, fx) {
     t.fxRack.applyAutoWah(cfg.autowah);
     t.fxRack.applyChorus(cfg.chorus);
     t.fxRack.applyPhaser(cfg.phaser);
-    t.fxRack.applyFlanger(cfg.flanger);
     t.fxRack.applyPitchShift(cfg.pitchshift);
     if (cfg.repeat) t.fxRack.applyRepeat(cfg.repeat);
     if (cfg.fuzzgun) t.fxRack.applyFuzzGun(cfg.fuzzgun);
@@ -1982,7 +1979,6 @@ export function refreshFxPanelUI(t) {
   if (!cfg.ringmod)    cfg.ringmod    = { wet: 0, freq: 0.35 };
   if (!cfg.autowah)    cfg.autowah    = { wet: 0, sens: 0.5, range: 0.5 };
   if (!cfg.phaser)     cfg.phaser     = { wet: 0, rate: 0.3, depth: 0.5 };
-  if (!cfg.flanger)    cfg.flanger    = { wet: 0, rate: 0.3, fbk: 0.5 };
   if (!cfg.pitchshift) cfg.pitchshift = { wet: 0, semitones: 0 };
   if (!cfg.shaper)     cfg.shaper     = { wet: 0, preamp: 0.5, amount: 0.5, mode: "fold" };
   if (!cfg.shaper.mode) cfg.shaper.mode = "fold";
@@ -2020,9 +2016,6 @@ export function refreshFxPanelUI(t) {
   set(".fx-phaser-wet",       cfg.phaser.wet);
   set(".fx-phaser-rate",      cfg.phaser.rate);
   set(".fx-phaser-depth",     cfg.phaser.depth);
-  set(".fx-flanger-wet",      cfg.flanger.wet);
-  set(".fx-flanger-rate",     cfg.flanger.rate);
-  set(".fx-flanger-fbk",      cfg.flanger.fbk);
   set(".fx-pitchshift-wet",   cfg.pitchshift.wet);
   set(".fx-pitchshift-semi",  cfg.pitchshift.semitones);
   q(".fx-delay-time").value  = cfg.delay.time;
@@ -2077,7 +2070,6 @@ export function wireFxPanel(t, panel) {
   if (!fc.ringmod)    fc.ringmod    = { wet: 0, freq: 0.35 };
   if (!fc.autowah)    fc.autowah    = { wet: 0, sens: 0.5, range: 0.5 };
   if (!fc.phaser)     fc.phaser     = { wet: 0, rate: 0.3, depth: 0.5 };
-  if (!fc.flanger)    fc.flanger    = { wet: 0, rate: 0.3, fbk: 0.5 };
   if (!fc.pitchshift) fc.pitchshift = { wet: 0, semitones: 0 };
   if (!fc.shaper)     fc.shaper     = { wet: 0, preamp: 0.5, amount: 0.5, mode: "fold" };
   if (!fc.shaper.mode) fc.shaper.mode = "fold";
@@ -2125,9 +2117,6 @@ export function wireFxPanel(t, panel) {
   set(".fx-phaser-wet",       fc.phaser.wet);
   set(".fx-phaser-rate",      fc.phaser.rate);
   set(".fx-phaser-depth",     fc.phaser.depth);
-  set(".fx-flanger-wet",      fc.flanger.wet);
-  set(".fx-flanger-rate",     fc.flanger.rate);
-  set(".fx-flanger-fbk",      fc.flanger.fbk);
   set(".fx-pitchshift-wet",   fc.pitchshift.wet);
   set(".fx-pitchshift-semi",  fc.pitchshift.semitones);
   q(".fx-delay-time").value  = fc.delay.time;
@@ -2202,12 +2191,6 @@ export function wireFxPanel(t, panel) {
     fc.phaser.rate  = Number(q(".fx-phaser-rate").value);
     fc.phaser.depth = Number(q(".fx-phaser-depth").value);
     t.fxRack?.applyPhaser(fc.phaser);
-  };
-  const applyFlanger = () => {
-    fc.flanger.wet  = Number(q(".fx-flanger-wet").value);
-    fc.flanger.rate = Number(q(".fx-flanger-rate").value);
-    fc.flanger.fbk  = Number(q(".fx-flanger-fbk").value);
-    t.fxRack?.applyFlanger(fc.flanger);
   };
   const applyPitchShift = () => {
     fc.pitchshift.wet       = Number(q(".fx-pitchshift-wet").value);
@@ -2304,7 +2287,6 @@ export function wireFxPanel(t, panel) {
   ["wet","sens","range"].forEach(n => q(`.fx-autowah-${n}`)?.addEventListener("input", applyAutoWah));
   ["wet","rate","depth"].forEach(n => q(`.fx-chorus-${n}`)?.addEventListener("input", applyChorus));
   ["wet","rate","depth"].forEach(n => q(`.fx-phaser-${n}`)?.addEventListener("input", applyPhaser));
-  ["wet","rate","fbk"].forEach(n => q(`.fx-flanger-${n}`)?.addEventListener("input", applyFlanger));
   ["wet","semi"].forEach(n => q(`.fx-pitchshift-${n}`)?.addEventListener("input", applyPitchShift));
   ["time","fbk","wet"].forEach(n => q(`.fx-delay-${n}`).addEventListener("input", applyDelay));
   q(".fx-delay-sync").addEventListener("change", applyDelay);
@@ -2338,7 +2320,7 @@ export function wireFxPanel(t, panel) {
     amp: applyAmp, gain: applyGain, pan: applyPan, vinyl: applyVinyl, cassette: applyCassette, fuzz: applyFuzz,
     ringmod: applyRingMod, shaper: applyWaveShaper, crush: applyCrush,
     autowah: applyAutoWah, chorus: applyChorus, phaser: applyPhaser,
-    flanger: applyFlanger, pitchshift: applyPitchShift, vocoder: applyVocoder, repeat: applyRepeat, fuzzgun: applyFuzzGun, prism: applyPrism, nam: applyNam,
+    pitchshift: applyPitchShift, vocoder: applyVocoder, repeat: applyRepeat, fuzzgun: applyFuzzGun, prism: applyPrism, nam: applyNam,
     delay: applyDelay, reverb: applyReverb, ...applyStage,
   };
   const defaults = defaultFxConfig();

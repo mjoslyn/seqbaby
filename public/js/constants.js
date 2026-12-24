@@ -66,7 +66,7 @@ export const LFO_KEYS = [
   ...EQ_LFO_KEYS,
   // FX wets/amts (short keys preserved for backward compat).
   "fuzz", "delay", "verb",
-  "vinyl", "cassette", "ringmod", "shaper", "crush", "autowah", "chorus", "phaser", "flanger", "pitch",
+  "vinyl", "cassette", "ringmod", "shaper", "crush", "autowah", "chorus", "phaser", "pitch",
   "vocoder", "repeat", "fuzzgun", "prism", "nam", "pan",
   // FX sub-params with AudioParam / Signal targets (audio-rate modable).
   "fuzz_drive", "fuzz_tone", "fuzz_level",
@@ -76,7 +76,6 @@ export const LFO_KEYS = [
   "crush_bits", "crush_rate",
   "chorus_rate", "chorus_depth",
   "phaser_rate",
-  "flanger_rate", "flanger_fbk",
   "delay_time", "delay_fbk",
   ...VOCODER_KNOBS.map(k => `vocoder_${k}`),
   ...REPEAT_KNOBS.map(k => `repeat_${k}`),
@@ -166,7 +165,7 @@ export const LFO_LABELS = {
   vinyl: "vinyl wet", cassette: "cassette wet", ringmod: "ring mod wet",
   shaper: "shaper wet", shaper_amt: "shaper amt",
   crush: "crush wet", autowah: "auto-wah wet", chorus: "chorus wet",
-  phaser: "phaser wet", flanger: "flanger wet", pitch: "pitch shift wet",
+  phaser: "phaser wet", pitch: "pitch shift wet",
   vocoder: "vocoder wet",
   ...Object.fromEntries(VOCODER_KNOBS.map(k => [`vocoder_${k}`, VOCODER_KNOB_LABELS[k]])),
   repeat: "repeat wet",
@@ -187,7 +186,6 @@ export const LFO_LABELS = {
   autowah_sens: "auto-wah sens", autowah_range: "auto-wah range",
   chorus_rate: "chorus rate", chorus_depth: "chorus depth",
   phaser_rate: "phaser rate", phaser_depth: "phaser depth",
-  flanger_rate: "flanger rate", flanger_fbk: "flanger fbk",
   pitch_semi: "pitch shift semi",
   wt_scan_start: "wave scan start", wt_scan_range: "wave scan range",
   gran_speed: "grain speed", gran_pitch: "grain pitch",
@@ -245,7 +243,7 @@ export const LFO_AMP_SCALE = {
   })),
   fuzz: 1, delay: 1, verb: 1,
   pan: 2,   // the knob's 0..1 is the panner's -1..1
-  vinyl: 1, cassette: 1, ringmod: 1, shaper: 1, crush: 1, autowah: 1, chorus: 1, phaser: 1, flanger: 1, pitch: 1,
+  vinyl: 1, cassette: 1, ringmod: 1, shaper: 1, crush: 1, autowah: 1, chorus: 1, phaser: 1, pitch: 1,
   // The prism's mix and every knob on it are 0..1 AudioParams.
   prism: 1, ...Object.fromEntries(PRISM_KNOBS.map(k => [`prism_${k}`, 1])),
   // So are the repeat stage's, the discrete ones included (they pick from lists).
@@ -273,8 +271,6 @@ export const LFO_AMP_SCALE = {
   crush_rate: 1,           // converter clock, on its own 0..1 knob
   chorus_rate: 4.9,        // Hz 0.1..5, full span
   phaser_rate: 3.95,       // Hz 0.05..4, full span
-  flanger_rate: 3.95,      // Hz 0.05..4, full span
-  flanger_fbk: 0.9,        // gain 0..0.9, full span
   delay_time: 0.95,        // seconds 0.05..1, full span
   delay_fbk: 0.95,         // gain 0..0.95, full span
   // fx sub-params modulated via setter LFO (0..1 swing around the user's base value)
@@ -488,7 +484,7 @@ export const FX_STAGE_LABELS = {
   gain: "gain",
   vinyl: "vinyl", cassette: "cassette", fuzz: "fuzz", ringmod: "ring mod",
   shaper: "shaper", crush: "crush", autowah: "auto-wah", chorus: "chorus",
-  phaser: "phaser", flanger: "flanger", pitchshift: "pitch shift", vocoder: "vocoder", repeat: "beat repeat", fuzzgun: "fuzz gun", prism: "prism", nam: "nam amp", pan: "pan",
+  phaser: "phaser", pitchshift: "pitch shift", vocoder: "vocoder", repeat: "beat repeat", fuzzgun: "fuzz gun", prism: "prism", nam: "nam amp", pan: "pan",
   delay: "delay", reverb: "reverb",
   ...Object.fromEntries(WORKLET_STAGE_KEYS.map(s => [s, WORKLET_STAGE_SPECS[s].label])),
 };
@@ -559,7 +555,6 @@ export const FX_LFO_STAGE = {
   autowah: "autowah", autowah_sens: "autowah", autowah_range: "autowah",
   chorus: "chorus", chorus_rate: "chorus", chorus_depth: "chorus",
   phaser: "phaser", phaser_rate: "phaser", phaser_depth: "phaser",
-  flanger: "flanger", flanger_rate: "flanger", flanger_fbk: "flanger",
   pitch: "pitchshift", pitch_semi: "pitchshift",
   vocoder: "vocoder", ...Object.fromEntries(VOCODER_KNOBS.map(k => [`vocoder_${k}`, "vocoder"])),
   repeat: "repeat", ...Object.fromEntries(REPEAT_KNOBS.map(k => [`repeat_${k}`, "repeat"])),
@@ -777,9 +772,6 @@ export const AUTOMATION_TARGETS = {
   "fx.phaser":          { label: "phaser wet" },
   "fx.phaser.rate":     { label: "phaser rate" },
   "fx.phaser.depth":    { label: "phaser depth" },
-  "fx.flanger":         { label: "flanger wet" },
-  "fx.flanger.rate":    { label: "flanger rate" },
-  "fx.flanger.fbk":     { label: "flanger fbk" },
   "fx.pitchshift":      { label: "pitch shift wet" },
   "fx.pitchshift.semi": { label: "pitch shift semi" },
   "fx.vocoder":         { label: "vocoder wet" },
@@ -811,9 +803,9 @@ export const VOICE_AUTO_KEYS = ["vol","harm","timb","morph","decay","osc1","osc2
 // generator is the thing making the part, which is what gates its keys.
 
 export const TRACK_FX_LFO_KEYS = new Set([
-  "fuzz","delay","verb","vinyl","cassette","ringmod","shaper","crush","autowah","chorus","phaser","flanger","pitch","pan",
+  "fuzz","delay","verb","vinyl","cassette","ringmod","shaper","crush","autowah","chorus","phaser","pitch","pan",
   "fuzz_drive","fuzz_tone","fuzz_level","vinyl_warmth","shaper_preamp","ring_freq","crush_bits","crush_rate",
-  "chorus_rate","chorus_depth","phaser_rate","flanger_rate","flanger_fbk","delay_time","delay_fbk",
+  "chorus_rate","chorus_depth","phaser_rate","delay_time","delay_fbk",
   // setter-driven (non-AudioParam) FX params
   "vinyl_wow","cassette_flutter","cassette_sat",
   "shaper_amt",

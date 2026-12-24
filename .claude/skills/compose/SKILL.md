@@ -379,6 +379,10 @@ rhythm, or leave it out.
   `second` pick a 3rd, 5th, 6th or octave up or down (0.5 is off).
 - `ott`: the dense modern master-bus squash on one track or a bus; `depth`
   0.3..0.6, wet 0.5 to mix it in parallel.
+- `flanger`: wet 0.5 for the deepest notches. `rate` 0.02..0.08 is the slow
+  jet on drums, pads, guitars; `fbk` 0.55, 0.85+ howls; `phase` "minus" is
+  hollow, so not on a bass; `mode` "double" with depth 0.5, fbk 0 thickens a
+  lead. A lane on `fx.flanger.manual` with `depth` 0 is a hand sweep.
 - `rotary`: organ, tines, oracle; `speed` 0.5 slow, 1 fast, a lane between
   them for the ramp.
 - `shimmer`: a climbing reverb for pads and drones, wet 0.3..0.5, `interval`

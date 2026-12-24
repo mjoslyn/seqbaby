@@ -1,5 +1,5 @@
 // ---- The worklet stages' processors, as source text --------------------------
-// Eight AudioWorklet processors (fxStageSpecs.js says what each one is), one
+// Nine AudioWorklet processors (fxStageSpecs.js says what each one is), one
 // shared prelude, all registered from one Blob URL by workletStages.js. Each
 // processor is wrapped in its own block, so their helpers cannot collide.
 // No imports but data, so the tests render them in Node.
@@ -8,7 +8,7 @@
 // dollar-brace inside them, comments included (CLAUDE.md's gotchas).
 
 import {
-  HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
+  FLANGER_RANGES, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
   WORKLET_STAGE_SPECS,
 } from "./fxStageSpecs.js";
 
@@ -505,6 +505,137 @@ class Ott extends StageBase {
 registerProcessor("sq-ws-ott", Ott);
 }`;
 
+// ---- flanger ------------------------------------------------------------------------
+// After the Dynacord TAM 21: two bucket-brigade lines, a short and a long
+// delay, regeneration, a manual knob, a triangle sweep with a depth, and an
+// envelope follower. Known about the machine: that panel, and an effect path
+// of 30Hz to 12.5kHz. Everything else here (the delay times, the regeneration's
+// top, the overload) is reasoned, not measured.
+//
+//   in -+- hp 30 - lp 12.5k -(+)- soft clip - LINE -+- lp 12.5k -> out
+//                             +------ fbk (+/-) ----+
+//
+// The sweep moves the lines' CLOCK, so a triangle is a straight line in the
+// delay's logarithm: the notches climb by equal intervals. The filters sit in
+// the loop, as a bucket brigade's do, so every pass is a little duller, and
+// the soft clip is what holds the howl.
+const FLANGER = `{
+const KNOBS = ${knobsOf("flanger")};
+const RANGES = ${J(FLANGER_RANGES)};
+const CB = 16;
+class Flanger extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    let N = 1024; while (N < 0.06 * sampleRate) N *= 2;
+    this.N = N; this.buf = [new Float32Array(N), new Float32Array(N)]; this.w = 0;
+    this.ph = 0; this.env = 0; this.quiet = 1e9; this.peak = 0;
+    this.mode = RANGES[this.sel.mode] ? this.sel.mode : "flange"; this.gate = 1;
+    this.ld = [NaN, NaN];        // each line's delay, as a logarithm, smoothed
+    this.d = [0, 0];
+    this.sgn = this.sel.phase === "minus" ? -1 : 1;
+    this.z = [new Float64Array(6), new Float64Array(6)];   // hp x, hp y, in lp z1 z2, out lp z1 z2
+    // a two-pole Butterworth at 12.5kHz, held under Nyquist
+    const w0 = TAU * Math.min(12500, 0.42 * sampleRate) / sampleRate, c = Math.cos(w0), al = Math.sin(w0) * Math.SQRT1_2, a0 = 1 + al;
+    this.b0 = (1 - c) / 2 / a0; this.b1 = (1 - c) / a0; this.a1 = -2 * c / a0; this.a2 = (1 - al) / a0;
+    this.hp = Math.exp(-TAU * 30 / sampleRate);
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const P = this.params(parameters, KNOBS);
+    const inc = (0.05 + 3.95 * clamp(P.rate, 0, 1)) / sampleRate;
+    const depth = clamp(P.depth, 0, 1), man = clamp(P.manual, 0, 1), foll = clamp(P.follow, 0, 1);
+    const wide = clamp(P.width, 0, 1) * 0.5;
+    // Regeneration: the knob's first three quarters as it always was, then on
+    // to the edge of a howl. Under one, so it always dies.
+    const f = clamp(P.fbk, 0, 1);
+    const g = f < 0.8 ? f * 0.9 : 0.72 + (f - 0.8) * 1.32;
+    const norm = Math.pow(1 - g * g, 0.35);
+    const want = this.sel.phase === "minus" ? -1 : 1;
+    let peak = 0;
+    for (let i = 0; i < n; i++) {
+      const a = iL ? Math.abs(iL[i]) : 0, b = iR ? Math.abs(iR[i]) : 0;
+      if (a > peak) peak = a; if (b > peak) peak = b;
+    }
+    this.quiet = peak > 1e-7 ? 0 : this.quiet + n;
+    if (this.quiet > this.N && this.peak < 1e-6) {
+      // Nothing in, nothing left going round: keep the sweep moving, do no work.
+      if (this.quiet < 1e9) {
+        this.buf[0].fill(0); this.buf[1].fill(0); this.z[0].fill(0); this.z[1].fill(0); this.env = 0; this.quiet = 1e9; this.peak = 0;
+      }
+      this.ph += inc * n; this.ph -= Math.floor(this.ph);
+      oL.fill(0); if (oR !== oL) oR.fill(0);
+      return true;
+    }
+    const mask = this.N - 1, hpk = this.hp, b0 = this.b0, b1 = this.b1, a1 = this.a1, a2 = this.a2;
+    const smooth = 1 - Math.exp(-CB / (0.008 * sampleRate));
+    const rel = Math.exp(-CB / (0.25 * sampleRate)), att = 1 - Math.exp(-CB / (0.006 * sampleRate));
+    const gstep = 1 / (0.01 * sampleRate), sstep = 2 * gstep;
+    for (let s = 0; s < n; s += CB) {
+      const e = Math.min(n, s + CB), m = e - s;
+      let pk = 0;
+      for (let i = s; i < e; i++) { const a = Math.abs(iL ? iL[i] : 0) + Math.abs(iR ? iR[i] : 0); if (a > pk) pk = a; }
+      this.env = pk > this.env ? this.env + (pk - this.env) * att : this.env * rel;
+      const push = 1 - foll * Math.min(1, this.env);
+      // The other delay range: faded out, moved, faded back, or the lines
+      // would swoop across an octave and a half.
+      const other = RANGES[this.sel.mode] && this.sel.mode !== this.mode;
+      let jump = false;
+      if (other && this.gate <= 0) { this.mode = this.sel.mode; jump = true; }
+      const R = RANGES[this.mode], lo = Math.log(R[0]), span = Math.log(R[1] / R[0]), dep = depth * R[2];
+      const step = [0, 0];
+      for (let c = 0; c < 2; c++) {
+        let p = this.ph + (c ? wide : 0); p -= Math.floor(p);
+        const tri = p < 0.5 ? 2 * p : 2 - 2 * p;
+        const at = lo + span * (man * (1 - dep) + tri * dep) * push;
+        if (jump || Number.isNaN(this.ld[c])) { this.ld[c] = at; this.d[c] = Math.exp(at) * sampleRate; }
+        else this.ld[c] += (at - this.ld[c]) * smooth;
+        step[c] = (Math.exp(this.ld[c]) * sampleRate - this.d[c]) / m;
+      }
+      this.ph += inc * m; this.ph -= Math.floor(this.ph);
+      const down = RANGES[this.sel.mode] && this.sel.mode !== this.mode;
+      const w0 = this.w, g0 = this.gate, s0 = this.sgn;
+      let gt = g0, sg = s0;
+      for (let c = 0; c < 2; c++) {
+        const x = c ? iR : iL, y = c ? oR : oL, buf = this.buf[c], z = this.z[c];
+        if (c && oR === oL) break;
+        let w = w0, d = this.d[c]; gt = g0; sg = s0;
+        for (let i = s; i < e; i++) {
+          d += step[c];
+          gt = down ? Math.max(0, gt - gstep) : Math.min(1, gt + gstep);
+          sg = want > sg ? Math.min(want, sg + sstep) : Math.max(want, sg - sstep);
+          // read: four points, Catmull-Rom
+          const rp = w - d, k = Math.floor(rp), t = rp - k;
+          const p0 = buf[(k - 1) & mask], p1 = buf[k & mask], p2 = buf[(k + 1) & mask], p3 = buf[(k + 2) & mask];
+          const v = p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+          const o = b0 * v + z[4];
+          z[4] = b1 * v - a1 * o + z[5]; z[5] = b0 * v - a2 * o;
+          // into the line: the input and what goes round, band-limited, then the clip
+          // (faded with the range change too, or the jump would come round again)
+          const xin = (x ? x[i] : 0) + g * sg * gt * o;
+          const h = xin - z[0] + hpk * z[1]; z[0] = xin; z[1] = h;
+          const l = b0 * h + z[2];
+          z[2] = b1 * h - a1 * l + z[3]; z[3] = b0 * h - a2 * l;
+          buf[w & mask] = 1.5 * tanhA(l / 1.5);
+          w++;
+          y[i] = knee(o * sg * norm * gt);
+        }
+        this.d[c] = d;
+      }
+      this.w = (w0 + m) & mask; this.gate = gt; this.sgn = sg;
+    }
+    let q = 0;
+    for (let i = 0; i < n; i++) { const a = Math.abs(oL[i]), b = Math.abs(oR[i]); if (a > q) q = a; if (b > q) q = b; }
+    // falling slowly, since the range change's fade is a silence too
+    this.peak = Math.max(q, this.peak * Math.exp(-n / (0.1 * sampleRate)));
+    return true;
+  }
+}
+registerProcessor("sq-ws-flanger", Flanger);
+}`;
+
 // ---- rotary ------------------------------------------------------------------------
 // A horn (above 800Hz) and a drum (below) turning at speeds that chase the
 // speed knob with a rotor's inertia, the horn quick and the drum slow. Each
@@ -722,7 +853,7 @@ registerProcessor("sq-ws-talkbox", TalkBox);
 
 export const STAGE_SOURCES = {
   tapestop: TAPESTOP, pump: PUMP, resonator: RESONATOR, harmonizer: HARMONIZER,
-  ott: OTT, rotary: ROTARY, shimmer: SHIMMER, talkbox: TALKBOX,
+  ott: OTT, flanger: FLANGER, rotary: ROTARY, shimmer: SHIMMER, talkbox: TALKBOX,
 };
 
 /** One module registering every stage's processor. */

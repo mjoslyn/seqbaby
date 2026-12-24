@@ -12,7 +12,7 @@ import {
 } from "../public/js/constants.js";
 import { addTrack, newSong, setFx } from "../public/js/songBuilder.js";
 
-// The eight worklet stages, rendered in Node with the transport's step clock
+// The nine worklet stages, rendered in Node with the transport's step clock
 // and the track's notes posted to them the way the rack posts them.
 
 const SR = 48000;
@@ -235,4 +235,91 @@ test("the builder takes them, selects checked", () => {
   setFx(song, 0, "harmonizer", { wet: 0.5, mode: "fixed" });
   assert.throws(() => setFx(song, 0, "resonator", { chord: "ninth" }));
   assert.throws(() => setFx(song, 0, "ott", { depth: 2 }));
+});
+
+// ---- the flanger ----
+// Its response with the rack's half and half mix, by sines.
+const mixAt = (set, hz) => {
+  const dry = sine(hz, 0.2), { L } = render("flanger", make("flanger", set), 0.5, dry, { ...parked, manual: 0.5 });
+  return db(rms(L.map((v, i) => 0.5 * (v + dry(i))), SR * 0.25) / (0.2 / Math.SQRT2));
+};
+const parked = { depth: 0, fbk: 0, width: 0, follow: 0 };
+const flangeMs = (m) => 0.35 * Math.pow(12 / 0.35, m);
+
+test("flanger: notches at the delay's odd half harmonics, and minus moves them to the harmonics", () => {
+  const f0 = 1000 / flangeMs(0.5), plus = {}, minus = { phase: "minus" }, at = mixAt;
+  assert.ok(at(plus, 1.5 * f0) < -12, `plus, notch ${at(plus, 1.5 * f0).toFixed(1)}`);
+  assert.ok(at(plus, 2 * f0) > -1.5, `plus, peak ${at(plus, 2 * f0).toFixed(1)}`);
+  assert.ok(at(minus, 2 * f0) < -12, `minus, notch ${at(minus, 2 * f0).toFixed(1)}`);
+  assert.ok(at(minus, 1.5 * f0) > -1.5, `minus, peak ${at(minus, 1.5 * f0).toFixed(1)}`);
+});
+
+test("flanger: the effect path stops at 12.5kHz", () => {
+  const lvl = (hz) => db(rms(render("flanger", make("flanger"), 0.5, sine(hz, 0.1), { ...parked, manual: 0.2 }).L, SR * 0.2, SR * 0.5) / (0.1 / Math.SQRT2));
+  assert.ok(Math.abs(lvl(1000)) < 0.6, `1k ${lvl(1000).toFixed(1)}dB`);
+  assert.ok(lvl(12500) < -4 && lvl(12500) > -9, `12.5k ${lvl(12500).toFixed(1)}dB`);
+  assert.ok(lvl(18000) < -18, `18k ${lvl(18000).toFixed(1)}dB`);
+});
+
+// The delay itself, read off the pitch: a swept delay bends a sine.
+const freqs = (a, win) => { const o = []; for (let i = win; i + win <= a.length; i += win) o.push(zc(a, i, i + win) / 2 / (win / SR)); return o; };
+
+test("flanger: the sweep is depth's, at the rate knob's speed, and width takes the sides apart", () => {
+  const still = freqs(render("flanger", make("flanger"), 1, sine(2000), { ...parked }).L, 4800);
+  assert.ok(Math.max(...still.slice(1)) - Math.min(...still.slice(1)) <= 21, "depth 0 is parked");
+  // rate 0.24 is 1Hz: pitch above for half the cycle, below for the other
+  const rate = 0.95 / 3.95;
+  const { L, R } = render("flanger", make("flanger"), 2.2, sine(2000), { ...parked, depth: 0.6, manual: 0.5, rate, width: 1 });
+  const l = freqs(L, 2400), r = freqs(R, 2400);
+  const signs = l.map((f) => Math.sign(f - 2000));
+  let turns = 0; for (let i = 1; i < signs.length; i++) if (signs[i] !== signs[i - 1]) turns++;
+  assert.ok(turns >= 3 && turns <= 6, `about two turns a second (${turns})`);
+  const opp = l.filter((f, i) => Math.sign(f - 2000) !== Math.sign(r[i] - 2000)).length / l.length;
+  assert.ok(opp > 0.75, `the sides go opposite ways (${opp.toFixed(2)})`);
+  const m = render("flanger", make("flanger"), 0.5, sine(2000), { depth: 0.6, width: 0 });
+  for (let i = 0; i < m.L.length; i += 7) assert.equal(m.L[i], m.R[i]);
+});
+
+test("flanger: regeneration rings, howls at the top, and always dies", () => {
+  const burst = (i) => (i < 2400 ? noise(0.4)() : 0);
+  const tail = (fbk, set) => {
+    const { L } = render("flanger", make("flanger", set), 8, burst, { ...parked, manual: 0.7, fbk });
+    assert.ok(bounded(L));
+    return (t) => db(rms(L, SR * t, SR * (t + 0.05)));
+  };
+  assert.ok(tail(0)(0.3) < -100);
+  const howl = tail(1);
+  assert.ok(howl(0.5) > -50, `still going (${howl(0.5).toFixed(0)}dB)`);
+  assert.ok(howl(7.5) < -70, `and gone (${howl(7.5).toFixed(0)}dB)`);
+  // the level holds as it is turned up
+  const lvl = (fbk) => db(rms(render("flanger", make("flanger"), 2, noise(0.2), { fbk }).L, SR * 0.5));
+  for (const f of [0.3, 0.6, 0.9, 1]) assert.ok(Math.abs(lvl(f) - lvl(0)) < 4, `fbk ${f}: ${(lvl(f) - lvl(0)).toFixed(1)}dB`);
+});
+
+test("flanger: double is the long delay, and changing over does not click", () => {
+  const first = (set) => { const { L } = render("flanger", make("flanger", set), 0.2, (i) => (i === 0 ? 0.8 : 0), { ...parked, manual: 0.5 }); let k = 0; for (let i = 0; i < L.length; i++) if (Math.abs(L[i]) > Math.abs(L[k])) k = i; return k / SR * 1000; };
+  assert.ok(Math.abs(first({}) - flangeMs(0.5)) < 0.15, `flange ${first({}).toFixed(2)}ms`);
+  assert.ok(Math.abs(first({ mode: "double" }) - 12 * Math.sqrt(50 / 12)) < 0.3, `double ${first({ mode: "double" }).toFixed(2)}ms`);
+  const p = make("flanger");
+  let a = 0;
+  const { L } = render("flanger", p, 1, sine(220), { manual: 0.4 }, { at: (t) => {
+    if (t >= 0.4 && a === 0) { a = 1; send(p, { type: "set", set: { mode: "double" } }); }
+    if (t >= 0.7 && a === 1) { a = 2; send(p, { type: "set", set: { phase: "minus" } }); }
+  } });
+  let worst = 0; for (let i = SR * 0.1; i < L.length; i++) worst = Math.max(worst, Math.abs(L[i] - L[i - 1]));
+  assert.ok(worst < 0.05, `largest step ${worst.toFixed(3)}`);
+});
+
+test("flanger: follow lets a louder track push the delay shorter", () => {
+  // The envelope moves the delay by itself (depth 0): the peak of a click ridden
+  // on a loud low tone comes out sooner than on a quiet one.
+  const lag = (amp) => {
+    const p = make("flanger"), at0 = Math.round(0.5 * SR);
+    const go = (click) => render("flanger", make("flanger"), 0.55, (i) => amp * Math.sin(2 * Math.PI * 60 * i / SR) + (click && i === at0 ? 0.05 : 0), { ...parked, manual: 0.8, follow: 1 }).L;
+    const a = go(true), b = go(false);
+    let k = at0; for (let i = at0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > Math.abs(a[k] - b[k])) k = i;
+    return (k - at0) / SR * 1000;
+  };
+  const quiet = lag(0.01), loud = lag(0.35);
+  assert.ok(loud < quiet * 0.6, `quiet ${quiet.toFixed(2)}ms, loud ${loud.toFixed(2)}ms`);
 });
