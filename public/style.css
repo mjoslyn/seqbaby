@@ -1725,6 +1725,7 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-nam__name { color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sq-nam__name.is-error { color: #ff7a7a; white-space: normal; }
 .sq-nam__load, .sq-nam__clear, .sq-nam__irload { flex: 0 0 auto; }
+.sq-nam__pick { flex: 0 1 auto; min-width: 0; max-width: 160px; }
 .sq-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(52vh, 420px); overflow: auto; }
 .sq-list__row { width: 100%; display: flex; justify-content: space-between; gap: 10px; text-align: left; padding: 7px 8px; background: none; border: 0; border-bottom: 1px solid var(--line, #2a2a2a); color: inherit; font: inherit; cursor: pointer; }
 .sq-list__row:hover, .sq-list__row:focus-visible { background: var(--bg-2, #1d1d1d); }

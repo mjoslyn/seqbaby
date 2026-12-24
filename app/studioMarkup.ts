@@ -106,20 +106,20 @@ const GUITAR_PANEL = `
             <span class="sq-guitar__lbl">hands</span>
             <label class="sq-guitar__f"><span>vibrato</span><input class="p-gtvib" type="range" min="0" max="1" step="0.01" value="0.3" title="how far the fretting finger bends a held note up and back once it has rung for a moment. Open strings and dead notes have none" /></label>
             <label class="sq-guitar__f"><span>sympathy</span><input class="p-gtsymp" type="range" min="0" max="1" step="0.01" value="0.3" title="how much the strings not being played ring along with the ones that are: the shimmer of open strings under a note" /></label>
-            <label class="sq-guitar__f"><span>fingers</span><input class="p-gtfnoise" type="range" min="0" max="1" step="0.01" value="0.35" title="finger noise: the squeak of a hand moving along a wound string, and the thump and brief open ring of a finger lifting off a note" /></label>
+            <label class="sq-guitar__f"><span>fingers</span><input class="p-gtfnoise" type="range" min="0" max="1" step="0.01" value="0.35" title="finger noise: the squeak of a hand moving along a wound string, and the soft thump of a finger lifting off a note" /></label>
           </div>
           <div class="sq-guitar__row" data-rig="amp">
             <span class="sq-guitar__lbl">amp</span>
-            <select class="p-gtamp" title="which amp. They differ in gain, where the tone stack works, how asymmetrically the first stage clips, and whether the distortion is preamp or power amp. di is no amp at all: the pickup straight out, for a capture on the nam amp stage (set the cab to di as well)">
-              <option value="clean">clean</option><option value="tweed">tweed</option>
-              <option value="brit" selected>brit</option><option value="hi">hi-gain</option>
+            <select class="p-gtamp" title="which amp. Each is a neural capture of its own: drive is how hard the guitar hits it. A capture on the nam amp stage takes over from it. di is no amp at all: the pickup straight out, for a capture on the nam amp stage (set the cab to di as well)">
+              <option value="clean">clean</option><option value="tweed">tweed</option><option value="ac">chime</option>
+              <option value="brit" selected>brit</option><option value="lead">hot rod</option><option value="hi">hi-gain</option>
               <option value="jazz">jazz</option><option value="di">di (no amp)</option>
             </select>
-            <label class="sq-guitar__f"><span>bass</span><input class="p-gtbass" type="range" min="0" max="1" step="0.01" value="0.5" title="the amp's bass control. It sits after the first gain stage, so it shapes what is already distorted" /></label>
-            <label class="sq-guitar__f"><span>mid</span><input class="p-gtmid" type="range" min="0" max="1" step="0.01" value="0.5" title="the amp's mid control, at whichever frequency this amp puts it" /></label>
-            <label class="sq-guitar__f"><span>treble</span><input class="p-gttreb" type="range" min="0" max="1" step="0.01" value="0.5" title="the amp's treble control" /></label>
-            <label class="sq-guitar__f"><span>presence</span><input class="p-gtpres" type="range" min="0" max="1" step="0.01" value="0.4" title="presence: a treble control inside the power amp's feedback loop rather than the tone stack. It works on the distortion, so it bites where treble only brightens" /></label>
-            <label class="sq-guitar__f"><span>master</span><input class="p-gtmast" type="range" min="0" max="1" step="0.01" value="0.5" title="how hard the power amp is driven. Softer than preamp gain" /></label>
+            <label class="sq-guitar__f"><span>bass</span><input class="p-gtbass" type="range" min="0" max="1" step="0.01" value="0.5" title="the lows, after the amp" /></label>
+            <label class="sq-guitar__f"><span>mid</span><input class="p-gtmid" type="range" min="0" max="1" step="0.01" value="0.5" title="the mids, after the amp" /></label>
+            <label class="sq-guitar__f"><span>treble</span><input class="p-gttreb" type="range" min="0" max="1" step="0.01" value="0.5" title="the highs, after the amp" /></label>
+            <label class="sq-guitar__f"><span>presence</span><input class="p-gtpres" type="range" min="0" max="1" step="0.01" value="0.4" title="the very top of the amp, above the treble control: bite" /></label>
+            <label class="sq-guitar__f"><span>master</span><input class="p-gtmast" type="range" min="0" max="1" step="0.01" value="0.5" title="how hard the output stage is pushed past where the amp already has it" /></label>
             <label class="sq-guitar__f"><span>sag</span><input class="p-gtsag" type="range" min="0" max="1" step="0.01" value="0.3" title="how far the power supply droops under load. The note ducks as it is struck and swells back as it decays" /></label>
           </div>
           <div class="sq-guitar__row" data-rig="cab">
@@ -1554,7 +1554,7 @@ ${BREATH_PANEL}
         </div>
         <div class="sq-fx__row" data-fx="nam">
           <span class="sq-fx__title">nam amp</span>
-          <span class="sq-nam__file"><button type="button" class="sq-nam__load sq-btn--ghost" title="load a Neural Amp Modeler capture (.nam) from your computer: an amp or pedal someone trained, yours or one shared with you. WaveNet (standard, lite, feather, nano), LSTM and Linear captures play">load .nam</button><span class="sq-nam__name">no capture loaded</span><button type="button" class="sq-nam__clear sq-btn--ghost" title="unload the capture: the stage passes its input again" hidden>unload</button></span>
+          <span class="sq-nam__file"><select class="sq-nam__pick" aria-label="amp" title="seqbaby's own amps, ready to play. Picking one also puts a cab after it if there is none. Or load a capture of your own"><option value="">pick an amp…</option></select><button type="button" class="sq-nam__load sq-btn--ghost" title="load a Neural Amp Modeler capture (.nam) from your computer: an amp or pedal someone trained, yours or one shared with you. WaveNet (standard, lite, feather, nano), LSTM and Linear captures play">load .nam</button><span class="sq-nam__name">no capture loaded</span><button type="button" class="sq-nam__clear sq-btn--ghost" title="unload the capture: the stage passes its input again" hidden>unload</button></span>
           <label class="sq-fx__ctl" title="how much of the capture is in the signal: all the way is the amp alone"><span>wet</span><input class="fx-nam-wet" type="range" min="0" max="1" step="0.01" value="0" /></label>
           <label class="sq-fx__ctl" title="how hard the signal hits the capture, \u00b124dB: more is more drive, as turning up the guitar into the amp"><span>input</span><input class="fx-nam-input" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
           <label class="sq-fx__ctl" title="the level after the capture, \u00b124dB"><span>output</span><input class="fx-nam-output" type="range" min="0" max="1" step="0.01" value="0.5" /></label>

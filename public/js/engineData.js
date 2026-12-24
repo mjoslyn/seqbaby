@@ -826,7 +826,7 @@ export const GUITAR_NUM_CTLS = [
 
 /** Select controls: [short key, default, [values]]. */
 export const GUITAR_SEL_CTLS = [
-  ["amp",   "brit",   ["clean", "tweed", "brit", "hi", "jazz", "di"]],
+  ["amp",   "brit",   ["clean", "tweed", "ac", "brit", "lead", "hi", "jazz", "di"]],
   ["cab",   "4x12",   ["4x12", "2x12", "1x12", "1x8", "di"]],
   ["pkupt", "hum",    ["single", "hum", "p90"]],
   ["tremw", "sine",   ["sine", "square"]],
@@ -893,7 +893,7 @@ const GUITAR_TONES = {
     p: { pick: 0.22, pnoise: 0.6, stiff: 0.22, pkup: 0.14, mute: 0,
          bass: 0.42, mid: 0.5, treb: 0.72, pres: 0.65, mast: 0.55, sag: 0.4,
          mic: 0.55, trem: 0, tremr: 0.4, sprg: 0.2,
-         amp: "brit", cab: "2x12", pkupt: "single", tremw: "sine" },
+         amp: "ac", cab: "2x12", pkupt: "single", tremw: "sine" },
   },
   "country twang": {
     d: "bridge pickup, picked by the bridge, clean and compressed with a fast decay",
@@ -933,7 +933,7 @@ const GUITAR_TONES = {
     p: { pick: 0.3, pnoise: 0.5, stiff: 0.35, pkup: 0.3, mute: 0,
          bass: 0.62, mid: 0.62, treb: 0.55, pres: 0.5, mast: 0.8, sag: 0.7,
          mic: 0.4, trem: 0, tremr: 0.4, sprg: 0.2,
-         amp: "brit", cab: "4x12", pkupt: "single", tremw: "sine" },
+         amp: "lead", cab: "4x12", pkupt: "single", tremw: "sine" },
   },
   "singing lead": {
     d: "moderate gain, huge string decay and the speaker feeding the string back hard enough that notes never stop",
@@ -941,7 +941,7 @@ const GUITAR_TONES = {
     p: { pick: 0.36, pnoise: 0.35, stiff: 0.15, pkup: 0.34, mute: 0,
          bass: 0.5, mid: 0.75, treb: 0.58, pres: 0.55, mast: 0.75, sag: 0.5,
          mic: 0.4, trem: 0, tremr: 0.4, sprg: 0.25,
-         amp: "brit", cab: "4x12", pkupt: "hum", tremw: "sine" },
+         amp: "lead", cab: "4x12", pkupt: "hum", tremw: "sine" },
   },
   "scooped metal": {
     d: "hi-gain with the mids taken out and the low end cut tight, palm muted",

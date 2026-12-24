@@ -2,11 +2,10 @@
 // An electric guitar is not one instrument, it is a chain of four, and every
 // famous tone is a set of decisions taken at each link:
 //
-//   STRING ──▶ PICKUP ──▶ tone pot ──▶ AMP ──▶ CAB ──▶ air ──┐
-//   (six)      (position   (the knob    (gain   (speaker)     │
-//              + LC peak)   on the       stack)               │
-//                           guitar)        ▲                  │
-//                                          └── feedback ──────┘
+//   STRING ──▶ PICKUP ──▶ tone pot ──▶ AMP ──▶ CAB ──▶ out
+//   (six)      (position   (the knob    (gain   (speaker)
+//              + LC peak)   on the       stack)
+//                           guitar)
 //
 // So the model is that chain, not a pluck through a distortion box:
 //
@@ -48,11 +47,13 @@
 //   is steep (24dB/oct here), which is the only reason a distorted guitar is
 //   listenable at all. Under that, the cone's own resonance and a ripple
 //   where it stops moving as a piston.
-// - **And then the loop closes.** Air couples the speaker back to the string:
-//   at volume a note stops decaying and starts blooming, and eventually the
-//   string gives up its fundamental and sings a harmonic instead. That is
-//   feedback, and it is an instrument in its own right — so it is a control
-//   here (the BLOOM slider), driven by the amp's real output level.
+// - **And the speaker holds the string up.** At volume a note stops decaying
+//   and starts blooming. That is a control (the BLOOM slider), modelled as
+//   what it does to the string, energy at its own pitch, not as a loop
+//   through the amp, which howled.
+//
+// The amps themselves are neural captures of our own (namAmps.js, made by
+// scripts/nam-amps). The gain stages below are what plays until those arrive.
 //
 // Polyphony lives inside the processor: six strings, one amp. That is what a
 // guitar rig is, and it also means the modulation targets are the whole
@@ -69,8 +70,7 @@
 // The hands are modelled too: a velocity at or under 0.1 is a dead note (a
 // chk with no pitch), a note tied into the next on the same string is a
 // hammer-on or pull-off, a held fretted note grows a vibrato, a hand moving a
-// few frets squeaks on the wound strings, and a finger lifting off thumps and
-// lets the string ring open for a moment. The strings not being played ring
+// few frets squeaks on the wound strings, and a finger lifting off thumps. The strings not being played ring
 // in sympathy with the ones that are, and each string's two planes trade
 // energy through the bridge.
 //
@@ -86,11 +86,15 @@
 
 /** @typedef {import("./types.js").Track} Track */
 
+import { NAM_KERNEL_B64, namCoreSource } from "./nam.js";
+
 // Processor source. Kept as a string so it travels with the module graph and
 // registers from a Blob URL — no extra fetch, no coupling to the versioned
 // asset path (same approach as silverbox.js, contagion.js and hexop.js). No backticks or
 // dollar-brace in here: this whole thing is one template literal.
 const GUITAR_PROCESSOR_SOURCE = `
+const NAM = (() => {${namCoreSource()} return { buildModel, prewarm }; })();
+`+ `
 const MAXV = 6;        // six strings
 const BLK  = 16;       // control-block size: envelopes, coefficients, events
 const DLEN = 4096;     // string delay line (down to ~11Hz at 48k)
@@ -184,6 +188,12 @@ const AMPS = [
   // read; the amp is skipped (AMP_DI).
   { g: 9,   bias: 0.04, s2: 1.1, lo: 100, mid: 500, hi: 3200, midQ: 0.75,
     vf: 500,  vg: -3.5, vq: 0.8, pwr: 1.0,  pres: 4200 },
+  // chime and lead: only what plays until their captures are here (the plexi
+  // backed off, and the hi-gain amp with its mids).
+  { g: 45,  bias: 0.1,  s2: 2.2, lo: 110, mid: 600, hi: 2600, midQ: 0.7,
+    vf: 2600, vg: 3,    vq: 0.8, pwr: 1.6,  pres: 4200 },
+  { g: 180, bias: 0.08, s2: 5,   lo: 140, mid: 750, hi: 3600, midQ: 0.9,
+    vf: 800,  vg: 2,    vq: 1.0, pwr: 1.6,  pres: 5200 },
 ];
 const AMP_DI = 5;
 // The DI's level: a hard single note peaks near half scale, as every amp
@@ -281,11 +291,11 @@ function makeLine() {
     len: 200, eta: 0, apX: 0, apZ: 0,     // fractional-delay allpass
     c: 0, ap: new Float64Array(NAP * 2),   // dispersion cascade (stiffness)
     lp: 0, damp: 0.5, g: 0.96,             // loop damping and loss
-    pkTap: 8,
+    pkTap: 8, dc: 0,
   };
 }
 function resetLine(ln) {
-  ln.buf.fill(0); ln.lp = 0; ln.apX = 0; ln.apZ = 0; ln.ap.fill(0);
+  ln.buf.fill(0); ln.lp = 0; ln.apX = 0; ln.apZ = 0; ln.dc = 0; ln.ap.fill(0);
 }
 
 // A string vibrates in two planes, and the pickup and the bridge do not treat
@@ -317,6 +327,7 @@ function makeString() {
     relAt: -1,                             // a release whose finger noise is still to come
     bend: 0,                               // tension-modulation pitch offset, decaying
     env: 0, quiet: 0,
+    top: 0, hold: 1, leak: 0,              // bloom: the level it holds up to, and how
   };
 }
 
@@ -382,11 +393,14 @@ function lineFilter(ln, xi) {
 // write back with the loss and whatever is being pushed in from outside.
 // Returns what the pickup senses of this plane — the wave at the pickup
 // combed against the tap under it.
-function lineStep(ln, relG, inject) {
+function lineStep(ln, relG, inject, leak) {
   const buf = ln.buf, w = ln.w, len = ln.len;
   const xi = buf[(w - len + DLEN) & DMASK];
   let fed = lineFilter(ln, xi) * ln.g * relG + inject;
   if (fed > 4) fed = 4; else if (fed < -4) fed = -4;
+  // A held-up loop (bloom) would hold up a standing offset too, which the
+  // damping filter passes better than it does the note: it is leaked away.
+  if (leak > 0) { ln.dc += leak * (fed - ln.dc); fed -= ln.dc; }
   buf[w] = fed;
   ln.w = (w + 1) & DMASK;
   // The pickup reads one point of the string, which combs it again: the wave
@@ -611,16 +625,40 @@ class GuitarProcessor extends AudioWorkletProcessor {
     this.spC = [];
     for (const n of [1237, 1747]) this.spC.push({ b: new Float32Array(n), i: 0, n });
     this.spHP = bq(); this.spLP = bq(); this.spOut = 0;
-    // The air path from the speaker back to the strings — about 6ms of it.
-    this.fbBuf = new Float32Array(2048); this.fbW = 0;
-    this.fbBP = bq(); this.fbSig = 0;
+    // The strings' output for one control block, and the trained amp's.
+    this.di = new Float32Array(BLK); this.ay = new Float32Array(BLK);
+    // The trained amps (nam.js's captures): the weights by index, the models
+    // built from them the first time each is picked, and the one playing.
+    this.amps = []; this.kern = null; this.nam = null; this.namIdx = -1;
+    this.namG = 0; this.namIn = 0; this.namSag = 0; this.namLvl = 1;
+    this.nBass = bq(); this.nMid = bq(); this.nTreb = bq(); this.nPres = bq();
 
     this.coefKey = -1;
     this.port.onmessage = (e) => this.onMessage(e.data);
   }
 
+  // The model for the amp picked, or none (di, or its weights not here yet,
+  // when the circuit below plays instead).
+  swapAmp() {
+    const a = this.amps[this.ampModel];
+    if (!a) { this.nam = null; if (this.ampModel === AMP_DI) this.namIdx = this.ampModel; return; }
+    if (!a.model) {
+      a.model = NAM.buildModel("WaveNet", a.cfg, a.w, this.kern);
+      a.model.lvl = a.lvl;
+      NAM.prewarm(a.model, "WaveNet", 48000);
+    }
+    this.nam = a.model; this.namIdx = this.ampModel; this.namG = 0; this.namSag = 0;
+  }
+
   onMessage(m) {
     if (!m) return;
+    if (m.type === "amps") {
+      // {idx, cfg, w: Float32Array, lvl: [5 levels]} each, and the SIMD kernel's bytes
+      try { this.kern = m.kernel ? new WebAssembly.Module(m.kernel) : null; } catch { this.kern = null; }
+      for (const a of m.amps) this.amps[a.idx] = { cfg: a.cfg, w: a.w, lvl: a.lvl, model: null };
+      this.namIdx = -1;
+      return;
+    }
     if (m.type === "note") {
       if (this.queue.len > 128) this.queue.dropOldest();
       // Notes asked for at the same instant are a chord: they are gathered
@@ -793,15 +831,15 @@ class GuitarProcessor extends AudioWorkletProcessor {
     // pressing it down: the string is stopped almost at once, and its highs
     // first, which leaves the pick's chk and a thud of a pitch.
     const dm = v.dead ? 1 : mute;
-    const T = 0.42 * Math.pow(2, sustain * 4.6) * Math.pow(82.4 / f, 0.2) * (1 - mute * 0.9) * (v.dead ? 0.06 : 1);
-    const Th = T * (0.2 - dm * 0.16);
+    const T = 1.4 * Math.pow(2, sustain * 3.6) * Math.pow(82.4 / f, 0.2) * (1 - mute * 0.9) * (1 - mute * 0.9) * (v.dead ? 0.03 : 1);
+    const Th = T * (0.34 - dm * 0.3);
     const g0 = Math.pow(10, -3 * Tp / T);
     const gh = Math.min(0.9999, Math.pow(10, -3 * Tp / Th) / g0);
     // |H(w)| = gh for the one-pole lp += a (x - lp), at w = 2 pi 3000 / sr: the
-    // partials up there die in a fifth of the ring, and the ones at 1kHz in
-    // about half of it, which is the dulling of a real note (it was solved
-    // at 4kHz for a quarter, and a low E's 12th partial then rang nearly as
-    // long as its fundamental).
+    // partials up there die in a third of the ring. At a fifth of a ring half
+    // this long (what it was) every note went from bright to dark inside a
+    // few hundred milliseconds, and through a driven amp that is heard as a
+    // filter closing: a squelch, not a string.
     const c = Math.cos(2 * Math.PI * Math.min(3000, this.sr * 0.4) / this.sr);
     const g2 = gh * gh;
     const b = 1 - g2 * c, A = 1 - g2;
@@ -837,7 +875,7 @@ class GuitarProcessor extends AudioWorkletProcessor {
       resetLine(v.a); resetLine(v.b);
       v.id = -1; v.active = true; v.gate = true; v.sym = true; v.dead = false;
       v.str = s; v.fret = 0; v.r = 1;
-      v.freq = v.target = OPEN_F[s]; v.glide = 1; v.bend = 0; v.vibB = 0;
+      v.freq = v.target = OPEN_F[s]; v.glide = 1; v.bend = 0; v.vibB = 0; v.top = 0; v.hold = 1; v.leak = 0;
       v.relG = 1; v.env = 0; v.quiet = 0; v.relAt = -1;
       this.setLosses(v, sustain, this.palm, stiff);
       this.retune(v, stiff);
@@ -877,7 +915,7 @@ class GuitarProcessor extends AudioWorkletProcessor {
     const same = v.active && Math.abs(freq / v.target - 1) < 0.003;
     if (!v.active) { resetLine(v.a); resetLine(v.b); }
     v.sym = false; v.dead = !!dead; v.relAt = -1;
-    v.vt = 0; v.vibPh = Math.random() * 0.5; v.vibB = 0;
+    v.vt = 0; v.vibPh = Math.random() * 0.5; v.vibB = 0; v.top = 0; v.hold = 1; v.leak = 0;
     v.id = id; v.note = note; v.vel = vel;
     v.active = true; v.gate = true; v.age = ++this.tick;
     v.target = freq;
@@ -922,7 +960,7 @@ class GuitarProcessor extends AudioWorkletProcessor {
   // over them, rising as it gets going and falling as it stops. Longer and
   // louder the further the hand went.
   squeak(dist, vel) {
-    if (this.fnoise < 0.005) return;
+    if (this.fnoise < 0.0025) return;
     const d = Math.min(1, dist / 7);
     this.sqLen = Math.round(this.sr * (0.03 + 0.07 * d));
     this.sqT = 0;
@@ -1129,22 +1167,13 @@ class GuitarProcessor extends AudioWorkletProcessor {
     }
   }
 
-  // A finger lifting off a fretted note: a soft thump, and for a moment the
-  // string is open, so what is left of the note rings at the open string's
-  // pitch until the hand damps it. A finger lifting off an open string (a
-  // hand laid across it) only thumps.
+  // A finger lifting off: a soft thump. (The string used to fall back to its
+  // open pitch here for a moment, which is what a careless hand does; under a
+  // driven amp every released note ended in a chirp at some other pitch.)
   fingerOff(v) {
     const n = this.fnoise;
-    if (n < 0.005 || v.sym) return;
+    if (n < 0.0025 || v.sym) return;
     this.thEnv += n * (0.2 + 0.8 * v.vel) * 0.35;
-    if (v.fret > 0.5 && this.palm < 0.5) {
-      const keep = 0.35 + 0.55 * n;
-      for (const ln of [v.a, v.b]) for (let i = 0; i < DLEN; i++) ln.buf[i] *= keep;
-      v.freq = v.target = OPEN_F[v.str]; v.glide = 1; v.vibB = 0;
-      v.fret = 0; v.r = 1;
-      this.setLosses(v, this.curSustain, this.palm, this.curStiff);
-      this.retune(v, this.curStiff);
-    }
   }
 
   // Tune one polarization: the dispersion cascade for the string's stiffness,
@@ -1236,11 +1265,13 @@ class GuitarProcessor extends AudioWorkletProcessor {
     this.pkupPos  = kv(P.pkup);
     this.vib      = kv(P.vib);
     this.symp     = kv(P.symp);
-    this.fnoise   = kv(P.fnoise);
+    // Squared: at its default it is a detail, not a part of the tune.
+    this.fnoise   = kv(P.fnoise) * kv(P.fnoise);
     this.curSustain = sustain; this.curStiff = stiff;
 
     const A = AMPS[this.ampModel], C = CABS[this.cabModel], PK = PICKUPS[this.pkupType];
 
+    if (this.namIdx !== this.ampModel && (!this.nam || this.namG <= 0)) this.swapAmp();
     for (let base = 0; base < N; base += BLK) {
       const blk = Math.min(BLK, N - base);
       const frame = n0 + base;
@@ -1335,7 +1366,10 @@ class GuitarProcessor extends AudioWorkletProcessor {
         bqPeak(this.cabNotch, sr, C.nf, 1.1, C.ng);
         bqHP(this.spHP, sr, 320, 0.7);
         bqLP(this.spLP, sr, 3600, 0.7);
-        bqLP(this.fbBP, sr, 2600, 0.6);
+        bqLowShelf(this.nBass, sr, 130, (bass - 0.5) * 20);
+        bqPeak(this.nMid, sr, 650, 0.7, (mid - 0.5) * 18);
+        bqHighShelf(this.nTreb, sr, 2000, (treb - 0.5) * 18);
+        bqHighShelf(this.nPres, sr, 3800, (pres - 0.4) * 14);
       }
 
       // The guitar's tone pot, the other half of it: the cap's own roll-off
@@ -1353,6 +1387,13 @@ class GuitarProcessor extends AudioWorkletProcessor {
       const lossKey = sustain * 4 + mute + stiff * 16;
       // The attack's sharpness settles with the string's amplitude: ~60ms.
       const bendDecay = Math.exp(-blk / (0.06 * sr));
+      const bloomRate = 110 * bloom * bloom * bloom * (0.4 + 0.6 * drive);
+      // The open strings ring on under what is being played, and the hand that
+      // stops playing stops them: left to their own long decay, a driven amp
+      // held them up as a drone under the silence after every phrase.
+      let held = false;
+      for (const v of this.voices) if (v.active && v.gate && !v.sym) held = true;
+      for (const v of this.voices) if (v.active && v.sym) v.relG = held ? 1 : Math.exp(-6.9 / (v.freq * 0.9));
       for (const v of this.voices) {
         if (!v.active) continue;
         let moved = Math.abs(v.lossKey - lossKey) > 2e-3;
@@ -1381,6 +1422,24 @@ class GuitarProcessor extends AudioWorkletProcessor {
           moved = true;
         } else if (v.vibB !== 0 && !(v.gate && v.vt > 0.35)) { v.vibB = 0; moved = true; }
         if (moved) { this.setLosses(v, sustain, mute, stiff); this.retune(v, stiff); }
+        // Bloom: the speaker's air pushing the string back. What that does to
+        // a held note is keep it up, so that is what is modelled: energy put
+        // back at the string's own pitch, a rate in dB a second, easing off
+        // as the note comes back up to half of where it started. It used to
+        // be the cab's sound itself, 6ms late, fed into every string: a loop
+        // through the whole amp, whose gain is highest where the amp is
+        // brightest. Measured, a chord on the brit stack lost its lows by
+        // 20dB and became a howl at 1kHz.
+        // Only while the note is held: taking the hand off stops it.
+        v.hold = 1; v.leak = 0;
+        if (v.vt > 0.05) {
+          if (v.env > v.top) v.top = v.env;
+          if (bloomRate > 0.5 && v.gate && !v.sym && !v.dead) {
+            const want = v.top * 0.5, e = Math.max(0, Math.min(1, 4 * (1 - v.env / Math.max(1e-6, want))));
+            v.hold = Math.pow(10, bloomRate * e / (20 * v.freq));
+            v.leak = 2 * Math.PI * 0.001 * v.freq / sr;
+          }
+        }
       }
 
       // Gain structure. Exponential in the slider, because that is what a gain
@@ -1415,22 +1474,12 @@ class GuitarProcessor extends AudioWorkletProcessor {
       const est = inG * s2G * pwrG * 0.2;
       const sat = est / Math.sqrt(1 + est * est);
       const di = this.ampModel === AMP_DI;
-      const outTrim = di ? 1 : Math.max(0.3, Math.min(5, 0.6 / (0.06 + 1.74 * sat)));
-      // Bloom is cubed. Every engine's morph slider defaults to 0.5, and a rig
-      // that howls the moment you load it would be a joke; at 0.5 this is the
-      // faint lift a loud amp gives a held note, and the top of the slider is
-      // where you stand in front of the speaker.
-      // The plane the pickup senses is lost into the bridge far faster than
-      // the one line the loop used to be, and the gate below reads that
-      // plane's level, so the injection is scaled up (it was 0.6) and the
-      // gate's knee lowered to put the threshold back where it was:
-      // measured, a tweed that bloomed on a held note at 0.5 of the slider
-      // decayed under the old numbers and needed 0.7.
-      const fbAmt = bloom * bloom * bloom * 1.5;
+      const outTrim = di || this.nam ? 1 : Math.max(0.3, Math.min(5, 0.6 / (0.06 + 1.74 * sat)));
       const tremHz = 1.5 + tremr * tremr * 12;
       const tremInc = tremHz / sr;
       const sagC = 1 - Math.exp(-1 / (0.012 * sr2));
 
+      const di16 = this.di;
       for (let n = 0; n < blk; n++) {
         // ---- the six strings ----
         let mono = 0, played = 0;
@@ -1438,20 +1487,9 @@ class GuitarProcessor extends AudioWorkletProcessor {
         for (let vi = 0; vi < MAXV; vi++) {
           const v = this.voices[vi];
           if (!v.active) continue;
-          // The air path back from the speaker. Scaled by how hard this string
-          // is already moving, which is both true (the speaker drives loudest
-          // what is already resonating) and what makes BLOOM a threshold rather
-          // than a switch: below it the injection is smaller than the string's
-          // own losses and the note decays; above it the two swap over and the
-          // note grows into a howl instead of dying. A cranked amp crosses that
-          // line far earlier than a clean one, exactly as a real rig does.
-          // Only into a note that is still being held: taking the hand off the
-          // string is how a player stops feedback, and without that a bloomed
-          // note would ring for the rest of the session. The air moves the
-          // whole string: both planes, the one facing the speaker the more.
-          const inject = v.sym ? symIn : (fbAmt > 0.0005 && v.gate) ? this.fbSig * fbAmt * (v.env < 0.25 ? v.env * 4 : 1) : 0;
+          const inject = v.sym ? symIn : 0, keep = v.relG * v.hold;
           // The two planes, the second sensed about half as well.
-          let s = lineStep(v.a, v.relG, inject) + 0.55 * lineStep(v.b, v.relG, inject);
+          let s = lineStep(v.a, keep, inject, v.leak) + 0.55 * lineStep(v.b, keep, inject, v.leak);
           // The planes are coupled through the bridge, which moves in both
           // directions at once: each lap a little of one plane's wave turns
           // into the other's. A rotation, so it moves energy and makes none.
@@ -1488,7 +1526,7 @@ class GuitarProcessor extends AudioWorkletProcessor {
             // Speeding up then slowing down: the pitch rises then falls back.
             const sw = Math.sin(Math.PI * u);
             const fq = this.sqF0 + (this.sqF1 - this.sqF0) * sw;
-            const w = 2 * Math.PI * fq / sr, rr = 0.985;
+            const w = 2 * Math.PI * fq / sr, rr = 0.95;
             const y = 2 * rr * Math.cos(w) * this.sqY1 - rr * rr * this.sqY2 + (Math.random() * 2 - 1);
             this.sqY2 = this.sqY1; this.sqY1 = y;
             mono += y * this.sqLvl * sw * sw * (1 - rr);
@@ -1507,6 +1545,30 @@ class GuitarProcessor extends AudioWorkletProcessor {
         this.toneLP += toneA * (x - this.toneLP);
         x = this.toneLP;
 
+        di16[n] = x;
+      }
+
+      // ---- the trained amp, when there is one: the whole block at once ----
+      const nam = di ? null : this.nam;
+      const ay = this.ay;
+      if (nam) {
+        // DRIVE is how hard the guitar hits it, which is what it is on an amp:
+        // the capture was trained from a whisper to well past flat out.
+        const want = Math.pow(10, (-24 + 40 * drive) / 20);
+        const step = (want - this.namIn) / blk;
+        for (let n = 0; n < blk; n++) { this.namIn += step; di16[n] *= this.namIn; }
+        nam.run(di16, ay, blk);
+        // Every amp at every drive to about the same level (measured by the
+        // trainer, scripts/nam-amps), so the knob is tone and not volume.
+        const u = Math.max(0, Math.min(3.999, drive * 4)), k = u | 0;
+        const lv = nam.lvl[k] + (nam.lvl[k + 1] - nam.lvl[k]) * (u - k);
+        this.namLvl += 0.2 * (Math.pow(10, lv / 20) - this.namLvl);
+      }
+      const push = 0.35 * Math.pow(2, (mast - 0.5) * 4);
+      const sagUp = 1 - Math.exp(-1 / (0.012 * sr)), sagDn = 1 - Math.exp(-1 / (0.16 * sr));
+
+      for (let n = 0; n < blk; n++) {
+        const x = di16[n];
         // ---- the amp, at twice the rate ----
         // Three clippers in a row with a hundred times gain in front of them
         // make harmonics well past Nyquist, and at the host rate those fold
@@ -1516,6 +1578,22 @@ class GuitarProcessor extends AudioWorkletProcessor {
         // clipped, filtered back down: the two filters are the only cost.
         let p = 0;
         if (di) p = x * DI_GAIN;
+        else if (nam) {
+          p = bqRun(this.nPres, bqRun(this.nTreb, bqRun(this.nMid, bqRun(this.nBass, ay[n] * this.namLvl))));
+          // The master: how far the output pair is pushed past what the
+          // capture already has it doing. A wire at half way and below.
+          p = knee(p * push * 2, 0.7) * 0.5 / push * Math.min(1, 0.7 + 0.6 * push);
+          // The supply giving under a struck note and coming back over a
+          // sixth of a second. (It was one 12ms time each way, about a low
+          // string's own period, so it buzzed the note instead of leaning.)
+          const ap = p < 0 ? -p : p;
+          this.namSag += (ap > this.namSag ? sagUp : sagDn) * (ap - this.namSag);
+          p *= 1 - sag * Math.min(0.5, this.namSag * 0.9);
+          p *= this.namG;
+          // An amp change fades this one out, swaps, and fades the next in.
+          if (this.namIdx !== this.ampModel) this.namG = Math.max(0, this.namG - 1 / (0.008 * sr));
+          else if (this.namG < 1) this.namG = Math.min(1, this.namG + 1 / (0.008 * sr));
+        }
         else for (let os = 0; os < 2; os++) {
           let u = os === 0 ? x * 2 : 0;
           u = bqRun(this.up[2], bqRun(this.up[1], bqRun(this.up[0], u)));
@@ -1581,20 +1659,6 @@ class GuitarProcessor extends AudioWorkletProcessor {
           y += this.spOut * sprg * 1.2;
         }
 
-        // ---- the loop back to the strings ----
-        if (fbAmt > 0.0005) {
-          this.fbBuf[this.fbW] = y;
-          this.fbW = (this.fbW + 1) & 2047;
-          // ~6ms of air between the speaker and the strings, band-limited to
-          // where a guitar body couples, and clamped so it can bloom but never
-          // run away: the string's own loop is lossy, so a bounded injection is
-          // bounded output.
-          const dly = this.fbBuf[(this.fbW - 280 + 2048) & 2047];
-          this.fbSig = softClip(bqRun(this.fbBP, dly) * 1.6) * 0.09;
-        } else {
-          this.fbSig = 0;
-        }
-
         // Output trim + a final safety limit. Six strings into a cranked amp is
         // a lot of signal, and drive should change the tone, not the level.
         // The limit is a knee at 0.85: a wire for everything a single note
@@ -1635,6 +1699,18 @@ export function loadGuitarWorklet(ctx) {
   return p;
 }
 
+// The guitar's amps are NAM captures of our own (scripts/nam-amps), the same
+// ones the rack's nam stage lists (namAmps.js).
+let _amps = null;
+const bytesOf = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+function loadAmps() {
+  _amps ??= import("./namAmps.js").then(({ NAM_AMPS }) => ({
+    type: "amps", kernel: bytesOf(NAM_KERNEL_B64),
+    amps: NAM_AMPS.filter((a) => a.id in AMP_IDX).map((a) => ({ idx: AMP_IDX[a.id], cfg: a.model.cfg, w: new Float32Array(bytesOf(a.model.w).buffer), lvl: a.lvl })),
+  })).catch((e) => { _amps = null; throw e; });
+  return _amps;
+}
+
 /** Has the processor finished registering on this context? */
 export function guitarReady(ctx) { return !!ctx && _ready.has(ctx); }
 
@@ -1652,7 +1728,7 @@ export {
   GUITAR_TONE_NAMES, guitarToneDescription, guitarTone,
 } from "./engineData.js";
 
-const AMP_IDX  = { clean: 0, tweed: 1, brit: 2, hi: 3, jazz: 4, di: 5 };
+const AMP_IDX  = { clean: 0, tweed: 1, brit: 2, hi: 3, jazz: 4, di: 5, ac: 6, lead: 7 };
 const CAB_IDX  = { "4x12": 0, "2x12": 1, "1x12": 2, "1x8": 3, di: 4 };
 const PKUP_IDX = { single: 0, hum: 1, p90: 2 };
 
@@ -1677,6 +1753,9 @@ export function buildGuitarVoice(output) {
     return null;
   }
   node.connect(nativeIn(output));
+  // The trained amps, fetched once a page; the circuit plays until they land.
+  loadAmps().then((amps) => { try { node.port.postMessage(amps); } catch {} })
+    .catch((e) => console.warn("guitar amps failed to load", e));
 
   // Track param key → worklet parameter name. The four sliders are named for
   // what they do here; every panel control is its own short key.

@@ -2490,6 +2490,9 @@ function wireFxReadouts(root, prefix, cfgOf) {
 /** The rack (or the copy's sub-rack) an id's NAM stage lives on. */
 function namRackOf(t, id) { return isFxInstanceId(id) ? t.fxRack?._extra?.[id] : t.fxRack; }
 
+let _namAmps = null;
+const namAmps = () => (_namAmps ??= import("./namAmps.js").then((m) => m.NAM_AMPS).catch((e) => { _namAmps = null; throw e; }));
+
 function wireNamRow(t, row, id) {
   if (row._namPaint) return;
   const btn = row.querySelector(".sq-nam__load"), clr = row.querySelector(".sq-nam__clear"), label = row.querySelector(".sq-nam__name");
@@ -2498,8 +2501,10 @@ function wireNamRow(t, row, id) {
   let error = "", irError = "";
   const irBtn = row.querySelector(".sq-nam__irload"), irLabel = row.querySelector(".sq-nam__irname");
   const cabSel = row.querySelector(".fx-nam-cab, .fxi-nam-cab");
+  const pick = row.querySelector(".sq-nam__pick");
   const paint = () => {
     const m = cfgOf()?.model ?? null;
+    if (pick) pick.value = [...pick.options].find((o) => o.value && m?.name === o.textContent)?.value ?? "";
     const info = namRackOf(t, id)?.namInfo;
     label.classList.toggle("is-error", !!error || info?.ok === false);
     if (error) label.textContent = error;
@@ -2542,6 +2547,28 @@ function wireNamRow(t, row, id) {
     }
     setStatus(`nam: loaded ${model.name}`);
   };
+  // The built-in amps (namAmps.js, seqbaby's own captures), fetched the first
+  // time a row needs the list.
+  if (pick) {
+    const fill = () => namAmps().then((amps) => {
+      if (pick.options.length < 2) for (const a of amps) { const o = new Option(a.name, a.id); o.title = a.tip; pick.add(o); }
+      paint();
+    }).catch(() => { pick.hidden = true; });
+    fill();
+    pick.addEventListener("change", async () => {
+      const id = pick.value, a = (await namAmps()).find((x) => x.id === id);
+      if (!a) { paint(); return; }
+      error = "";
+      useModel(structuredClone(a.model));
+      // An amp without a speaker is a fizz: give it its cab if there is none.
+      if (cabSel && cabSel.value === "off") {
+        cabSel.value = a.cab;
+        cabSel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      paint();
+      markExternalEdit(`nam amp: ${a.name}`);
+    });
+  }
   const file = document.createElement("input");
   file.type = "file";
   file.accept = ".nam,application/json";

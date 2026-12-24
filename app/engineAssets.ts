@@ -115,6 +115,7 @@ export const ENGINE_MODULES = [
   "mixView.js",
   "modMotion.js",
   "nam.js",
+  "namAmps.js",
   "namRig.js",
   "namKernel.js",
   "oracle.js",
