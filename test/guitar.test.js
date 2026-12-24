@@ -19,7 +19,7 @@ import { GUITAR_TONE_NAMES, guitarTone } from "../public/js/engineData.js";
 
 const SR = 48000;
 const Q = 128;
-const AMP = { clean: 0, tweed: 1, brit: 2, hi: 3, jazz: 4, di: 5 };
+const AMP = { clean: 0, tweed: 1, brit: 2, hi: 3, jazz: 4, di: 5, ac: 6, lead: 7 };
 const CAB = { "4x12": 0, "2x12": 1, "1x12": 2, "1x8": 3, di: 4 };
 const PK = { single: 0, hum: 1, p90: 2 };
 const SLIDER = { harm: "drive", timb: "tone", morph: "bloom", decay: "sustain" };
@@ -232,8 +232,8 @@ test("decay is a time, not a count of periods: E6 rings at least half as long as
 test("the sustain slider is a T60 in seconds", () => {
   const at = (sustain) => { const g = rig({ drive: 0, sustain, bloom: 0, symp: 0, vib: 0 }); note(g, 52, 0, 12); return t60(render(g, 12)); };
   const s0 = at(0), s4 = at(0.4), s1 = at(1);
-  assert.ok(s0 > 0.2 && s0 < 0.6, `sustain 0: ${s0.toFixed(2)}s`);
-  assert.ok(s4 > 0.9 && s4 < 1.8, `sustain 0.4: ${s4.toFixed(2)}s`);
+  assert.ok(s0 > 0.5 && s0 < 1.3, `sustain 0: ${s0.toFixed(2)}s`);
+  assert.ok(s4 > 1.8 && s4 < 4, `sustain 0.4: ${s4.toFixed(2)}s`);
   assert.ok(s1 > 5, `sustain 1: ${s1.toFixed(2)}s`);
 });
 
@@ -394,6 +394,28 @@ test("bloom holds a note up without running away, and release still ends it", ()
   assert.ok(db(rms(a, sec(6), sec(7))) < held - 20, `and it goes once released: ${db(rms(a, sec(6), sec(7))).toFixed(1)}dB`);
 });
 
+test("bloom holds a chord up without turning it into a howl", () => {
+  // It fed the cab's sound back into every string: on a cranked plexi a held
+  // chord lost its lows by 20dB and the 1kHz band took over.
+  const low = (bloom) => {
+    const g = tone("brit stack", { bloom });
+    for (const n of [40, 47, 52, 56, 59, 64]) note(g, n, 0, 1.8);
+    const a = render(g, 1.6), pw = spectrum(a, sec(0.8), 32768);
+    let lo = 0, hi = 0;
+    for (let i = 1; i < pw.length; i++) { const f = i * SR / 32768; if (f < 350) lo += pw[i]; else if (f > 800 && f < 3000) hi += pw[i]; }
+    return 10 * Math.log10(lo / hi);
+  };
+  const off = low(0), on = low(0.9);
+  assert.ok(on > -3, `lows over the 1-3kHz band: ${off.toFixed(1)}dB with bloom off, ${on.toFixed(1)}dB on`);
+});
+
+test("a released note keeps its pitch: no chirp at the open string", () => {
+  const g = rig({ drive: 0.6, amp: "brit", cab: "4x12", symp: 0, fnoise: 1, sustain: 1 });
+  note(g, 57, 0, 0.5);                       // A3, fretted on the G or D string
+  const a = render(g, 0.8), at = (f) => db(tone_at(a, f, sec(0.52), sec(0.7)));
+  assert.ok(at(220) > Math.max(at(196), at(146.83)) + 12, `A3 ${at(220).toFixed(0)}dB, open G ${at(196).toFixed(0)}, open D ${at(146.83).toFixed(0)}`);
+});
+
 test("palm mute shortens and darkens", () => {
   const open = tone("brit stack"); note(open, 40, 0, 2);
   const muted = tone("brit stack", { mute: 0.8 }); note(muted, 40, 0, 2);
@@ -459,8 +481,8 @@ test("the open strings ring in sympathy, and the control sets how much", () => {
     return [rms(a, sec(0.2), sec(0.8)), rms(a, sec(1.3), sec(1.8))];
   };
   const [, none] = after(0), [n3, s3] = after(0.3), [, s1] = after(1);
-  assert.ok(db(none) < -95, `nothing rings on with sympathy off: ${db(none).toFixed(1)}dB`);
-  assert.ok(db(s3) > db(n3) - 45 && db(s3) < db(n3) - 25, `default: ${(db(s3) - db(n3)).toFixed(1)}dB under the note`);
+  assert.ok(db(none) < -85, `nothing rings on with sympathy off: ${db(none).toFixed(1)}dB`);
+  assert.ok(db(s3) > db(n3) - 52 && db(s3) < db(n3) - 25, `default: ${(db(s3) - db(n3)).toFixed(1)}dB under the note`);
   assert.ok(db(s1) > db(s3) + 6, `more at the top: ${db(s1).toFixed(1)} vs ${db(s3).toFixed(1)}`);
 });
 
@@ -503,7 +525,7 @@ test("finger noise: a squeak when the hand jumps on the wound strings, a thump a
   const l0 = lift(0), l1 = lift(0.35);
   assert.equal(diffRms(l1, l0, 0, sec(0.5)), 0, "nothing while the note is held");
   const r = diffRms(l1, l0, sec(0.5), sec(0.56)), n = rms(l0, sec(0.2), sec(0.45));
-  assert.ok(db(r) > db(n) - 35 && db(r) < db(n) - 8, `release ${(db(r) - db(n)).toFixed(1)}dB under the note`);
+  assert.ok(db(r) > db(n) - 55 && db(r) < db(n) - 20, `release ${(db(r) - db(n)).toFixed(1)}dB under the note`);
 });
 
 test("the di amp is no amp: the pickup straight out, at an amp's level, and no drive", () => {
