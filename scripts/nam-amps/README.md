@@ -14,3 +14,6 @@ node make-di.mjs /tmp/di.f32                      # 2.5 minutes of this engine's
 python train.py brit /tmp/di.f32 /tmp/brit.f32 /tmp/nams/brit.nam 33     # torch, minutes on one core
 node pack.mjs /tmp/nams                           # writes public/js/namAmps.js
 ```
+
+The hi-gain amp is the hardest to learn, so it had another hour, going on from
+its first run (`train.py hi ... hi_long.nam 60 hi.nam`): error 6.9% to 4.1%.
