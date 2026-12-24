@@ -1,5 +1,6 @@
 """Train one NAM capture (an A1 WaveNet) on ampsim's output.
-   python train.py <name> <in.f32> <out.f32> <capture.nam> [minutes]
+   python train.py <name> <in.f32> <out.f32> <capture.nam> [minutes] [start.nam]
+With start.nam, training goes on from that capture, at a gentler rate.
 The last 12 seconds are held out; the printed ESR is on those."""
 import json, math, sys, time
 import numpy as np, torch
@@ -36,7 +37,13 @@ RF = 2 * (sum(D0) + sum(D1))
 def net(v):
     n = v.shape[-1] - RF; c = v; m = n + 2 * sum(D1)
     u, h = a0(v, c, None, m); _, h = a1(u, c, h, n); return h * SC
-ps = [*a0.parameters(), *a1.parameters()]; opt = torch.optim.Adam(ps, lr=5e-3)
+ps = [*a0.parameters(), *a1.parameters()]; LR = 5e-3
+if len(sys.argv) > 6:
+    LR = 2.5e-3; w = torch.tensor(json.load(open(sys.argv[6]))["weights"]); at = 0
+    with torch.no_grad():
+        for q in a0.weights() + a1.weights(): q.copy_(w[at:at + q.numel()].view_as(q)); at += q.numel()
+    assert at == len(w) - 1
+opt = torch.optim.Adam(ps, lr=LR)
 hold = 12 * 48000; N = 4096; B = 10; tr = len(x) - hold
 def pre(v): return v[..., 1:] - 0.85 * v[..., :-1]
 def loss_fn(p, t):
@@ -52,10 +59,12 @@ def val():
         v = x[tr - RF:][None, None]; p = net(v)[0, 0]; t = y[tr:]
         return [float(((p[k*hold//4:(k+1)*hold//4] - t[k*hold//4:(k+1)*hold//4]) ** 2).sum() / (t[k*hold//4:(k+1)*hold//4] ** 2).sum()) for k in range(4)]
 t0 = time.time(); it = 0; best = (9, None)
+if len(sys.argv) > 6:
+    v = val(); best = (sum(v) / 4, [p.detach().clone() for p in ps]); print(name, "starts at esr", " ".join(f"{e:.4f}" for e in v), flush=True)
 while True:
     f = (time.time() - t0) / (60 * minutes)
     if f >= 1: break
-    for g in opt.param_groups: g["lr"] = 5e-3 * min(1, it / 100 + .02) * (0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * f)))
+    for g in opt.param_groups: g["lr"] = LR * min(1, it / 100 + .02) * (0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * f)))
     i = torch.randint(RF, tr - N, (B,)); X = torch.stack([x[k - RF:k + N] for k in i])[:, None]; Y = torch.stack([y[k:k + N] for k in i])
     l = loss_fn(net(X)[:, 0], Y); opt.zero_grad(); l.backward(); nn.utils.clip_grad_norm_(ps, 1.0); opt.step(); it += 1
     if it % 500 == 0:
