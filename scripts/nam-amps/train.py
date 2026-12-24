@@ -1,14 +1,15 @@
 """Train one NAM capture (an A1 WaveNet) on ampsim's output.
    python train.py <name> <in.f32> <out.f32> <capture.nam> [minutes] [start.nam]
+LONG=1 gives it 64ms of memory instead of 29, for the bass amps.
 With start.nam, training goes on from that capture, at a gentler rate.
 The last 12 seconds are held out; the printed ESR is on those."""
-import json, math, sys, time
+import json, math, os, sys, time
 import numpy as np, torch
 import torch.nn as nn, torch.nn.functional as F
 torch.set_num_threads(1); torch.set_flush_denormal(True); torch.manual_seed(3)
 name, fi, fo, dst = sys.argv[1:5]; minutes = float(sys.argv[5]) if len(sys.argv) > 5 else 15
 x = torch.from_numpy(np.fromfile(fi, np.float32).copy()); y = torch.from_numpy(np.fromfile(fo, np.float32).copy())
-D0 = [1, 2, 4, 8, 16, 32, 64]; D1 = [128, 256, 1, 2, 4, 8, 16, 32, 64, 128]   # ~29ms of memory: the speaker's bump and the coupling caps
+D0 = [1, 2, 4, 8, 16, 32, 64]; D1 = [128, 256, *([512] if os.environ.get("LONG") else []), 1, 2, 4, 8, 16, 32, 64, 128]   # ~29ms of memory: the speaker's bump and the coupling caps
 C0, C1 = 12, 6
 def act(v):   # NAM's own fast tanh, which is what every player runs
     a = v.abs(); v2 = v * v

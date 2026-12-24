@@ -54,6 +54,7 @@
 // nothing here is oversampled, so the dirt aliases as a pedal's does.
 
 /** @typedef {import("./types.js").Track} Track */
+import { NAM_KERNEL_B64, namCoreSource } from "./nam.js";
 
 // Processor source — a string, registered from a Blob URL, same as the other
 // worklet models. No backticks or dollar-brace anywhere inside it.
@@ -63,7 +64,6 @@ const BLK  = 16;       // control-block size
 const DLEN = 4096;     // string delay line (down to ~11Hz at 48k)
 const DMASK = DLEN - 1;
 const NAP  = 8;        // dispersion allpasses per polarization (see dispCoef)
-const FREF = 110;      // the note the loss knobs are calibrated at (A2)
 
 // ---- biquads (RBJ cookbook), transposed direct form II ------------------
 function bq() { return { b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, z1: 0, z2: 0 }; }
@@ -138,7 +138,21 @@ const AMPS = [
   // and a plectrum into this is a whole genre.
   { g: 60, bias: 0.03, soft: 0.4,  lo: 60, lm: 200, hm: 1200, tr: 6000,
     vf: 2400, vg: 3,   vq: 1.1, pwr: 1.2 },
+  // british — a guitar stack's circuit with the lows left in. Barks.
+  { g: 30, bias: 0.14, soft: 1,    lo: 80, lm: 300, hm: 750,  tr: 3500,
+    vf: 700,  vg: 2.5, vq: 0.8, pwr: 1.6 },
+  // grit — a modern overdriven preamp over clean lows.
+  { g: 70, bias: 0.08, soft: 1,    lo: 70, lm: 250, hm: 1000, tr: 4000,
+    vf: 900,  vg: 2,   vq: 0.8, pwr: 1.5 },
 ];
+const AMP_DI = 0;
+// A wire up to a, then a smooth bend that never passes 1.
+function knee(x, a) {
+  const y = x < 0 ? -x : x;
+  if (y <= a) return x;
+  const u = (y - a) / (1 - a), z = a + (1 - a) * u / Math.sqrt(1 + u * u);
+  return x < 0 ? -z : z;
+}
 
 // ---- the cabs -----------------------------------------------------------
 const CABS = [
@@ -209,7 +223,7 @@ function makeString() {
     note: 40, freq: 55, target: 55, glide: 1, vel: 1,
     a: makeLine(), b: makeLine(),
     dcX: 0, dcY: 0,
-    g: 0.97, damp: 0.4, relG: 1,
+    g: 0.97, damp: 0.4, relG: 1, lossKey: 0,
     pkTap: 12,
     subPh: 0,
     str: 0, fret: 0, r: 1,                 // which string, where on it, the vibrating length (1 open)
@@ -406,7 +420,7 @@ class BassProcessor extends AudioWorkletProcessor {
     this.lastFreq = 55;
     this.glideSec = 0;
     this.ampModel = 2; this.cabModel = 0; this.pkupType = 1; this.flats = 0;
-    this.blkG = 0.972; this.blkDamp = 0.23;
+    this.blkT = 5; this.blkHi = 0.3;
     this.pickPos = 0.14; this.pickHard = 0.4; this.pkupPos = 0.1;
     this.scratch = new Float32Array(DLEN);
     // The fretboard: where the left hand is, the last string played (a slide
@@ -434,7 +448,7 @@ class BassProcessor extends AudioWorkletProcessor {
     this.curFrame = 0; this.curSustain = 0.4; this.curStiff = 0.45;
 
     this.toneLP = 0;
-    this.pkPeak = bq(); this.pkLP = bq();
+    this.pkPeak = bq(); this.pkLP = bq(); this.pkLow = bq();
     // The dirt path: highpass, clip, and a lowpass to keep the fizz down.
     this.dirtHP = bq(); this.dirtLP = bq(); this.cleanLP = bq();
     // Compressor
@@ -447,13 +461,41 @@ class BassProcessor extends AudioWorkletProcessor {
     this.cabHP = bq(); this.cabPeak = bq(); this.cabLP = bq(); this.cabNotch = bq();
     this.subLP = bq();
     this.outDC = 0; this.outDCx = 0;
+    // What reaches the amp for one render quantum, and what the trained amp
+    // makes of it. The trained amps are nam.js's captures (guitar.js has the
+    // same arrangement): the weights by index, each model built the first
+    // time it is picked, and the one playing.
+    this.di = new Float32Array(128); this.ay = new Float32Array(128);
+    this.amps = []; this.kern = null; this.nam = null; this.namIdx = -1;
+    this.namG = 0; this.namIn = 0; this.namLvl = 1;
+    this.nBass = bq(); this.nLM = bq(); this.nHM = bq(); this.nTreb = bq();
 
     this.coefKey = -1;
     this.port.onmessage = (e) => this.onMessage(e.data);
   }
 
+  // The model for the amp picked, or none (di, or its weights not here yet,
+  // when the circuit plays instead).
+  swapAmp() {
+    const a = this.amps[this.ampModel];
+    if (!a) { this.nam = null; if (this.ampModel === AMP_DI) this.namIdx = this.ampModel; return; }
+    if (!a.model) {
+      a.model = NAM.buildModel("WaveNet", a.cfg, a.w, this.kern);
+      a.model.lvl = a.lvl;
+      NAM.prewarm(a.model, "WaveNet", 48000);
+    }
+    this.nam = a.model; this.namIdx = this.ampModel; this.namG = 0;
+  }
+
   onMessage(m) {
     if (!m) return;
+    if (m.type === "amps") {
+      // {idx, cfg, w: Float32Array, lvl: [5 levels]} each, and the SIMD kernel's bytes
+      try { this.kern = m.kernel ? new WebAssembly.Module(m.kernel) : null; } catch { this.kern = null; }
+      for (const a of m.amps) this.amps[a.idx] = { cfg: a.cfg, w: a.w, lvl: a.lvl, model: null };
+      this.namIdx = -1;
+      return;
+    }
     if (m.type === "note") {
       if (this.queue.len > 128) this.queue.dropOldest();
       const at = Math.max(0, Math.round(m.when * this.sr));
@@ -508,7 +550,9 @@ class BassProcessor extends AudioWorkletProcessor {
     const pos = Math.max(0.02, Math.min(0.5, this.pickPos / v.r * (1 + (Math.random() - 0.5) * 0.08)));
     const a = Math.min(0.9, (0.02 + h * h * 0.45) * bright * (0.1 + vel * 0.9));
     const keep = v.env > 1e-4 ? keepAmt : 0;
-    const amp = 0.45 * (0.3 + vel * 0.7);
+    // A pluck by the bridge moves less string: most of that is given back, or
+    // a slapped or picked line is a thin one 15dB under the rest.
+    const amp = 0.45 * (0.3 + vel * 0.7) * Math.min(1.9, Math.pow(0.22 / pos, 0.45));
     const tmp = this.scratch;
 
     for (let side = 0; side < 2; side++) {
@@ -566,7 +610,7 @@ class BassProcessor extends AudioWorkletProcessor {
     this.lastFreq = freq;
     this.lastString = s;
     v.relG = 1;
-    this.setLosses(v, this.blkG, this.blkDamp);
+    this.setLosses(v, this.blkT, this.blkHi);
     this.retune(v, stiff);
     this.pluck(v, dead ? Math.min(1, this.pickHard + 0.25) : this.pickHard, vel, same ? 0.4 : 0.1);
     // The hand having moved a few frets squeaks on the string it then frets:
@@ -589,7 +633,7 @@ class BassProcessor extends AudioWorkletProcessor {
     this.sqT = 0;
     this.sqF0 = 600 + Math.random() * 300;
     this.sqF1 = this.sqF0 * (1.5 + d + Math.random() * 0.4);
-    this.sqLvl = this.fnoise * (0.25 + 0.75 * d) * (0.5 + 0.5 * vel) * 0.5;
+    this.sqLvl = this.fnoise * this.fnoise * 2 * (0.25 + 0.75 * d) * (0.5 + 0.5 * vel) * 0.5;
     this.sqOn = true;
   }
 
@@ -721,7 +765,7 @@ class BassProcessor extends AudioWorkletProcessor {
     v.struckAt = frame;
     this.lastFreq = f;
     this.moveHand(v.fret);
-    this.setLosses(v, this.blkG, this.blkDamp);
+    this.setLosses(v, this.blkT, this.blkHi);
     this.retune(v, this.curStiff);
     this.pluck(v, up ? 0.12 : 0.25, v.vel * (up ? 0.3 : 0.45), 0.9);
     return true;
@@ -758,45 +802,37 @@ class BassProcessor extends AudioWorkletProcessor {
   }
 
   // A finger lifting off a note the string is not about to play again: a
-  // soft thump, and on a fretted note a moment of the open string before
-  // the hand damps it.
+  // soft thump. (The string used to be let go to its open pitch here as well,
+  // which made every release a chirp.)
   fingerOff(v) {
-    const n = this.fnoise;
-    if (n < 0.005) return;
-    this.thEnv += n * (0.2 + 0.8 * v.vel) * 0.4;
-    if (v.fret > 0.5) {
-      const keep = 0.25 + 0.4 * n;
-      for (const ln of [v.a, v.b]) for (let i = 0; i < DLEN; i++) ln.buf[i] *= keep;
-      v.freq = v.target = OPEN_F[v.str]; v.glide = 1;
-      v.fret = 0; v.r = 1;
-      this.setLosses(v, this.blkG, this.blkDamp);
-      this.retune(v, this.curStiff);
-    }
+    if (this.fnoise < 0.005) return;
+    this.thEnv += this.fnoise * this.fnoise * (0.2 + 0.8 * v.vel) * 1.6;
   }
 
-  // The loss knobs are per SECOND, not per trip round the loop. A loss filter
-  // applied once per period costs a low note fewer passes per second than a
-  // high one, so with one coefficient for every note (what this file had) the
-  // 20th harmonic of E1 decayed at the same 10dB/s as its fundamental —
-  // measured, h1 through h20 all within 2dB/s of each other — and the low
-  // strings rang like an organ, while A2's harmonics died six times faster.
-  // The physics is the other way about: a string's losses are a rate in time,
-  // so the per-trip loss has to scale with the period. Loss in dB per trip
-  // goes as sqrt(FREF / f) for the fundamental (so the open E still rings
-  // longer than a high note, as it does, just less extravagantly), and the
-  // loss filter's coefficient as sqrt(f / FREF), which for a one-pole holds
-  // the attenuation per second at a given absolute frequency roughly constant
-  // across the neck. The second polarization is lost into the bridge faster.
-  setLosses(v, g, damp) {
-    const fs = Math.sqrt(v.freq / FREF);
-    v.damp = Math.min(0.95, Math.max(0.03, damp * fs));
-    v.g = Math.pow(g, 1 / fs);
+  // The losses are times, not a loss per trip round the loop: T is how long
+  // the note takes to fall 60dB (1.6s to 29s on the sustain knob, 5s at its
+  // default, a little less up the neck) and Th how long the partials around
+  // 1.5kHz do, and each loop's gain and loss filter are solved for them. As
+  // per-trip numbers, which is what the knobs were, a note fell 21 to 32dB a
+  // second where a bass falls about ten, and everything above 600Hz was gone
+  // inside one: every note was a filter closing, which reads as a squelch.
+  // The second polarization is lost into the bridge faster.
+  setLosses(v, T0, hi) {
+    const sr = this.sr, f = Math.max(15, v.freq);
+    let T = T0 * Math.pow(55 / f, 0.25), h = hi;
     // A ghost note: the hand stops the string in a few tens of milliseconds,
     // its top first.
-    if (v.dead) {
-      v.g = Math.min(v.g, Math.pow(10, -3 / (Math.max(15, v.freq) * 0.06)));
-      v.damp = Math.min(0.95, v.damp * 0.35 + 0.02);
-    }
+    if (v.dead) { T = Math.min(T, 0.06); h = 0.15; }
+    const key = T * 1e4 + h + f * 1e7;
+    if (key === v.lossKey) return;
+    v.lossKey = key;
+    v.g = Math.pow(10, -3 / (f * T));
+    // How much more a trip costs at 1.5kHz than at the note itself, and the
+    // one-pole that costs exactly that there.
+    const R = Math.pow(10, -3 / (f * T) * (1 / h - 1)), R2 = R * R;
+    const q = 1 - R2 * Math.cos(2 * Math.PI * 1500 / sr), e = 1 - R2;
+    const a = e < 1e-9 ? 0 : (q - Math.sqrt(Math.max(0, q * q - e * e))) / e;
+    v.damp = Math.min(0.995, Math.max(0.03, 1 - a));
     v.a.g = v.g;
     v.b.g = Math.pow(v.g, 2.6);
   }
@@ -862,7 +898,10 @@ class BassProcessor extends AudioWorkletProcessor {
     this.tuneLine(v.b, v.freq + 0.28, B, v.damp);
     const len = Math.min(v.a.len, v.b.len);
     // The pickup is on the body, so it sits further along a fretted string.
-    v.pkTap = Math.max(1, Math.min(len - 1, Math.round(Math.min(0.5, this.pkupPos * 2 / v.r) * len)));
+    // A pickup p of the way along hears the wave again p of a PERIOD later
+    // (there and back is twice p of half a period). It was 2p, which put its
+    // first notch on the 5th harmonic instead of the 10th.
+    v.pkTap = Math.max(1, Math.min(len - 1, Math.round(Math.min(0.4, this.pkupPos / v.r) * len)));
   }
 
   process(inputs, outputs, params) {
@@ -884,6 +923,9 @@ class BassProcessor extends AudioWorkletProcessor {
 
     const A = AMPS[this.ampModel], C = CABS[this.cabModel], PK = PICKUPS[this.pkupType];
 
+    if (this.di.length < N) { this.di = new Float32Array(N); this.ay = new Float32Array(N); }
+    const di16 = this.di;
+    if (this.namIdx !== this.ampModel && (!this.nam || this.namG <= 0)) this.swapAmp();
     for (let base = 0; base < N; base += BLK) {
       const blk = Math.min(BLK, N - base);
       const frame = n0 + base;
@@ -891,13 +933,12 @@ class BassProcessor extends AudioWorkletProcessor {
       const i = base;
       const mute  = P.mute.length  > 1 ? P.mute[i]  : P.mute[0];
 
-      // The losses at FREF (see setLosses for how they reach each note). A
-      // bass string rings for a long time: the loop is less lossy than a
-      // guitar's. Flats lose their highs almost at once, which is the point of
-      // them, and the palm takes both the ring and the top.
-      const g = (0.955 + sustain * 0.042) * (1 - mute * 0.2);
-      const damp = Math.max(0.03, (this.flats ? 0.11 : 0.23) - mute * 0.1);
-      this.blkG = g; this.blkDamp = damp;
+      // How long it rings, and how much shorter its top does (see setLosses).
+      // Flats lose their highs almost at once, which is the point of them,
+      // and the palm takes both the ring and the top.
+      const T0 = 1.6 * Math.pow(2, sustain * 4.2) * (1 - mute * 0.92) * (1 - mute * 0.5);
+      const hiT = (this.flats ? 0.07 : 0.19) * (1 - mute * 0.55);
+      this.blkT = T0; this.blkHi = hiT;
 
       this.curFrame = frame;
       while (this.queue.len && this.queue.headAt() <= frame) {
@@ -929,7 +970,6 @@ class BassProcessor extends AudioWorkletProcessor {
         this.allOff = undefined;
       }
 
-      const drive = P.drive.length > 1 ? P.drive[i] : P.drive[0];
       const tone  = P.tone.length  > 1 ? P.tone[i]  : P.tone[0];
       const comp  = P.comp.length  > 1 ? P.comp[i]  : P.comp[0];
       const fret  = P.fret.length  > 1 ? P.fret[i]  : P.fret[0];
@@ -944,11 +984,15 @@ class BassProcessor extends AudioWorkletProcessor {
       const mic   = P.mic.length   > 1 ? P.mic[i]   : P.mic[0];
 
       let key = ((this.ampModel * 5 + this.cabModel) * 3 + this.pkupType) * 2 + this.flats;
-      for (const q of [tone, bass, lomid, himid, treb, hpf, mic, xover]) key = key * 64 + (q * 63 | 0);
+      for (const q of [this.pkupPos * 2, tone, bass, lomid, himid, treb, hpf, mic, xover]) key = (key * 64 + (q * 63 | 0)) % 9007199254740881;
       if (key !== this.coefKey) {
         this.coefKey = key;
         bqPeak(this.pkPeak, sr, PK.f, PK.q, PK.g);
         bqLP(this.pkLP, sr, PK.lp, 0.7);
+        // A pickup by the bridge hears little of the fundamental, and by its
+        // position alone it left none (24dB under the mids on a picked line):
+        // most of it is given back, as those pickups are wound and set to do.
+        bqLowShelf(this.pkLow, sr, 150, 9 * (1 - Math.min(1, this.pkupPos / 0.15)));
         // Crossover: the dirt only ever works on what is above it, and the
         // clean path keeps everything below. This is the whole trick.
         const xf = 120 * Math.pow(2, xover * 3.6);
@@ -960,6 +1004,11 @@ class BassProcessor extends AudioWorkletProcessor {
         bqPeak(this.stackLM, sr, A.lm, 0.9, (lomid - 0.5) * 18);
         bqPeak(this.stackHM, sr, A.hm, 0.9, (himid - 0.5) * 18);
         bqHighShelf(this.stackHi, sr, A.tr, (treb - 0.5) * 20);
+        // The same four knobs behind a trained amp, gentler: it has a voice of its own.
+        bqLowShelf(this.nBass, sr, A.lo + 20, (bass - 0.5) * 14);
+        bqPeak(this.nLM, sr, A.lm, 0.8, (lomid - 0.5) * 12);
+        bqPeak(this.nHM, sr, A.hm, 0.8, (himid - 0.5) * 12);
+        bqHighShelf(this.nTreb, sr, A.tr * 0.7, (treb - 0.5) * 14);
         if (A.vg) bqPeak(this.ampVoice, sr, A.vf, A.vq, A.vg);
         else bqPeak(this.ampVoice, sr, 1000, 1, 0);
         // The low cut every bass rig has, and every live engineer reaches for
@@ -987,7 +1036,7 @@ class BassProcessor extends AudioWorkletProcessor {
           re = true;
         }
         const d0 = v.damp;
-        this.setLosses(v, g, damp);
+        this.setLosses(v, T0, hiT);
         if (re || Math.abs(v.damp - d0) > 1e-3) this.retune(v, stiff);
       }
 
@@ -996,11 +1045,7 @@ class BassProcessor extends AudioWorkletProcessor {
       // it. Slap is this and nothing else.
       const fretLim = fret > 0.001 ? 0.78 - fret * 0.65 : 0;
 
-      const dr = drive * drive;
-      const inG = 1.8 * Math.pow(A.g, dr);
       const grindG = 1 + grind * grind * 40;
-      const pwrG = A.pwr;
-      const outTrim = 0.5 / (0.5 + drive * 0.9 + grind * 0.5);
       // Compressor: threshold falls and makeup rises together, so one slider is
       // "more compression" rather than three that have to agree.
       const thr = 0.5 - comp * 0.44;
@@ -1084,7 +1129,7 @@ class BassProcessor extends AudioWorkletProcessor {
         }
 
         // ---- pickup, then the tone pot ----
-        let x = bqRun(this.pkLP, bqRun(this.pkPeak, mono)) * 0.55;
+        let x = bqRun(this.pkLow, bqRun(this.pkLP, bqRun(this.pkPeak, mono))) * 0.55;
         this.toneLP += toneA * (x - this.toneLP);
         x = this.toneLP;
         if (sub > 0.001) x += bqRun(this.subLP, subSig) * sub * 0.55;
@@ -1104,8 +1149,53 @@ class BassProcessor extends AudioWorkletProcessor {
           sig *= Math.pow(this.compEnv / thr, 1 / ratio - 1);
         }
         sig *= makeup;
+        di16[base + n] = sig;
+      }
+    }
 
-        // ---- amp ----
+    // ---- the trained amp, when there is one: the whole quantum at once ----
+    if (this.tapDi) this.tapDi.set(di16);           // scripts/nam-amps trains on this
+    const isDi = this.ampModel === AMP_DI, nam = isDi ? null : this.nam;
+    const ay = this.ay;
+    if (nam) {
+      // DRIVE is how hard the bass hits it: the capture was trained from a
+      // whisper to well past flat out. And every amp at every drive is put
+      // at about one level (measured by scripts/nam-amps/pack-bass.mjs), so
+      // the knob is tone and not volume.
+      const drive = P.drive[0];
+      const want = Math.pow(10, (-24 + 40 * drive) / 20), step = (want - this.namIn) / N;
+      for (let n = 0; n < N; n++) { this.namIn += step; di16[n] *= this.namIn; }
+      nam.run(di16, ay, N);
+      const u = Math.max(0, Math.min(3.999, drive * 4)), k = u | 0;
+      const lv = nam.lvl[k] + (nam.lvl[k + 1] - nam.lvl[k]) * (u - k);
+      const to = Math.pow(10, lv / 20), st = (to - this.namLvl) / N;
+      for (let n = 0; n < N; n++) { this.namLvl += st; ay[n] *= this.namLvl; }
+    }
+
+    for (let base = 0; base < N; base += BLK) {
+      const blk = Math.min(BLK, N - base), i = base;
+      const drive = P.drive.length > 1 ? P.drive[i] : P.drive[0];
+      const grind = P.grind.length > 1 ? P.grind[i] : P.grind[0];
+      const dr = drive * drive;
+      const inG = 1.8 * Math.pow(A.g, dr);
+      const pwrG = A.pwr;
+      const outTrim = 0.5 / (0.5 + drive * 0.9 + grind * 0.5);
+      for (let n = 0; n < blk; n++) {
+        const sig = di16[base + n];
+        if (nam) {
+          // The capture is the amp, valves and output stage; what follows it
+          // is the panel's eq, its low cut, and the cab.
+          let y = bqRun(this.nTreb, bqRun(this.nHM, bqRun(this.nLM, bqRun(this.nBass, ay[base + n]))));
+          y = bqRun(this.userHP, y);
+          y = bqRun(this.cabNotch, bqRun(this.cabLP, bqRun(this.cabPeak, bqRun(this.cabHP, y))));
+          this.namG = this.namIdx === this.ampModel ? Math.min(1, this.namG + 0.004) : Math.max(0, this.namG - 0.004);
+          y = knee(y * this.namG, 0.75);
+          const dz = y - this.outDCx + 0.9995 * this.outDC;
+          this.outDCx = y; this.outDC = dz;
+          o[base + n] = dz > 1 ? 1 : dz < -1 ? -1 : dz;
+          continue;
+        }
+        // ---- the circuit: the di box, and any amp until its capture lands ----
         let s1 = bqRun(this.inHP, sig * inG);
         if (A.soft > 0.3) {
           s1 = softClip(s1 * A.soft + A.bias) - softClip(A.bias);
@@ -1134,6 +1224,24 @@ class BassProcessor extends AudioWorkletProcessor {
 registerProcessor("electric-bass", BassProcessor);
 `;
 
+// nam.js's model builders, in a scope of their own, for the trained amps.
+const NAM_PRELUDE = "const NAM = (() => {" + namCoreSource() + " return { buildModel, prewarm }; })();\n";
+
+/** The processor source whole, for the tests and scripts/nam-amps. */
+export function bassProcessorSource() { return NAM_PRELUDE + BASS_PROCESSOR_SOURCE; }
+
+// The bass's amps are NAM captures of our own (scripts/nam-amps), the same
+// ones the rack's nam stage lists under bass (namBassAmps.js).
+let _amps = null;
+const bytesOf = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+function loadAmps() {
+  _amps ??= import("./namBassAmps.js").then(({ NAM_BASS_AMPS }) => ({
+    type: "amps", kernel: bytesOf(NAM_KERNEL_B64),
+    amps: NAM_BASS_AMPS.filter((a) => a.id in AMP_IDX).map((a) => ({ idx: AMP_IDX[a.id], cfg: a.model.cfg, w: new Float32Array(bytesOf(a.model.w).buffer), lvl: a.lvl })),
+  })).catch((e) => { _amps = null; throw e; });
+  return _amps;
+}
+
 const _loads = new WeakMap();
 const _ready = new WeakSet();
 
@@ -1146,7 +1254,7 @@ export function loadBassWorklet(ctx) {
   if (!ctx?.audioWorklet) return Promise.reject(new Error("no AudioWorklet"));
   let p = _loads.get(ctx);
   if (!p) {
-    const url = URL.createObjectURL(new Blob([BASS_PROCESSOR_SOURCE], { type: "text/javascript" }));
+    const url = URL.createObjectURL(new Blob([bassProcessorSource()], { type: "text/javascript" }));
     p = ctx.audioWorklet.addModule(url)
       .then(() => { URL.revokeObjectURL(url); _ready.add(ctx); })
       .catch((e) => { URL.revokeObjectURL(url); _loads.delete(ctx); throw e; });
@@ -1170,7 +1278,7 @@ export {
   BASS_TONE_NAMES, bassToneDescription, bassTone,
 } from "./engineData.js";
 
-const AMP_IDX  = { di: 0, flip: 1, svt: 2, gk: 3 };
+const AMP_IDX  = { di: 0, flip: 1, svt: 2, gk: 3, pig: 4, grit: 5 };
 const CAB_IDX  = { "8x10": 0, "4x10": 1, "1x15": 2, "2x12": 3, di: 4 };
 const PKUP_IDX = { j: 0, p: 1, mm: 2 };
 
@@ -1195,6 +1303,9 @@ export function buildBassVoice(output) {
     return null;
   }
   node.connect(nativeIn(output));
+  // The trained amps, fetched once a page; the circuit plays until they land.
+  loadAmps().then((amps) => { try { node.port.postMessage(amps); } catch {} })
+    .catch((e) => console.warn("bass amps failed to load", e));
 
   const PARAM_OF = { harm: "drive", timb: "tone", morph: "comp", decay: "sustain" };
   for (const k of BASS_MOD_KEYS) PARAM_OF[`bs${k}`] = k;

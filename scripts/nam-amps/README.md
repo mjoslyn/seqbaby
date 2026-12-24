@@ -15,5 +15,15 @@ python train.py brit /tmp/di.f32 /tmp/brit.f32 /tmp/nams/brit.nam 33     # torch
 node pack.mjs /tmp/nams                           # writes public/js/namAmps.js
 ```
 
+The bass's amps (`public/js/namBassAmps.js`) are made the same way, on bass
+strings and with a longer memory, since a low E is 24ms a cycle:
+
+```
+node make-bass-di.mjs /tmp/bdi.f32
+/tmp/ampsim svt /tmp/bdi.f32 /tmp/svt.f32
+LONG=1 python train.py svt /tmp/bdi.f32 /tmp/svt.f32 /tmp/bnams/svt.nam 40
+node pack.mjs /tmp/bnams bass
+```
+
 The hi-gain amp is the hardest to learn, so it had another hour, going on from
 its first run (`train.py hi ... hi_long.nam 60 hi.nam`): error 6.9% to 4.1%.

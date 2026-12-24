@@ -174,9 +174,10 @@ const BASS_PANEL = `
           </div>
           <div class="sq-bass__row" data-rig="amp">
             <span class="sq-bass__lbl">amp</span>
-            <select class="p-bsamp" title="which amp: a clean preamp with no colour, a small valve flip-top, a big valve stack, or a solid-state one that grinds">
+            <select class="p-bsamp" title="which amp: no amp at all, a small valve flip-top, a big valve stack, a British guitar head, a solid-state one that grinds, or a modern overdriven preamp with its lows kept clean">
               <option value="di">di</option><option value="flip">flip-top</option>
-              <option value="svt" selected>svt</option><option value="gk">gk</option>
+              <option value="svt" selected>valve stack</option><option value="pig">British head</option>
+              <option value="gk">solid state</option><option value="grit">modern grit</option>
             </select>
             <label class="sq-bass__f"><span>bass</span><input class="p-bsbass" type="range" min="0" max="1" step="0.01" value="0.5" title="the amp's bass control" /></label>
             <label class="sq-bass__f"><span>lo mid</span><input class="p-bslomid" type="range" min="0" max="1" step="0.01" value="0.5" title="low mids, around 250Hz. Where a bass gets its weight or its mud" /></label>

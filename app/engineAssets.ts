@@ -116,6 +116,7 @@ export const ENGINE_MODULES = [
   "modMotion.js",
   "nam.js",
   "namAmps.js",
+  "namBassAmps.js",
   "namRig.js",
   "namKernel.js",
   "oracle.js",
