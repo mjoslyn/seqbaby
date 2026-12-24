@@ -93,8 +93,6 @@ import { NAM_KERNEL_B64, namCoreSource } from "./nam.js";
 // asset path (same approach as silverbox.js, contagion.js and hexop.js). No backticks or
 // dollar-brace in here: this whole thing is one template literal.
 const GUITAR_PROCESSOR_SOURCE = `
-const NAM = (() => {${namCoreSource()} return { buildModel, prewarm }; })();
-`+ `
 const MAXV = 6;        // six strings
 const BLK  = 16;       // control-block size: envelopes, coefficients, events
 const DLEN = 4096;     // string delay line (down to ~11Hz at 48k)
@@ -625,8 +623,8 @@ class GuitarProcessor extends AudioWorkletProcessor {
     this.spC = [];
     for (const n of [1237, 1747]) this.spC.push({ b: new Float32Array(n), i: 0, n });
     this.spHP = bq(); this.spLP = bq(); this.spOut = 0;
-    // The strings' output for one control block, and the trained amp's.
-    this.di = new Float32Array(BLK); this.ay = new Float32Array(BLK);
+    // The strings' output for one render quantum, and the trained amp's.
+    this.di = new Float32Array(128); this.ay = new Float32Array(128);
     // The trained amps (nam.js's captures): the weights by index, the models
     // built from them the first time each is picked, and the one playing.
     this.amps = []; this.kern = null; this.nam = null; this.namIdx = -1;
@@ -1271,6 +1269,8 @@ class GuitarProcessor extends AudioWorkletProcessor {
 
     const A = AMPS[this.ampModel], C = CABS[this.cabModel], PK = PICKUPS[this.pkupType];
 
+    if (this.di.length < N) { this.di = new Float32Array(N); this.ay = new Float32Array(N); }
+    const di16 = this.di;
     if (this.namIdx !== this.ampModel && (!this.nam || this.namG <= 0)) this.swapAmp();
     for (let base = 0; base < N; base += BLK) {
       const blk = Math.min(BLK, N - base);
@@ -1317,12 +1317,7 @@ class GuitarProcessor extends AudioWorkletProcessor {
       const mid   = P.mid.length   > 1 ? P.mid[i]   : P.mid[0];
       const treb  = P.treb.length  > 1 ? P.treb[i]  : P.treb[0];
       const pres  = P.pres.length  > 1 ? P.pres[i]  : P.pres[0];
-      const mast  = P.mast.length  > 1 ? P.mast[i]  : P.mast[0];
-      const sag   = P.sag.length   > 1 ? P.sag[i]   : P.sag[0];
       const mic   = P.mic.length   > 1 ? P.mic[i]   : P.mic[0];
-      const trem  = P.trem.length  > 1 ? P.trem[i]  : P.trem[0];
-      const tremr = P.tremr.length > 1 ? P.tremr[i] : P.tremr[0];
-      const sprg  = P.sprg.length  > 1 ? P.sprg[i]  : P.sprg[0];
 
       // Coefficients only move when a control does — a guitar rig is a dozen
       // biquads, and rebuilding them three thousand times a second for nothing
@@ -1366,10 +1361,10 @@ class GuitarProcessor extends AudioWorkletProcessor {
         bqPeak(this.cabNotch, sr, C.nf, 1.1, C.ng);
         bqHP(this.spHP, sr, 320, 0.7);
         bqLP(this.spLP, sr, 3600, 0.7);
-        bqLowShelf(this.nBass, sr, 130, (bass - 0.5) * 20);
-        bqPeak(this.nMid, sr, 650, 0.7, (mid - 0.5) * 18);
-        bqHighShelf(this.nTreb, sr, 2000, (treb - 0.5) * 18);
-        bqHighShelf(this.nPres, sr, 3800, (pres - 0.4) * 14);
+        bqLowShelf(this.nBass, sr, 130, (bass - 0.5) * 14);
+        bqPeak(this.nMid, sr, 650, 0.7, (mid - 0.5) * 12);
+        bqHighShelf(this.nTreb, sr, 2400, (treb - 0.5) * 9);
+        bqHighShelf(this.nPres, sr, 3800, (pres - 0.4) * 8);
       }
 
       // The guitar's tone pot, the other half of it: the cap's own roll-off
@@ -1442,44 +1437,6 @@ class GuitarProcessor extends AudioWorkletProcessor {
         }
       }
 
-      // Gain structure. Exponential in the slider, because that is what a gain
-      // pot is: half way up a hundred-times amp is not fifty times, it is ten,
-      // and every useful setting would otherwise live in the bottom tenth.
-      const dr = drive * drive;
-      // The bottom of the slider puts a single hard note about 12dB under
-      // the first stage's knee, so drive 0 is clean on every amp and a hard
-      // strum is what first makes it give. It was 0.45 (and 2.2 before that),
-      // and at 0.45 a hard pick's edges still sat on the triode's curve on
-      // the cleanest amp there was — measured, a hard note came out no
-      // brighter than a soft one, its edge compressed off on every peak. The
-      // top of the slider is unchanged, so the cranked tones are what they
-      // were.
-      const inG = 0.45 * Math.pow(A.g, dr) * (0.55 + 0.45 * dr);
-      const s2G = Math.pow(A.s2, dr);
-      // The master has a floor well under the first stage's level, so a
-      // plexi with its master at two is a clean plexi (it was 1.3x into the
-      // power amp at master ZERO, which clipped a single note on the amp
-      // whose whole character is power-amp distortion at ten).
-      const pwrG = (0.25 + mast * mast * 2.75) * A.pwr;
-      // Distortion compresses, so a cranked amp is louder as well as dirtier.
-      // Trim it back on the way out so drive changes the tone more than the
-      // level, and a clean setting is still audible next to a saturated one.
-      // The trim follows the gain the rig is actually applying (preamp, second
-      // stage, power amp) through the same knee the clippers have, so a clean
-      // amp and a saturated one land at about the same level and a louder
-      // setting reads louder only by what the saturation itself adds. Set so
-      // one hard note peaks near half scale on every amp: it used to be 2.6x
-      // on a clean amp, which put a hard note's attack into the output limit
-      // and took the top off it.
-      const est = inG * s2G * pwrG * 0.2;
-      const sat = est / Math.sqrt(1 + est * est);
-      const di = this.ampModel === AMP_DI;
-      const outTrim = di || this.nam ? 1 : Math.max(0.3, Math.min(5, 0.6 / (0.06 + 1.74 * sat)));
-      const tremHz = 1.5 + tremr * tremr * 12;
-      const tremInc = tremHz / sr;
-      const sagC = 1 - Math.exp(-1 / (0.012 * sr2));
-
-      const di16 = this.di;
       for (let n = 0; n < blk; n++) {
         // ---- the six strings ----
         let mono = 0, played = 0;
@@ -1545,30 +1502,83 @@ class GuitarProcessor extends AudioWorkletProcessor {
         this.toneLP += toneA * (x - this.toneLP);
         x = this.toneLP;
 
-        di16[n] = x;
+        di16[base + n] = x;
       }
 
-      // ---- the trained amp, when there is one: the whole block at once ----
-      const nam = di ? null : this.nam;
-      const ay = this.ay;
-      if (nam) {
-        // DRIVE is how hard the guitar hits it, which is what it is on an amp:
-        // the capture was trained from a whisper to well past flat out.
-        const want = Math.pow(10, (-24 + 40 * drive) / 20);
-        const step = (want - this.namIn) / blk;
-        for (let n = 0; n < blk; n++) { this.namIn += step; di16[n] *= this.namIn; }
-        nam.run(di16, ay, blk);
-        // Every amp at every drive to about the same level (measured by the
-        // trainer, scripts/nam-amps), so the knob is tone and not volume.
-        const u = Math.max(0, Math.min(3.999, drive * 4)), k = u | 0;
-        const lv = nam.lvl[k] + (nam.lvl[k + 1] - nam.lvl[k]) * (u - k);
-        this.namLvl += 0.2 * (Math.pow(10, lv / 20) - this.namLvl);
-      }
+    }
+
+    // ---- the trained amp, when there is one: the whole quantum at once ----
+    // (its layers cost much the same to start for 16 samples as for 128)
+    const isDi = this.ampModel === AMP_DI, nam = isDi ? null : this.nam;
+    const ay = this.ay;
+    if (nam) {
+      const drive = P.drive[0];
+      // DRIVE is how hard the guitar hits it, which is what it is on an amp:
+      // the capture was trained from a whisper to well past flat out. And a
+      // pickup near the neck puts out more than one at the bridge; most of
+      // that is evened out, as pickups are wound and set to do.
+      const want = Math.pow(10, (-24 + 40 * drive) / 20) * Math.pow(0.12 / Math.max(0.04, this.pkupPos), 0.45);
+      const step = (want - this.namIn) / N;
+      for (let n = 0; n < N; n++) { this.namIn += step; di16[n] *= this.namIn; }
+      nam.run(di16, ay, N);
+      // Every amp at every drive to about the same level (measured by
+      // scripts/nam-amps/pack.mjs), so the knob is tone and not volume.
+      const u = Math.max(0, Math.min(3.999, drive * 4)), k = u | 0;
+      const lv = nam.lvl[k] + (nam.lvl[k + 1] - nam.lvl[k]) * (u - k);
+      const to = Math.pow(10, lv / 20), st = (to - this.namLvl) / N;
+      for (let n = 0; n < N; n++) { this.namLvl += st; ay[n] *= this.namLvl; }
+    }
+
+    for (let base = 0; base < N; base += BLK) {
+      const blk = Math.min(BLK, N - base), i = base;
+      const drive = P.drive.length > 1 ? P.drive[i] : P.drive[0];
+      const mast  = P.mast.length  > 1 ? P.mast[i]  : P.mast[0];
+      const sag   = P.sag.length   > 1 ? P.sag[i]   : P.sag[0];
+      const trem  = P.trem.length  > 1 ? P.trem[i]  : P.trem[0];
+      const tremr = P.tremr.length > 1 ? P.tremr[i] : P.tremr[0];
+      const sprg  = P.sprg.length  > 1 ? P.sprg[i]  : P.sprg[0];
+      // Gain structure. Exponential in the slider, because that is what a gain
+      // pot is: half way up a hundred-times amp is not fifty times, it is ten,
+      // and every useful setting would otherwise live in the bottom tenth.
+      const dr = drive * drive;
+      // The bottom of the slider puts a single hard note about 12dB under
+      // the first stage's knee, so drive 0 is clean on every amp and a hard
+      // strum is what first makes it give. It was 0.45 (and 2.2 before that),
+      // and at 0.45 a hard pick's edges still sat on the triode's curve on
+      // the cleanest amp there was — measured, a hard note came out no
+      // brighter than a soft one, its edge compressed off on every peak. The
+      // top of the slider is unchanged, so the cranked tones are what they
+      // were.
+      const inG = 0.45 * Math.pow(A.g, dr) * (0.55 + 0.45 * dr);
+      const s2G = Math.pow(A.s2, dr);
+      // The master has a floor well under the first stage's level, so a
+      // plexi with its master at two is a clean plexi (it was 1.3x into the
+      // power amp at master ZERO, which clipped a single note on the amp
+      // whose whole character is power-amp distortion at ten).
+      const pwrG = (0.25 + mast * mast * 2.75) * A.pwr;
+      // Distortion compresses, so a cranked amp is louder as well as dirtier.
+      // Trim it back on the way out so drive changes the tone more than the
+      // level, and a clean setting is still audible next to a saturated one.
+      // The trim follows the gain the rig is actually applying (preamp, second
+      // stage, power amp) through the same knee the clippers have, so a clean
+      // amp and a saturated one land at about the same level and a louder
+      // setting reads louder only by what the saturation itself adds. Set so
+      // one hard note peaks near half scale on every amp: it used to be 2.6x
+      // on a clean amp, which put a hard note's attack into the output limit
+      // and took the top off it.
+      const est = inG * s2G * pwrG * 0.2;
+      const sat = est / Math.sqrt(1 + est * est);
+      const di = this.ampModel === AMP_DI;
+      const outTrim = di || this.nam ? 1 : Math.max(0.3, Math.min(5, 0.6 / (0.06 + 1.74 * sat)));
+      const tremHz = 1.5 + tremr * tremr * 12;
+      const tremInc = tremHz / sr;
+      const sagC = 1 - Math.exp(-1 / (0.012 * sr2));
+
       const push = 0.35 * Math.pow(2, (mast - 0.5) * 4);
       const sagUp = 1 - Math.exp(-1 / (0.012 * sr)), sagDn = 1 - Math.exp(-1 / (0.16 * sr));
 
       for (let n = 0; n < blk; n++) {
-        const x = di16[n];
+        const x = di16[base + n];
         // ---- the amp, at twice the rate ----
         // Three clippers in a row with a hundred times gain in front of them
         // make harmonics well past Nyquist, and at the host rate those fold
@@ -1579,7 +1589,7 @@ class GuitarProcessor extends AudioWorkletProcessor {
         let p = 0;
         if (di) p = x * DI_GAIN;
         else if (nam) {
-          p = bqRun(this.nPres, bqRun(this.nTreb, bqRun(this.nMid, bqRun(this.nBass, ay[n] * this.namLvl))));
+          p = bqRun(this.nPres, bqRun(this.nTreb, bqRun(this.nMid, bqRun(this.nBass, ay[base + n]))));
           // The master: how far the output pair is pushed past what the
           // capture already has it doing. A wire at half way and below.
           p = knee(p * push * 2, 0.7) * 0.5 / push * Math.min(1, 0.7 + 0.6 * push);
@@ -1676,6 +1686,9 @@ class GuitarProcessor extends AudioWorkletProcessor {
 registerProcessor("electric-guitar", GuitarProcessor);
 `;
 
+// nam.js's model builders, in a scope of their own, for the trained amps.
+const NAM_PRELUDE = "const NAM = (() => {" + namCoreSource() + " return { buildModel, prewarm }; })();\n";
+
 // One registration per AudioContext, single-flight; a failure clears the slot
 // so the next attempt retries (same contract as the other worklet models).
 const _loads = new WeakMap();
@@ -1690,7 +1703,7 @@ export function loadGuitarWorklet(ctx) {
   if (!ctx?.audioWorklet) return Promise.reject(new Error("no AudioWorklet"));
   let p = _loads.get(ctx);
   if (!p) {
-    const url = URL.createObjectURL(new Blob([GUITAR_PROCESSOR_SOURCE], { type: "text/javascript" }));
+    const url = URL.createObjectURL(new Blob([guitarProcessorSource()], { type: "text/javascript" }));
     p = ctx.audioWorklet.addModule(url)
       .then(() => { URL.revokeObjectURL(url); _ready.add(ctx); })
       .catch((e) => { URL.revokeObjectURL(url); _loads.delete(ctx); throw e; });
@@ -1822,4 +1835,4 @@ export function buildGuitarVoice(output) {
 }
 
 /** The processor source, for `test/guitar.test.js` to render outside a browser. */
-export function guitarProcessorSource() { return GUITAR_PROCESSOR_SOURCE; }
+export function guitarProcessorSource() { return NAM_PRELUDE + GUITAR_PROCESSOR_SOURCE; }

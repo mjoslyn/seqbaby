@@ -866,7 +866,7 @@ const GUITAR_TONES = {
   "surf twang": {
     d: "bridge single coil, a clean American combo, deep amp tremolo and a tank full of spring",
     drive: 0.18, tone: 0.86, bloom: 0.1, sustain: 0.5,
-    p: { pick: 0.1, pnoise: 0.85, stiff: 0.3, pkup: 0.06, mute: 0,
+    p: { pick: 0.2, pnoise: 0.85, stiff: 0.3, pkup: 0.13, mute: 0,
          bass: 0.5, mid: 0.35, treb: 0.78, pres: 0.55, mast: 0.7, sag: 0.25,
          mic: 0.6, trem: 0.7, tremr: 0.55, sprg: 0.85,
          amp: "clean", cab: "2x12", pkupt: "single", tremw: "sine" },
@@ -874,7 +874,7 @@ const GUITAR_TONES = {
   "funk clean": {
     d: "bridge single coil into a clean amp with the mids pulled out, picked hard and short",
     drive: 0.22, tone: 0.8, bloom: 0.05, sustain: 0.3,
-    p: { pick: 0.08, pnoise: 0.8, stiff: 0.35, pkup: 0.05, mute: 0.15,
+    p: { pick: 0.18, pnoise: 0.8, stiff: 0.35, pkup: 0.12, mute: 0.15,
          bass: 0.35, mid: 0.3, treb: 0.75, pres: 0.6, mast: 0.7, sag: 0.2,
          mic: 0.65, trem: 0, tremr: 0.4, sprg: 0.1,
          amp: "clean", cab: "1x12", pkupt: "single", tremw: "sine" },
@@ -898,7 +898,7 @@ const GUITAR_TONES = {
   "country twang": {
     d: "bridge pickup, picked by the bridge, clean and compressed with a fast decay",
     drive: 0.26, tone: 0.9, bloom: 0.05, sustain: 0.3,
-    p: { pick: 0.05, pnoise: 1, stiff: 0.4, pkup: 0.04, mute: 0.25,
+    p: { pick: 0.15, pnoise: 1, stiff: 0.4, pkup: 0.11, mute: 0.25,
          bass: 0.4, mid: 0.45, treb: 0.82, pres: 0.7, mast: 0.75, sag: 0.45,
          mic: 0.7, trem: 0, tremr: 0.4, sprg: 0.35,
          amp: "tweed", cab: "1x12", pkupt: "single", tremw: "sine" },

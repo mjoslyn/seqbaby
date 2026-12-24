@@ -33,6 +33,7 @@ import { crushRateLabel } from "./crusher.js";
 import { PRISM_KNOBS, PRISM_SELECTS, prismRateLabel, prismTimeLabel } from "./prism.js";
 import { NAM_KNOBS, NamError, namCabMixLabel, namGainLabel, namGateLabel, namMicLabel, namModelLabel, namToneLabel, packNamIR, packNamModel } from "./nam.js";
 import { NAM_CABS, NAM_NORMS } from "./soundDefaults.js";
+import { syncNamRig } from "./namRig.js";
 import {
   REPEAT_KNOBS, REPEAT_MODES, repeatGateLabel, repeatGridLabel, repeatIntervalLabel, repeatOffsetLabel,
   repeatPercentLabel, repeatPitchLabel,
@@ -2531,6 +2532,9 @@ function wireNamRow(t, row, id) {
     const cfg = cfgOf();
     if (!cfg) return;
     if (isFxInstanceId(id)) t.fxRack?.applyInstance(id, cfg); else t.fxRack?.applyNam(cfg);
+    // A guitar's or bass's own amp gives way to a capture, and comes back
+    // when it is unloaded.
+    syncNamRig(t);
   };
   // A packed capture onto this row's stage, from a file.
   const useModel = (model) => {
