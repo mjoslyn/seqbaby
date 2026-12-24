@@ -204,7 +204,7 @@ test("a note decays in two stages: fast at first, then the long ring", () => {
   // faster than the plane across it. One line gave one exponential — the
   // envelope fell in a dead straight line from the first 50ms to the last.
   for (const sustain of [0.4, 0.8]) {
-    const g = rig({ drive: 0, sustain, bloom: 0, stiff: 0 });
+    const g = rig({ drive: 0, sustain, bloom: 0, stiff: 0, symp: 0, vib: 0 });
     note(g, 45, 0, 8);
     const a = render(g, 4);
     const lvl = (t) => db(rms(a, sec(t), sec(t + 0.05)));
