@@ -8,7 +8,7 @@ import { guitarProcessorSource } from "../../public/js/guitar.js";
 const SR = 48000, Q = 128, dir = process.argv[2];
 // id (the guitar's amp select), the name on the rack's list, its cab, a line on it
 const LIST = [
-  ["clean", "blackface clean", "2x12", "an American combo: scooped, deep and glassy, clean until it is hit hard"],
+  ["clean", "glass clean", "2x12", "an American combo: scooped, deep and glassy, clean until it is hit hard"],
   ["tweed", "tweed", "1x12", "a small old combo: no scoop, soft supply, breaks up early and gives under the pick"],
   ["ac", "chime", "2x12", "a class A top boost combo: bright, jangling, rough at the edges"],
   ["brit", "plexi", "4x12", "a British stack turned up: the crunch is mostly the output stage"],

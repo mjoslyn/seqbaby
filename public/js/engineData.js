@@ -864,7 +864,7 @@ export function guitarFromUnit(k, u) {
 // only useful thing to know at picking time.
 const GUITAR_TONES = {
   "surf twang": {
-    d: "bridge single coil, a clean blackface combo, deep amp tremolo and a tank full of spring",
+    d: "bridge single coil, a clean American combo, deep amp tremolo and a tank full of spring",
     drive: 0.18, tone: 0.86, bloom: 0.1, sustain: 0.5,
     p: { pick: 0.1, pnoise: 0.85, stiff: 0.3, pkup: 0.06, mute: 0,
          bass: 0.5, mid: 0.35, treb: 0.78, pres: 0.55, mast: 0.7, sag: 0.25,

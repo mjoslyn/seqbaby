@@ -165,7 +165,7 @@ function bqHighShelf(f, sr, freq, db) {
 // touch anything; pwr: how hard the power amp is driven; pres: the presence
 // shelf's corner.
 const AMPS = [
-  // clean — a blackface combo. Enormous headroom, scooped mids, glassy top.
+  // clean — a big American combo. Enormous headroom, scooped mids, glassy top.
   { g: 9,   bias: 0.04, s2: 1.1, lo: 100, mid: 500, hi: 3200, midQ: 0.75,
     vf: 500,  vg: -3.5, vq: 0.8, pwr: 1.0,  pres: 4200 },
   // tweed — small, cathode-biased, breaking up from about a third of the way up.

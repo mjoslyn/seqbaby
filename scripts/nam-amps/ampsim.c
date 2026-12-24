@@ -109,7 +109,7 @@ typedef struct {
   double resDb, topDb, topF;                              // speaker impedance: bump at 110Hz, rise above topF
 } Amp;
 static const Amp AMPS[] = {
-  // blackface combo: one stage, the scooped stack, a recovery stage, big clean output
+  // big American combo: one stage, the scooped stack, a recovery stage, big clean output
   { "clean", 2, 0, {{1500,25e-6,47e-9,68e3,12000,.75},{1500,25e-6,20e-9,100e3,11000,.20}}, .58,.6,.45, 0, .16, 4, 1.7, .30, .10, .10, 4, 3, 2600 },
   // tweed: no stack to lose level in, small cathode-biased pair, soft supply
   { "tweed", 2, 0, {{1500,25e-6,20e-9,68e3,9000,.65},{1500,25e-6,20e-9,150e3,8000,.20}}, .5,.5,.5, -1, .070, 2, 1.5, .55, .30, .14, 5, 3, 2400 },
