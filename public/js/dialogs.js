@@ -104,7 +104,7 @@ export function showPatchSaveDialog({ defaultValue = "" } = {}) {
 export function showConfirmDialog({ title, body = "", confirmLabel = "ok" }) {
   return new Promise((resolve) => {
     const overlay = document.createElement("div");
-    overlay.className = "sq-modal-overlay";
+    overlay.className = "sq-modal-overlay sq-modal-overlay--ask";
     const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
     overlay.innerHTML = `
       <div class="sq-modal" role="dialog" aria-modal="true">
@@ -203,7 +203,7 @@ export function showSavedPatchPicker() {
 export function showChoiceDialog({ title, body = "", choices = [] }) {
   return new Promise((resolve) => {
     const overlay = document.createElement("div");
-    overlay.className = "sq-modal-overlay";
+    overlay.className = "sq-modal-overlay sq-modal-overlay--ask";
     const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
     overlay.innerHTML = `
       <div class="sq-modal" role="dialog" aria-modal="true">

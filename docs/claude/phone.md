@@ -159,6 +159,13 @@ sheet under it.
   under 768px `.panel` is a fixed sheet at the bottom of the screen — which is
   also where a thumb is. `fixed` is against the viewport, so it lands in the
   same place whether the button is in the bar or in the menu sheet.
+- **A question asked from the sheet goes over it.** Opening a song with
+  unsaved changes asks first (`confirmDiscard`, an engine dialog at z-index
+  200), and with the bar raised to 250 the dialog was under the songs sheet:
+  not visible, not clickable, so tapping a song did nothing. The engine's
+  question dialogs (`showConfirmDialog`, `showChoiceDialog`) carry
+  `sq-modal-overlay--ask`, z-index 400, over the raised bar and the compose
+  drawer alike.
 - **The bar is raised to 250 while the sheet is open** (`topBarMenuOpen`), over
   an engine modal (z-index 200) — the sheet is what the tap is aimed at, so for
   as long as one is open it wins. It only raises the z-index: overriding

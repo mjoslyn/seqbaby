@@ -2344,6 +2344,13 @@ body.kbd-recording:not(.sq-playing) .sq-track.is-kbd-active .sq-step.is-cursor {
   place-items: center;
   z-index: 200;
 }
+/* A question (showConfirmDialog, showChoiceDialog) can be asked from the
+   shell's own chrome: opening a song from the songs sheet on a phone asks
+   "open over unsaved changes?" while the account bar is raised to 250 and
+   its sheet covers the screen, and the compose drawer sits at 300. Under
+   either, the question could not be seen or answered, so the click did
+   nothing. A question goes over all of it. */
+.sq-modal-overlay--ask { z-index: 400; }
 .sq-modal {
   background: var(--bg-2);
   border: 1px solid var(--border);
