@@ -384,6 +384,12 @@ on Android and iOS Safari does not.
   the name and the pattern / tempo leave), the pattern and the tempo. The firmware forgets the
   studio after 3s without a HELLO and shows itself again, so after a long gap
   between paints (a throttled tab) everything is sent again.
+- **In the mobile app Web MIDI is the app's own** (`mobile/lib/midi.dart`
+  and the shim in `mobile/lib/bridge.dart`): no WebView has it, so the app
+  defines `navigator.requestMIDIAccess` over the system's MIDI, with the
+  midi permission reading as granted. fm1.js needs nothing for it, and must
+  keep to what the shim has: the port maps, `onstatechange`, a port's
+  `name` / `state` / `onmidimessage` / `send`. `test/mobileMidi.test.js`.
 - **MIDI with SysEx is its own permission** (with `REAL_DEVICE` on), asked on the button's click and
   never at load: a reconnect at boot happens only when the permission is
   already granted (`seqbaby.fm1.v1`). The engine's MIDI out

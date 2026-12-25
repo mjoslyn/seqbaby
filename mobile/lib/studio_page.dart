@@ -11,6 +11,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'bridge.dart';
 import 'config.dart';
+import 'midi.dart';
 import 'native.dart';
 import 'transport_handler.dart';
 
@@ -32,6 +33,7 @@ class StudioPage extends StatefulWidget {
 class _StudioPageState extends State<StudioPage> {
   InAppWebViewController? _web;
   StreamSubscription<Uri>? _links;
+  late final MidiBridge _midi = MidiBridge(() => _web);
   String? _error;
 
   @override
@@ -54,6 +56,7 @@ class _StudioPageState extends State<StudioPage> {
   void dispose() {
     widget.transport.onToggle = null;
     _links?.cancel();
+    _midi.dispose();
     WakelockPlus.disable();
     super.dispose();
   }
@@ -70,6 +73,15 @@ class _StudioPageState extends State<StudioPage> {
     c.addJavaScriptHandler(
       handlerName: 'share',
       callback: (args) => shareData(context, Map<String, dynamic>.from(args.first as Map)),
+    );
+    // Web MIDI (bridge.dart's shim, midi.dart).
+    c.addJavaScriptHandler(handlerName: 'midiOpen', callback: (_) => _midi.open());
+    c.addJavaScriptHandler(
+      handlerName: 'midiSend',
+      callback: (args) {
+        if (args.length < 2 || args[0] is! String || args[1] is! List) return;
+        _midi.send(args[0] as String, args[1] as List, args.length > 2 && args[2] is num ? args[2] as num : 0);
+      },
     );
     c.addJavaScriptHandler(
       handlerName: 'playing',

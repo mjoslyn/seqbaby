@@ -13,6 +13,7 @@ supplies the native parts a browser tab can't.
 | keeps playing in the background, with lock-screen / notification play-stop | `lib/transport_handler.dart` (audio_service), `UIBackgroundModes`, bridge lookahead |
 | `?s=` / `?open=` / `?jam=` links open in the app | `app_links` + the manifest / entitlements |
 | links off the site open in the system browser | `studio_page.dart` `_route` |
+| Web MIDI: an FM-1 on USB as the controller, and the engine's MIDI out | `lib/midi.dart` (flutter_midi_command: CoreMIDI / android.media.midi) + the shim in `lib/bridge.dart` |
 | Android back goes back in the page | `studio_page.dart` |
 
 `lib/bridge.dart` is injected at document start and is the whole seam, so
@@ -57,7 +58,16 @@ The entitlement is already in `ios/Runner/Runner.entitlements`.
 ## Limits
 
 - Needs the network. The engine is loaded from the site, not bundled.
-- No Web MIDI: neither WKWebView nor Android WebView has it.
+- Web MIDI is the app's own (`lib/midi.dart`): neither WKWebView nor Android
+  WebView has it, so the bridge defines `navigator.requestMIDIAccess` and
+  Flutter answers it. USB and the system's other wired or virtual ports, not
+  Bluetooth. Only what the studio uses is there (the port maps, statechange,
+  `onmidimessage`, `send` with a timestamp); `test/mobileMidi.test.js` in the
+  repo's root runs the shim. Not yet run on a phone. What to check with an
+  FM-1 plugged in (USB-C, or a camera adapter on Lightning): the debug log
+  prints the port names it found (`seqbaby midi: [...]`), and the studio
+  takes a port whose name has `FM-1` in it. iOS names a port after the USB
+  entity, so if the name printed is something else, that is the thing to fix.
 - Background playback is untested on devices. What to check: that it keeps
   playing with the screen locked (iOS and Android), that lock-screen play/stop
   work (also mid-jam), and that nothing drifts after a few minutes. If it

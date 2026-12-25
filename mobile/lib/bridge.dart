@@ -12,6 +12,10 @@
 /// - Clipboard / share: a share link is copied with `navigator.clipboard`,
 ///   which WebViews support unevenly. Both go to Flutter, which copies it and
 ///   opens the native share sheet for a studio link.
+/// - Web MIDI: no WebView has it, so `navigator.requestMIDIAccess` is
+///   defined here and answered by the system's MIDI through Flutter
+///   (midi.dart). That is what lets an FM-1 on USB, and the engine's MIDI
+///   out, work in the app.
 /// - Audio session: WebKit's `navigator.audioSession` (iOS 16.4+) set to
 ///   playback, the in-page half of what main.dart does for the app's session.
 /// - Playing: polled from `window.seqbaby.state.playing` so Flutter can keep
@@ -112,6 +116,125 @@ const String bridgeScript = r'''
     });
     Object.defineProperty(navigator, "canShare", { configurable: true, value: function () { return true; } });
   } catch (e) {}
+
+  // --- web midi ---------------------------------------------------------
+  // No WebView has Web MIDI, so this is it: requestMIDIAccess answered by
+  // the system's MIDI through Flutter (midi.dart). Only what the studio
+  // uses is here: the two port maps, statechange, a port's name / state /
+  // onmidimessage / send(data, timestamp). SysEx is always allowed, and
+  // nothing is asked of the user, so the permission reads as granted.
+  if (!navigator.requestMIDIAccess) (function () {
+    function target() {
+      try { return new EventTarget(); } catch (e) { return document.createDocumentFragment(); }
+    }
+    function fire(t, type, props) {
+      var e = new Event(type);
+      Object.keys(props).forEach(function (k) {
+        try { Object.defineProperty(e, k, { value: props[k], enumerable: true }); } catch (x) {}
+      });
+      t.dispatchEvent(e);
+      var h = t["on" + type];
+      if (typeof h === "function") { try { h.call(t, e); } catch (x) { console.error(x); } }
+    }
+
+    var access = target();
+    access.inputs = new Map();
+    access.outputs = new Map();
+    access.sysexEnabled = true;
+    access.onstatechange = null;
+
+    function makePort(type, d) {
+      var p = target();
+      p.id = d.id;
+      p.name = d.name;
+      p.manufacturer = "";
+      p.version = "";
+      p.type = type;
+      p.state = "connected";
+      p.connection = "open";
+      p.onstatechange = null;
+      p.open = function () { return Promise.resolve(p); };
+      p.close = function () { return Promise.resolve(p); };
+      if (type === "input") {
+        p.onmidimessage = null;
+      } else {
+        // The wait for a timestamp is Flutter's: a timer here runs late
+        // while the page is not on screen.
+        p.send = function (data, at) {
+          if (p.state !== "connected") throw new DOMException("the port is not connected", "InvalidStateError");
+          var wait = at ? Math.max(0, at - performance.now()) : 0;
+          call("midiSend", d.id, Array.prototype.slice.call(data), wait).catch(function () {});
+        };
+        p.clear = function () {};
+      }
+      return p;
+    }
+
+    // The device list as Flutter has it now: [{id, name, input, output}].
+    function sync(list, quiet) {
+      var changed = [];
+      var kinds = [["input", access.inputs], ["output", access.outputs]];
+      var seen = {};
+      (list || []).forEach(function (d) {
+        seen[d.id] = d;
+        kinds.forEach(function (k) {
+          if (d[k[0]] && !k[1].has(d.id)) {
+            var p = makePort(k[0], d);
+            k[1].set(d.id, p);
+            changed.push(p);
+          }
+        });
+      });
+      kinds.forEach(function (k) {
+        Array.from(k[1].keys()).forEach(function (id) {
+          if (seen[id] && seen[id][k[0]]) return;
+          var p = k[1].get(id);
+          k[1].delete(id);
+          p.state = "disconnected";
+          p.connection = "closed";
+          changed.push(p);
+        });
+      });
+      if (quiet) return;
+      changed.forEach(function (p) {
+        fire(p, "statechange", { port: p });
+        fire(access, "statechange", { port: p });
+      });
+    }
+
+    window.__seqbabyMidi = {
+      devices: function (list) { sync(list, false); },
+      rx: function (id, bytes) {
+        var p = access.inputs.get(id);
+        if (p) fire(p, "midimessage", { data: new Uint8Array(bytes), timeStamp: performance.now() });
+      },
+    };
+
+    var opened = null;
+    try {
+      Object.defineProperty(navigator, "requestMIDIAccess", {
+        configurable: true,
+        value: function () {
+          if (!opened) {
+            opened = call("midiOpen").then(function (list) {
+              sync(list, true);
+              return access;
+            });
+            opened.catch(function () { opened = null; });
+          }
+          return opened;
+        },
+      });
+      var perms = navigator.permissions;
+      var query = perms && perms.query;
+      var answer = function (d) {
+        if (d && d.name === "midi") return Promise.resolve({ name: "midi", state: "granted", onchange: null });
+        return query ? query.call(perms, d) : Promise.reject(new TypeError("not supported"));
+      };
+      if (perms) Object.defineProperty(perms, "query", { configurable: true, value: answer });
+      else Object.defineProperty(navigator, "permissions", { configurable: true, value: { query: answer } });
+    } catch (e) {}
+  })();
 
   // --- audio session ----------------------------------------------------
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
