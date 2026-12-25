@@ -1,3 +1,4 @@
+import { deferred } from "./batch.js";
 import { LFO_KEYS, LFO_LABELS, autoLabel, fxChainOrder, fxIdLabel, fxStageLevel, fxStageOfModKey, isFxInstanceId, lfoLabel, splitFxInstanceKey } from "./constants.js";
 import { EQ_KEYS, splitEqKey } from "./soundDefaults.js";
 import { EQ_BANDS } from "./signal.js";
@@ -640,6 +641,8 @@ function trackRoots(t) {
  */
 export function refreshParamIndicators(t) {
   if (!t || t.id == null) return;
+  // a whole session loading (batch.js): once a track, when it has all arrived
+  if (deferred("indicators", t, () => { if (t.el?.isConnected) refreshParamIndicators(t); })) return;
   const moving = [];
   // The track node and every panel inside it carry the id, so a control sits
   // under more than one root and would otherwise be walked several times.
@@ -827,6 +830,7 @@ const PANEL_BADGES = [
  */
 export function refreshPanelBadges(t) {
   if (!t?.el) return;
+  if (deferred("badges", t, () => { if (t.el?.isConnected) refreshPanelBadges(t); })) return;
   syncNamRig(t);
   let total = 0;
   for (const b of PANEL_BADGES) {

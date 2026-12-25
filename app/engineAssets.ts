@@ -57,6 +57,7 @@ export const ENGINE_MODULES = [
   "automix.js",
   "automation.js",
   "bass.js",
+  "batch.js",
   "beat.js",
   "bounce.js",
   "breath.js",

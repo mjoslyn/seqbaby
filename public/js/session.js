@@ -1,3 +1,4 @@
+import { batch } from "./batch.js";
 import { AUTOMATION_TARGETS, canAutomate, laneBases } from "./automation.js";
 import { loadBuffer, normalizeAudioBuffer } from "./buffers.js";
 import { GRANULAR_SAMPLE_BASE } from "./catalog.js";
@@ -742,6 +743,11 @@ export function applySet(s) {
   state.arrRecord = false;                        // a recording into the song being replaced: dropped with it
   state.arrRecStart = null;
   state.arrBar = 0;
+  // The old tracks going and the new ones arriving, with the refreshes that
+  // walk every track held until they are all here (batch.js): each one ran
+  // per track removed and per track made.
+  const made = [];
+  batch(() => {
   // the master fx bus is the desk's, not the song's (mix.js): it stays
   for (const t of [...state.tracks]) if (!t._masterBus) removeTrack(t);
   if (Number.isFinite(s.bpm))   document.getElementById("bpm").value = s.bpm;
@@ -786,13 +792,13 @@ export function applySet(s) {
   // cross-track INDEX (outIndex / compSourceIndex / the macro pads) counts
   // along. `state.tracks` is not that order once the buses are moved to the
   // bottom, so the resolution passes below walk this instead.
-  const made = [];
   for (const td0 of s.tracks || []) {
     const td = migrateTrackData(td0);
     const t = createTrack(trackShellFor(td));
     made.push(t);
     loadTrackFromData(t, td);
   }
+  });
   // Cross-track references resolve now that every track exists — both are
   // stored as indices (see serializeSet), and the track pointed at has to be
   // real before anything can point at it.

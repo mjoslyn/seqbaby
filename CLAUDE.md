@@ -398,6 +398,15 @@ env / fx / eq / comp / mod / automation per track.
   patch touched — so a border here and a peer's dot in the jam panel are
   always the same colour, from the same id, without the two agreeing on it.
   The room itself is the shell's (`app/JamPanel.tsx`). See the jam section.
+- `batch.js` — `batch(fn)` / `deferred(name, subject, fn)`, **no imports**:
+  the refreshes that walk every track (`refreshAllTrackOutputs`,
+  `refreshOutputSelects`, `refreshCompSourceDropdowns`, `refreshNoiseBeds`)
+  and a track's own `refreshParamIndicators` / `refreshPanelBadges` are held
+  inside a batch and run once at its end. `applySet` wraps its remove / create
+  / load loop in one: unbatched, an eight-track load ran 17 passes over every
+  output and nine badge refreshes a track (measured ~1.15s, ~0.87s batched).
+  Only that loop: the index resolution after it runs unbatched, as before.
+  Tested in `test/batch.test.js`.
 - `track.js` — track lifecycle (create/resize/clone), `shiftPattern` (the
   track head's ◂ ▸: a pattern rotated a step, or a beat with shift, every
   per-step array and lane moving with it, wrapping), and the track head's
@@ -1272,6 +1281,12 @@ All of this lives in `main.js` `init()` and `transport.js`:
 - **First-gesture unlock**: capture-phase `pointerdown/keydown/touchstart`
   listeners call `primeAudioForIOS()` whenever the context is suspended.
   Installed permanently — also recovers from browser re-suspends.
+- **The phone's gate dialog goes on the tap** (`openAudioGate`, main.js): the
+  click does `primeAudioForIOS` (everything that needs the gesture, all
+  synchronous) and removes the dialog; `ensureAudio` runs a frame later with
+  the status line saying so. It used to wait on the whole build (~1.1s on a
+  4x-throttled emulated phone). `ensureAudio` is single-flight, so a play
+  press during the build joins it.
 - **Keep-alive**: on the context's first transition to "running" (statechange),
   a silent ConstantSource pins the output device open for the session, and
   `state._outputRunningSince` is recorded.
@@ -7862,6 +7877,25 @@ through a 6ms fade on its gain).
 - **`paintTrackNow` caches the cells** on the track (`t._stepCells`,
   invalidated by `renderStepGrid`) and toggles only what changed — it runs per
   track per step.
+- **The meters and the beat pill's fill are scaled, not resized**
+  (`transform: scaleX`, meters.js / beat.js): a width is a layout, and nine
+  meters at 30Hz with a width transition measured ~70 layouts a second while
+  playing, plus a transition event per meter per repaint for React's root
+  listener to look at. The meter has no transition now.
+- **The racks' vinyl and hiss beds share one buffer a context**
+  (`vinylCrackleBuffer` / `tapeHissBuffer`, curves.js), each rack's loop
+  started at a random offset so two tracks' beds are not the same sound.
+- **`syncNamRig` returns early** unless the track owns its rig or was painted
+  as owning it (`t._namRigPainted`): it runs per track on every re-route and
+  panel edit, and its walk searched the whole document.
+- **A rack's bypassed AudioWorklet stages cost nothing** (measured: building
+  them lazily changed neither the audio thread's load nor the build time).
+  Chrome force-processes a worklet node only when it has NO output
+  connection; the rack's are wired to a dead-end gain. Keep that wiring.
+- **Measured, 8 tracks stopped, the audio thread still uses a large share of
+  a core**: a worklet voice's zeros are not flagged silent, so each track's
+  native chain (filter, eq, compressor, rack) runs in full, and an engaged
+  delay or reverb and every LFO add to it. Nothing is done about that yet.
 - Still on the list: `soloAudibleTracks` allocates per 16th; the keyboard arp
   and the granular sustain run on 25/50ms timers with a 120ms lookahead.
 
@@ -8077,7 +8111,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 119 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 120 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.

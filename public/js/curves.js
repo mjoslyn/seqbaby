@@ -29,6 +29,21 @@ export function makeMetalizerCurve(amount) {
   return curve;
 }
 
+// The racks' noise beds are one buffer a context, not one a rack: four
+// seconds of noise was generated twice per track on every load (5ms and
+// 1.5MB a track). Each rack starts its loop at a place of its own
+// (fxRack.js), so two tracks' beds are still not the same sound.
+const _bedBuffers = new WeakMap();
+function sharedBed(ctx, key, make) {
+  let m = _bedBuffers.get(ctx);
+  if (!m) _bedBuffers.set(ctx, m = new Map());
+  let b = m.get(key);
+  if (!b) m.set(key, b = make());
+  return b;
+}
+export function vinylCrackleBuffer(ctx, seconds) { return sharedBed(ctx, "vinyl:" + seconds, () => makeVinylCrackleBuffer(ctx, seconds)); }
+export function tapeHissBuffer(ctx, seconds) { return sharedBed(ctx, "hiss:" + seconds, () => makeTapeHissBuffer(ctx, seconds)); }
+
 export function makeVinylCrackleBuffer(ctx, seconds) {
   const len = Math.max(1, Math.floor(seconds * ctx.sampleRate));
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);

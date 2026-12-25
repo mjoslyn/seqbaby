@@ -20,10 +20,11 @@ export function paintMeter(el, level) {
   // Near-linear response with a mild pow so quiet signals stay visible. The bar
   // is green until the source is clipping (peak >= 0.995), then flashes red.
   const pct = Math.round(Math.pow(clamped, 0.85) * 100);
-  // Skip redundant style writes — when the value is unchanged (e.g. a silent,
-  // stopped track) this avoids forcing layout every frame, which matters on
-  // mobile where dozens of meters would otherwise reflow continuously.
-  if (bar._lastPct !== pct) { bar.style.width = pct + "%"; bar._lastPct = pct; }
+  // Skip redundant style writes when the value is unchanged (a silent, stopped
+  // track). The bar is full width and SCALED, never resized: a width is a
+  // layout, and nine meters at 30Hz were ~70 layouts a second while playing; a
+  // transform is the compositor's alone.
+  if (bar._lastPct !== pct) { bar.style.transform = `scaleX(${pct / 100})`; bar._lastPct = pct; }
   const clip = level >= 0.995;
   if (bar._lastClip !== clip) { bar.classList.toggle("is-clip", clip); bar._lastClip = clip; }
 }

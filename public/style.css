@@ -429,9 +429,13 @@ button.sq-btn--danger { color: var(--danger); }
   left: 0;
   top: 0;
   bottom: 0;
-  width: 0%;
+  /* Full width, scaled by meters.js: a transform never lays anything out.
+     No transition: at 30 repaints a second it smoothed nothing you could see
+     and fired a transition event per meter per repaint. */
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
   background: #4ade80;
-  transition: width 40ms linear;
 }
 .sq-meter__bar.is-clip { background: #ef4444; }
 
@@ -447,9 +451,10 @@ button.sq-btn--danger { color: var(--danger); }
   transition: border-color 80ms linear;
 }
 .sq-beat-indicator .sq-beat__fill {
-  position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+  position: absolute; left: 0; top: 0; bottom: 0; width: 100%;
+  transform: scaleX(0); transform-origin: left center;
   background: color-mix(in oklab, var(--accent) 35%, transparent);
-  transition: width 60ms linear;
+  transition: transform 60ms linear;
 }
 .sq-beat-indicator b { position: relative; display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; }
 .sq-beat-indicator .sq-beat__label { letter-spacing: 0.02em; }
@@ -2953,12 +2958,6 @@ body.kbd-recording:not(.sq-playing) .sq-track.is-kbd-active .sq-step.is-cursor {
   background: color-mix(in srgb, var(--accent-2) 10%, transparent);
 }
 .sq-audio__gate-note strong { color: var(--accent-2); }
-.sq-audio__gate-status {
-  font-size: 11px;
-  color: var(--fg-dim);
-  min-height: 14px;
-}
-
 /* Panel modal: hosts a reparented track panel (.sq-track__roll-panel,
    .sq-track__mod-panel, .sq-track__aut-panel) as a centered overlay. The panel keeps
    its existing render + event wiring; only its parent changes. */

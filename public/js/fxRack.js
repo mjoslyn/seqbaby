@@ -1,4 +1,4 @@
-import { SHAPER_MODES, makeCassetteSatCurve, makeFuzzCurve, makeShaperCurve, makeTapeHissBuffer, makeVinylCrackleBuffer, shaperPreampGain } from "./curves.js";
+import { SHAPER_MODES, makeCassetteSatCurve, makeFuzzCurve, makeShaperCurve, shaperPreampGain, tapeHissBuffer, vinylCrackleBuffer } from "./curves.js";
 import { buildCrusherNode } from "./crusher.js";
 import { buildReverbNode } from "./reverb.js";
 import { buildPrismNode, prismNodeModes } from "./prism.js";
@@ -130,7 +130,7 @@ export class FXRack {
     this.vinylDryDelay.delayTime.value = VINYL_WOW_BASE;
     // crackle noise bed (level scales with vinyl amount)
     this.vinylNoiseSrc = ctx.createBufferSource();
-    this.vinylNoiseSrc.buffer = makeVinylCrackleBuffer(ctx, 4);
+    this.vinylNoiseSrc.buffer = vinylCrackleBuffer(ctx, 4);   // shared: curves.js
     this.vinylNoiseSrc.loop = true;
     this.vinylNoiseGain = ctx.createGain();
     this.vinylNoiseGain.gain.value = 0;
@@ -150,7 +150,7 @@ export class FXRack {
     this.vinylDryBus.connect(this.vinylDryDelay);
     this.vinylDryDelay.connect(this.vinylSum);
     this.vinylWetBus.connect(this.vinylSum);
-    try { this.vinylNoiseSrc.start(); } catch {}
+    try { this.vinylNoiseSrc.start(0, Math.random() * 4); } catch {}   // its own place in the shared loop
 
     // ── cassette stage (parallel wet/dry + flutter + sat + hiss) ──
     this.cassetteDryBus = ctx.createGain();
@@ -177,7 +177,7 @@ export class FXRack {
     this.cassetteSat.oversample = "2x";
     // hiss (gain scales with cassette amount)
     this.cassetteHissSrc = ctx.createBufferSource();
-    this.cassetteHissSrc.buffer = makeTapeHissBuffer(ctx, 4);
+    this.cassetteHissSrc.buffer = tapeHissBuffer(ctx, 4);
     this.cassetteHissSrc.loop = true;
     this.cassetteHissGain = ctx.createGain();
     this.cassetteHissGain.gain.value = 0;
@@ -195,7 +195,7 @@ export class FXRack {
     this.cassetteDryBus.connect(this.cassetteDryDelay);
     this.cassetteDryDelay.connect(this.cassetteSum);
     this.cassetteWetBus.connect(this.cassetteSum);
-    try { this.cassetteHissSrc.start(); } catch {}
+    try { this.cassetteHissSrc.start(0, Math.random() * 4); } catch {}
 
     // ── fuzz stage (DBA-style parallel wet/dry) ──
     this.dryBus = ctx.createGain();
