@@ -17,7 +17,7 @@
    daylight. Labels, hints and readouts are all --fg-dim, so lifting it here
    lifts every one of them (about 9:1 on the page, from 5.6:1), and --fg goes
    up a step to stay ahead of it. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
   :root {
     --fg: #f5f3ee;
     --fg-dim: #b6b8bf;
@@ -497,55 +497,35 @@ button.sq-btn--danger { color: var(--danger); }
    desktop, which never gets this element at all. */
 .sq-track__quickrow {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
+  gap: 0;
   margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
 }
-/* fx / filter / +1 / /2 match the generator row's own square icon-button
-   style (dice / euclid / chance / roll / more) — same 56px icon-over-caption
-   button, same [data-label] naming trick (render.js's applyQuickRow swaps
-   each one's class and innerHTML on the way in and back out), so the two
-   rows read as one family. speed is the one non-button here and keeps its
-   own field styling. */
+/* One joined line of six equal segments (inst / fx / filter / eq / mod /
+   aut), icon over caption ([data-label], render.js's applyQuickRow swaps each
+   one's class and innerHTML on the way in and back out), 44px tall: shorter
+   than the generator row above it, since these only open a panel. */
 .sq-track__quickrow .sq-icon-btn {
   position: relative;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  /* Two lines, on purpose. The six sound buttons (inst / fx / filter /
-     eq / mod / aut) share the first, each an equal share of it rather than a
-     fixed 56px — seven of those plus the speed field were a line and a half
-     on a 390px phone, the break landing wherever it fell. The pattern's own
-     controls (semi − / +, shift ◂ / ▸, +1, /2) take the second, after the
-     zero-height break the track head uses (`::before`, ordered between the
-     two groups), sharing it the same way: two rows of six equal squares.
-     Speed is not here: it sits in the head beside p-lock. */
-  flex: 1 1 44px;
-  min-width: 44px;
+  gap: 1px;
+  flex: 1 1 0;
+  min-width: 0;
   width: auto;
   height: auto;
-  min-height: 56px;
-  padding: 5px 2px;
+  min-height: 44px;
+  padding: 4px 2px;
   line-height: 1.1;
+  border: 0;
+  border-radius: 0;
 }
-.sq-track__quickrow::before {
-  content: "";
-  order: 1;
-  flex: 0 0 100%;
-  height: 0;
-}
-.sq-track__quickrow > .track-semi-down,
-.sq-track__quickrow > .track-semi-up,
-.sq-track__quickrow > .track-shift-left,
-.sq-track__quickrow > .track-shift-right,
-.sq-track__quickrow > .track-len-plus1,
-.sq-track__quickrow > .track-len-half { order: 2; }
-/* The len-extend cluster gives shift ◂ a margin to stand apart from /4; here
-   it is one square among the others. */
-.sq-track__quickrow > .track-shift-left { margin-left: 0; }
-.sq-track__quickrow .sq-icon-btn .sq-btn-icon { width: 18px; height: 18px; }
+.sq-track__quickrow .sq-icon-btn + .sq-icon-btn { border-left: 1px solid var(--border); }
+.sq-track__quickrow .sq-icon-btn .sq-btn-icon { width: 16px; height: 16px; }
 .sq-track__quickrow [data-label]::after {
   content: attr(data-label);
   font-size: 10px;
@@ -629,7 +609,7 @@ button.sq-btn--danger { color: var(--danger); }
    you are. The offset is the bar's and the transport's measured heights
    (AccountBar.tsx, viewSplit.js). Below the transport's z-index, so a
    transport popover still opens over it. On a phone the bar is hidden. */
-@media (min-width: 769px) {
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (not (pointer: coarse)) {
   .sq-pattern-bar {
     position: sticky;
     top: calc(var(--sq-topbar-h, 0px) + var(--sq-transport-h, 0px));
@@ -1428,7 +1408,7 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-eqdraw__q { display: inline-flex; gap: 4px; }
 .sq-eqdraw__q[hidden] { display: none; }
 .sq-eqdraw__info button { font-size: 10px; padding: 2px 6px; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
   .sq-eqdraw__info button { min-height: 36px; padding: 4px 10px; }
 }
 .sq-track__eq[aria-pressed="true"] {
@@ -1565,7 +1545,7 @@ body.view-mix .sq-add-track-row { display: none; }
    hidden outright, or its empty self would cost a gap. */
 .sq-track__live { display: grid; gap: inherit; }
 .sq-track__live:not(:has(> .is-live)) { display: none; }
-@media (min-width: 769px) {
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (not (pointer: coarse)) {
   .sq-track__live {
     grid-template-columns: repeat(auto-fill, minmax(max(250px, calc((100% - 20px) / 3)), 1fr));
     align-items: start;
@@ -1781,7 +1761,7 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-prism__mod .sq-prism__pick select { width: 132px; }
 .sq-prism__all { padding: 4px 8px 0 10px; border-top: 1px dashed var(--border); }
 .sq-prism__cap { align-self: center; font-size: 10px; letter-spacing: 0.08em; color: var(--fg-dim); min-width: 16px; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
   /* the name on a line of its own, so a module and its knobs fit on one */
   .sq-fx__row[data-fx="prism"] > .sq-fx__title { flex: 0 0 100%; }
   .sq-prism__mod { flex-wrap: nowrap; gap: 8px; }
@@ -3407,7 +3387,7 @@ label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not
 .sq-macro__empty { font-size: 11px; color: var(--fg-dim); font-style: italic; }
 .sq-macro__note { font-size: 11px; color: var(--danger); }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
   /* The pad goes full width and the assignment lists sit under it — playing is
      the point, editing the assignments is the rare part. */
   .sq-macro__body { grid-template-columns: minmax(0, 1fr); }
@@ -3490,7 +3470,7 @@ a.sq-modal__ok:active { transform: translateY(1px); }
 /* track-extras-toggle: hidden on desktop, visible on mobile */
 .sq-mobile-only { display: none !important; }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
   html, body { font-size: 12px; }
 
   /* respect notch / home indicator on iOS */
@@ -4553,7 +4533,7 @@ a.sq-modal__ok:active { transform: translateY(1px); }
    PRIMARY pointer is a finger, so a phone and a tablet match and a touchscreen
    laptop does not. A floor only, and a modest one — the layout is dense by
    design here and 44px everywhere would wrap the transport onto four lines. */
-@media (pointer: coarse) and (min-width: 769px) {
+@media (pointer: coarse) and (min-width: 769px) and (min-height: 501px) {
   .sq-transport button,
   .sq-transport select,
   .sq-transport input[type="number"],
@@ -4784,7 +4764,7 @@ body.has-code-drawer { padding-bottom: min(46vh, 420px); }
 .sq-code__msg.is-warn span { color: var(--accent); }
 .sq-code__msg.is-warn ul { margin: 4px 0 0; padding-left: 18px; color: var(--fg-dim); }
 .sq-code__msg.is-error { color: var(--danger); }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
   .sq-code { height: 60vh; }
   body.has-code-drawer { padding-bottom: 60vh; }
   .sq-code__hl, .sq-code__input { font-size: 14px; }
@@ -5121,7 +5101,7 @@ body.vim-visual .sq-vim__mode { color: var(--accent-2); }
 /* The track bar (trackBar.js): mute and solo for every track, pinned under
    the pattern bar in the groove view. Desktop only. */
 .sq-track-bar { display: none; }
-@media (min-width: 769px) {
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (not (pointer: coarse)) {
   body:not(.view-clips):not(.view-arrange):not(.view-piano):not(.view-mix) .sq-track-bar {
     display: flex; gap: 10px; align-items: center;
     padding: 5px 16px;
@@ -5577,7 +5557,7 @@ body.view-piano #scale-fold-wrap { display: inline-flex; }
   .sq-pr__edge { width: max(12px, min(22px, 40%)); }
   .sq-pr__vel { height: 84px; }
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
   /* a phone's toolbar: the tools by their glyphs, the pattern's length readout
      folded into its buttons, so the roll keeps the height */
   .sq-pr__tools button span { display: none; }
@@ -5714,3 +5694,143 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
 .sq-pad__notes { position: absolute; inset: 8px 6px; pointer-events: none; background: color-mix(in oklab, var(--fg) 85%, transparent);
   -webkit-mask: var(--notes) center / 100% 100% no-repeat; mask: var(--notes) center / 100% 100% no-repeat; }
 .sq-pad__empty { color: var(--fg-dim); font-size: 12px; text-align: center; padding: 24px 0; }
+
+/* ==========================================================================
+   Playability pass: the pattern bank, compact tracks, the desktop track
+   menu, bigger small targets, taller mix faders, and the phone's track bar
+   and folding transport. The JS halves are trackBar.js and patternBar.js.
+   ========================================================================== */
+
+/* The fold button (trackBar.js) only means anything in compact mode. */
+.sq-track__fold { display: none; }
+.sq-track-bar__compact { flex: none; padding: 3px 10px; font-size: 12px; }
+.sq-track-bar__compact[aria-pressed="true"] { background: var(--accent-2); color: #0b0d10; border-color: var(--accent-2); }
+.sq-pattern__bank { flex: none; position: relative; min-width: 58px; min-height: 28px; padding: 3px 8px; font-size: 11px; }
+.sq-pattern__bank.has-more::after {
+  content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+}
+.sq-pattern__menu-modal .sq-pattern__bank { display: none; }
+.sq-track__more-text { font-size: 12px; }
+
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (not (pointer: coarse)) {
+  /* ---- the pattern bar: one row. Sixteen slots at a time (data-bank,
+     patternBar.js), and the two-high stacks at its left laid flat. ---- */
+  .sq-pattern-bar > .sq-pattern__grid { grid-auto-rows: 28px; }
+  .sq-pattern-bar > .sq-pattern__grid .sq-pattern__cell { min-height: 28px; font-size: 11px; }
+  .sq-pattern-bar > .sq-pattern__grid[data-bank="0"] > :nth-child(n+17),
+  .sq-pattern-bar > .sq-pattern__grid[data-bank="1"] > :nth-child(-n+16) { display: none; }
+  .sq-pattern-bar .sq-set__stack, .sq-pattern-bar .sq-mode__stack { flex-direction: row; align-items: center; }
+  .sq-pattern-bar .sq-repeat__wrap { flex-direction: row; gap: 5px; }
+  .sq-pattern-bar #pattern-dup { min-width: 0; }
+
+  /* ---- the track menu: copy / paste / dup / remove and the pitch shifts
+     are behind `more` (openTrackMenu, stepEditor.js), as on a phone. ---- */
+  .sq-track__head .sq-track__copy,
+  .sq-track__head .sq-track__paste,
+  .sq-track__head .sq-track__dup,
+  .sq-track__head .sq-track__remove,
+  .sq-track__head .sq-track__oct { display: none; }
+  .sq-track__head .sq-track__more { width: auto; height: auto; min-height: 29px; margin: 0; padding: 0 10px; gap: 6px; display: inline-flex; align-items: center; }
+  .sq-track__menu-modal { width: 340px; max-width: 92vw; display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+  .sq-track__menu-modal .sq-track__menu-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .sq-track__menu-modal .sq-track__menu-engine { font-size: 11px; font-weight: 400; color: var(--fg-dim); }
+  .sq-track__menu-modal .sq-track__menu-label { font-size: 10px; letter-spacing: 0.08em; color: var(--fg-dim); margin-top: 6px; }
+  .sq-track__menu-modal .sq-track__menu-row, .sq-track__menu-modal .sq-track__oct { display: flex; gap: 6px; }
+  .sq-track__menu-modal .sq-track__menu-row > *, .sq-track__menu-modal .sq-track__oct > button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 6px 4px; font-size: 12px; }
+  .sq-track__menu-modal .sq-track__menu-close { margin-top: 6px; min-height: 34px; background: var(--accent); color: #0b0d10; border-color: var(--accent); font-weight: 600; }
+
+  /* ---- small targets, up to 28px ---- */
+  .sq-track__len-extend button { min-height: 28px; padding: 3px 9px; }
+  .sq-param-group select, .sq-kbd-chord select { min-height: 28px; }
+  .sq-transport input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+  .sq-track-bar__chip button { min-height: 28px; min-width: 28px; padding: 3px 9px; }
+
+  /* ---- the clip and arrangement rows' own buttons ---- */
+  .sq-clips__strip, .sq-arr__strip { width: 216px; flex-basis: 216px; }
+  .sq-clips__strip button, .sq-arr__strip button { min-width: 28px; min-height: 26px; padding: 2px 7px; font-size: 12px; }
+  .sq-clips__vol .sq-knob { --knob-size: 26px; }
+
+  /* ---- the mix: faders as tall as the window has room for ---- */
+  .sq-mix { --mix-fader-h: clamp(132px, calc(100vh - 560px), 340px); }
+  .sq-mix__meter { height: var(--mix-fader-h); }
+  .sq-mix__ctl.is-fader .sq-knob { --knob-len: var(--mix-fader-h); }
+  .sq-mix__strip { flex-basis: 76px; }
+  .sq-mix__ms { gap: 3px; }
+  .sq-mix__ms button, .sq-mix__ms:has(.sq-mix__x) button { width: 22px; min-height: 24px; font-size: 11px; padding: 2px 0; }
+
+  /* ---- compact tracks: every card but the open one is a single row ---- */
+  body.sq-compact #tracks > .sq-track > .sq-track__fold {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; padding: 0; font-size: 12px;
+  }
+  body.sq-compact #tracks > .sq-track.is-open > .sq-track__fold { position: absolute; top: 8px; right: 8px; z-index: 1; }
+  body.sq-compact #tracks > .sq-track.is-open .sq-steps .sq-step:not(.is-held) { aspect-ratio: auto; height: 56px; }
+  body.sq-compact #tracks > .sq-track.is-open .sq-steps .sq-step.is-held { aspect-ratio: auto; min-height: 56px; }
+  body.sq-compact #tracks { gap: 6px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) {
+    grid-template-columns: 26px 290px minmax(0, 1fr);
+    align-items: center; gap: 8px; padding: 5px 10px 5px 12px;
+  }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > * { display: none; grid-row: 1; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__fold { grid-column: 1; display: inline-flex; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head { grid-column: 2; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-steps { grid-column: 3; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; }
+  body.sq-compact #tracks > .sq-track:not(.is-open):not(.is-bus) > .sq-steps { display: grid; grid-auto-rows: 30px; gap: 3px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-step,
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-step.is-held { aspect-ratio: auto; height: 30px; min-height: 30px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head > * { display: none; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head > .sq-track__name { display: block; flex: 1 1 0; min-width: 0; width: auto; padding: 4px 6px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head > .sq-track__solo,
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head > .sq-track__mute { display: inline-flex; flex: none; padding: 4px 8px; font-size: 11px; min-height: 28px; align-items: center; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head > .sq-track__volrow { display: flex; flex: none; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-track__volrow > :not(.sq-vol__field) { display: none; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-vol__field label { display: none; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-vol-combo { width: 52px; gap: 2px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-track__head .sq-field.sq-vol__field .sq-vol-combo .sq-knob { --knob-size: 26px; }
+}
+
+/* ---- phone: the track bar, the folded transport, no idle status line ---- */
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
+  .sq-track-bar__compact, .sq-track__more-text { display: none; }
+  body:not(.view-clips):not(.view-arrange):not(.view-piano):not(.view-mix) .sq-track-bar {
+    display: flex; align-items: center;
+    padding: 4px 6px;
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: calc(var(--sq-topbar-h, 0px) + var(--sq-transport-h, 0px));
+    z-index: 8;
+  }
+  .sq-track-bar__tracks { gap: 5px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .sq-track-bar__tracks::-webkit-scrollbar { display: none; }
+  .sq-track-bar__chip button { min-height: 40px; min-width: 38px; padding: 4px 9px; font-size: 13px; }
+  .sq-track-bar__chip .sq-track-bar__name { min-width: 48px; max-width: 96px; }
+  /* The status line said "audio ready" under the buttons for a whole row. It
+     shows when it has an error to report. */
+  .sq-transport .sq-status:not(.is-err) { display: none; }
+  /* Scrolled (body.sq-scrolled, trackBar.js): play, set, tempo and swing on
+     one short row; the icon row comes back at the top of the page. */
+  body.sq-scrolled .sq-transport { padding-top: 4px; padding-bottom: 4px; }
+  body.sq-scrolled .sq-transport .sq-history,
+  body.sq-scrolled .sq-transport #chord-menu-btn,
+  body.sq-scrolled .sq-transport #metronome,
+  body.sq-scrolled .sq-transport #pattern-menu-btn,
+  body.sq-scrolled .sq-transport #perf-menu-btn,
+  body.sq-scrolled .sq-transport #clip-pad-btn,
+  body.sq-scrolled .sq-transport #macro-pads,
+  body.sq-scrolled .sq-transport .sq-logo,
+  body.sq-scrolled .sq-transport .sq-status { display: none !important; }
+  body.sq-scrolled .sq-transport button.sq-play { min-height: 40px; height: 40px; }
+  body.sq-scrolled .sq-transport .sq-bpm-dial,
+  body.sq-scrolled .sq-transport .sq-field:has(#swing) { flex-direction: row; align-items: center; gap: 6px; }
+  body.sq-scrolled .sq-transport .sq-knob { --knob-size: 30px; }
+}
+
+/* A phone on its side has 390px of height to share: the pinned rows are as
+   short as a finger allows. */
+@media (max-height: 500px) and (pointer: coarse) {
+  .sq-track-bar__chip button { min-height: 34px; }
+  body.sq-scrolled .sq-transport button.sq-play { min-height: 34px; height: 34px; }
+  body.sq-scrolled .sq-transport .sq-knob { --knob-size: 26px; }
+}

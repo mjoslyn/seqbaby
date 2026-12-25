@@ -1104,21 +1104,27 @@ export function openTrackMenu(t) {
   // generator icons — inline like roll, never funneled through this modal.
   // (The capture finds nothing for them and skips; the list is what the
   // menu shows when the row has not been built, a resize mid-modal.)
-  addLabel("sound");
-  const panelWrap = document.createElement("div");
-  panelWrap.className = "sq-track__menu-panels";
-  for (const sel of [
-    ".sq-track__env", ".sq-track__eq",
-    ".sq-track__comp", ".sq-track__mod", ".track-aut",
-  ]) {
-    const n = capture(head, sel);
-    if (n) panelWrap.appendChild(n);
-  }
-  modal.appendChild(panelWrap);
+  // On desktop the menu is only the overflow: pitch shifts, copy / paste,
+  // duplicate and remove. The panel buttons, the length cluster, routing and
+  // the patch buttons are in the head there and stay in it.
+  const phone = isPhoneLayout();
+  if (phone) {
+    addLabel("sound");
+    const panelWrap = document.createElement("div");
+    panelWrap.className = "sq-track__menu-panels";
+    for (const sel of [
+      ".sq-track__env", ".sq-track__eq",
+      ".sq-track__comp", ".sq-track__mod", ".track-aut",
+    ]) {
+      const n = capture(head, sel);
+      if (n) panelWrap.appendChild(n);
+    }
+    modal.appendChild(panelWrap);
 
-  // Only x2/x4/quarter are still in here — +1 and /2 left for the quick row.
-  const lenExtend = capture(head, ".sq-track__len-extend");
-  if (lenExtend) { addLabel("length"); modal.appendChild(lenExtend); }
+    // The whole cluster: +1 x2 x4 /2 /4 and the two shifts.
+    const lenExtend = capture(head, ".sq-track__len-extend");
+    if (lenExtend) { addLabel("length and shift"); modal.appendChild(lenExtend); }
+  }
 
   const oct = capture(head, ".sq-track__oct");
   if (oct) { addLabel("pitch"); modal.appendChild(oct); }
@@ -1129,8 +1135,8 @@ export function openTrackMenu(t) {
   // The send knobs come with it: on a phone they are only here, since in the
   // head they took a line of their own on every track.
   const sendsBox = head.querySelector(".sq-track__sends");
-  const hasOut = outField && !outField.hidden;
-  const hasSends = sendsBox && !sendsBox.hidden;
+  const hasOut = phone && outField && !outField.hidden;
+  const hasSends = phone && sendsBox && !sendsBox.hidden;
   if (hasOut || hasSends) {
     addLabel("routing");
     for (const n of [hasOut && outField, hasSends && sendsBox]) {
@@ -1140,8 +1146,8 @@ export function openTrackMenu(t) {
     addRow([hasOut && outField, hasSends && sendsBox]);
   }
 
-  const saveBtn = capture(head, ".sq-track__save");
-  const loadBtn = capture(head, ".sq-track__load-patch");
+  const saveBtn = phone ? capture(head, ".sq-track__save") : null;
+  const loadBtn = phone ? capture(head, ".sq-track__load-patch") : null;
   if (saveBtn || loadBtn) {
     addLabel("patch");
     addRow([withLabel(saveBtn, "save"), withLabel(loadBtn, "load")]);

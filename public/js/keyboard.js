@@ -20,7 +20,7 @@ import { paintStepCursor, renderStepGrid } from "./stepGrid.js";
 import { liveGeneratorOf } from "./stepSource.js";
 import { anchorCovering, applyKbdArpToStep, applySampleDefaultsToStep, removeNote, resizeTrack, shiftPatternEdit, startNote } from "./track.js";
 import { patternMeter, stepsPerBeatForMeter } from "./meter.js";
-import { setStatus } from "./dom.js";
+import { PHONE_MQ, setStatus } from "./dom.js";
 import { CHORD_TYPES, SCALES, chordNotes, chordTypeForTones, diatonicChordNotes, midiToScaleIndex, quantizeToScale, scaleIndexToMidi } from "./theory.js";
 import { strumOffsets } from "./theoryData.js";
 import { holdNoiseBed, releaseNoiseBed } from "./signal.js";
@@ -58,8 +58,7 @@ const WHITE_DEGREE = { q: 0, w: 1, e: 2, r: 3, t: 4, y: 5, u: 6, i: 7, o: 8, p: 
 
 // Desktop-only: mobile has no physical keyboard (and the kbd controls are hidden
 // by CSS below the 768px breakpoint), so note keys are gated to desktop widths.
-const _desktopMQ = typeof matchMedia === "function" ? matchMedia("(min-width: 769px)") : null;
-export function isDesktopKeyboard() { return _desktopMQ ? _desktopMQ.matches : true; }
+export function isDesktopKeyboard() { return !PHONE_MQ?.matches; }
 
 const HELD_HIT_DUR = 1.5;      // fallback note length for voices without note-off
 

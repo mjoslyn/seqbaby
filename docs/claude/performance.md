@@ -18,6 +18,34 @@ tap on master or cue, or a track picked, closes it first (panels drill
 down, they do not stack). The button is lit while any of them is on
 (`syncPerformMenuBtn`). Code is hidden there as before.
 
+- **The track menu is the desktop's overflow too** (`openTrackMenu`,
+  stepEditor.js; the `more` button after the panel buttons). On desktop the
+  head hides copy / paste / dup / remove and the oct / semi cluster, and the
+  menu holds only those (pitch, pattern, track); the sound, length, routing
+  and patch sections are the phone's (`isPhoneLayout()` decides).
+- **Compact tracks** (trackBar.js, the track bar's `compact` button, desktop,
+  ON by default, `seqbaby.compact.v1`): `body.sq-compact`, and every card but
+  the open one (`.sq-track.is-open`) is a single row: a fold button, the name,
+  solo, mute, vol and the step grid at 30px. All the shape is style.css's. The
+  open track is the last one gone to (`seqbaby:focustrack`: a chip, the track
+  select) or the row whose fold button (`.sq-track__fold`, made by trackBar.js
+  as the card's first child) was pressed; the open card's fold shuts it, so
+  none may be open. Scoped to `#tracks >`, so a card moved into another view's
+  detail is whole. Not saved, not an edit. A card that is the keyboard's track
+  but not open has its controls hidden, so vim's `:k` cannot pick a knob on it
+  until it is opened.
+- **The pattern bar is one row on desktop**: sixteen slots at a time
+  (`#pattern-grid[data-bank]`, the `1-16` / `17-32` button beside it,
+  patternBar.js). The bank follows the scene and the queue, the button carries
+  a dot when the other half has notes, and hovering it with a pattern in the
+  hand turns the bank so a drag can cross. In the phone's session modal all 32
+  show.
+- **On a phone the track bar shows too** (chips only; `#perf` stays in the
+  live menu), sticky under the transport, scrolling sideways. And the
+  transport folds to one row (play, set, tempo, swing) once the page has
+  scrolled (`body.sq-scrolled`, trackBar.js's `watchScroll`, thresholds 140 /
+  24 apart because folding shortens the page). The status line shows on a
+  phone only when it is an error.
 - **In the groove view on desktop the cluster is in the track bar**
   (`trackBar.js`, `#track-bar`, pinned under the pattern bar at
   `--sq-patbar-h`, which it measures): fill and the mute scenes at its left,

@@ -7,8 +7,14 @@ Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: the m
 Three media queries decide what "a phone" means here, and they are deliberately
 different tests:
 
-- **`(max-width: 768px)`** — the layout. The track head's rows, the track menu,
-  the session menu, the step grid's tall cells.
+- **`(max-width: 768px), (max-height: 500px) and (pointer: coarse)`** — the
+  layout (`PHONE_QUERY`, dom.js). The track head's rows, the track menu, the
+  session menu, the step grid's tall cells. The second clause is a phone on its
+  side: wide, but with 390px of height the desktop's pinned bars filled the
+  screen. Every "768px" below means this query; its complement in the
+  stylesheets is `(min-width: 769px) and (min-height: 501px), (min-width:
+  769px) and (not (pointer: coarse))`. The step grid's column count
+  (`stepGridCols`) is still by width, so landscape gets sixteen across.
 - **`(pointer: coarse), (max-width: 768px)`** — the knobs drawn as vertical
   sliders (see the Knobs section). The PRIMARY pointer, so a touchscreen laptop
   keeps its dials.
@@ -105,10 +111,10 @@ titled with the track and its engine, so every listener and
 to the stages on the track exactly as the inline view is, × and ‹ › included,
 with the picker behind an `+ add an effect` button opened over it), `filter`,
 `eq`, `mod` and `aut` (their own modals; eq, mod and aut moved here from the
-"more" menu, which keeps env / comp). Its second line is the pattern's own
-controls: semi − / +, shift ◂ / ▸, +1 and /2, pulled from the oct and
-len-extend clusters (the "more" menu keeps oct − / + and x2 / x4 / /4), two
-rows of six equal squares. The speed field stays in the head, on the vol
+"more" menu, which keeps env / comp). It is one joined line of six segments,
+44px tall. The pattern's semi / shift / +1 / /2 buttons were a second line of
+it; they are in the "more" menu with the rest of the oct and len-extend
+clusters, so the step grid starts a row higher. The speed field stays in the head, on the vol
 line after p-lock at a fixed width, so that line never wraps. The
 `inst` button is the one node the row makes itself, since it has no desktop
 home. The quick row's buttons
