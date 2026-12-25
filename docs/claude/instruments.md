@@ -1,0 +1,1644 @@
+# Voices and instruments
+
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, hellsine, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
+
+## Voice types (`buildVoiceForEngine`, voices.js)
+
+| engine type   | class            | notes |
+|---|---|---|
+| `plaits`      | `PlaitsVoice`    | 4-voice round-robin pool of Plaits WASM oscillators. `modLevelPatched=1, modLevel=0` at init (without the zero, empty tracks emit a continuous tone). Glide via ramp on `noteAudioParameter`. The four sliders keep the hardware's generic names across all 16 models; what each does per model is `PLAITS_MACRO_TIPS` (catalog.js), hung on the fields by `updatePlaitsControlsVisibility`. |
+| `drum-synth`  | `DrumSynthVoice` | Recipes via `buildDrumSynthGraph(kind, output)`: 808/909 kit, poly-saw, fm-bell, pad, plus the emulators (below). All Tone.js except the silverbox and the contagion, which are AudioWorklet models (`silverbox.js`, `contagion.js`). |
+| `sampler`     | `SamplerVoice`   | THE unified sample voice — plays a user upload or a bundled kit sample chosen via `track.sampleSource` ({kind:"upload"|"bundled", ...}). Absorbed the old `SampleVoice`/`UploadVoice`/`ElevenVoice`. Per-step region/fade/loop via `startSampleSource`; slicing via `t.slices`/`sliceOn`. Pitch from `pitchBase` (36 drum-kit, 60 otherwise); `t.pitchLock` keeps 1×bpm fits pitch-true. |
+| `custom` / `saved` | `CustomToneVoice` | Tone.js synth tree from a saved-patch JSON config (`saved:<name>` keys, from the account's patch bay). |
+| `granular`    | `GranularVoice`  | Granular sampler (`dm:granular`, "texture" group). See the granular section below. |
+| `wavetable`   | `WavetableVoice` | Multi-frame AKWF wavetable synth (`wt:akwf`), morphable, editable in `wavetableEditor.js`. |
+| `midi`        | `MidiVoice`      | Web MIDI out; converts audio time → DOMHighResTimeStamp for `output.send`. |
+| `instrument`  | `InstrumentVoice` | A multisampled instrument (`inst:<id>`): acoustic, nylon and electric guitar, electric bass. See the instruments section below. |
+| `bus`         | `BusVoice`       | The fx bus (`bus`). No instrument — a summing gain other tracks are routed into, plus a mute gain, then the ordinary per-track chain. See the fx bus section below. |
+
+Voice interface: `hit(midi, time, dur, vel, opts?)`, `setParam`,
+`getAudioParam`, `setEngine`, `canInPlaceChange`, `getOutputNode`,
+`setDestination`, `silence`, `dispose`. Legacy engine keys (`smp:*`, `upload`,
+`eleven`) are migrated to `sampler` in `session.js` on load.
+
+## Emulators (`"Emulators"` optgroup)
+
+All engine type `drum-synth`. The three Tone.js analog-mono presets are each
+wrapped in `makePolyPool(size, buildOne)`; the silverbox, the contagion, the hexop, the
+guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle and the hellsine are the odd ones out — AudioWorklet models that handle
+their own voicing (the silverbox, subby and the siege are mono, deliberately; the rest
+polyphonic, the ladder by a switch). See their
+sections below. The guitar, bass, ladder and oracle keep their old Tone builders in voices.js
+(`buildPluckGuitarVoice` / `buildPluckBassVoice` / `buildLadderVoice` / `buildOracleVoice`) purely as worklet fallbacks.
+
+| key             | builder               | pool | character |
+|---|---|---|---|
+| `dm:silverbox` | `buildSilverboxVoice` | mono | acid-box circuit model, AudioWorklet (`silverbox.js`) |
+| `dm:contagion` | `buildContagionVoice` | 8 (internal) | digital multi-filter architecture, AudioWorklet (`contagion.js`) |
+| `dm:hexop`     | `buildHexopVoice`     | 16 (internal) | 6-op FM, AudioWorklet (`hexop.js`) |
+| `dm:snarl`     | `buildSnarlVoice`     | 4 | saw + ultrasaw + PWM pulse + metalized tri + sub, growl soft-clip |
+| `dm:ladder`    | `buildLadderWorkletVoice` | 6 (internal), or mono | transistor-ladder monosynth after the Minimoog, AudioWorklet (`ladder.js`) |
+| `dm:drift`     | `buildDriftVoice`     | 6 | DCO + sub + noise → HPF → baked-in chorus |
+| `dm:guitar`    | `buildGuitarVoice`    | 6 (internal) | electric guitar rig, AudioWorklet (`guitar.js`) |
+| `dm:bass`      | `buildBassVoice`      | 4 (internal) | electric bass rig, AudioWorklet (`bass.js`) |
+| `dm:sub`       | `buildSubBassVoice`   | mono | subby, the sub bass, AudioWorklet (`subbass.js`) |
+| `dm:drone`     | `buildDroneVoice`     | 6 (internal) | equation-oscillator drone, filter, delay, cloud, AudioWorklet (`drone.js`) |
+| `dm:vox`       | `buildVoxVoice`       | 8 (internal) | singing voice: glottis, formants, consonants, choir, AudioWorklet (`vox.js`) |
+| `dm:breath`    | `buildBreathVoice`    | 6 (internal) | wind instruments: reed / lips / jet, formants, breath, a section of players, AudioWorklet (`breath.js`) |
+| `dm:lancet`    | `buildLancetVoice`    | 4 (internal) | snare synthesizer, seven models, per-hit randomizer, AudioWorklet (`lancet.js`) |
+| `dm:halo`      | `buildHaloVoice`      | 6 (internal) | cymbal synthesizer, four models, choke, bloom, stereo width, AudioWorklet (`halo.js`) |
+| `dm:siege`       | `buildSiegeVoice`       | mono | the bass drum synth: sine, pitch envelope, fold / clip drive after the envelope, AudioWorklet (`siege.js`) |
+| `dm:tines`     | `buildTinesVoice`     | 6 | electric piano |
+| `dm:oracle`    | `buildOracleWorkletVoice` | 6 (internal) | the poly analog: morphing VCOs with slop, drive on the sum, chorus, AudioWorklet (`oracle.js`) |
+| `dm:hellsine`  | `buildHellsineVoice`  | 6 (internal), or mono | a sine through fold, fuzz, crush, feedback and a gate, AudioWorklet (`hellsine.js`) |
+
+### The emulator names (`migrateLegacyNames`, sessionFormat.js)
+
+All eight are named for what they do rather than for the hardware they model:
+`dm:303 → dm:silverbox`, `dm:virus → dm:contagion`, `dm:dx7 → dm:hexop`,
+`dm:mini-brute → dm:snarl`, `dm:moog → dm:ladder`, `dm:juno → dm:drift`,
+`dm:rhodes → dm:tines`, `dm:prophet6 → dm:oracle`.
+
+A name is spelled in four places, not one — the engine key, the silverbox's
+three `params` keys (`sbwave` / `sbaccent` / `sbtune`), the LFO targets
+(`hexop_3lvl`) and the automation lanes (`hexop.3lvl`), which the macro pads
+store too — so a song written before the rename is rewritten on the way in by
+`migrateLegacyNames`, called from `applySet` before it tears anything down, and
+`migrateTrackNames` from `applyTrackPatch` for saved patches. Both live in
+sessionFormat.js for the reason `validateSet` does: pure functions over a plain
+object, so `node --test` can exercise them.
+
+The `params` keys the other emulators use were already spelled with a neutral
+prefix and did not move: the contagion's are `v…` and the hexop's `d…`, which
+is why `d3lvl` / `hexop_3lvl` / `hexop.3lvl` are one control with three
+spellings rather than a consistent one.
+
+`makePolyPool` exposes `trigger` (round-robin) / `release` / `setGlide` /
+`setParam` (broadcast) / `getAudioParam` (voice 0's param with every other
+voice's tied to it, `tieParams` in paramHold.js, as `PlaitsVoice` does: an
+LFO or a lane reaches the whole pool, see "Modulation reaches every voice of
+a pool" under Gotchas). The stock harm/timb/morph/decay sliders are relabeled
+per-engine by `updatePlaitsControlsVisibility`.
+
+## Ladder (`dm:ladder`, `public/js/ladder.js`)
+
+The transistor-ladder monosynth, modelled on the Minimoog's signal path. It
+used to be three Tone oscillators into a Chebyshev waveshaper with no ladder
+in it at all, which is why it is a worklet now: the ladder is the instrument.
+
+```
+OSC 1 ─┐
+OSC 2 ─┼─ MIXER ─▶ LADDER VCF (4-pole, 24 dB/oct) ─▶ VCA ─▶ out
+OSC 3 ─┤  (the     ▲  cutoff · emphasis · kbd       ▲
+NOISE ─┘  overload) │  ◀── FILTER CONTOUR × amount   │  ◀── LOUDNESS CONTOUR
+   │                └── mod wheel (osc 3 / noise) ───┘      (decay switch)
+   └── osc 3 in LO is the LFO
+```
+
+- **The filter is a feedback ladder with the saturator inside the loop**:
+  four one-pole TPT stages, the resonance fed back through a tanh at the
+  input pair, 2x oversampled, the same structure as `filterModels.js`'s
+  ladder family. That topology costs passband as the emphasis climbs
+  (1/(1+k) at DC) and the machine never compensated; a quarter of the loss
+  is clawed back (`fat`'s own figure) so the default emphasis does not read
+  as a fault. Measured: half emphasis thins the fundamental 8dB, full 13dB.
+  The loop gain is `5.3 × emphasis`, so the whistle starts between 0.7 and
+  0.75 of the knob (the machine's ~7.5 of 10), bounded by the loop's tanh,
+  at the cutoff, tracking the keyboard at full tracking (an octave of keys is
+  an octave of whistle, measured within 25 cents). It needs a kick to start:
+  a -80dB noise floor rides under the mix at the input pair, as a circuit's
+  does, which is what lets every oscillator be switched off.
+- **Keyboard tracking is a switch pair** (`ldrkbd`: off, 1/3, 2/3, full),
+  around middle C.
+- **The mixer overloads the filter's input stage.** One oscillator at its
+  default level is 33dB clean; three up full sit a dozen dB dirtier. Warm,
+  never a square: the machine's overload is a saturation, not a fuzz. The
+  levels are the osc1 / osc2 / osc3 / noise sliders and nothing else.
+- **The oscillators are the machine's six waves** (`LADDER_WAVES`: triangle,
+  shark, saw, square, wide and narrow pulse, polyBLEP on every edge; `sine`
+  is kept for songs written when the bank was Tone oscillators) and six
+  ranges (`LADDER_RANGES`: `-7` is LO, seven octaves under 8', then 32' to
+  2'). `osc2freq` / `osc3freq` are ±7 semitones, **continuous** now (the
+  markup's step went from 1 to 0.01): a few hundredths is the detune. Osc 3
+  off the keyboard (`ldrosc3kbd`) sits at A440 times its range and knob,
+  which in LO is a 3.4Hz LFO.
+- **Two contours**, attack / decay / sustain each (`ldrfatk` / `ldrfdec` /
+  `ldrfsus`, `ldratk` / `ldrsus`; the loudness decay is the track's decay
+  slider), 1ms..10s attacks and 6ms..12s decays, exponential in the knob. The
+  attack charges toward 1.25 and clamps, as a cap into a comparator does.
+  **The decay switch** (`ldrdecsw`): on, a note releases at its decay time;
+  off, it stops 8ms after the gate. The filter contour's amount is the morph
+  slider: up to five octaves.
+- **The mod wheel** (`ldrmod`) carries `ldrmodmix` of osc 3 and noise (the
+  noise slowed to a 12Hz wobble, as the machine's pink noise reads) to the
+  oscillators (`ldroscmod`, ±5 semitones at full, per sub-sample so osc 3 in
+  an audio range is FM) and to the filter (`ldrfiltmod`, ±3 octaves, per
+  control block). Osc 3 is read before the mixer, so it modulates with its
+  mixer level at zero.
+- **Drift** (`ldrdrift`): each oscillator walks a few cents on its own and
+  the three sit a little apart; ±5 cents at the top of the knob, measured,
+  and dead on at zero.
+- **Mono mode is the machine** (`ldrmode`): low-note priority, single
+  trigger (a note arriving while one is held changes the pitch and leaves the
+  contours alone; letting a key go returns the pitch to the lowest still
+  held), the track's glide as the glide knob. Poly is six voices stolen
+  quietest first, for the chords a step can already carry, and the default,
+  since the catalog says `poly: true` and songs have chords on it.
+- **Velocity is a level** (0.45 + 0.55 × vel). The keyboard had none; a
+  sequencer step does.
+- **Controls** — the four sliders are CUTOFF / EMPH / CONTOUR / DECAY. The
+  panel keeps the oscillator bank's old unprefixed keys (`osc1wave`,
+  `osc1range`, `osc2freq`, `noise`, `noisetype`...) and adds `ldr` + short
+  key -> `ladder_<short>` / `ladder.<short>` from `LADDER_NUM_CTLS` /
+  `LADDER_SEL_CTLS` in engineData.js. `ldr`, not `l`: there is no other
+  `l`-prefixed panel, but the lancet's is `lnc`. Eight patches via
+  `ladderTone(name)`, complete (bank, mixer, panel, sliders); the markup is
+  `LADDER_PANEL` in `app/studioMarkup.ts` with the dropdown filled at runtime
+  from `LADDER_TONE_NAMES`. The song builder's `PANELS` entry joins the two
+  lists under an empty prefix.
+- **A song from before the model is migrated** (`migrateLadderFilter`,
+  sessionFormat.js). The four sliders used to mean osc 2's detune (harm,
+  5..30 cents) and a waveshaper amount (decay); a sound without the `ldrv`
+  marker (defaultTrackParams stamps 2 on every new track, the builder's
+  `addTrack` on every ladder track it makes) gets the detune folded into
+  `osc2freq`, the filter open, no emphasis, no contour and no drift, so it
+  plays as it did. Keyed on the marker, not on a panel key being absent as
+  the contagion's is, because a sparse builder song written after the change
+  leaves the same keys unset and means the new thing. An LFO a song had on
+  `harm` now sweeps the cutoff rather than the detune; nothing is done about
+  that.
+- `test/ladder.test.js` renders the processor in Node: the tables against
+  the processor and the markup, pitch through every range and knob, the six
+  waves' spectra, the 24dB slope and the tracking switch, the passband loss
+  and the whistle's onset, pitch and tracking, the overload, both contours
+  and the switch, mono priority and legato, the chord, the wheel to both
+  destinations and from both sources, drift, a stop, silence, every patch's
+  level, the builder, Strudel and the migration.
+- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
+  back to `buildLadderVoice` (the Tone pool this engine used to be, with a
+  24dB Tone lowpass reading the sliders the worklet's way), never a silent
+  track.
+
+## Oracle (`dm:oracle`, `public/js/oracle.js`)
+
+The poly analog, modelled on the Prophet-6's signal path where a Tone.js pool
+could not go. What it was: two phase-locked Tone oscillators (VCO 2 a
+saw/pulse crossfade whose pulse was a thresholded saw, aliasing at -19dB at
+E5), a `Tone.Distortion` blended in parallel (measured: full "drive" cut the
+level 7dB and moved the spectrum 2dB) and six fixed choruses. The two VCOs at
+the default detune summed to exactly 2.00x one of them: one louder saw.
+
+```
+VCO 1 (shape, width) ─┐
+VCO 2 (shape, width,  ├─ MIXER ─▶ VCA (ADSR) ─┐
+       detune)        │                       │  x6 voices
+SUB (square, -1 oct)  ┤                       ▼
+NOISE ────────────────┘      Σ ─▶ DRIVE (gain, knee, 2x) ─▶ CHORUS (stereo) ─▶ L/R
+```
+
+- **Free-running oscillators, with slop.** A note starts each VCO at a random
+  phase, and each of the six voice cards carries a fixed tuning offset per VCO
+  (the calibration spread, drawn once) plus a slow random walk, both scaled by
+  `orcslop` (±12 cents and ±5 at the top). Two VCOs at unison therefore beat,
+  a chord is six different voices, and the same note is never sample-identical
+  twice. Measured: the sum of the two VCOs at unison averages the uncorrelated
+  1.41x, and moves note to note.
+- **The shape is a morph on both VCOs**: triangle, saw in the middle, pulse at
+  the top (`timb` for VCO 2, `orcshape1` for VCO 1), the pulse's width a knob
+  per VCO (`orcpw1` / `orcpw2`, a square to a narrow pulse). polyBLEP on every
+  edge: the pulse at E5 aliases under -40dB in the audible band. **The pulse
+  falls where the saw falls**, the contagion's rule: drawn the other way up,
+  the mix's fundamental half cancelled across the crossfade (measured as the
+  2nd harmonic sitting at the saw's own -6dB).
+- **The drive is after the VCAs, on the summed voices**: the machine's
+  distortion is one circuit post-VCA, so a chord intermodulates through it and
+  a release tail falls out of it. A gain (up to 28dB, `10^(1.4 d²)`) with a
+  small bias ahead of it for the even harmonics, into a knee that is a wire
+  to 0.75 and bends smoothly to 1, 2x oversampled (the driven alias floor is
+  under -45dB), normalised by the RMS of one default note so the level holds
+  within 3dB across the knob. The RMS, not the peak: driven hard a note is a
+  square, whose RMS is its peak, so holding the peak let it come out 6dB
+  louder (measured). At zero a note is under the knee and the stage is a
+  wire; at the default 0.5 a default note just reaches it.
+- **The chorus is a knob** (`orcchorus`, zero is none): one line, two taps
+  under a 0.45Hz sine in antiphase, equal-power against the dry, on the sum.
+  Two outputs, so the voice is stereo like the vox.
+- **The envelope is an ADSR**: the decay slider keeps its old 50ms..2s, and
+  `orcatk` (1ms..10s), `orcsus` and `orcrel` (10ms..10s) are the panel's.
+  Velocity is the level, linearly, as the pool had it.
+- **Six voices stolen quietest first**, each gliding from what it last played,
+  which is how the machine glides in poly mode. The noise level (`osc4`) is
+  squared, for the contagion's reason.
+- **Controls** — the four sliders are DETUNE (VCO 2, ±30 cents) / SHAPE (VCO
+  2) / DRIVE / DECAY, the osc-mix row the mixer (vco1 / vco2 / sub / noise).
+  The panel is `sq-param-group--oracle`; keys are `orc` + short key ->
+  `oracle_<short>` / `oracle.<short>`, from `ORACLE_NUM_CTLS` in
+  engineData.js (`orc`, not `o`: the osc-mix keys are unprefixed). Every
+  slider and mixer level is an AudioParam on the node, so all of them take an
+  LFO. Seven patches via `oracleTone(name)`, complete; the markup is
+  `ORACLE_PANEL` in `app/studioMarkup.ts`, the dropdown filled at runtime.
+- **A song from before the model is migrated** (`migrateOracleModel`,
+  sessionFormat.js, keyed on the `orcv` marker as the ladder's is): `timb`
+  folded onto the saw-to-pulse half of the shape knob (0 was a saw and is
+  0.5; 1 is still the pulse), `morph` mapped so the old default is no drive
+  (it did nothing audible) and full old drive is 0.5, `orcrel` set to the
+  release the old decay slider implied (`0.1 + 2.5 × decay` seconds), and
+  `orcslop` 0.
+- **Simplifications**: no filter inside the voice, so the track's filter
+  follows the drive rather than preceding it (its `poly` character is the
+  chip ladder the machine's filter is); no hard sync, no poly mod, no unison
+  mode; the LFO is the track's matrix. The slop, drive and chorus figures are
+  reasoned, not measured against a unit.
+- `test/oracle.test.js` renders the processor in Node: the tables against
+  the processor and the markup, pitch and detune, the three shapes and their
+  alias floors, the free-running phases and the calibration spread, the sub,
+  the noise, the drive's level, harmonics, oversampling and the chord, the
+  four envelope stages, a chord and voice stealing, a stop and the silence
+  after, the chorus, every patch's level, the builder, Strudel and the
+  migration.
+- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
+  back to `buildOracleVoice` (the Tone pool this engine used to be, in
+  voices.js), never a silent track.
+
+## Hellsine (`dm:hellsine`, `public/js/hellsine.js`)
+
+A sine torn through a pedal chain: the industrial and metal synth sound,
+where the source is nothing but sines and every harmonic comes from what
+they are run through. Named for what it does; reasoned, not measured
+against any pedal or recording.
+
+```
+SINE / SUB (-1 oct) / OCT (+1 oct) / NOISE ─ FOLD ─ VCA (ADSR) ─┐  x6, or mono
+                                   ▲ DIVE (pitch falls into the note)
+Σ ─ + ◀ CHAOS (bandpassed feedback, scaled by the input's envelope)
+    └▶ DRIVE (fuzz x2 / clip / rectify, bias, 2x) ─ CRUSH ─ TONE ─ GATE ─ WIDTH ─ L/R
+```
+
+- **Clean, it is a sine** (THD under 2%, tested). The four sliders are
+  DRIVE / TONE / FOLD / DECAY; the osc-mix row is the sine, the sub, the
+  octave and noise (squared, for the contagion's reason).
+- **The fold is per voice, before the VCA**, so a chord stays a chord into
+  the drive. **The drive is on the sum**, so a chord intermodulates.
+- **The level holds across the drive**: the gain is divided by the stage's
+  own RMS for a 0.2 sine (`stageRms`, 24 points a block), plus a little so a
+  square reads a couple of dB hotter. Measured in the studio, every patch
+  sits within 1.2dB (`loudnessData.mjs`).
+- **Three stages** (`hsnstage`): two asymmetric fuzzes stacked; a hard
+  clipper (a wire until the rail); an octave fuzz that rectifies the INPUT
+  and centres it on the input's envelope before clipping, so the octave
+  survives being driven to a square (rectifying after the clip left DC).
+- **Chaos** is the output bandpassed at 1.1kHz back into the drive, scaled
+  by the input's peak envelope, so it can never howl between notes.
+- **The gate is keyed on the input**, before the drive, as a gate in front
+  of a high-gain amp is: a driven tail stays loud all the way down, the sine
+  feeding it does not. -66dB at the bottom of the knob, -20dB at the top,
+  with hysteresis.
+- **Dive**: a new note starts up to 24 semitones above and falls in over
+  5ms..1s. **Mono** (`hsnmode`): last note wins, a note arriving while one
+  is held glides there (the track's glide, else it steps) without a new
+  envelope or dive; letting go returns to the note still held.
+- **Width** is three short allpasses added to L and taken from R: the sum is
+  the mono signal exactly (tested).
+- Keys are `hsn` + short key -> `hellsine_<short>` / `hellsine.<short>`,
+  from `HELLSINE_NUM_CTLS` / `HELLSINE_SEL_CTLS` in engineData.js. Eight
+  patches via `hellsineTone(name)`, complete; panel markup `HELLSINE_PANEL`
+  in `app/studioMarkup.ts`, the dropdown filled from `HELLSINE_TONE_NAMES`.
+  Strudel: `s("hellsine")`; the portable export is `sine`.
+- `test/hellsine.test.js` renders the processor in Node.
+- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
+  back to a sine PolySynth into a Tone distortion.
+
+## Silverbox (`dm:silverbox`, `public/js/silverbox.js`)
+
+A model of the machine's circuits, not a saw-through-a-lowpass preset. It runs
+as an AudioWorklet because none of it is expressible in native nodes: Web Audio
+has no 3-pole filter, no way to put a saturator inside a filter's feedback path,
+and no sample-accurate way to run an envelope into a cutoff.
+
+```
+VCO ──▶ VCF (3-pole diode ladder, 18 dB/oct) ──▶ VCA ──▶ out
+         ▲                                       ▲
+         │  MEG × ENV MOD                        │  ACCENT
+         └── accent sweep (RC, resonance-fed) ────┘
+```
+
+- **Filter** — three one-pole TPT stages with asymmetric (diode) soft clipping
+  in the feedback path, 2× oversampled, decimated through a 2-pole Butterworth.
+  18 dB/oct, no key tracking, and the passband loses level as resonance climbs
+  (only partially compensated — that thinning is the silverbox).
+- **Accent** is one circuit doing three things: louder note, MEG decay forced to
+  a fixed 200 ms, and a charge into an RC network whose time constant tracks
+  RESONANCE — so consecutive accents at high reso stack instead of resetting.
+  Driven by **step velocity** (accent ramps in above 0.6).
+- **Slide** — a note slides when the step before it was written longer than one
+  step and this one lands as that gate ends. Pitch lags ~60 ms (linear in
+  pitch, it's a CV lag) and the envelopes are *not* retriggered. Untied steps
+  get the machine's short gate (60% of the step), which is why the part reads
+  clipped rather than legato. The transport passes the written span in the hit
+  `opts` (`{span}`) for this.
+- **Controls** — the four timbre sliders are CUTOFF / RESONANCE / ENV MOD /
+  DECAY (real `AudioParam`s on the worklet node, so LFO + automation work
+  normally). `sq-param-group--silverbox` carries wave, accent depth, and tuning
+  (`sbwave` / `sbaccent` / `sbtune` in `t.params`).
+- **Mod + automation for those three** — accent and tune are AudioParams too,
+  reached under their own keys and gated to `dm:silverbox`: LFO `silverbox_accent` /
+  `silverbox_tune` (`LFO_KEYS` + `LFO_LABELS` + `LFO_AMP_SCALE` in constants.js,
+  `getModTarget` + `canModulate` in lfo.js, `getAudioParam` in silverbox.js), and
+  automation `silverbox.accent` / `silverbox.tune` / `silverbox.wave`. Tune's lane spans
+  the slider's own ±50 cents. Wave has no AudioParam — the lane flips it at
+  0.5, written to the live voice so the track's select stays put (same
+  convention as `gran.*` and `wt.scan.*`).
+  Note ACCENT is a *depth*: it scales an accent the step already has from its
+  velocity, so it does nothing on unaccented steps — as on the machine.
+- **Loading** — the processor source is a string in `silverbox.js`, registered from
+  a Blob URL so it travels with the module graph (no extra fetch, no coupling to
+  the `public/e/<sha>/` asset versioning). `loadWorklet()` in transport.js
+  registers it alongside Plaits; a failure is swallowed and `buildVoiceForEngine`
+  falls back to a Tone.MonoSynth so the track is never silent.
+
+## Contagion (`dm:contagion`, `public/js/contagion.js`)
+
+The contagion is a digital synth, so the model is of its architecture, not its
+circuits — there aren't any. Four things define it:
+
+```
+osc1 ─┐                    ┌─ FILTER 1 (multimode, 2 or 4 pole) ─┐
+osc2 ─┤                    │              │                      │
+sub  ─┼─ mix ─▶ routing ──▶┤            SAT stage                ├─ bal ─▶ VCA ─▶ L/R
+noise─┤                    │              │                      │
+ring ─┘                    └─ FILTER 2 (multimode, 2 pole) ──────┘
+```
+
+- **Two multimode filters** (LP/HP/BP/BS each) in series, parallel or split
+  across the stereo field, with BALANCE crossfading their outputs. Both are TPT
+  state-variable filters — one structure, all four responses. Filter 1's 4-pole
+  mode cascades two SVF stages; **each carries `sqrt(Q)`, not the full Q**, or
+  the peaks multiply and the resonance doubles in dB.
+  Each has its own resonance (`timb` is filter 1's, `vreso2` filter 2's), and
+  the last tenth of either knob runs the damping past zero so the filter
+  self-oscillates, the band-pass integrator soft-clipped to hold it steady
+  (`resoK`, `K_OSC`). Below 0.9 the curve is the one it always was.
+- **A saturation stage between them** (the hardware's curves: light, soft,
+  middle, hard, digital, shaper, rectifier, bit and rate reducers, and the
+  one-pole low / high pass, with `follow` versions keyed to the note), which is
+  where the hardware puts it: filter 2 tidies up what the saturator did. The
+  rectifier is full wave with its DC blocked: `2|x| - 1` put a thump the size of
+  the knob under every note. Stored by name, so the indices are free to move.
+- **A continuous shape morph per oscillator**, sine → tri → saw → pulse, all four
+  derived from one phase accumulator so the crossfades stay coherent. polyBLEP on
+  saw/pulse. **The pulse falls where the saw falls.** Drawn the other way up its
+  odd harmonics were the saw's negated, and a third of the way across that
+  crossfade the fundamental cancelled outright (measured 0.001 at shape 0.778):
+  the note jumped an octave. Osc 1's shape is the `morph` slider, osc 2's is
+  `vshape2` (with `vpw2`).
+- **Osc 1 is the master**, as on the hardware: osc 2 syncs to it AND is
+  frequency-modulated by it (it used to be the other way round). The sync restart
+  lands at the fractional instant osc 1 wrapped and is band-limited with a
+  polyBLEP over the step, which needs the sample before it, so both oscillators
+  sound one sample late (`d1` / `d2`). Measured at E5: aliasing -32.6dB, from
+  -20dB snapped and uncorrected.
+- **Two envelopes, ADSR plus sustain slope** (the hardware's ADSTR): the track's
+  `decay` slider is the amp's, `vfatk` / `vfdec` / `vfsus` / `vfrel` the
+  filter's, `vslope` / `vfslope` what each does while held (middle holds, right
+  falls, left rises). They used to be one envelope. The amp gain is ramped
+  across each control block: stepped, a fast attack was a staircase with a 3kHz
+  buzz on it.
+- **Unison to 8** with detune and stereo spread: the supersaw sound. Not the TI's
+  HyperSaw, which is an oscillator model of its own.
+- **A chord glides note to note**: the k-th note of a chord from the k-th of the
+  chord before (`prevF` / `curF`), not every note from whichever was posted last.
+- **The output ceiling is linear to 0.8** and then a knee that never passes 1.5
+  (`ceil`). It was a `tanh`, which put a third harmonic 31dB down on a single
+  note and squashed every chord.
+- **Songs from before the split controls** are migrated by
+  `migrateContagionSplit` (sessionFormat.js): `vshape2` from `morph`, `vpw2` from
+  `vpw`, `vreso2` from `timb`, the filter envelope from the amp's, each only when
+  the new key is absent. A sparse builder song that never sets them gets the same
+  answer, which is what it played before. A lane or LFO on `contagion.atk` still
+  only moves the amp's.
+
+- **Polyphony lives inside the processor** (8 voices, steal-quietest), not in
+  `makePolyPool`. One node with one param set modulates the whole instrument
+  (a pool has a param per voice and fans a source out to each, paramHold.js).
+- **Control blocks** — envelopes, cutoff and filter coefficients update every 16
+  samples, so `tan()` runs at 3 kHz rather than per sample. Note events are
+  handled at block boundaries (≤0.33 ms late, never early).
+- **Controls** — the four timbre sliders are CUTOFF / RESONANCE / SHAPE 1 / DECAY;
+  the shared osc1..osc4 sliders are osc1 / osc2 / sub / noise; the rest live in
+  `sq-param-group--contagion` as `CONTAGION_NUM_KEYS` / `CONTAGION_SEL_KEYS` (render.js and
+  session.js walk those lists, as they do for granular).
+- **Mod + automation** — LFO `contagion_*` and automation `contagion.*`, gated to
+  `dm:contagion`, all real AudioParams: every numeric control on the panel is
+  reachable, envelope and osc detail included (the k-rate ones take a connection
+  and a ramp fine — the value is sampled once per control block). `contagion_cut2` /
+  `contagion_envamt` / `contagion_slope` / `contagion_fslope` are bipolar and `contagion_osc2semi` spans ±24 semitones, so their
+  automation lanes map through their own range, not 0..1. One key doesn't match
+  its param: `contagion_sat` is the saturation *amount*, `vsatamt` on the voice
+  (`vsat` is the curve select), aliased in `getModTarget` /
+  `applyAutomationAtStep`.
+- **Resonance is cubed** (`0.7 + reso³·12`, filter 2 `·9`). `timb` defaults to 0.5 for every
+  engine, and a squared curve put that default far too resonant.
+- **Noise is squared** for the same reason: `osc4` defaults to 0.4 everywhere,
+  and linear noise at 0.4 hisses over the patch.
+- Simplifications, stated in the file too: unison copies share their note's
+  filter pair; the morph crossfades four classic waves rather than walking the
+  contagion's 64 spectral wavetables; no osc 3; one envelope amount for both
+  filters; no oversampling, so the saturator aliases (as the hardware's does);
+  cutoff keyfollow is fixed at 33%; slope and routing are chosen separately (series
+  with a 4-pole filter 1 is the hardware's SER 6, 2-pole its SER 4).
+- `test/contagion.test.js` renders the processor in Node and pins each of the
+  above: the morph's fundamental, the rectifier's DC, which oscillator FMs
+  which, both envelopes, the slope, self-oscillation, the ramped gain, sync
+  aliasing, chord glide, the ceiling.
+
+## Hexop (`dm:hexop`, `public/js/hexop.js`)
+
+Six sine operators through one of 32 fixed algorithms. No filter, no sub, no
+analogue anything — the instrument *is* the routing plus the levels.
+
+```
+op6 ─▶ op5 ─▶ op4 ─▶ op3 ─┐          (alg 1: two stacks, ops 1 and 3 audible)
+              op2 ─▶ op1 ─┴─▶ out     feedback: op6 into itself
+```
+
+- **The algorithm table is decoded, not remembered.** The 32 wirings come from
+  the bit-encoded table in Dexed's `fm_core.cc` (Apache 2.0), decoded once into
+  the adjacency list at the top of the processor source: per operator, who
+  modulates it; which are carriers; and the feedback path's `[source,
+  destination]` (the same operator except algorithms 4 and 6, whose loops span
+  three and two operators). Operators always run **6 → 1**: in every algorithm a
+  modulator has a higher number than its target, so one pass per sample is
+  enough.
+- **Output level is exponential** (`2^((lvl-1)*7)`): half the slider is a
+  sixteenth of full scale. That law is most of what makes programming an FM
+  synth feel like an FM synth, and it's why the useful range is all at the top.
+- **Per-operator envelopes** are what make it an instrument rather than a
+  spectrum — a modulator decaying under a sustaining carrier is a struck sound.
+  Modulator decay/release scale with the `morph` macro, carriers' with `decay`,
+  so which macro an operator follows depends on the current algorithm.
+- **Key scaling and velocity go to the modulators**, not the amplifier: playing
+  harder raises the modulation index (brighter, not just louder) and playing
+  higher lowers it (or the top octave screams).
+- **Controls** — the four track sliders are BRIGHT (master modulation index) /
+  FBK (feedback) / MOD DEC / DECAY. Everything else is `sq-param-group--hexop`:
+  three global rows plus a 6×8 operator grid (level, ratio, fine, detune, and an
+  ADSR each) with a ratio/fixed select per operator. The osc-mix row is hidden —
+  a hexop's six operator levels live in the grid.
+- **One list, three namespaces.** Every control is `d` + a short key, and that
+  short key spells its LFO target (`hexop_<short>`) and its automation lane
+  (`hexop.<short>`) — so `d3lvl` / `hexop_3lvl` / `hexop.3lvl` are one control.
+  `HEXOP_MOD_KEYS` in hexop.js generates all 56 of them, and `constants.js`,
+  `automation.js` and `paramTargets.js` map over it rather than listing them.
+  `HEXOP_MOD_RANGE` gives each its span, so a ratio lane sweeps 0..31 and a detune
+  lane ±7. Adding a control is one entry in `HEXOP_OP_CTLS` / `HEXOP_GLOBAL_CTLS`
+  plus its markup column.
+- **The panel markup is generated** in `app/studioMarkup.ts` (`HEXOP_PANEL`) — 54
+  hand-copied inputs differing only by operator number is a typo waiting to
+  happen. The algorithm and voice dropdowns ship **empty** and are filled at
+  runtime by `renderTrack` from `HEXOP_ALG_LABELS` / `HEXOP_PRESET_NAMES`, so the 32
+  diagrams live only in hexop.js. Ranges and defaults in the markup must match
+  `HEXOP_DEFAULTS`.
+- **`refreshHexopAlgorithm`** (params.js) redraws the carrier / feedback markers on
+  the operator rows when the algorithm changes — the panel is the same six rows
+  in every wiring, so those markers are the only thing saying what a row means.
+  Called from `updatePlaitsControlsVisibility`, so engine switch / session load /
+  patch apply all cover it.
+- **Presets** (`hexopPreset(name)`) return a *complete* set of panel params plus
+  the four track sliders, so nothing of the previous voice survives a load.
+  They're in the spirit of the machine's own, not its ROM (which is 155-byte
+  sysex of controls this panel doesn't have).
+- **Loading** — same Blob-URL registration as the silverbox and the contagion, from
+  `loadWorklet()` in transport.js; a failure falls back to a Tone `FMSynth`
+  (two operators, one algorithm) so the track is never silent.
+
+## Electric guitar (`dm:guitar`, `public/js/guitar.js`)
+
+Not a pluck through a distortion box — the whole chain, because on a guitar the
+chain *is* the instrument:
+
+```
+STRING ──▶ PICKUP ──▶ tone pot ──▶ AMP ──▶ CAB ──▶ out
+(six)      (position   (on the      (a NAM  (speaker)
+            + LC peak)   guitar)     capture)
+```
+
+- **The string is a waveguide, in two planes** (`makeString`: lines `a` and
+  `b`, each a delay line one period long with a damping filter, a dispersion
+  cascade and a fractional-delay allpass, run by `lineStep`). A string
+  vibrates in two planes and the bridge and the pickup treat them
+  differently: the plane towards the pickup (`a`) is the one it senses and
+  the one the bridge gives way in, lost in 0.38 of the sustain time; the
+  plane across (`b`) rings the full time, sensed at 0.55, a tenth of a hertz
+  sharp of it. That is the two-stage decay every plucked note has and the
+  slow swell under a held one; the one line this replaced fell in a dead
+  straight line from the first 50ms to the last. The second plane gets a
+  rounder pulse from a little further up the string, or the two crossed in
+  level with every partial at once and every partial's beat (partial n beats
+  at n times the split) went through its null together: a tremolo. Tuned by
+  the FUNDAMENTAL, within a cent across four octaves at every stiffness
+  (`test/guitar.test.js` reads the fundamental's own peak, since an
+  autocorrelation reads a stiff string's stretch as the whole note sharp);
+  `tuneLine` subtracts each loop filter's phase delay AT THE NOTE, and
+  keeps the fractional delay between a half and one and a half samples,
+  where a first-order allpass is a clean delay (allowed down to a tenth, its
+  delay at 4kHz was several times its delay at DC, and the attack's pitch
+  bend retuning the loop every block scrambled the upper partials).
+- **The stiffness is a real inharmonicity coefficient** (`dispCoef`, the
+  bass's solve): partial n at `n·f0·sqrt(1 + B·n²)`, B from the string the
+  note IS on (see the fretboard below) — the three wound strings around
+  1e-4 to 2.5e-4 open, the three plain ones 2.5e-5 to 3.4e-5, scaled by the
+  stiff knob (0.25 is a standard set). Measured
+  at the default: the low E's 8th partial 15 cents sharp, the high E's under
+  2; the two fixed allpasses this replaced left every partial dead harmonic.
+- **The losses are times, not a per-lap gain** (`setLosses`). A Karplus-Strong
+  loop loses a fixed fraction per period, so one loop gain gave the low E a
+  1.6s ring and the E two octaves up 0.08s — the top of the neck plinked and
+  the bottom droned, and it was the single most unnatural thing about the
+  instrument. Now the sustain slider is a T60 in seconds (1.4s at 0, ~3.8s
+  at the 0.4 default, ~17s at 1, shortened by `(82Hz/f)^0.2` up the neck so a
+  high note rings a little less, not sixteen times less) for the plane that
+  lasts, and the damping one-pole is solved in closed form so the partials
+  around 3kHz die in a third of that. (They were a fifth of a ring
+  half as long: every note went dark inside a few hundred ms, which through
+  a driven amp is a filter closing, a squelch.) Palm mute pulls both times down together.
+- **The pluck is the velocity wave a released string has**, not a noise burst.
+  A plucked string starts as a triangle; the delay line carries velocity
+  (a magnetic pickup reads velocity), and the velocity wave of a released
+  triangle is a bipolar rectangle with the pick-position comb already in it
+  and a 1/n spectrum. The noise burst it replaced had a FLAT spectrum, so every
+  attack was a zap the amp then clipped, and a fresh random harmonic balance
+  per note (measured: the same note twice differed by 3dB; E2's second
+  harmonic came out 11dB over its fundamental). Noise survives as the pick's
+  scrape, a burst of a couple of milliseconds on the pulse's edge at the pick
+  point (laid round the whole loop, as it was, it rang as a noise floor under
+  every partial: a breathy synth, not a scratch). The rectangle's corners are
+  rounded by how fast the pick lets go — a one-pole whose corner runs from
+  300Hz (a thumb) to 5kHz (a hard plectrum) with the pick control, and
+  velocity has most of the say in it — which is what makes velocity
+  brightness and not only level: measured, a hard note is 4-6dB up on a soft
+  one above 1kHz. Each note moves the position and hardness by a few
+  percent, so a run of equal notes is not one sample eight times. A hard
+  pluck also starts up to ~15 cents sharp and settles over 60ms (tension
+  modulation, the "boing" of a picked low string); it retunes per block
+  while it settles. **The pulse spans the whole period, not the delay
+  line**: the dispersion cascade holds a sixth of a stiff low E's period at
+  DC, and a pulse written over the line alone was short by that much, with a
+  hard step at the gap that no velocity ever rounded — a hard pick came out
+  no brighter than a soft one. The cascade's share of the period is fed
+  through it first (`lineFilter`), as if already inside, and the line gets
+  the rest.
+- **The pickup combs the string again** at its own position (a tap `p` of a
+  PERIOD back in the line for a pickup `p` of the way along the string — it
+  was `2p`, which put a bridge humbucker's first notch on the 4th harmonic
+  instead of the 8th and hollowed every pickup out) and adds its own LC
+  resonance (single 6.2kHz / humbucker 3.1kHz / p90 4.4kHz — that peak is
+  what you hear when you flick the selector, not the coil count). Both ends
+  of the comb are read off the LINE: against the dispersion cascade's output
+  it was no comb but a different filter for every partial. **The tone pot
+  loads the coil**: rolling it down slides the resonance from where the
+  pickup put it towards 1-2kHz (`f / (1 + 2.2·(1 - tone)²)`) as well as
+  closing a one-pole above it, so the rolled-off sound has the hump the
+  "woman tone" is, which a plain lowpass never gave.
+- **The amps are NAM captures of our own** (`namAmps.js`, generated by
+  `scripts/nam-amps/`; clean / tweed / ac (chime) / brit / lead (hot rod) /
+  hi / jazz, plus `di`, no amp: `AMP_DI`, `DI_GAIN`). The guitar's worklet
+  carries nam.js's model builders and runs the picked one a render quantum at
+  a time (`swapAmp`; the weights and the SIMD kernel arrive in an `amps`
+  message once `import("./namAmps.js")` lands). DRIVE is how hard the guitar
+  hits the capture (-24 to +16dB), levelled back by the amp's own measured
+  `lvl` table so the knob is tone and not volume; bass / mid / treble /
+  presence are an eq after it, master a knee that only bites past half way,
+  sag 12ms down and 160ms back. The hand-written circuit (`AMPS`: clipper,
+  stack, clipper, 2x oversampled) stays as what plays until the captures
+  arrive, or if they never do. A capture on the rack's nam stage still
+  replaces the amp and cab (`namRig.js`). At a host rate other than 48kHz the
+  amp runs at the host's rate, its filters shifted by the ratio.
+- **The six voices are six strings, in standard tuning** (`OPEN`, `OPEN_F`,
+  `B_OPEN`). A single note goes on the string the hand reaches most easily
+  (`placeCost`: open strings cheap, frets inside a four-fret window from
+  `hand` free, a string still held or picked in the last 60ms for another
+  note expensive, a slide kept on the string it left). One string plays one
+  note: a new fret on a ringing string stops the old one (it keeps 12% of
+  what was ringing, a re-pick of the same note half). The stiffness is the
+  STRING's (`B_OPEN[s]` over the vibrating length squared, capped at 3x), so
+  a low string played high up clanks where the same pitch on a thin string
+  does not, and the pick and pickup points are fractions of the vibrating
+  length (`pickPos / r`, `pkupPos / r`, the pickup held under 0.4: at the
+  middle the comb's slope pulled a top-fret E 1.5 cents flat).
+- **A chord is a hand shape, strummed.** Notes posted for the same instant
+  are gathered (`playGroup`), laid across the strings low to high inside one
+  hand position (`placeChord`: every position 1..19, a 6x6 dynamic program
+  per position, nearest the current hand winning a tie; more than six notes
+  or a shape no hand could make goes one note at a time), then picked in
+  string order: a downstroke low to high, or an upstroke high to low when
+  the chord follows a downstroke inside 0.4s (lighter, faster, the low
+  strings barely caught). 6ms a string at full velocity, 10ms soft. Pending
+  picks are `pAt`..`pOff`; a note let go before its string is reached is
+  picked and released at once. An open E chord comes out 0 2 2 1 0 0 (tested).
+- **The hands** (`gtvib`, `gtsymp`, `gtfnoise`, the panel's `hands` row).
+  A velocity at or under `DEAD_VEL` (0.1) is a dead note: struck as hard as
+  a played one (0.4 + 4 x vel), its ring time cut to 6% and its highs first,
+  so a chk with no pitch. A note tied into the next (the silverbox's rule:
+  written longer than a step, the next landing as it ends; the builder posts
+  `legato`) onto the string the last note is on, within five frets, is a
+  hammer-on (up) or pull-off (down): no pick, the string's energy carried
+  over at the new length, a light tap or pluck on top (`legatoOn`,
+  measured 14dB under a picked attack). A held fretted note grows a
+  vibrato after 0.35s, faded in over half a second, 5.3Hz, ±25 cents at the
+  top of `vib`, centred on the written pitch; open strings and dead notes
+  have none. The strings not sounding become open strings in sympathy
+  (`wakeSympathy`, `v.sym`), fed what the played strings put into the
+  bridge (`this.bridge`, `SYM_K`), so only the ones whose partials line up
+  build up a ring; they let go on their own when nothing does. Measured
+  after a released A3: 35dB under the note at the default, 25 at the top.
+  A hand that moved two frets or more since the last gesture, quickly,
+  squeaks on the first wound string it frets (`squeak`: a swept resonance,
+  about 20dB under the chord at the default). A finger lifting off a note
+  the string is not about to play again (6ms later, `relAt`, `fingerOff`)
+  thumps (it no longer falls back to the open pitch: under gain every
+  release chirped). `gtfnoise` is squared. Each string's two
+  planes are rotated into each other a little per lap (`COUPLE_RATE` 0.35
+  rad/s over the note's frequency), the bridge's coupling: energy moves,
+  none is made. The tests that measure the bare string or amp (tuning,
+  decay, fold-back) run with `symp` and `vib` at 0.
+- **Cab**: seven biquads, five cabs. It's the biggest filter in the chain:
+  the low cut, the cone's own resonance, the presence peak, a ripple in the
+  breakup region, a 24dB/oct cliff above 5kHz (two sections; the one
+  section it had let a driven amp's fizz through) and the honk notch.
+- **BLOOM holds the string up at its own pitch** (`v.hold`, `bloomRate`): a
+  rate in dB a second put back into a held note's loop, more with drive,
+  easing off as the note comes back up to half of where it started, with a
+  leak for the standing offset. It used to be the cab's sound fed back into
+  every string 6ms late: a loop through the whole amp, whose gain is highest
+  where the amp is brightest, so on a cranked amp a held chord lost 20dB of
+  its lows and became a howl at 1kHz (the squeal). Held notes only.
+- **Controls** — the four sliders are DRIVE / TONE (the knob on the guitar, a
+  passive lowpass 700Hz→open) / BLOOM / SUSTAIN. The rest is
+  `sq-param-group--guitar`: string row, amp row, cab row, plus the tone dropdown.
+- **One list, three namespaces**, as in hexop.js: every control is `gt` + a short
+  key, which spells its LFO target (`gtr_<short>`) and its automation lane
+  (`gtr.<short>`). `GUITAR_NUM_CTLS` generates all of them and constants.js /
+  automation.js / paramTargets.js map over `GUITAR_MOD_KEYS` rather than listing.
+  `GUITAR_MOD_RANGE` gives each its span (pick/pickup position are 0.02..0.5).
+- **The famous tones** (`guitarTone(name)`) return a *complete* set of params
+  plus the four sliders. Named for what they sound like, with a one-line
+  description on each option's tooltip and in the status bar. The panel markup
+  is in `app/studioMarkup.ts` (`GUITAR_PANEL`) and the dropdown ships **empty** —
+  `renderTrack` fills it from `GUITAR_TONE_NAMES`, so the tones live only here.
+- **Loading** — same Blob-URL registration as the silverbox/contagion/hexop from
+  `loadWorklet()`; a failure falls back to `buildPluckGuitarVoice` (the old
+  PluckSynth voice, still in voices.js) so a track is never silent.
+
+## Electric bass (`dm:bass`, `public/js/bass.js`)
+
+guitar.js's sibling — same waveguide, wound and stiffer — with the four things
+that make a bass its own instrument:
+
+```
+STRING ──▶ PICKUP ──▶ tone ──┬── clean (lows, kept clean) ──┐
+(four)                       ├── dirt (highpassed, clipped) ┼─▶ COMP ─▶ AMP ─▶ CAB
+                             └── sub octave (tracked) ──────┘
+```
+
+- **The pluck is a pulse, not a noise burst.** The loop is filled with the
+  velocity wave of a string pulled aside at the pick position and released (a
+  1/n spectrum under the pick comb, rounded by the hand's hardness and by
+  velocity, with a few ms of scrape noise on the edge), so the fundamental
+  leads and the note starts with a thump. The guitar's Karplus-Strong burst is
+  3ms of noise; on a low E it was 24ms, measured as 178 zero crossings in the
+  first period and a quarter of a second before a waveform appeared, with the
+  fundamental 13-17dB under the 2nd and 3rd harmonics. That was most of what
+  read as unnatural. A little jitter in position and hardness per note keeps a
+  run of equal notes from being one sample eight times.
+- **The losses are times** (`setLosses`, as guitar.js's): sustain is a T60
+  (1.6s at 0, 5s at the 0.4 default, 29s at 1, a little less up the neck),
+  and the partials at 1.5kHz ring 0.19 of it (0.07 on flats), the loss
+  one-pole solved for that. As per-trip numbers a note fell 21-32dB a second
+  and everything over 600Hz was gone inside one, which is a filter closing.
+- **A pickup by the bridge gets its lows back** (`pkLow`), and a pluck by the
+  bridge some of its level: by position alone the picked and slapped tones had
+  no bottom, and slap sat 15dB under the rest. The pickup's tap is `p` of a
+  period (it was `2p`, a notch on the 5th harmonic instead of the 10th).
+- **The stretch is a real inharmonicity coefficient**, `B ≈ 2.25e-4` for a
+  roundwound E at the default `stiff`, falling for higher strings: `dispCoef`
+  solves the coefficient of an 8-stage first-order allpass cascade per note so
+  the 10th partial sits exactly at `n·f0·sqrt(1 + B·n²)` (it is the loop's
+  PHASE delay that has to fit, a third of the group delay's quadratic term,
+  which is how a first attempt came out at a third of the stretch). The two
+  fixed allpasses it replaces measured dead harmonic on a bass.
+- **Two polarizations per string** (`makeString`: `a` and `b`), the second
+  sensed at 0.55, lost into the bridge faster (`g^2.6`) and tuned 0.28Hz up,
+  for the two-stage decay and slow swell of a real note. The fretboard is in
+  one plane only.
+- **The dirt is parallel and highpassed.** Distorting a bass whole makes the
+  fundamental intermodulate with everything above it and the low end vanishes,
+  so GRIND only works above XOVER and the clean lows go back underneath.
+- **There is always a compressor**, and it gets a track slider (`morph`) rather
+  than a corner of the panel: threshold down and makeup up together, so it's one
+  "more compression" control.
+- **Fret buzz is a one-sided clip inside the string's own loop** (the fretboard
+  is only on one side of the string). Wound up with the hand control at the top,
+  that *is* slap. Its threshold is set against the pulse's peak, so the default
+  `fret` 0.25 is clean and the top of the knob catches most of a hard note.
+- **Round vs flat** (`bsstrs`) scales the loop damping, the excitation
+  brightness and the dispersion together — flats lose their highs at once and
+  have far less clank.
+- `test/bass.test.js` pins all of the above by rendering the processor source
+  in Node, as `reverb.test.js` does: tuning, the fundamental's level, the
+  attack's zero crossings, the decay rates, the stretch (solved from the loop's
+  phase response), DC, and velocity.
+- The octaver is a tracked oscillator following the string's envelope, not a
+  flip-flop divider, so it never glitches (a real one does).
+- **The four voices are four strings** (E1 A1 D2 G2, `OPEN_F`), the
+  guitar's fretboard model cut down: a note goes on the string the left hand
+  reaches most easily (`placeCost`, `pickString`), one string plays one note
+  (a new fret on a ringing string stops it), a double stop is laid low to
+  high in one hand position (`placeChord`) and raked by the plucking
+  fingers 7-12ms a string. The stiffness follows the pitch, as it always
+  did, with a touch more for a fretted note (`r^-0.3`, 13% at the seventh
+  fret): over the vibrating length squared, as the guitar has it, every
+  fretted note's partials ran two to three times sharper and the bass
+  twanged. The pluck and pickup points are fractions of the vibrating
+  length, so a note high on the E string is rounder than on the G.
+- **The fingers** (`bsfnoise`, the `hands` row). A velocity at or under
+  `DEAD_VEL` (0.1) is a ghost note: struck as hard as a played one, its ring
+  cut to about 60ms, top first. A note tied into the next onto the same
+  string, within five frets, is hammered on or pulled off (`tryLegato`, the
+  builder posts `legato` by the silverbox's tie rule). A quick hand move of
+  two frets or more squeaks on the next fretted string (all four are
+  wound), and a finger lifting off a note the string is not about to play
+  again thumps (`fingerOff`; it no longer jumps to the open pitch, a chirp on
+  every release). No vibrato or sympathy, which the guitar has: a bass player damps the open
+  strings, and a bass line rarely wants the wobble.
+- **Less twang than it had**: the stiffness at the default is the middle of
+  what roundwounds measure (2.25e-4 on the open E, from 2.9e-4), the
+  pickup's comb subtracts 0.6 of the tap (at 0.78 its peaks sat 18dB over
+  the fundamental), the pluck's edge and scrape are softer and follow
+  velocity more (a soft note is round, a hard one bites), the pluck sits at
+  0.22 by default (over the pickups, from 0.14 by the bridge), and the tone
+  pot's middle is 1.7kHz. Measured on the whole chain, the first 60ms of a
+  low note carries 3.5-4dB less above 800Hz.
+- **The panel** is one section a row (tone, hands, strings, dirt, amp, cab),
+  and on a phone the guitar's layout: cards with bold headings, the selects
+  on the heading's line, the knobs in columns that fill each line.
+- **Controls** — DRIVE / TONE / COMP / SUSTAIN plus `sq-param-group--bass`
+  (hand row, dirt row, amp+cab row). Keys are `bs` + short key → `bas_<short>` /
+  `bas.<short>`, generated from `BASS_NUM_CTLS`. Six amps, five cabs, three pickups. Tones via `bassTone(name)`; panel markup is
+  `BASS_PANEL` in `app/studioMarkup.ts` with the dropdown filled at runtime.
+- **The amps are NAM captures of our own** (`namBassAmps.js`, from
+  `scripts/nam-amps/`, the guitar's arrangement): `flip`, `svt` (shown as
+  valve stack), `pig` (British head), `gk` (solid state), `grit` (modern
+  grit, lows kept clean), and `di`, no amp. Run a render quantum at a time
+  after the compressor, DRIVE how hard they are hit, levelled by their `lvl`
+  tables, then the panel's four bands (gentler than the circuit's), the low
+  cut and the cab. The hand-written circuit plays until they arrive, or if
+  they never do. The ids are in songs, so only the labels are free to change.
+  A capture on the nam stage still replaces amp and cab (`namRig.js`).
+- **Loading** — as above; falls back to `buildPluckBassVoice`.
+
+## Subby — the sub bass (`dm:sub`, `public/js/subbass.js`)
+
+An instrument for the bottom two octaves and nothing else. The 20-80Hz region
+has four problems no general-purpose engine solves, and each one is a feature:
+
+```
+        PITCH ENV (the 808 drop)
+                |
+                v
+OSC x stack ----+--> clean (the actual sub, kept clean) ------+
+(shape morph,   |                                             |
+ detuned)       +--> SHAPER -> HPF(xover) -> LPF(tone) -------+--> [split at xover] -> GLUE -> CEILING
+                |    (the harmonics that make it audible)     |     below: straight past
+SUB OCT --------+---------------------------------------------+     above: RESONATOR
+```
+
+- **Most listeners cannot hear it.** A phone speaker starts around 500Hz and a
+  laptop around 180Hz, so a 35Hz sine is *literally silent* on the two things
+  most people listen on. The fix isn't level, it's **harmonics**: generate them
+  and the ear rebuilds the fundamental it cannot hear. That parallel harmonics
+  path is the whole reason the engine exists, and it's why DRIVE gets a track
+  slider. Measured: at drive 0.9 the >180Hz energy is ~1.7x the fundamental; at
+  drive 0 it's -47dB (a genuinely pure sine).
+- **The shaping is parallel and highpassed**, for the same reason bass.js's dirt
+  is — distort a sub whole and the fundamental intermodulates with everything
+  above it and the bottom disappears. `xover` (60Hz..800Hz) is where the shaped
+  path starts; nothing below it is ever distorted.
+- **EDGE biases the signal BEFORE the drive gain**, which is the only place it
+  does anything (past a 50x gain an offset is invisible). Biased first, a
+  clipper makes a pulse whose duty cycle is no longer half — and an uneven duty
+  cycle *is* the even harmonics. Four shapers: tube / fold / fuzz / **rect**,
+  and rect has to rectify the *bounded* signal, because full-wave rectifying an
+  already-clipped square gives a constant that the DC blocker then eats.
+- **Monophonic, always.** Two notes a third apart at 40Hz beat at a rate you
+  feel as lumpiness rather than hear as harmony. Last-note priority plus glide,
+  and `subglidem` picks always/legato — legato slides only into a note arriving
+  while another sounds, which is the 808 slide and the whole of a drill bassline.
+  The glide TIME is the track's own `glide`.
+- **Asymmetric shaping at 30Hz makes DC**, and DC is a cone held off-centre with
+  the amplifier's headroom spent holding it there. Hence DC blockers after the
+  shaper and at the output, a rumble filter (`hpf`), and a ceiling that stays
+  **linear until 75% of the limit** — a curve that bent everywhere put harmonics
+  on the one patch whose point is having none.
+- **The 303 resonator is a band split, not a stage in the chain.** The
+  silverbox's filter — 3-pole diode ladder, 18dB/oct, diode-clipped feedback,
+  2x oversampled — with its own MEG (`renv` / `rdec`) and its own accent RC
+  whose time constant tracks resonance, so consecutive hard-hit steps stack
+  into a climb instead of each being an isolated blip (velocity above 0.6,
+  same ramp as the silverbox's). It hangs behind a highpass at **the same
+  `xover`** the harmonics path uses, and the low band is taken as the
+  *complement* of that highpass (`sig - hi`) so the two always sum: below the
+  crossover the sub goes past untouched, above it everything goes through the
+  ladder. Measured, the fundamental moves under 0.4dB across the whole cutoff
+  range while 2-6kHz drops 13dB.
+  The obvious wrong version is putting it inside the harmonics path, and it
+  looks right until you morph the shape towards saw: the clean path is the RAW
+  oscillator, full range, so its harmonics run straight past a filter buried in
+  the shaped branch — measured, that cut 3.2kHz by 0.3dB where it should have
+  cut 30. `reso` 0 bypasses the whole stage (and resets its state), so every
+  patch written before it exists is unchanged and a sub that isn't acid costs
+  nothing.
+- **The pitch drop is the attack transient.** It's why an 808 has a beater sound
+  at all when it is otherwise a sine. `drop` spans 40 semitones and lands exactly
+  on the note; `click` adds the band of noise that is often the only part of the
+  note a small speaker reproduces at all.
+- **A retrigger is crossfaded, because the phase reset is a step.** Every note
+  starts at `phase` (that is the control's whole point), but snapping the
+  accumulator while the last note is still ringing is a discontinuity scaled by
+  whatever that note had got down to — and carrying the envelope across a
+  retrigger, which the voice does deliberately, only makes it bigger. The
+  interrupted wave is kept as a tail running at the old note's pitch and faded
+  out under the new one over 3ms, smoothstepped so neither the value nor its
+  slope steps at either end. Measured over 64 patches, the worst jump at a
+  retrigger went from 140x the wave's own slope to 4x. Deleting the tail brings
+  the click back on any two consecutive notes close enough for the first to
+  still be sounding.
+- **The shapes share one phase accumulator** (sine -> tri -> saw -> square,
+  polyBLEP on saw/square) and are **zero-crossing aligned**, so `phase` means the
+  same thing whichever shape is loaded. The detune spread hangs either side of
+  the note, so changing `stack` never retunes the track.
+- **Controls** — the four sliders are DRIVE / TONE / SHAPE / DECAY; the rest is
+  `sq-param-group--sub`. Keys are **`sub`** + short key -> `sub_<short>` /
+  `sub.<short>`, generated from `SUB_NUM_CTLS`. **Not `sb`** — that prefix is the
+  silverbox's (`sbwave` / `sbaccent` / `sbtune`), and two engines sharing one
+  prefix on the same flat `t.params` is a collision waiting for whichever of them
+  gains a control the other already has. Patches via `subTone(name)`; panel
+  markup is `SUB_PANEL` in `app/studioMarkup.ts` with the dropdown filled at
+  runtime from `SUB_TONE_NAMES`.
+- **Loading** — same Blob-URL registration as the silverbox/contagion/hexop/
+  guitar/bass from `loadWorklet()`; a failure falls back to a plain Tone
+  `MonoSynth` sine (no harmonics path, so inaudible on a small speaker, but
+  never silent).
+
+## Drone (`dm:drone`, `public/js/drone.js`)
+
+Modelled on the Grone: a drone voice built around an oscillator that
+is a counter and a formula rather than a wave. Named for what it does, like
+the other emulators.
+
+```
+EQUATION OSC x6 ─┐   (16 equations, A0 / A1 / A2, rate)
+NOISE ───────────┼─▶ VCF (MS-20 style) ─▶ DELAY (fwd / rev) ─▶ CLOUD (grains, freeze) ─▶ L/R
+LFO (8 shapes) ──┴──────▲ MOD1 ──────────────▲ time
+```
+
+- **The oscillator is bytebeat.** A counter `t` advances, one of sixteen
+  integer formulas of `t`, A0, A1 and A2 is evaluated, and its low eight bits
+  are the output, held between ticks like an 8-bit DAC. Terms with a small
+  shift are the pitch, terms with a big one change a few times a second, and
+  the bitwise operators between them are rhythm and timbre at once.
+- **The note is the sample rate**, which is what the hardware's rate knob
+  is. The counter runs at `256 f / a`, so every equation's `t*a` term ramps
+  once per period of the note and A0 changes how fast the slow terms run
+  against the pitch rather than retuning the track. `rate` trims it by up to
+  two octaves either way.
+- **A0 / A1 / A2 are integers** (A0 1..16 the multiplier, A1 / A2 2..15 the
+  shifts), so a sweep steps and an LFO on one is a sequence. They are the
+  timb / morph / decay sliders; harm is the cutoff, as on the silverbox.
+- **Every note starts its counter at a fixed offset (`T0`), not at zero.**
+  From zero, the slow terms are all zeros for seconds and the `&`-masked
+  equations were silent until they filled in (measured 30dB down).
+- **A level trim per equation** (`EQ_TRIM`), measured across a grid of
+  settings and three octaves, so the select changes timbre and not level:
+  fifteen sit within 0.2dB, smear 4dB under (an OR holds most bits high, so
+  it is mostly DC, and more trim only clips).
+- **The filter is the MS-20's character, not a measurement**: a 12dB TPT
+  state-variable lowpass with the bandpass state clipped inside the loop, so
+  resonance screams and then holds its own level. Oscillator and filter are
+  2x oversampled.
+- **The LFO is the Grone's eight** (ramp up / down, square, triangle, sine,
+  sweep, random levels, random slopes), free-running, into the cutoff (MOD1)
+  and, as on the Grone 2, the delay time.
+- **The delay reverses** with two heads walking backwards through
+  delay-time-long chunks under crossfading triangular windows.
+- **The cloud is Clouds' granular mode, simplified**: a 4s buffer, position,
+  size, pitch (±2 octaves), density, texture (window shape), spread,
+  feedback, blend, and freeze, which stops recording so the grains keep
+  sounding with no notes playing. Clouds' other modes and its reverb are not
+  modelled (the rack has a reverb).
+- **HOLD latches by default.** The step's length is ignored and a note holds
+  until a note arrives at a later instant (notes on the same instant are a
+  chord and all hold), or the transport stops (`off` releases everything).
+  With the track's glide up, the k-th tone of a new chord takes over the k-th
+  voice of the old one and slides there; voices nobody claimed are released
+  once that instant's events are done (`releasePending`). `gate` is an
+  ordinary synth.
+- **A pattern with no notes for the track lets it go too**: on the first step
+  the transport runs in it (`_heldSlot` / `_seqHeld`, transport.js), only a
+  note the sequence played. It used to drone on through every section it was
+  left out of.
+- **Mute and solo let a latched note go** (`releaseSilencedTracks`,
+  signal.js, via the voice's `releaseHeld`). Mute withholds the transport's
+  next note, which is the only thing that releases a latch, so a muted drone
+  used to drone on. It fades on its own release, as any muted note does.
+- **An idle drone costs nothing**: once nothing is held and the output has
+  been under -100dB for longer than the cloud's buffer reaches back, the
+  block is skipped, unless frozen.
+- **Controls** — `drn` + short key → `drone_<short>` / `drone.<short>`, from
+  `DRONE_NUM_CTLS` / `DRONE_SEL_CTLS` in engineData.js. `drn`, not `d`: that
+  is the hexop's. The equation and LFO-shape selects store NAMES
+  (`drneq: "octaves"`). Patches via `droneTone(name)`; panel markup is
+  `DRONE_PANEL` in `app/studioMarkup.ts` with the dropdown filled at runtime.
+- `test/drone.test.js` renders the processor in Node: pitch at the note, the
+  rate knob's octave, every equation audible and bounded, latch / stop /
+  glide, freeze, and idle silence.
+- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
+  back to a detuned saw `PolySynth` with a slow envelope.
+
+## Vox (`dm:vox`, `public/js/vox.js`)
+
+A singing voice, built source-filter, which is how a voice works: the folds
+make pulses, the throat and mouth are resonances the pulses ring.
+
+```
+GLOTTIS x copies ─┐                    ┌─ F1 ─┐
+(pulse, vibrato,  ├─ tilt ─┬─ voicing ─┼─ F2 ─┤
+ drift, growl)    │        │           ├─ F3 ─┼─ + ─▶ L/R
+BREATH (noise, ───┘        │ ASPIRATION   F4 ─┤   ▲
+ pulsed by the folds) ─────┘           └─ F5 ─┘   │
+CONSONANT (hiss, burst, murmur, formant glide) ───┘
+```
+
+- **The source is a Rosenberg glottal pulse**, its derivative (what the mouth
+  radiates): one sharp event a period, the closure, band-limited with a
+  polyBLEP. `bright` shortens the open phase and quickens the closure;
+  velocity pushes it too. A tilt lowpass follows the same effort.
+- **Five formants in parallel**, TPT SVF bandpasses at unity peak gain,
+  alternating in sign (Klatt's parallel bank: in phase, neighbouring skirts
+  cancel into a notch). Frequencies, levels and bandwidths are the classic
+  singer tables (`VOX_FORMANTS` in engineData.js, flattened into the
+  processor's prelude), bilinear across five vowels (harm, `u o a e i`) and
+  four voice types (timb, soprano..bass). Each level is tilted back up by
+  `f/500` against the source's -6dB/oct, against a FIXED frequency: relative
+  to F1 it made an open a quieter than a closed i. A pitch gain
+  `sqrt(262/f0)` takes out the 3dB an octave a lower note loses for having
+  fewer closures a second. `focus` scales every bandwidth.
+- **F1 never sits under 1.1x the fundamental**: a resonance below the pitch
+  rings nothing, so a high note would thin out exactly where it should soar.
+  Trained singers tune F1 up the same way.
+- **Consonants are scripts** (`VOX_CONSONANTS`): frication through the
+  voice's own noise bandpass, a burst, a voice onset time with breath through
+  the formants until it (unvoiced plosives, h), a murmur on its own damped
+  formants (m n l w y r), and a locus the formants start at and glide from.
+  A note message arrives a lookahead early, so **the onset is moved back** by
+  as much of the consonant as there is time for (`consLead`): the vowel lands
+  on the step, the s before it. Tested. `bite` (consonant level) scales
+  the voiced ones too (`deep`): a murmur's level, a voiced plosive's voice
+  bar, a nasal's damping, written for its 0.6 default and left as they are
+  there, so the knob reaches m, l, b and not only the noisy consonants.
+  The `cons` select is greyed out, its title saying why, while the words
+  or a lyric are on (`refreshVoxLyric`, params.js): their syllables
+  carry their own consonants, and a select that silently did nothing read
+  as broken.
+- **Words** (`VOX_WORDS`, spelled by `voxSyllables`): the voice builder
+  posts a phrase as a flat `[cons, vowel, ...]`; each note instant advances
+  it (a chord shares one), resolved when the message ARRIVES so the lead can
+  be computed, and an `off` (stop) starts it over. With words off, the
+  `cons` select and the vowel slider decide.
+- **The lyric** (`sngtext`, a text field in the "sings" row) is typed
+  syllables, read by the same `voxSyllables`, and wins over the words select
+  while it has a syllable in it (`voxPhrase`). Ordinary spelling is bent onto
+  the consonants there are (`VOX_CONS_ALIASES`: ch to sh, j to d, c to k ...);
+  see the syllable bullet below for what it reads. It is the engine's one TEXT
+  control (`VOX_TEXT_CTLS`), so the song builder's `PANELS` entry carries a
+  `text` list beside `num` / `sel`, and setParams, describeEngine and
+  strudel's `engineKnobKeys` read it (`.knob('sngtext', 'la di da')`). Sung
+  as it is typed, but the builder re-posts the phrase only when a keystroke
+  changes a syllable, since a re-post starts it over. A voice preset leaves
+  it alone (`voxTone` drops it): it is what the track sings, not its sound.
+- **The `phonetic` box reads the lyric as English** (`sngphon`, `"on"` /
+  `"off"` like a select, drawn as a checkbox; `voxPhonetic.js`). Each word
+  is looked up in CMUdict (`public/js/data/cmudict.txt`, 117k words, one
+  character a phone, built by `scripts/make-vox-dict.mjs`, its BSD notice at
+  the top) and sung as its syllables, hyphen-joined, one a note:
+  `the night is young` is `da nait iz yan`. The phones fold onto what the
+  voice has: five vowels plus the glides (AY `ai`, EY `ei`, OW `ou`, AW
+  `au`, OY `oi`), ER an e with its r, th as f / d, a cluster keeps its first
+  sound (`str` is s), a syllable one consonant after its vowel. Words it
+  lacks go through a small letter-to-sound rule set (`letterToSound`), which
+  also sings everything until the dictionary arrives. **The dictionary is
+  fetched only once the box is ticked** (`loadVoxDict`, ~680KB compressed),
+  by the voice builder (which re-posts the phrase when it lands) and by the
+  panel's `sung as:` line under the row (`.sq-vox__said`, `refreshVoxLyric`).
+  A word with no vowel letter passes through, so `mmm` still hums. A voice
+  preset leaves the box alone, as it does the lyric.
+  `test/voxPhonetic.test.js` pins the folding, the rules, the file, and that
+  every respelling reads back through `voxSyllables` as exactly its syllables.
+- **A syllable is `[cons, vowel, vowel2, coda]`** (`VOX_SYL_STRIDE`; the
+  `syl` message is a flat list of them). `voxSyllables` reads: a consonant,
+  the first vowel, a second vowel letter (or `y` / `w`) straight after it as
+  a glide (`ai` eye, `ow` now; `oo` is u and `ee` i), and the first
+  consonant after the vowel as the coda (`h` there is silent, anything past
+  it dropped). No vowel: `y` is an i, a held consonant (m n l r w y) is a
+  HUM (`vowel` -2, the coda spanning the note), anything else an a. The
+  note message carries the note's length to the queue (`len`, lead
+  included), which is what the processor times both against: the glide runs
+  from 30% to 80% of the voiced part (between `consLead` and the coda), and
+  the coda starts `codaMs` before the note ends (a murmur, a hiss, or
+  `CLOSURE_MS` of closure and a release), never more than 45% of the voiced
+  part. The onset and the coda share one script (`consonant()`), which
+  writes the locus row and weight the formant code reads. **The level ducks
+  with the locus weight** (`duck`, 9dB at the locus): a locus F1 of 250-300Hz
+  sits on a middle-C fundamental, and without it every consonant was a bump
+  up to 7dB over its vowel. **And a gliding formant is capped at its
+  vowel's level** (`formantEnergy`, against the pulse's own harmonics from
+  `sourceSpectrum`): F1 rising from the locus crossed a strong low harmonic
+  on the way (the 2nd of a middle C under an a) and rang 5dB over the vowel
+  it was landing on, the same bump on every consonant. Only F1-F3 while a
+  locus is pulling, so it costs nothing on a held vowel. Tested: a coda s hisses at the end and the
+  voicing stops under it, a t's closure is silent, an m hums duller than the
+  vowel, an `ai` moves F2 from a's to i's, `mmm` has no vowel.
+- **A syllable per note** (the pattern's `words`, a string a step, `""`
+  meaning none; `normalizeStepWord`, engineData.js): the step editor's
+  `sings` field, on a vox track only. The transport hands it to the hit
+  (`opts.word`, the arp's first note and every ratchet), the builder reads
+  its first syllable (`voxStepSyllable`, respelled when phonetic is on) and
+  posts it on the note (`syl1`), and the processor sings it in place of the
+  lyric's next syllable WITHOUT moving the lyric on, so the lyric picks up
+  where it was at the next note with none. Works with the lyric off too (it
+  replaces the consonant select and the vowel slider for that note). The
+  grid labels the note with its syllable. Serialized only when a pattern
+  has one; code cannot hold it (`lossyOf`). Builder: `setStep`'s `word`
+  (MCP `set_step`).
+- **Saved lyrics** (`sngbank`, the second TEXT control: the track's lyrics
+  joined by `VOX_BANK_SEP`, at most `VOX_BANK_MAX` 16 in `VOX_BANK_CHARS`;
+  `voxBankList` / `voxBankText`, engineData.js, pure). The panel's `saved`
+  row: a select (`.p-snglyric`, not a param: picking one writes `sngtext`),
+  `save lyric` and `remove` for the lyric in the box (`voxBankEdit`,
+  `refreshVoxBank`, params.js), and the param itself in a hidden input so
+  the generic text wiring carries it. It is in `t.params`, so the song,
+  undo, p-lock, a patch and a jam carry it; a voice preset leaves it alone,
+  as it does the lyric. The select is what a controller's knob steps
+  through (the FM-1's instrument page has it as `saved`).
+- **Breath** is noise pulsed by the folds (0.35 + 0.65 x flow), through the
+  same formants; above 0.75 the voicing fades out and it whispers.
+- **Vibrato after a delay**, faded in over 0.4s; **drift** is a per-copy
+  random walk in pitch and level plus a scoop up into each note; **growl**
+  alternates each copy's period length and level, a subharmonic.
+- **The choir is copies of the source per note** (`voices` 1..8, `detune`,
+  `spread`), each with its own vibrato rate trim and drift, through one
+  formant bank per side (one bank when there is one copy or no spread).
+  Measured in Node, 8 copies on a 4-note chord is ~10% of realtime.
+- **`mode` mono** is a lead: one voice, last note wins, a note arriving while
+  another is held slides (the track's glide, else a 40ms slur) and keeps the
+  envelope and the vibrato going.
+- **Keys** are `sng` + short key -> `vox_<short>` / `vox.<short>`, from
+  `VOX_NUM_CTLS` / `VOX_SEL_CTLS`. `sng`, not `vox` or `vx`: the contagion's
+  prefix is `v`. `voices` is 1..8, so its lane maps through its range. The
+  panel is `VOX_PANEL` in studioMarkup.ts; the consonant and words option
+  values are spelled there by hand and `test/vox.test.js` holds them to the
+  tables. Voices via `voxTone(name)`, dropdown filled from `VOX_TONE_NAMES`.
+- `test/vox.test.js` renders the processor in Node: pitch and level across
+  the range, formant positions per vowel, brightness, size, the whisper, an s
+  before the step and voicing on it, every consonant bounded, words cycling
+  and restarting, choir width and level, the mono slide, release, presets,
+  and the markup against the tables.
+- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
+  back to a fat-triangle PolySynth through a fixed "ah" bandpass.
+
+## Breath (`dm:breath`, `public/js/breath.js`)
+
+The wind instruments: saxes, clarinets, oboes, bassoons, trumpets, trombones,
+horns, tubas, flutes and pipes, and sections of them. Named for what it does,
+like the other emulators.
+
+```
+BREATH ──▶ EXCITER ──▶ BODY ──▶ SECTION ──▶ L/R
+pressure    reed        two        1..4
+(attack,    lips        formants,  players
+tongue,     jet         a mute
+swell)        └─ AIR (noise through the tube)
+```
+
+- **Additive, and that is the design.** Up to 48 harmonics of the note, each
+  with a level recomputed every 16 samples (`spectrum()`) and ramped per
+  sample. A tube locks its partials to exact multiples of the note, so
+  nothing is lost, the pitch is the note to the cent with no loop to tune
+  (tested, G1 to A6, every exciter), nothing can alias (a harmonic past 0.47
+  of the sample rate is not generated; tested under -80dB), and the spectrum
+  is a formula the tests read back. Every harmonic of a player is one phase
+  rotor through a Chebyshev recurrence, one multiply and one subtract each;
+  measured in Node a note is about 1% of realtime.
+- **Brightness follows the breath.** The spectrum is `n^-alpha` (alpha from
+  `edge`) under a break frequency (the tone slider, 250Hz..8kHz, tracking the
+  note by the 0.35 power) with a rolloff above it (`ORDER`: reed 18, lips 12,
+  jet 24dB/oct), and the break moves with the pressure by `DYN_OCT x dyn`
+  octaves (reed 2.5, lips 5, jet 2). The pressure is `(0.3 + 0.7 vel) x env`,
+  so velocity is loudness AND brightness, and every note opens through its
+  attack and closes through its release. The level law is `p^1.25` on a
+  spectrum normalised to unit power, so a preset's formants never move its
+  level.
+- **Three exciters** (`brtkind`, a message, live): `reed`, `lips` (a flatter
+  spectrum under the break, a pitch blip with the tongue) and `jet` (alpha
+  rises by `3.5 x (1.1 - p)`, so a soft flute is near a sine; past p 0.95 the
+  fundamental gives way to the octave; the chiff lifts harmonics 2 and 3 for
+  30ms). `BREATH_KIND_TIPS` is the status line.
+- **The bore is odd / even** (`bore`): at 0 the even harmonics are 0.06 of
+  themselves below ~1.8kHz and come back above it (a clarinet, a pan pipe).
+- **The body is a gain curve, not filters** (`buildBody`, a 256-point table
+  over nine octaves, rebuilt only when `f1` / `f2` / `res` / `mute` move):
+  two fixed peaks (`f1` 150Hz..2.5kHz, `f2` 500Hz..6kHz, exponential;
+  `breathF1` / `breathF2` in engineData.js turn Hz into knob positions and the
+  presets are written in Hz), up to 18dB. The harmonics are read off it, so
+  vibrato moves each harmonic across the peaks. `mute` is a highpass, a peak
+  at 1.9kHz and a level drop.
+- **The air** is noise through three TPT band-passes per note: the body's
+  region and 3kHz for a valve, pulsed by the first player's phase (a valve
+  lets air through in puffs); the note and its octave (Q 9) plus a broad
+  3.5kHz for a jet. It goes as `p^0.6` against the tone's `p^1.25`, so a soft
+  note is the breathier one. Measured against the tone at air 0.5 (the
+  slider's default on every engine, so it has to be modest): reed about
+  -36dB, lips -41, jet -33; `air` squared, 12dB more at the top. It was 10dB
+  louder at first and read as hiss.
+- **What keeps it from being an organ stop.** A sum of harmonics on a smooth
+  curve, in sine phase and dead steady, is a filtered sawtooth however the
+  curve is drawn, and that is what the first cut sounded like. So: each
+  harmonic has a fixed phase of its own (`PHC` / `PHS`, a cosine recurrence
+  beside the sine one; it also takes a quarter off the peaks); each harmonic
+  of each NOTE sits up to 3dB off the curve, the same way every time
+  (`hash2(n, noteKey)`, `IRR_DB`); each wavers slowly by itself (`shim`);
+  the breath's turbulence shakes the tone's level (noise under 200Hz on the
+  gain, `turb`, scaled with the air and stronger on a soft note), so every
+  harmonic carries a skirt of air; the brightness trails the pressure by
+  25..40ms (`v.pb`, `LAG_T`), so the top of the tone arrives last; a note
+  starts up to 30 cents x drift off and settles in 60ms (`onErr`), wavers a
+  couple of cents while held (`jit`), and its vibrato's depth and speed
+  wander. The presets' attacks are 17..55ms, not 10. Everything but the
+  phases, the 3dB and the lag is zero at drift 0 / air 0, which is how the
+  tests still measure the bare spectrum.
+- **The breath**: `atk` 4..400ms (default 0.4, 25ms), `tongue` (pressure overshoot of up to 35%
+  and a burst of air), `swell` (a held note falls to 0.35 or grows to 1.35
+  over 0.6s), release 20ms..1.5s to -60dB (the decay slider), `growl` (AM
+  near 80Hz, wandering, and a brighter tone), `flutter` (AM at 24Hz), and a
+  slow waver scaled by `drift`.
+- **The pitch**: `scoop` (up to 2.5 semitones under on a reed, gone in
+  25..85ms), `fall` (in the release the pitch heads down up to an octave and
+  the release is stretched up to 4x to fit it), vibrato after `vdelay`
+  (`VIB_CENTS` / `VIB_PRESS`: a reed's is pitch, a jet's mostly breath).
+- **A section** (`players` 1..4, `detune`, `spread`): each player has a rotor,
+  a fixed tuning offset (`P_TUNE`), a vibrato rate trim, a drift walk, an
+  entry up to 22ms late, and an equal-power pan. Normalised by
+  `1/sqrt(players)`: four are within 3dB of one (tested). They share the
+  note's spectrum.
+- **A slur keeps the breath going.** The builder posts `legato` by the
+  silverbox's tie rule (as guitar.js does; every note of a chord gets its
+  first note's answer), and the processor hands a slurred note to the voice
+  nearest in pitch that is held or was let go inside 50ms and has not been
+  claimed at this instant (`slurVoice`, so a tied chord slurs voice for
+  voice): no attack, the pitch glides (the track's glide, else 35ms).
+  `brtmode` mono is one voice, last note wins.
+- **Six voices stolen quietest first**; a stolen or retriggered voice keeps
+  its phases and its envelope level. Idle is digital silence.
+- **Controls** — the four sliders are TONE / AIR / VIBRATO / RELEASE. Keys
+  are `brt` + short key -> `breath_<short>` / `breath.<short>`, from
+  `BREATH_NUM_CTLS` / `BREATH_SEL_CTLS` in engineData.js (`brt`, not `b` or
+  `bs`: the bass's is `bs`). Every numeric control is a k-rate AudioParam.
+  `players` is 1..4, so its lane maps through its range. 27 instruments via
+  `breathTone(name)`, complete; panel markup `BREATH_PANEL` in
+  `app/studioMarkup.ts`, the dropdown filled from `BREATH_TONE_NAMES`.
+- **Strudel**: `s("breath")` by name; a wind's name (`gm_trumpet`, `gm_tuba`,
+  `sax`, `gm_flute` ..., `WIND_SOUNDS` in strudel.js, tried before the
+  melodic rules so a bassoon is not a bass) is the breath with that
+  instrument loaded (`voiceFor` returns a `preset`, which `realize` puts in
+  the part's native settings unless the code names one). The portable export
+  is one name per exciter (`WIND_EXPORT`).
+- **Reasoned, not measured**: the formant positions are the published ones
+  per family; the rolloffs, the dynamics and the noise levels are honest
+  character. No bore, reed or lip is simulated: a waveguide would be the
+  "real" model and would have to be tuned per note per exciter.
+- `test/breath.test.js` renders the processor in Node and pins all of the
+  above, plus the tables against the processor and the markup, every
+  instrument's level and tuning, the builder and the Strudel round trip.
+- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
+  back to a filtered saw `PolySynth`.
+
+## Lancet (`dm:lancet`, `public/js/lancet.js`)
+
+A snare drum synthesizer, seven ways: four knobs (DECAY, TIMBRE, COLOR,
+PITCH) and an FX amount whose meaning changes under each of seven models,
+a velocity amount, and a randomizer that throws the knobs per hit. Named for
+what it does, like the other emulators: a lancet is a small sharp cut.
+
+```
+TRIG ─▶ randomizer ─▶ MODEL (one of seven) ─▶ that model's FX ─▶ ceiling ─▶ out
+         (per hit)     analog · slap · modal · physical · fm · granular · blend
+```
+
+- **Each model is its own instrument, and the FX stage is the model's.** An
+  effect that suits one snare ruins another, so each carries its own: the
+  analog's a soft-to-hard clipper, the slap's a gentle soft clip, the modal's
+  a multiband distortion that leaves the lows alone, the physical's a rough
+  asymmetric drive, the fm's a fold, the granular's a compressor with
+  presence, the blend's an old sampler (a slower clock and fewer bits). The
+  first fifth of the fx knob brings the stage in from clean, so 0 is clean on
+  every model.
+- **The models, and what the two knobs do on each** (`LANCET_MODEL_TIPS`,
+  engineData.js, the status line when one is picked): *analog* is two sine
+  shells and a noise band (timbre the noise, color the pitch envelope and
+  shell balance); *slap* sines through a sine waveshaper over a bright
+  clipped noise (color the shaper, timbre body against noise); *modal* a
+  fundamental and seven partials at a drum head's own mode ratios plus
+  processed noise (color the partials' level and tilt, timbre the noise);
+  *physical* a noise exciter through three resonant delay lines with a
+  lowpass in each loop and wires riding an envelope of the head (timbre the
+  exciter's brightness and the damping, color the mode ratios from harmonic
+  to a membrane's and how much the lines couple); *fm* a sine carrier under
+  two sine modulators and a noise modulator (timbre the noise modulator's
+  level and tone, color the ratios); *granular* a plain snare under a cloud
+  of grains read from a source made per hit (timbre crossfades rattle, chain,
+  paper, coin and sand, color sets pitch, length and density together);
+  *blend* four synthesized high layers crossfaded by timbre over three bodies
+  blended by color, band-limited and warmed. The blend's "records" are
+  synthesized layers: there are no samples in here. **Reasoned, not
+  measured**: each model is what its name says, built honestly, with no
+  hardware under test.
+- **The knobs are latched per hit.** The model, the randomized knobs and the
+  velocity are read when the hit lands and held for its length, so a
+  randomizer landing on another model mid-roll does not retune a hit already
+  sounding. FX is the one knob read live (a lane on it sweeps the
+  distortion), with the hit's random offset added.
+- **The note is the pitch knob.** C2, the note every blank step on a drum
+  kit gets, is a 180Hz body; each semitone is a semitone; `lnctune` trims
+  ±12. `dm:lancet` is `melodic: false`, and `guessIsDrumKit` (meter.js), the
+  song builder's copy of that regex and `patchPreview.js`'s all match
+  `lancet`, since the name says no drum.
+- **Velocity is a level and a little more** (`lncdyn`): a hard hit is a touch
+  brighter and longer, a soft one duller and shorter, by as much as the knob
+  says. At 0 every hit is the same.
+- **The randomizer** is an amount per destination (`lncrdecay`, `lncrtimbre`,
+  `lncrcolor`, `lncrpitch`, `lncrfx`, `lncrlevel`, `lncrmodel`), thrown at
+  every trigger: a knob anywhere on its travel at full amount, the pitch
+  within an octave, the level down to a fifth, and `rmodel` the CHANCE a hit
+  picks any model. The stream is a seeded xorshift inside the processor, so a
+  render in the tests is a render.
+- **Four voices, a roll's worth.** A hit on a voice already sounding fades
+  the old one out over 2ms under the new one. One-shot: `release` is a no-op
+  (a keyboard key lifted early must not cut a snare), as for the 808 voices;
+  the processor's `off` fades everything, for the tests.
+- **A hit is not finished before it is 60ms old**: the physical model's lines
+  have not come round once inside a control block, and the exciter alone
+  read as finished, which silenced the model after its first block.
+- **Controls** — the four sliders are TIMBRE / COLOR / FX / DECAY (the pitch
+  is the note). The rest is `sq-param-group--lancet`: the strike dropdown
+  (filled at runtime from `LANCET_TONE_NAMES`), the model select
+  (`lncmodel`, a name from `LANCET_MODELS`), tune and velocity, and the
+  randomizer row. Keys are `lnc` + short key → `lancet_<short>` /
+  `lancet.<short>`, from `LANCET_NUM_CTLS` / `LANCET_SEL_CTLS`. Strikes via
+  `lancetTone(name)`, complete (model, panel, the four sliders); panel markup
+  is `LANCET_PANEL` in `app/studioMarkup.ts`.
+- **Strudel**: `s("lancet")` by name; `.bank("lancet")` puts `sd` / `cp` /
+  `rim` on it and the rest of the kit on the 808. The portable export is
+  `sd`.
+- `test/lancet.test.js` renders the processor in Node: every model at every
+  corner finite, under full scale and ending; the level spread across models;
+  pitch at the note and the tune; decay a length on every model; timbre and
+  color doing what each model says; fx clean at zero and dense above it;
+  velocity and dyn; the randomizer throwing only what it is told to; a roll;
+  the strikes; the markup against the tables; the builder; the Strudel round
+  trip.
+- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
+  back to the 808 snare (`buildDrumSynthNode("808-snare")`).
+
+## Halo (`dm:halo`, `public/js/halo.js`)
+
+A cymbal synthesizer: hats, rides, crashes, chinas, splashes and a gong from
+one voice. Named for what it does, like the other emulators: a halo is a
+ring of light, which is what a cymbal is to the ear.
+
+```
+TRIG ─▶ vary ─▶ MODEL ─────────▶ AMP ─▶ TONE (hp + lp) ─▶ + ─▶ WIDTH ─▶ L/R
+                metal · fm ·      ▲      read live         ▲    (mono-safe side)
+                modal · noise     │                        │
+                   ▲ BLOOM ───────┘               STICK ───┘
+```
+
+- **Four models** (`hlomodel`, `HALO_MODELS`): *metal* is the 808's six
+  square oscillators at the circuit's own frequencies (205.3 .. 800Hz,
+  polyBLEP) through its 3.44k and 7.1k bandpasses, the low band fading as the
+  size goes down so a small one is a hat; *fm* three inharmonic carrier /
+  modulator pairs whose index falls with the hit; *modal* forty resonators on
+  `(1 + 0.35m)^p` over a 420Hz bottom, each nudged by a fixed hash, each
+  decaying as `ratio^-0.4` of the knob, struck at fixed per-partial phases
+  (in phase, forty of them summed to one spike four times the cymbal's
+  level); *noise* two bandpasses whose width is the spread, the level put
+  back as `sqrt(Q)`. SPREAD is each model's own character (the metal's ratio
+  exponent, the fm's index, the modal `p` from 1.2 to 2, the noise's Q);
+  SIZE scales every partial, an octave and a half either way, bigger lower.
+  `HALO_MODEL_TIPS` is the status line. **Reasoned, not measured** beyond
+  the 808's oscillator values.
+- **Tone is read live, the rest latched per hit.** The hp (150Hz..2.4kHz)
+  and lp (1.6kHz..up) after the model, both two-pole, are recomputed every
+  control block, so a lane on the tone opens a ringing crash. Size, spread,
+  decay, the model and the hit's random offsets are read when it lands.
+- **Two-speed envelope**: half the level falls at a seventh of the decay,
+  half at the decay (30ms..9s, `0.03·300^decay`). The modal model uses its
+  partials' own decays instead.
+- **The bloom** (`hlobloom`) is a second envelope that rises over 40..300ms
+  and decays at the knob, with the strike turned down under it; on the modal
+  model it drives noise into the partials (scaled `sqrt(1 - r²)` per partial,
+  so a held partial rings at about its struck level).
+- **Choke mode** (`hlochoke` "choke") makes one hi-hat: the note message
+  carries the step's length (`dur`), and the hit fades 18ms after it, and a
+  new hit fades every hit before it over 8ms. Trig mode ignores both and
+  rings up to six hits at once (eight slots, the oldest faded over 3ms past
+  six). `release` (a computer-keyboard key let go) closes a choked hat and
+  leaves a trig one ringing; the transport's stop goes through a new
+  `silence` hook on the builder (`DrumSynthVoice.silence` prefers it to
+  `release`) and fades everything over 30ms.
+- **The width is mono-safe**: a side signal from three short Schroeder
+  allpasses (1.3 / 2.1 / 3.1ms, g 0.45; a longer chain smeared a choked hat
+  into a 50ms tail) is added to L and taken from R, so L + R is the cymbal
+  exactly (tested sample for sample).
+- **Velocity** is a level and a little tone (`hlodyn`); `hlovary` throws the
+  tone, pitch, decay, stick and level per hit from a seeded xorshift, so a
+  render in the tests is a render. The note is the pitch, C2 the nominal
+  cymbal; `hlotune` trims ±12.
+- **Controls** — the four sliders are TONE / SIZE / SPREAD / DECAY. The panel
+  (`sq-param-group--halo`) is the cymbal dropdown (filled from
+  `HALO_TONE_NAMES`), model, choke, tune, velocity, stick, bloom, width,
+  vary. Keys are `hlo` + short key → `halo_<short>` / `halo.<short>`, from
+  `HALO_NUM_CTLS` / `HALO_SEL_CTLS`. Fourteen cymbals via `haloTone(name)`,
+  complete; panel markup `HALO_PANEL` in `app/studioMarkup.ts`.
+- **A drum kit by default**: `guessIsDrumKit`, the builder's `DRUM_RE` and
+  the patch preview's know `halo` (a halo patch with no other word in its
+  name previews as a hat). Strudel: `s("halo")` (it used to fall through to
+  the pad rule); the portable export is `hh`, or `cr` when the decay is over
+  0.6. There is no `.bank("halo")`: a bank maps roles to engines, and a
+  closed and an open hat on one engine would merge into one track.
+- `test/halo.test.js` renders the processor in Node: the tables against the
+  processor and the markup, every model at every corner, the level spread
+  across models, pitch by note / tune / size, tone (live), decay, choke and
+  release, bloom, the width's mono sum, velocity and vary, stop and a roll,
+  every cymbal's level, the builder and the Strudel round trip.
+- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
+  back to the 808 open hat.
+
+## Siege (`dm:siege`, `public/js/siege.js`)
+
+The bass drum synth, named for what a kick does to a wall: the techno kick as an
+instrument of its own rather than an 808 (a filter rung by a pulse) or a 909
+(a triangle into a clipper). Five controls and a drive section that is the
+point of it.
+
+```
+TRIG ─▶ PITCH ENV ──▶ OSC (sine, V/oct) ─▶ AMP ENV ─▶ DRIVE ─▶ HPF ─▶ out
+        (click, depth)   (tune, lock)       (decay,     (fold /    (3-pole
+                                             gate)       clip)      30Hz)
+```
+
+- **The drive comes after the envelope**, and that decides the sound. In
+  front of it, a drive distorts the whole note by the same amount; behind
+  it, it crushes the loud start and leaves the quiet tail alone, so a driven
+  kick is a crushed attack over a clean sub and the harmonics die with the
+  envelope. The gain also lifts the tail (12x at the top of the knob), which
+  is why a kick module calls it compression: measured with the default decay,
+  the body 100-300ms in sits 21dB higher at full drive than clean, while
+  the attack rises 6-8dB. A long decay through it is a rumble.
+- **Two drives** (`sgemode`). `fold` is a two-stage wavefolder: a reflecting
+  fold (it keeps making new harmonics as it is driven instead of settling
+  into a square) into a soft knee whose strength rises with the drive, so
+  the stage is a wire at drive 0 and squashes the peaks at the top. `clip`
+  is a gain into a clipper with a small knee (`|y|^8` under the root):
+  odd harmonics, a square almost at once. Neither ever passes full scale.
+- **The click is a pitch envelope.** `click` (timb) is how far above the
+  note the pitch starts, up to six octaves, squared so half the knob is an
+  octave and a half; `depth` (morph) is how long it takes to fall, 1ms to
+  250ms, exponential in pitch. At 1ms and six octaves it is a single fast
+  cycle: a tick. At 100ms and two octaves it is the 909's sweep.
+- **The pitch is the note, V/oct**, with `sgetune` an octave either way.
+  `sgelock` is a pitch lock: the tuning stays and a note only
+  moves the kick by whole octaves (the nearest octave of C), so a sequence
+  that wanders never detunes the drum. Tested across D2, F2, G2, C3, F#1.
+- **A trigger ignores the step's length**; `sgegate` "gate" holds the body
+  for the step and lets it decay when the step ends, which with notes, ties
+  and the track's glide is a bassline. The pitch envelope never holds: it is
+  the attack.
+- **Velocity is the level**, from `sgefloor` to full, as a drum module's
+  velocity input sets it. Floor 1 ignores velocity.
+- **The low cut is third-order Butterworth at 30Hz** (`sgehpf`): a one-pole
+  and a biquad at Q 1. Off by default. Measured: a C0
+  (16Hz) loses 14dB, a C1 under 3dB, a C2 nothing.
+- **A retrigger is crossfaded**, subby's way: one sine, so a phase reset on
+  top of a sounding one is a step. The interrupted wave runs on 3ms and
+  fades under the new hit. Measured: the worst jump at a retrigger is under
+  six times the sine's own slope, and the second hit is as loud as the first.
+- **A stop lets the drum go** under a 30ms release whichever mode it is in:
+  a 4s decay left ringing under the master's cut would still be ringing
+  when play came back.
+- **2x oversampled** from the oscillator through the drive, decimated by the
+  pair of biquads drone.js uses. The decimator rings on a folded corner (a
+  lowpassed square overshoots, Gibbs), so the last stage is subby's knee
+  ceiling: linear to 0.75, a smooth bend to 1, which a clean kick never
+  reaches.
+- **Controls** — the four sliders are DRIVE / CLICK / DEPTH / DECAY. The panel (`sq-param-group--siege`) is the rest of the
+  front plate: `sgemode`, `sgegate`, `sgehpf`, `sgelock`, `sgetune`,
+  `sgefloor`. Keys are `sge` + short key -> `siege_<short>` / `siege.<short>`,
+  from `SIEGE_NUM_CTLS` / `SIEGE_SEL_CTLS` in engineData.js. Nine kicks via
+  `siegeTone(name)` (808, 909, techno, rumble, tick, gabber, sub drum, hard
+  trance, bassline); panel markup is `SIEGE_PANEL` in `app/studioMarkup.ts`
+  with the dropdown filled at runtime from `SIEGE_TONE_NAMES`.
+- **It is a drum kit by default**: `guessIsDrumKit` (meter.js) and the
+  patch preview's `DRUM_RE` both know the word `siege`, so blank steps are C2
+  and a patch card plays it a kick pattern. Strudel reaches it as
+  `s("siege")`, and `NATIVE_DRUM` counts it as a drum.
+- `test/siege.test.js` renders the processor in Node and pins all of the
+  above, plus the markup against the tables and the song builder / Strudel
+  round trip.
+- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
+  back to a Tone `MembraneSynth` (a sine with a pitch drop: a kick, not the
+  kick, never a silent track).
+
+## Granular (`dm:granular`, `GranularVoice` in voices.js)
+
+Every note sprays a cloud of Hann-windowed grains read from `track.uploadBuffer`.
+Macros: harm = grain size, timb = density, morph = play position, decay = spray.
+The `sq-param-group--granular` row (and the same controls inside the WAV modal)
+carries `gplay, gspeed, gpitch, gloop, gwindow, gjitter, gdetune, gpan,
+gpattern, gsync, grate` in `t.params`.
+
+- **speed / pitch are independent** — `gspeed` is the play-head rate as a plain
+  multiplier (−2…2, 0 freezes, negative scans backwards; only meaningful in
+  `gplay: "moving"`, so the slider greys out in fixed mode via
+  `updateGranularSpeedEnabled`). `gpitch` transposes every grain ±24 semitones
+  without changing how fast the sample plays through.
+- **`gspeed` changed format** — it used to be a 0..1 slider meaning 0..2×. New
+  ranges overlap the old, so serialized blobs carry a `gspeedV: 2` marker
+  (`stampGranularParams` on write, `migrateGranularParams` on read).
+- **`gwindow` is a fraction of the sample, not seconds** — `_windowFrac()` is the
+  one place that relation lives; 100% spans the whole sample whatever its
+  length, and the WAV modal's band + resize drag both invert that same function.
+- **Mod + automation** — speed, pitch, window, jitter, detune and pan, as LFO
+  `gran_*` (setter-driven, `GRAN_LFO_PARAM` maps key → param) and automation
+  `gran.*` (`gran.window` → `gwindow`, mechanically). Both map 0..1 across the
+  slider's range via `granFromUnit`/`granToUnit` — `GRAN_MOD_RANGE` holds every
+  range, including the plain `[0, 1]` ones so there's one code path — and write
+  the live voice only, never `t.params`, so the slider stays the base. Grains
+  read them when scheduled, so a sequenced note takes one value per hit; a held
+  note re-reads per scheduler tick.
+
+## Engines catalog (`buildEngineCatalog`)
+
+Groups in order: `plaits` (16) · `drum / synth` (808/909 kit + poly-saw /
+fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + hellsine + 3 analog-mono) · `texture` (`dm:granular`) ·
+`wavetable` (`wt:akwf`) · `sampler` (single unified entry) · `saved patches`
+(`saved:<name>`) · `midi` · `bus` (the fx bus — not an instrument, see below).
+The engine key string is the source of truth.
+Bundled drum kits are no longer separate engines — they live in
+`BUNDLED_SAMPLES` and are picked *inside* the sampler's source picker
+(legacy `smp:Kit/part` keys migrate on load).
+
+**The sampled instruments** (`INSTRUMENTS` in engineData.js, group
+`instruments`, type `instrument`, keys `inst:guitar-acoustic`,
+`inst:guitar-nylon`, `inst:guitar-electric`, `inst:bass-electric`): a real
+recording every few notes from nbrosowsky/tonejs-instruments (code MIT; the
+acoustic from the University of Iowa's free-for-any-use samples, the
+electric guitar and bass from Karoryfer, CC0, the nylon from a Freesound pack
+by quartertone, CC BY, credited with its link). Rendered smaller by
+`scripts/make-instruments.mjs` (cut to 4-5s with a fade, 96kbps mono, 4.8MB
+for the four) and served from `public/samples/inst/<id>/<note>.mp3`, a sharp
+spelled `s`. `InstrumentVoice` (voices.js) fetches every note of its
+instrument when built and plays each step from the nearest sampled note,
+resampled, so nothing moves more than a couple of semitones. Two sliders:
+`timb` a lowpass after it (300Hz at 0, open from 0.6), `decay` the release
+past the step (50ms to 3s); both take lanes, neither an LFO (no linear
+AudioParam behind them). No panel, no presets. Strudel reaches them as
+`gm_acoustic_guitar_steel` / `gm_acoustic_guitar_nylon` /
+`gm_electric_guitar_jazz` / `gm_electric_bass_pick`, plus `nylon` and
+`acoustic_guitar` by rule; a label is spelled into code, so it must not hold
+parentheses (mini-notation reads them as euclid). `test/instruments.test.js`.
+
+**The acoustic kits** (`ACOUSTIC_KITS` in engineData.js): Salamander (CC BY-SA
+3.0), Virtuosity (CC0) and DRSKit (CC BY 4.0), the same nine pieces each
+(`KIT_PARTS`: kick snare rim hihat openhat tom1 tom2 ride crash), ids
+`<kit>/<part>`. Unlike the Tone.js kits they are served from the site,
+`public/samples/<kit>/<part>.mp3`, so every loader goes through
+`bundledSampleUrl(id)`, never `SAMPLE_BASE` directly. The mp3s are rendered by
+`scripts/make-drum-kits.mjs` from the libraries' GitHub sources (one firm hit,
+the library's own mics summed into stereo, -2dBFS), and that script is the
+record of which file each one is. The picker groups by kit
+(`SAMPLE_KIT_LABELS`) and credits all three, as do the manual's credits;
+Strudel reaches them with `.bank("salamander" | "virtuosity" | "drskit")`;
+`describe_engine sampler` lists every bundled sample, because the compose
+panel has the MCP tools but not its resources.
+
+**The sampler's trigger / gate switch** (`sampleDefaults.play`, two buttons
+in the sample editor beside `loop`). `trigger`: a note plays the whole
+sample or region whatever the step's length. `gate`: it stops when the step
+ends, a drum kit included. Unset is the rule there always was (a drum kit
+rings half a second past its step, anything else stops with its note), so
+no saved song changes; the buttons light the nearer of the two
+(`samplePlayMode`, buffers.js) and a click makes it the track's own. The
+rule itself is one branch in `startSampleSource` (`opts.playMode`, passed by
+the transport and `hitOptsFor`). A looped sample has no end of its own and
+still stops with its note; a slice plays through unless set to gate; a
+computer-keyboard key let go leaves a triggered one-shot to play out. It
+rides in `sampleDefaults`, so save, undo, a patch and a jam carry it. The
+builder: `setTrack`'s `samplePlay` (MCP `set_track`). `test/samplePlay.test.js`.
+
+**The sampler's pitch select** (`.sq-samp__pitchlock`, the sample editor;
+`samplePitchMode`, buffers.js). `pitch lock`: a step's note is ignored
+(`t.pitchLock`, the checkbox this was). `follow notes: speed`: the note
+resamples the sample, so higher is shorter (`pitchLock` false). `follow
+notes: keep length` (`sampleDefaults.pitch: "shift"`, with `pitchLock`
+false, so it rides where `play` does and an older reader hears `speed`): the
+note changes the pitch and the length stays. The hit's opts carry
+`pitchShift`, and `SamplerVoice._hitShifted` plays the region as overlapping
+grains (`SHIFT_GRAIN` 70ms, one every `SHIFT_HOP` 35ms, Hann windows, the
+first starting full so the attack is kept), each resampled by fit x ratio
+while the place they are read from moves at the fit speed. Each grain's start
+is searched 12ms either side for the waveform that best matches where the
+last grain has got to (`makeShiftPlanner`, WSOLA, pure and tested: a held
+sine keeps its level), since plain overlap-add flutters at the hop rate.
+Grains are built a quarter second ahead off a timer the hit owns, as the
+granular voice's are. A note at the sample's own pitch takes the ordinary
+path. Limits: it is a granular shifter, so drums smear a little and a big
+shift sounds grainy; slices are not shifted; ping-pong loops forward. The
+builder: `setTrack`'s `samplePitch` (MCP `set_track`).
+`test/samplePitch.test.js`.
+
+**The sample editor's search** (the magnifier beside its file select;
+`openSampleFinder`, main.js): one box over the bundled samples (matched as
+you type, by name and kit, ▶ to hear) and freesound.org (on enter,
+`attachSoundSearch`). A pick loads through `loadBundledSample` /
+`putAudioOnTrack` and the editor resets its region and slices, as its
+select does.
+
+**Sounds from freesound.org** (`lib/freesound.js`, the `FREESOUND_API_KEY`
+secret; without it nothing below is offered). CC0 only: the search asks for
+the licence and every result's own licence is checked again (`soundFromApi`,
+`isCc0`), so a song made here never carries a sound that needs credit or has
+terms. The audio is freesound's mp3 PREVIEW (a token reads those; an
+original file needs a person's OAuth), capped at 10s for a sampler and 30s
+for a granular track (`SOUND_MAX_SECONDS`) and 900KB. A loaded sound is the
+track's OWN audio, exactly as a picked file is (`uploadAudio` base64,
+`sampleSource {kind: "upload", name, from: "freesound", soundId, by, license,
+url}`), so save, the per-song sample store in R2, undo, a jam and a patch
+carry it with no code of their own. Two ways in:
+
+- **The source pickers** (`attachSoundSearch`, main.js, in the sampler's and
+  the granular engine's source modal): a search box under the bundled list,
+  each result with ▶ (an `<audio>` on freesound's own preview URL) and its
+  name, which loads it through `putAudioOnTrack`, the routine a picked file
+  uses. It asks `GET /api/sounds?q=&max=` (search, the browser's cache only,
+  since the query is in the query string) and `GET /api/sounds/<id>` (the
+  bytes, same-origin so they can be decoded and kept; the licence checked
+  again). No account needed; 503 without a key, which the picker says.
+- **Compose** (`search_sounds`, `add_sound_track` in mcp/tools.mjs, flagged
+  `needs: "sounds"`): offered only where there is a key (`anthropicTools({sounds})`,
+  the job passes `soundsKey`; the stdio server reads the env var), at most
+  `SOUND_SEARCHES_PER_TURN` (8) searches and `SOUNDS_PER_TURN` (6) sounds a
+  turn, counted on the ctx. The model cannot hear a result, so it picks by
+  name, tags and length; the guide says to keep the kit on the bundled
+  samples and use this for the sound nothing here makes. They are the only
+  ASYNC handlers: `runTool` returns a promise for those and a plain result
+  for the rest, and the turn awaits it. The builder's `addTrack` takes
+  `upload: {name, audio, mime, source}` and stays pure; nothing the model
+  reads back carries the audio (`summarizeTrack().sound` names it, and the
+  shared `export_song` leaves it out).
+- Freesound's default quota is about 2000 requests a day for the whole
+  site, so `/api/sounds` and `/api/sounds/<id>` are counted per connection
+  (an IPv4 address or an IPv6 /64), `SOUNDS_PER_DAY` (200) a day in a
+  `ComposeLimits` object of its own (`lib/soundLimit.ts`), 429 past it. `test/freesound.test.js` runs all of it against a fetch of its own;
+  nothing here has been run against the live API.
+
+Adding a new engine: catalog entry + voice class dispatch in
+`buildVoiceForEngine` (or a `buildDrumSynthGraph` case + builder fn for
+analog-mono style) + `updatePlaitsControlsVisibility` labels + tips +
+`canModulate`/`voiceAutoKeysForEngine` entries + serialize/apply if it has
+unique state.
+
+**Slider tips per engine.** harm / timb / morph / decay (and the osc-mix and
+osc-mod rows) are one set of controls wired to every engine, so what they do is
+explained per engine as a tooltip, applied by `updatePlaitsControlsVisibility`
+alongside the relabelling: `PLAITS_MACRO_TIPS` (by Plaits model index) and
+`ENGINE_MACRO_TIPS` (by engine key, with `osc` / `oscMod` sub-objects) in
+catalog.js, plus the silverbox / contagion / granular / 808 / 909 tips written inline next
+to their labels. Each entry only needs the controls its engine actually shows.
+The right-click parameter menu reads these from the DOM, so the generic lines in
+`PARAM_DESCRIPTIONS` are a fallback for anything not covered.
+
+## Drum-kit flag (`t.isDrumKit`)
+
+Auto-detected at creation (`guessIsDrumKit`), per-track toggle. Blank steps
+default to C2 (MIDI 36); the sampler pitches from `pitchBase: 36` (C2
+natural) instead of 60; toggling on rewrites active steps to C2 across
+patterns.
