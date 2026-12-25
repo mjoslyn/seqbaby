@@ -110,5 +110,24 @@ through a 6ms fade on its gain).
 - **`paintTrackNow` caches the cells** on the track (`t._stepCells`,
   invalidated by `renderStepGrid`) and toggles only what changed — it runs per
   track per step.
+- **The meters and the beat pill's fill are scaled, not resized**
+  (`transform: scaleX`, meters.js / beat.js): a width is a layout, and nine
+  meters at 30Hz with a width transition measured ~70 layouts a second while
+  playing, plus a transition event per meter per repaint for React's root
+  listener to look at. The meter has no transition now.
+- **The racks' vinyl and hiss beds share one buffer a context**
+  (`vinylCrackleBuffer` / `tapeHissBuffer`, curves.js), each rack's loop
+  started at a random offset so two tracks' beds are not the same sound.
+- **`syncNamRig` returns early** unless the track owns its rig or was painted
+  as owning it (`t._namRigPainted`): it runs per track on every re-route and
+  panel edit, and its walk searched the whole document.
+- **A rack's bypassed AudioWorklet stages cost nothing** (measured: building
+  them lazily changed neither the audio thread's load nor the build time).
+  Chrome force-processes a worklet node only when it has NO output
+  connection; the rack's are wired to a dead-end gain. Keep that wiring.
+- **Measured, 8 tracks stopped, the audio thread still uses a large share of
+  a core**: a worklet voice's zeros are not flagged silent, so each track's
+  native chain (filter, eq, compressor, rack) runs in full, and an engaged
+  delay or reverb and every LFO add to it. Nothing is done about that yet.
 - Still on the list: `soloAudibleTracks` allocates per 16th; the keyboard arp
   and the granular sustain run on 25/50ms timers with a 120ms lookahead.

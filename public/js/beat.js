@@ -104,8 +104,9 @@ export function paintBeatIndicator(tick, rep) {
   if (lbl && lbl.textContent !== text) lbl.textContent = text;
   // Empty while stopped: a fill is a playhead, and nothing is playing.
   const fill = el.querySelector(".sq-beat__fill");
-  const w = state.playing && tick != null ? `${Math.round(((idx + 1) / steps) * 100)}%` : "0%";
-  if (fill && fill.style.width !== w) fill.style.width = w;
+  // scaled, not resized: a width is a layout a step (see meters.js)
+  const w = state.playing && tick != null ? `scaleX(${Math.round(((idx + 1) / steps) * 100) / 100})` : "scaleX(0)";
+  if (fill && fill._w !== w) { fill.style.transform = w; fill._w = w; }
   // The first step of a beat is lit, the bar's first more so.
   el.classList.toggle("is-beat", !!state.playing && tick != null && sub === 1);
   el.classList.toggle("is-bar", !!state.playing && tick != null && idx % (spb * currentIndicatorMeter().num) === 0);

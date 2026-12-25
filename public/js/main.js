@@ -88,7 +88,6 @@ function openAudioGate() {
     <div class="sq-audio__gate-note"><strong>designed for larger screens.</strong> the clip launcher, the arrangement, the mix decks and live code are desktop only.</div>
     <div class="sq-audio__gate-hint" aria-live="polite"></div>
     <button class="sq-audio__gate-btn" type="button">enable audio</button>
-    <div class="sq-audio__gate-status"></div>
   `;
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
@@ -104,23 +103,30 @@ function openAudioGate() {
     }, 180);
   }, 3200);
   const btn = modal.querySelector(".sq-audio__gate-btn");
-  const statusEl = modal.querySelector(".sq-audio__gate-status");
-  btn.addEventListener("click", async () => {
+  // The tap does the part that needs the gesture (the context's resume, the
+  // silent element's play: primeAudioForIOS, all synchronous) and the dialog
+  // goes at once. Building the voices and racks is main-thread work that
+  // needs no gesture, and waiting on it here left the dialog sitting on
+  // "unlocking…" for as long as that took. It runs a frame later, once the
+  // dialog's going has been painted; a play press meanwhile joins the same
+  // build (ensureAudio is single-flight), and one that fails says so on the
+  // status line and is tried again by the next press.
+  btn.addEventListener("click", () => {
     primeAudioForIOS();
-    btn.disabled = true;
-    statusEl.textContent = `unlocking… (ctx: ${state.audioCtx?.state || "?"})`;
-    try {
-      await ensureAudio();
-    } catch (err) {
-      statusEl.textContent = `failed: ${err?.message || err}`;
-      btn.disabled = false;
-      btn.textContent = "try again";
-      return;
-    }
-    statusEl.textContent = `ready (ctx: ${state.audioCtx?.state || "?"})`;
     clearInterval(tipTimer);
     overlay.remove();
-    setStatus(`audio ready (ctx: ${state.audioCtx?.state || "?"})`);
+    setStatus("starting audio…");
+    const build = () => {
+      ensureAudio().then(
+        () => setStatus(`audio ready (ctx: ${state.audioCtx?.state || "?"})`),
+        (err) => setStatus(`audio failed to start: ${err?.message || err}. press play to try again`, true),
+      );
+    };
+    // a frame for the paint, then a task; the timer alone if frames are not running
+    let ran = false;
+    const once = () => { if (!ran) { ran = true; build(); } };
+    requestAnimationFrame(() => setTimeout(once, 0));
+    setTimeout(once, 120);
   });
 }
 

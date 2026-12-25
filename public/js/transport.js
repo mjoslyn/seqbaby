@@ -175,7 +175,17 @@ function scheduleAtAudible(cb, audioTime, extra = 0) {
  * first play. Safe to call repeatedly.
  * @returns {Promise<void>}
  */
-export async function ensureAudio() {
+// Single-flight: the phone's audio gate starts this behind its tap and a play
+// press can land while it is still building, and two runs at once would each
+// do the touch kick below (a suspend under the other's resume). A failed run
+// clears the slot so the next press tries again.
+let _ensuring = null;
+export function ensureAudio() {
+  if (state.ready) return Promise.resolve();
+  if (!_ensuring) _ensuring = buildAudio().finally(() => { _ensuring = null; });
+  return _ensuring;
+}
+async function buildAudio() {
   if (state.ready) return;
   // state.audioCtx + Tone.setContext are wired up at init() time; the
   // transport is always Tone.getTransport() (see init() for why not

@@ -34,6 +34,11 @@ export function syncNamRig(t) {
   if (!t) return;
   const on = namOwnsRig(t);
   if (t.voice && t.voice._rigDi !== on) t.voice.setRigBypass?.(on);
+  // Nothing owned and nothing painted as owned: no rows to look for. This
+  // runs for every track on every re-route and every panel edit, and the
+  // walk below is a search of the whole document.
+  if (!on && !t._namRigPainted) return;
+  t._namRigPainted = on;
   // the panel may have been moved into a modal, so look wherever the track's controls are
   const roots = new Set([t.el]);
   if (typeof document !== "undefined") document.querySelectorAll(`[data-track-id="${t.id}"]`).forEach((r) => roots.add(r));
