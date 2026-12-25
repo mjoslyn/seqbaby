@@ -10,6 +10,7 @@ import EngineScripts from "@/app/EngineScripts";
 import OpenSongOnLoad from "@/app/OpenSongOnLoad";
 import SharedPlaylistOnLoad from "@/app/SharedPlaylistOnLoad";
 import DefaultTemplate from "@/app/DefaultTemplate";
+import StaleDeploy from "@/app/StaleDeploy";
 import SetRecordPanel from "@/app/SetRecordPanel";
 import StudioBreadcrumb from "@/app/StudioBreadcrumb";
 import { AccountBar } from "@/app/AccountBar";
@@ -272,6 +273,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Searc
       <StudioBody html={STUDIO_BODY} />
       <EngineScripts />
       <ScriptLoader />
+      {!embed && <StaleDeploy />}
       {!embed && <OpenSongOnLoad />}
       {!embed && <SharedPlaylistOnLoad />}
       {!embed && <DefaultTemplate />}

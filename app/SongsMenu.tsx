@@ -243,7 +243,19 @@ export default function SongsMenu() {
 
   const doLoad = useCallback(async (song: SongListItem) => {
     if (!(await confirmOpen(`"${song.title}"`))) return;
-    const res = await loadSong(song.id);
+    let res: Awaited<ReturnType<typeof loadSong>>;
+    try {
+      res = await loadSong(song.id);
+    } catch {
+      // The call never ran. Most often this page is older than the deploy:
+      // a build names its server actions afresh, so a page loaded before one
+      // (an installed app stays loaded for days) asks for an action the
+      // server no longer has, and gets a 409. The song's own URL is a fresh
+      // page on the new build, which opens it (OpenSongOnLoad). Leaving was
+      // already agreed to above.
+      location.assign(`/studio?open=${encodeURIComponent(song.id)}`);
+      return;
+    }
     if (res.error) return setStatus({ text: res.error, err: true });
     try {
       window.seqbaby?.applySet(res.data);

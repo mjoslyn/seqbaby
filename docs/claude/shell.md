@@ -90,6 +90,31 @@ The shell moved off Supabase and Netlify. What each piece is now:
   columns computed). The endpoint is off unless the `MIGRATION_TOKEN` secret
   is set; delete it after.
 
+### A page that outlives a deploy (`app/StaleDeploy.tsx`)
+
+Every build names its server actions afresh: an action's id is a hash salted
+with the build's encryption key (`serverReferenceHashSalt`), and the key is
+random per build unless `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` is set in the
+build's environment. So a studio loaded before a deploy, which an installed
+app is for days, calls actions the new Worker does not have. Next answers 409
+with `x-nextjs-action-not-found` and the call REJECTS in the caller. Awaited
+bare, that was a tap that did nothing: found as "tapping a song in the songs
+menu does not open it", on a phone that had the app open across three pushes
+to `main` (the Worker's log showed the 409s on `POST /studio`).
+
+- `doLoad` (SongsMenu.tsx) catches the rejection and goes to
+  `/studio?open=<id>`, a fresh page on the new build that opens the song.
+- `StaleDeploy` listens for an unhandled `UnrecognizedActionError`
+  (`unstable_isUnrecognizedActionError`) and says the page is old, with a
+  reload button. It does not reload by itself: the song may not be saved.
+- Saves already answered `{error}` on a rejection (`trySave`).
+- A new call site should not await an action bare where a silent failure
+  would look like a dead button.
+
+Setting `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (a base64 AES key, 32 bytes) as
+a build variable in Workers Builds keeps the ids the same from one deploy to
+the next, so an old page keeps working unless an action was renamed or moved.
+
 ## Admin, plans and suspensions (`app/admin`, `lib/plans.js`, `lib/data/admin.js`)
 
 `/admin` lists every account (search, filter by plan or suspension, 50 a
