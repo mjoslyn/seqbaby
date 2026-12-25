@@ -147,7 +147,7 @@ export function AccountBar({
         else home.appendChild(el);
       }
     };
-    const mq = window.matchMedia("(max-width: 768px)");
+    const mq = window.matchMedia("(max-width: 768px), (max-height: 500px) and (pointer: coarse)");
     const place = () => {
       if (!mq.matches) return goHome();
       for (const { el } of moved) slot.appendChild(el);

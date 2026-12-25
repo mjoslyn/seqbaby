@@ -21,7 +21,7 @@ import { state } from "./state.js";
 
 export const VIEWS = ["groove", "clips", "arrange", "piano", "mix"];
 const KEY = "seqbaby.view.v1";
-const MOBILE = "(max-width: 768px)";
+const MOBILE = "(max-width: 768px), (max-height: 500px) and (pointer: coarse)";
 
 /** @type {Array<(view: string) => void>} */
 const listeners = [];

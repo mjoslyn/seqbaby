@@ -306,9 +306,48 @@ export function meterOptions(patIdx) {
   return list.map((o) => `<option value="${o}"${o === v ? " selected" : ""}>${o}</option>`).join("");
 }
 
+// ---- the bank: sixteen slots on the bar at a time ---------------------------
+//
+// On desktop the bar draws one row of sixteen (style.css hides the other half
+// by the grid's data-bank), with a button beside it for the other sixteen. It
+// follows the scene: a switch into the other half, by hand or by the chain,
+// turns the bank. Hovering the button with a pattern in the hand turns it too,
+// so a drag can cross. The view's alone: not saved, not the song's.
+let _bank = 0, _bankSeen = -1, _bankBtn = null;
+function paintBank() {
+  const grid = document.getElementById("pattern-grid");
+  if (!grid) return;
+  grid.dataset.bank = String(_bank);
+  if (!_bankBtn) return;
+  _bankBtn.textContent = _bank ? "17-32" : "1-16";
+  let other = false;
+  for (let i = 0; i < 16; i++) if (isPatternNonEmpty((_bank ? 0 : 16) + i)) { other = true; break; }
+  _bankBtn.classList.toggle("has-more", other);
+  _bankBtn.title = `showing patterns ${_bank ? "17 to 32" : "1 to 16"}: click for the other sixteen${other ? " (some of them have notes)" : ""}`;
+}
+function followBank() {
+  const at = state.queuedPattern != null && state.queuedPattern >= 0 ? state.queuedPattern : state.activePattern;
+  if (at !== _bankSeen) { _bankSeen = at; _bank = at >= 16 ? 1 : 0; }
+  paintBank();
+}
+function ensureBankBtn(grid) {
+  if (_bankBtn) return;
+  _bankBtn = document.createElement("button");
+  _bankBtn.type = "button";
+  _bankBtn.id = "pattern-bank";
+  _bankBtn.className = "sq-btn--ghost sq-pattern__bank";
+  const flip = () => { _bank = _bank ? 0 : 1; paintBank(); };
+  _bankBtn.addEventListener("click", flip);
+  _bankBtn.addEventListener("dragenter", (e) => { e.preventDefault(); flip(); });
+  grid.before(_bankBtn);
+  setInterval(followBank, 250);
+}
+
 export function renderPatternGrid() {
   const grid = document.getElementById("pattern-grid");
   if (!grid) return;
+  ensureBankBtn(grid);
+  followBank();
   grid.replaceChildren();
   for (let i = 0; i < PATTERN_COUNT; i++) {
     const cell = document.createElement("button");

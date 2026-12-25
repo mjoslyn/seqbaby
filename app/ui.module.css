@@ -706,7 +706,7 @@ a.bylineLike { text-decoration: none; }
 @media (pointer: coarse), (max-width: 560px) { .cxKeys { visibility: hidden; } }
 /* which deck a turn is about (the mix view's deck B is desktop only) */
 .chatDeckSelect { min-width: 0; }
-@media (max-width: 768px) { .chatDeckSelect { display: none; } }
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) { .chatDeckSelect { display: none; } }
 /* The bar is inside the drawer, so a closed drawer says nothing about an
    audition that is still playing. The button does. */
 .composeBtnHolding { border-color: #6ee7b7; color: #6ee7b7; }
@@ -809,7 +809,7 @@ a.bylineLike { text-decoration: none; }
 /* Above phone width: the drawer proper, pinned to the right edge, full
    height. Higher than an engine modal (z-index 200) and the mobile bar's
    raised state (250) -- composing should stay reachable over either. */
-@media (min-width: 769px) {
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (not (pointer: coarse)) {
   .chatBackdrop {
     display: block;
     position: fixed;
@@ -851,7 +851,7 @@ a.bylineLike { text-decoration: none; }
 /* by the viewport whatever the bar does.                        */
 /* ============================================================ */
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
   .topBar { padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); gap: 6px; }
 
   /* A phone's bar has room for the title and a face, not the sentence: the
@@ -1033,7 +1033,7 @@ a.bylineLike { text-decoration: none; }
 /* A phone gets the full width; a small tablet does not: a 700px-wide row of
    seven buttons reads as a mistake, so above phone width the sheet and the
    panels hang off the right, under the button that opened them. */
-@media (min-width: 481px) and (max-width: 768px) {
+@media (min-width: 481px) and (max-width: 768px), (min-width: 481px) and (max-height: 500px) and (pointer: coarse) {
   .barItemsOpen { max-width: 340px; margin-left: auto; }
   .panel { max-width: 420px; margin-left: auto; }
   .chatPanel { max-width: none; margin-left: 0; }
@@ -1090,7 +1090,7 @@ a.bylineLike { text-decoration: none; }
 }
 .songRowTags { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 4px; }
 .songRowTagsEdit { margin: 0 0 4px; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
   .tagField { font-size: 14px; padding: 6px 2px; }
   .tagChip { font-size: 12px; }
 }

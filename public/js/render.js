@@ -22,7 +22,7 @@ import { euclideanRhythm, refreshEuclidUI, renderEuclidPanel, wireEuclidPanel } 
 import { refreshChanceUI, renderChancePanel, wireChancePanel } from "./chance.js";
 import { randomizeMelody, randomizeTimbre } from "./generate.js";
 import { GUITAR_DEFAULTS, GUITAR_NUM_KEYS, GUITAR_SEL_KEYS, GUITAR_TONE_NAMES, guitarTone, guitarToneDescription } from "./guitar.js";
-import { ICON_CHANCE, ICON_CLEAR, ICON_DICE, ICON_EUCLID, ICON_FILTER, ICON_FX, ICON_LEN_HALF, ICON_LEN_PLUS1, ICON_LOAD, ICON_ROLL, ICON_SAVE, ICON_SLIDERS, ICON_WAV, ICON_AUT, ICON_EQ, ICON_INSTRUMENT, ICON_MOD, ICON_SEMI_DOWN, ICON_SEMI_UP, ICON_SHIFT_LEFT, ICON_SHIFT_RIGHT } from "./icons.js";
+import { ICON_CHANCE, ICON_CLEAR, ICON_DICE, ICON_EUCLID, ICON_FILTER, ICON_FX, ICON_LOAD, ICON_ROLL, ICON_SAVE, ICON_SLIDERS, ICON_WAV, ICON_AUT, ICON_EQ, ICON_INSTRUMENT, ICON_MOD } from "./icons.js";
 import { refreshKnobRange, setKnobReadout, upgradeKnobs } from "./knob.js";
 import { canModulate, freshLfoEntry, lfoBipolar, lfoEuclid, lfoPhase, lfoRateLabel, syncLFO, trackLfoKeys } from "./lfo.js";
 import { autoOwns, fxShown, modOwns, refreshPanelBadges, refreshParamIndicators, trackControl } from "./paramTargets.js";
@@ -612,9 +612,10 @@ export function placeBusesLast() {
 }
 
 // A phone-only quick-access row: instrument / fx / filter / eq / mod / aut on
-// one line, then semi − / semi + / shift ◂ / shift ▸ / +1 / /2 on the next,
-// pulled out of their desktop homes (the panel button group, the oct cluster
-// and the len-extend cluster) into one row of their own right after the head — visually below the generator icons, since everything else
+// one joined line, pulled out of the desktop's panel button group into a row
+// of their own right after the head (the pattern's semi / shift / length
+// buttons were a second line here; they are in the "more" menu, whole, so the
+// step grid starts a row higher) — visually below the generator icons, since everything else
 // in the head past that point is hidden into the "more" menu on a phone.
 // Built from the SAME matchMedia breakpoint the head's own mobile CSS uses
 // (PHONE_MQ, dom.js), not isMobileDevice() (which also fires for a
@@ -647,12 +648,6 @@ const QUICKROW_ICON_BTNS = [
   { sel: ".sq-track__eq", icon: ICON_EQ, label: "eq" },
   { sel: ".sq-track__mod", icon: ICON_MOD, label: "mod" },
   { sel: ".track-aut", icon: ICON_AUT, label: "aut" },
-  { sel: ".track-semi-down", icon: ICON_SEMI_DOWN, label: "semi −" },
-  { sel: ".track-semi-up", icon: ICON_SEMI_UP, label: "semi +" },
-  { sel: ".track-shift-left", icon: ICON_SHIFT_LEFT, label: "shift ◂" },
-  { sel: ".track-shift-right", icon: ICON_SHIFT_RIGHT, label: "shift ▸" },
-  { sel: ".track-len-plus1", icon: ICON_LEN_PLUS1, label: "+1" },
-  { sel: ".track-len-half", icon: ICON_LEN_HALF, label: "/2" },
 ];
 
 function applyQuickRow(t) {
@@ -1747,14 +1742,15 @@ export function renderTrack(t) {
   // extras (save/load patch, len-extend, oct/semi, synth params, dup, remove).
   const moreBtn = document.createElement("button");
   moreBtn.type = "button";
-  moreBtn.className = "sq-track__more sq-icon-btn sq-btn--ghost sq-mobile-only";
+  moreBtn.className = "sq-track__more sq-icon-btn sq-btn--ghost";
   moreBtn.setAttribute("aria-pressed", "false");
   moreBtn.setAttribute("aria-label", "show more track controls");
   moreBtn.title = "more";
   // Names itself on a phone, where its tooltip is unreachable — see the icon
   // buttons block in the mobile section of style.css.
   moreBtn.dataset.label = "more";
-  moreBtn.innerHTML = ICON_SLIDERS;
+  moreBtn.innerHTML = ICON_SLIDERS + `<span class="sq-track__more-text">more</span>`;
+  moreBtn.title = "more: shift the pitch, copy or paste the pattern, duplicate or remove the track";
   moreBtn.addEventListener("click", () => {
     if (t._trackMenuModal) { t._trackMenuModal.close(); return; }
     openTrackMenu(t);

@@ -6,8 +6,19 @@
 // goes to the track, as the transport's `track` select does), `m` and `s`.
 // Fill and the mute scenes (#perf, perform.js) sit at its left while it is
 // showing, and go back to the transport's note row in the other views, which
-// have no bar. Desktop only: on a phone the bar is hidden and #perf stays
-// where the live menu finds it.
+// have no bar. On a phone the bar shows too (the way to another track, and its
+// mute, without scrolling to its card), but #perf stays where the live menu
+// finds it.
+//
+// Two more things live here because they are about the same strip of chrome.
+// COMPACT (desktop, the bar's `compact` button, on by default, kept per
+// browser): every track but the open one is a single row (fold, name, solo,
+// mute, vol, its step grid), so a whole song's grids are on screen at once.
+// The open track is the one last gone to (a chip, the transport's track
+// select, a row's own fold button); the fold button on the open card shuts it.
+// The shape is all style.css's (`body.sq-compact`, `.sq-track.is-open`).
+// And on a phone, `body.sq-scrolled` once the page has moved, which the
+// stylesheet reads to draw the transport as one short row.
 //
 // The buttons are skins: each `.click()`s the track's own, so one piece of
 // code owns what mute and solo mean (bus mute, noise beds, a drone's latch),
@@ -28,7 +39,44 @@ const lit = new Map();   // track id -> the chip lit for it
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const tracks = () => state.tracks.filter((t) => inSong(t) && !t._leaving);
-const showing = () => !isPhoneLayout() && (state.view || "groove") === "groove";
+const showing = () => (state.view || "groove") === "groove";
+
+// ---- compact tracks -------------------------------------------------------
+const COMPACT_KEY = "seqbaby.compact.v1";
+let compact = true, openId = null, shutAll = false, compactBtn = null;
+try { const v = localStorage.getItem(COMPACT_KEY); if (v != null) compact = v === "1"; } catch {}
+
+/** Make the cards agree: the body's class, a fold button a card, one card open. */
+function paintCompact() {
+  document.body.classList.toggle("sq-compact", compact);
+  compactBtn?.setAttribute("aria-pressed", String(compact));
+  const list = state.tracks.filter((t) => t.el);
+  if (!shutAll && !list.some((t) => t.id === openId)) {
+    openId = (list.find((t) => t.id === state.activeTrackId) || list[0])?.id ?? null;
+  }
+  for (const t of list) {
+    const on = !shutAll && t.id === openId;
+    t.el.classList.toggle("is-open", on);
+    let fold = t.el.querySelector(":scope > .sq-track__fold");
+    if (!fold) {
+      fold = document.createElement("button");
+      fold.type = "button";
+      fold.className = "sq-track__fold sq-btn--ghost";
+      t.el.prepend(fold);
+    }
+    fold.textContent = on ? "▾" : "▸";
+    fold.setAttribute("aria-expanded", String(on));
+    const name = (t.name || "").trim() || "track";
+    fold.title = on ? `fold ${name} down to one row` : `open ${name}: its instrument, panels and full step grid`;
+    fold.setAttribute("aria-label", fold.title);
+  }
+}
+
+function openTrack(id) {
+  if (id == null) shutAll = true;
+  else { shutAll = false; openId = id; }
+  paintCompact();
+}
 
 function signature(list) {
   return list.map((t) => `${t.id}:${t.name}:${t.muted ? 1 : 0}${t.soloed ? 1 : 0}${t.engineKey === "bus" ? "b" : ""}${state.activeTrackId === t.id ? "a" : ""}`).join("|");
@@ -78,7 +126,7 @@ function flash() {
 function seatPerf() {
   const perf = document.getElementById("perf");
   if (!perf || !bar || perf.closest(".sq-modal")) return;   // the live menu has it
-  const want = showing() ? bar : perfHome?.parent;
+  const want = showing() && !isPhoneLayout() ? bar : perfHome?.parent;
   if (!want || perf.parentNode === want) return;
   if (want === bar) bar.insertBefore(perf, chips);
   else if (perfHome.next && perfHome.next.parentNode === want) want.insertBefore(perf, perfHome.next);
@@ -89,6 +137,22 @@ function sync() {
   seatPerf();
   lastSig = "";
   paint();
+  paintCompact();
+}
+
+/** A phone's transport folds to one row once the page has scrolled. The two
+ *  thresholds are apart because folding it shortens the page under the finger. */
+function watchScroll() {
+  let on = false;
+  const look = () => {
+    const y = window.scrollY;
+    const want = isPhoneLayout() && (on ? y > 24 : y > 140);
+    if (want === on) return;
+    on = want;
+    document.body.classList.toggle("sq-scrolled", on);
+  };
+  window.addEventListener("scroll", look, { passive: true });
+  PHONE_MQ?.addEventListener?.("change", look);
 }
 
 export function initTrackBar() {
@@ -109,6 +173,26 @@ export function initTrackBar() {
     paint();
   });
 
+  compactBtn = document.createElement("button");
+  compactBtn.type = "button";
+  compactBtn.className = "sq-btn--ghost sq-track-bar__compact";
+  compactBtn.textContent = "compact";
+  compactBtn.title = "compact: every track but the open one is a single row, so all the step grids are on screen. Open a track from its chip here or the arrow on its row";
+  compactBtn.addEventListener("click", () => {
+    compact = !compact;
+    try { localStorage.setItem(COMPACT_KEY, compact ? "1" : "0"); } catch {}
+    paintCompact();
+  });
+  bar.appendChild(compactBtn);
+  document.addEventListener("click", (e) => {
+    const fold = e.target.closest?.(".sq-track__fold");
+    if (!fold) return;
+    const t = state.tracks.find((x) => x.el === fold.parentNode);
+    if (t) openTrack(t.el.classList.contains("is-open") ? null : t.id);
+  });
+  window.addEventListener("seqbaby:focustrack", (e) => { if (e.detail?.id != null) openTrack(e.detail.id); });
+  watchScroll();
+
   // The pattern bar's height is this bar's sticky offset.
   const pat = document.querySelector(".sq-pattern-bar");
   if (pat && typeof ResizeObserver !== "undefined") {
@@ -119,7 +203,8 @@ export function initTrackBar() {
   PHONE_MQ?.addEventListener?.("change", sync);
   // Mutes move from many places (a card, a scene, undo, a controller): a
   // cheap look a few times a second catches them all.
-  setInterval(paint, 200);
+  // The same look gives a track made since (add, duplicate) its fold button.
+  setInterval(() => { paint(); if (state.tracks.some((t) => t.el && !t.el.querySelector(":scope > .sq-track__fold"))) paintCompact(); }, 200);
   sync();
   requestAnimationFrame(flash);
 }
