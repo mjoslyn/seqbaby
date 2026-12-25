@@ -1,6 +1,6 @@
 import { installAppApi } from "./appApi.js";
 import { buildBeatIndicator, paintBeatIndicator } from "./beat.js";
-import { bounceAudio, showBounceDialog } from "./bounce.js";
+import { bounceAudio, bounceOnServer, showBounceDialog } from "./bounce.js";
 import { loadBuffer, normalizeAudioBuffer } from "./buffers.js";
 import { ACOUSTIC_KITS, BUNDLED_SAMPLES, GRANULAR_SAMPLES, GRANULAR_SAMPLE_BASE, GRANULAR_SAMPLE_CREDIT, SAMPLE_KIT_LABELS, bundledSampleUrl, rebuildEngineCatalog } from "./catalog.js";
 import { LFO_KEYS, PATTERN_COUNT } from "./constants.js";
@@ -39,6 +39,7 @@ import { attachLevelDrag, setActiveTrack } from "./render.js";
 import { initScaleUI, openChordMenu, syncChordUI } from "./scaleUI.js";
 import { inJam, jamTogglePlay } from "./jam.js";
 import { installLeaveGuard, loadShareFromUrl, onExportSet, onImportSet, onLeaveStudio, onLoadSet, onSaveSet, onShareSet, STARTER_TRACKS } from "./session.js";
+import { makeOfflineContext, offlineSpec } from "./offline.js";
 import { state, switchPattern } from "./state.js";
 import { renderStepGrid } from "./stepGrid.js";
 import { createTrack } from "./track.js";
@@ -159,6 +160,8 @@ export function initSilentAudioLoop() {
 // check misses it, so no recovery path ever fires and the app stays silent
 // until reload. Use this everywhere a resume decision is made.
 export function needsResume(ctx) {
+  // an offline render's context (offline.js) is not one a gesture resumes
+  if (state.offline) return false;
   return !!ctx && (ctx.state === "suspended" || ctx.state === "interrupted");
 }
 
@@ -668,14 +671,18 @@ export function init() {
   // output crackles. Pattern playback is scheduled ahead of time, so mobile
   // can afford "playback" (larger buffer); Chrome's ctx.outputLatency feeds
   // visualOutputLatency() so the playhead stays aligned with the ear.
-  state.audioCtx = new AudioContext({ latencyHint: isMobileDevice() ? "playback" : "interactive" });
+  // `?offline=` (offline.js): this engine is a render, not a studio. Its
+  // context is an OfflineAudioContext and Tone's clock is ticked by the render.
+  const offline = offlineSpec();
+  if (offline) state.audioCtx = makeOfflineContext(offline);
+  else state.audioCtx = new AudioContext({ latencyHint: isMobileDevice() ? "playback" : "interactive" });
   shimFirefoxListenerParams(state.audioCtx);
   // `true` disposes Tone's default context: closes its AudioContext (which
   // the old Tone.Transport path used to resume on play, an idle second audio
   // thread for the whole session) and stops its 20Hz worker ticker. Anything
   // still reaching for Tone.Transport / Tone.Draw now fails loudly instead of
   // quietly running on the wrong clock.
-  Tone.setContext(state.audioCtx, true);
+  if (!offline) Tone.setContext(state.audioCtx, true);
   memoizeOscillatorInitialValue();
   // Widen the transport's scheduler lookahead. Tone's clock ticks on the main
   // thread; when that thread stalls (layout, GC, a heavy pattern switch — all
@@ -693,7 +700,7 @@ export function init() {
     // loop (audio lands late relative to the beat). Give it the same wider
     // window as mobile; latency is irrelevant for pattern playback.
     const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-    ctxWrap.lookAhead = (isMobileDevice() || isSafari) ? 0.25 : 0.15;
+    if (!offline) ctxWrap.lookAhead = (isMobileDevice() || isSafari) ? 0.25 : 0.15;
   } catch (e) { console.warn("lookAhead tune failed", e); }
   // Track when the output pipeline first actually starts running, and pin it
   // open. Two jobs:
@@ -802,18 +809,27 @@ export function init() {
     const prev = label.textContent;
     label.textContent = "rendering…";
     setStatus(`rendering ${opts.bars} bar${opts.bars === 1 ? "" : "s"} to ${opts.format}…`);
+    const song = mode === "track" ? "song" : "pattern";
     try {
-      await bounceAudio({
-        bars: opts.bars,
-        format: opts.format,
-        chainWhole: mode === "track",
-        fileStem: mode === "track" ? "song" : "pattern",
-        filename: opts.filename,
-      });
-      setStatus(`render ready — downloaded`);
+      if (opts.server) {
+        const url = await bounceOnServer({ mode: song, filename: opts.filename, stems: opts.stems, tail: opts.tail });
+        setStatus(url ? "rendered on the server: the link is ready" : "render ready");
+      } else {
+        await bounceAudio({
+          mode: song,
+          stems: opts.stems,
+          tail: opts.tail,
+          bars: opts.bars,
+          format: opts.format,
+          chainWhole: mode === "track",
+          fileStem: song,
+          filename: opts.filename,
+        });
+        setStatus(`render ready — downloaded`);
+      }
     } catch (err) {
       console.error(err);
-      setStatus(`render failed — see console`, true);
+      setStatus(`render failed: ${err?.message || "see console"}`, true);
     } finally {
       btn.disabled = false;
       label.textContent = prev;

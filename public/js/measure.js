@@ -41,7 +41,7 @@ function slotsToHear(session, max) {
  * in order and then moves the buses to the end (placeBusesLast), so that is
  * the order to expect; anything else is matched by engine and name.
  */
-function liveTracks(session) {
+export function liveTracks(session) {
   const src = session.tracks || [];
   const order = [...src.keys()].sort((a, b) => (src[a]?.engineKey === "bus") - (src[b]?.engineKey === "bus") || a - b);
   const out = new Array(src.length).fill(null);

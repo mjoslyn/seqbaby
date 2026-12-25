@@ -54,6 +54,8 @@
       { "name": "JAM_ROOM", "class_name": "JamRoom" },
       { "name": "COMPOSE_JOB", "class_name": "ComposeJob" },
       { "name": "COMPOSE_LIMITS", "class_name": "ComposeLimits" },
+      // A song rendered to a file behind a link (workers/bounceJob.ts).
+      { "name": "BOUNCE_JOB", "class_name": "BounceJob" },
       // OpenNext's revalidation queue (one per page being regenerated).
       { "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }
     ]
@@ -62,7 +64,8 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["JamRoom", "ComposeJob", "ComposeLimits", "DOQueueHandler"]
-    }
+    },
+    { "tag": "v2", "new_sqlite_classes": ["BounceJob"] }
   ],
   // Sign-up confirmations, magic links and password resets. The sending
   // domain has to be onboarded first: npx wrangler email sending enable <domain>

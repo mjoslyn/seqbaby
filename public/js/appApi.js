@@ -33,6 +33,8 @@ import { addMasterBus, removeMasterBus, loadDeckA, setDeckAPlaying, setXfadeOn, 
 import { offerSharedPlaylist } from "./mixView.js";
 import { requestPatternSwitch, state } from "./state.js";
 import { measureSet } from "./measure.js";
+import { renderOffline } from "./offline.js";
+import { planBounce, renderFiles, zipStore } from "./bounce.js";
 import { captureStart, closeReplay, forkPoint, loadReplay, openFork, pauseReplay, playReplay, replayState, seekReplay, setRecordState, toggleSetRecord } from "./setRecorder.js";
 import { clearCues, cueConfig, setCue, toggleCue } from "./cue.js";
 import { setFill, setMuteScene } from "./perform.js";
@@ -150,6 +152,15 @@ export function installAppApi() {
     // section at a time (measure.js). It REPLACES this engine's session, so it
     // is for the hidden player frame only: the compose panel's listen.
     measure: measureSet,
+    // The same frame booted with `?offline=`: the session rendered faster
+    // than real time on an OfflineAudioContext (offline.js, bounce.js).
+    renderOffline,
+    // The open song rendered to WAV files without the dialog (bounce.js):
+    // `mode` "pattern" or "song", `opts` {stems, tail, stem: the file name}.
+    // `pattern` names the slot a pattern render holds (the scene's otherwise).
+    bounce: (mode, opts = {}) => renderFiles(planBounce(mode, opts.pattern), opts),
+    planBounce,
+    zip: zipStore,
     // A longer scheduling lookahead while something heavy shares this main
     // thread (lookahead.js): the hidden frame above building a song while
     // this studio plays.
