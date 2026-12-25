@@ -802,6 +802,7 @@ export const STUDIO_BODY = String.raw`
          scenes are hidden in the transport below 768px and this button hosts
          them in one modal (openPerformMenu, perform.js). Lit while any of
          them is on. -->
+    <button id="clip-pad-btn" class="sq-mobile-only sq-btn--ghost sq-icon-btn" data-label="clips" type="button" aria-pressed="false" aria-label="clip launcher: launch a pattern on one track, or a scene on all of them" title="clips: launch a pattern on one track, or a scene on all of them"></button>
     <button id="perf-menu-btn" class="sq-mobile-only sq-btn--ghost sq-icon-btn" data-label="live" type="button" aria-pressed="false" aria-label="live controls: master, cue, go to a track, fill and mute scenes" title="live: master, cue, go to a track, fill and the mute scenes"></button>
     <!-- The code drawer (codePanel.js): Strudel live coding, run into
          the song without stopping the transport. -->

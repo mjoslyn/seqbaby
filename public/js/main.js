@@ -13,6 +13,7 @@ import { openMacroPads } from "./macro.js";
 import { installCodePanel } from "./codePanel.js";
 import { installViews } from "./views.js";
 import { installClipView } from "./clipView.js";
+import { installClipPad } from "./clipPad.js";
 import { installArrangeView } from "./arrangeView.js";
 import { installPianoView } from "./pianoView.js";
 import { installMixView } from "./mixView.js";
@@ -917,6 +918,7 @@ export function init() {
   // The three views of the song (views.js): the switcher, the clip grid and
   // the arrangement, the last two drawn only while open.
   installClipView();
+  installClipPad();
   installArrangeView();
   installPianoView();
   installMixView();

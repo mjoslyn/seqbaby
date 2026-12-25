@@ -65,6 +65,7 @@ export const ENGINE_MODULES = [
   "chance.js",
   "chanceGen.js",
   "clipView.js",
+  "clipPad.js",
   "clips.js",
   "codePanel.js",
   "constants.js",
