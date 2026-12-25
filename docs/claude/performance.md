@@ -234,8 +234,9 @@ An M-VAVE FM-1 (a pocket FM synth: 27 keys, 14 buttons, 7 encoders, 41 LEDs, a
 240x240 screen) flashed with the firmware in `firmware/fm1` is the studio's
 controller over USB. The transport's `fm-1 alpha` button (note row, desktop)
 connects it. On a phone the button is in the `live` menu
-(`openPerformMenu`, its `controller` row), where a press and hold (the
-right-click) opens the emulator in a tab of its own.
+(`openPerformMenu`, its `controller` row), where a tap is the same
+click. The emulator opens on `contextmenu` alone, which a long press sends
+on Android and iOS Safari does not.
 
 - **Alpha, the USB path on** (`REAL_DEVICE = true`, fm1.js). The firmware
   is new on a real FM-1. A click connects to an emulator already open, else
