@@ -1426,10 +1426,11 @@ function emuAccess(onChange) {
 }
 
 /**
- * Alpha: the emulator only. A real FM-1 on USB is switched off until the
- * firmware has been run on one, so nothing here asks for MIDI.
+ * A real FM-1 on USB: the button's click asks for MIDI with SysEx when no
+ * emulator is open. Still alpha (the firmware is new on real hardware);
+ * false puts the button back to the emulator alone, with no MIDI asked.
  */
-const REAL_DEVICE = false;
+const REAL_DEVICE = true;
 
 function openEmulator() {
   try { window.open(EMU_URL, "seqbaby-fm1", "width=920,height=860"); } catch {}
