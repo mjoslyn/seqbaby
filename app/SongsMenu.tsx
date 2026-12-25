@@ -243,6 +243,16 @@ export default function SongsMenu() {
 
   const doLoad = useCallback(async (song: SongListItem) => {
     if (!(await confirmOpen(`"${song.title}"`))) return;
+    // The menu closes on the tap, not when the song has arrived: on a phone
+    // it is a sheet over the studio, and a song's round trip plus its load is
+    // seconds of a list that looks like it ignored the tap. A failure puts
+    // the panel back with its reason.
+    closeWith("opening\u2026", 20000);
+    const failed = (text: string) => {
+      setFlash("");
+      setOpen(true);
+      setStatus({ text, err: true });
+    };
     let res: Awaited<ReturnType<typeof loadSong>>;
     try {
       res = await loadSong(song.id);
@@ -256,7 +266,7 @@ export default function SongsMenu() {
       location.assign(`/studio?open=${encodeURIComponent(song.id)}`);
       return;
     }
-    if (res.error) return setStatus({ text: res.error, err: true });
+    if (res.error) return failed(res.error);
     try {
       window.seqbaby?.applySet(res.data);
       setOpenSong({
@@ -268,7 +278,7 @@ export default function SongsMenu() {
       syncSongUrl(song.id);
       closeWith(res.isTemplate ? "from template: saving makes a new song" : "opened", 3000);
     } catch (e) {
-      setStatus({ text: `could not open it: ${(e as Error).message}`, err: true });
+      failed(`could not open it: ${(e as Error).message}`);
     }
   }, [closeWith]);
 
@@ -564,6 +574,7 @@ export default function SongsMenu() {
               isTemplate: song.is_template,
             });
             syncSongUrl(song.id);
+            closeWith("opened", 3000);
           }}
           onChanged={refresh}
           setStatus={setStatus}

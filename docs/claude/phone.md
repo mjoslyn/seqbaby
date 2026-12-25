@@ -159,6 +159,11 @@ sheet under it.
   under 768px `.panel` is a fixed sheet at the bottom of the screen — which is
   also where a thumb is. `fixed` is against the viewport, so it lands in the
   same place whether the button is in the bar or in the menu sheet.
+- **The songs panel closes on the tap that opens a song**, not when the
+  song has arrived (`doLoad`): the round trip and the load are seconds, and
+  a sheet still showing its list reads as a tap that was ignored. A failure
+  puts the panel back with the reason. Opening an older version from the
+  tree closes it too.
 - **A question asked from the sheet goes over it.** Opening a song with
   unsaved changes asks first (`confirmDiscard`, an engine dialog at z-index
   200), and with the bar raised to 250 the dialog was under the songs sheet:
