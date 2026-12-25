@@ -24,7 +24,7 @@ import { randomizeMelody, randomizeTimbre } from "./generate.js";
 import { GUITAR_DEFAULTS, GUITAR_NUM_KEYS, GUITAR_SEL_KEYS, GUITAR_TONE_NAMES, guitarTone, guitarToneDescription } from "./guitar.js";
 import { ICON_CHANCE, ICON_CLEAR, ICON_DICE, ICON_EUCLID, ICON_FILTER, ICON_FX, ICON_LEN_HALF, ICON_LEN_PLUS1, ICON_LOAD, ICON_ROLL, ICON_SAVE, ICON_SLIDERS, ICON_WAV, ICON_AUT, ICON_EQ, ICON_INSTRUMENT, ICON_MOD, ICON_SEMI_DOWN, ICON_SEMI_UP, ICON_SHIFT_LEFT, ICON_SHIFT_RIGHT } from "./icons.js";
 import { refreshKnobRange, setKnobReadout, upgradeKnobs } from "./knob.js";
-import { canModulate, freshLfoEntry, lfoBipolar, lfoEuclid, lfoPhase, lfoRateLabel, syncLFO, trackLfoKeys } from "./lfo.js";
+import { canModulate, freshLfoEntry, lfoBipolar, lfoEuclid, lfoPhase, lfoRateLabel, syncAllLFOs, syncLFO, trackLfoKeys } from "./lfo.js";
 import { autoOwns, fxShown, modOwns, refreshPanelBadges, refreshParamIndicators, trackControl } from "./paramTargets.js";
 import { patternLocked, refreshPatternLockUI, refreshPatternSoundUI, setPatternLock } from "./patternSound.js";
 import { loadBundledSample, loadGranularTexture, openGranularSourceModal, openSamplerSourceModal, pickAudioFileForTrack } from "./main.js";
@@ -44,7 +44,7 @@ import { FUZZGUN_KNOBS, FUZZGUN_PATTERN_NAMES, fuzzgunPercentLabel, fuzzgunRateL
 import { VOCODER_KNOBS, VOCODER_SELECTS, vocoderFormantLabel, vocoderPitchLabel, vocoderReleaseLabel } from "./vocoder.js";
 import { patternMeter, redetectDrumKit, stepsPerBarForMeter, stepsPerBeatForMeter } from "./meter.js";
 import { refreshHexopAlgorithm, setEngineKey, setParam, updateGranularSpeedEnabled, updatePlaitsControlsVisibility, refreshVoxLyric, voxBankEdit } from "./params.js";
-import { setTrackMasterFeed, applyCompressorConfig, eqAnalyser, EQ_BANDS, refreshCompSourceDropdowns, refreshNoiseBeds, refreshVocoderSourceDropdowns, setVocoderSource, refreshOutputSelects, releaseSilencedTracks, setEQ, setFilter, setTrackOutput } from "./signal.js";
+import { setTrackMasterFeed, applyCompressorConfig, eqAnalyser, EQ_BANDS, refreshCompSourceDropdowns, refreshNoiseBeds, refreshVocoderSourceDropdowns, setVocoderSource, refreshOutputSelects, releaseSilencedTracks, setEQ, setFilter, setTrackOutput, shiftSendModsFor } from "./signal.js";
 import { ANALOG_FILTER_INFO, ANALOG_FILTER_TYPES, EQ_KEYS, eqValue } from "./soundDefaults.js";
 import { mountEqDraw } from "./eqDraw.js";
 import { state, trackSlot } from "./state.js";
@@ -1732,7 +1732,10 @@ export function renderTrack(t) {
       body: "the track, its patterns and its sound go. undo brings it back until the tab closes.",
       confirmLabel: "remove",
     });
-    if (ok && state.tracks.includes(t)) removeTrack(t);
+    if (!ok || !state.tracks.includes(t)) return;
+    // a bus going renumbers the ones after it: their send LFOs and lanes follow
+    if (t.engineKey === "bus") { shiftSendModsFor(t); removeTrack(t); for (const x of state.tracks) { try { syncAllLFOs(x); } catch {} refreshParamIndicators(x); } }
+    else removeTrack(t);
   });
   const dupBtn = node.querySelector(".sq-track__dup");
   if (dupBtn) dupBtn.addEventListener("click", () => duplicateTrack(t));

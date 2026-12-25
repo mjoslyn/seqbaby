@@ -223,6 +223,124 @@ export function sendGain(amt) {
   return a * a;
 }
 
+// A send amount takes an LFO, a lane and a macro pad, as `send1`..`send4`: the
+// first four buses of the track's deck, in the order they sit in (buses are
+// always last, in the order made). Fixed names rather than a name per bus, so
+// every table (LFO_KEYS, AUTOMATION_TARGETS, CONTROL_TARGETS) just lists them.
+// The amount is a ConstantSource in the knob's own 0..1, squared and clamped
+// on its way to the send's gain (SEND_CURVE), so what is summed onto it is in
+// knob travel and can never push the gain past unity or under zero.
+export const SEND_MOD_MAX = 4;
+const SEND_KEY_RE = /^send([1-4])$/;
+/** "send2" → 2; null for anything else. */
+export function sendKeyOrdinal(key) { const m = SEND_KEY_RE.exec(String(key ?? "")); return m ? Number(m[1]) : null; }
+/** Every bus of a track's deck, in order: what `send<n>` counts along. */
+export function deckBuses(t) {
+  return state.tracks.filter(b => b.engineKey === "bus" && !b._deckBus && !b._masterBus && (b._deck || "") === (t?._deck || ""));
+}
+/** A bus's number among its deck's buses, from 1 (0: not one). */
+export function busOrdinal(bus) { return deckBuses(bus).indexOf(bus) + 1; }
+/** The bus `send<n>` names for this track, if the track could send there. */
+export function sendKeyBus(t, key) {
+  const n = sendKeyOrdinal(key);
+  const bus = n ? deckBuses(t)[n - 1] : null;
+  if (!bus || bus === t || t._deckBus || t._masterBus) return null;
+  if (String(t.out) === String(bus.id) || wouldFeedback(t, bus.id)) return null;
+  return bus;
+}
+/** Which `send<n>` this track has to modulate: the gate's `live.sends`. */
+export function sendOrdinals(t) {
+  const out = [];
+  for (let n = 1; n <= SEND_MOD_MAX; n++) if (sendKeyBus(t, `send${n}`)) out.push(n);
+  return out;
+}
+/** Whether an LFO or a lane holds this send wired in, whatever its knob says. */
+function sendHeld(t, bus) {
+  const n = busOrdinal(bus);
+  if (!n || n > SEND_MOD_MAX) return false;
+  const key = `send${n}`;
+  return !!t.lfoConfig?.[key]?.enabled || !!t.automation?.[key]?.enabled;
+}
+let sendCurve = null;
+function sendShaper(ctx) {
+  if (!sendCurve) {
+    // x in -1..1 → clamp(x, 0, 1)²: the knob's law (sendGain), in the graph
+    sendCurve = new Float32Array(2049);
+    for (let i = 0; i < sendCurve.length; i++) { const x = (i / (sendCurve.length - 1)) * 2 - 1; sendCurve[i] = x > 0 ? x * x : 0; }
+  }
+  const sh = ctx.createWaveShaper();
+  sh.curve = sendCurve;
+  return sh;
+}
+/** A send's record: the gain into the bus, driven by its amount. */
+function makeSendRec(ctx, rack, input) {
+  const g = ctx.createGain();
+  g.gain.value = 0;
+  const amt = ctx.createConstantSource();
+  amt.offset.value = 0;
+  const shaper = sendShaper(ctx);
+  amt.connect(shaper); shaper.connect(g.gain);
+  try { amt.start(); } catch {}
+  try { rack.output.connect(g); g.connect(input); } catch {}
+  return { g, amt, shaper, to: input, from: rack.output };
+}
+/** The amount's AudioParam for `send<n>` (an LFO's target, a lane's), or null. */
+export function sendParam(t, key) {
+  const bus = sendKeyBus(t, key);
+  const rack = t.fxRack, ctx = state.audioCtx;
+  const input = bus?.voice?.getInputNode?.();
+  if (!bus || !rack || !ctx || !input) return null;
+  if (t._sendRack !== rack) syncTrackSends(t);
+  let rec = t._sendRecs?.get(String(bus.id));
+  if (rec && rec.to !== input) { syncTrackSends(t); rec = t._sendRecs?.get(String(bus.id)); }
+  if (!rec) {
+    rec = makeSendRec(ctx, rack, input);
+    (t._sendRecs || (t._sendRecs = new Map())).set(String(bus.id), rec);
+    t._sendRack = rack;
+  }
+  return rec.amt.offset;
+}
+/** A lane on a send has let go: back to the knob. */
+export function releaseSendLane(t, key) {
+  const bus = sendKeyBus(t, key);
+  const rec = bus && t._sendRecs?.get(String(bus.id));
+  if (!rec) return;
+  const now = state.audioCtx?.currentTime ?? 0;
+  try { rec.amt.offset.cancelScheduledValues(now); rec.amt.offset.setTargetAtTime(sendAmount(t, bus.id), now, 0.012); } catch {}
+}
+
+/**
+ * A bus is about to be removed by hand: the buses after it move up a number,
+ * so every `send<n>` LFO, lane and pad assignment in its deck moves with its
+ * bus, and the removed bus's own go. (An undo puts the whole session back, so
+ * it needs none of this.)
+ */
+export function shiftSendModsFor(bus) {
+  const n = busOrdinal(bus);
+  if (!n || n > SEND_MOD_MAX) return;
+  const key = (k) => `send${k}`;
+  const shift = (map, off) => {
+    if (!map) return;
+    for (let k = n; k <= SEND_MOD_MAX; k++) {
+      const next = k < SEND_MOD_MAX ? map[key(k + 1)] : undefined;
+      if (next !== undefined) map[key(k)] = next;
+      else if (off && map[key(k)]) map[key(k)] = { ...map[key(k)], enabled: false };
+      else delete map[key(k)];
+    }
+  };
+  for (const x of state.tracks) {
+    if ((x._deck || "") !== (bus._deck || "")) continue;
+    shift(x.lfoConfig, true);
+    shift(x.baseSound?.lfoConfig, true);
+    for (const p of x.patterns || []) { shift(p?.sound?.lfoConfig, true); shift(p?.automation, false); }
+    for (const pad of state.macroPads || []) for (const axis of ["x", "y"]) {
+      if (!Array.isArray(pad?.[axis])) continue;
+      pad[axis] = pad[axis].filter(a => !(a.trackId === x.id && a.key === key(n)));
+      for (const a of pad[axis]) { const k = a.trackId === x.id ? sendKeyOrdinal(a.key) : null; if (k && k > n) a.key = key(k - 1); }
+    }
+  }
+}
+
 /** The buses a track could send to: its own deck's, never itself, never a loop. */
 export function sendTargets(t) {
   if (!t || t._deckBus || t._masterBus) return [];
@@ -306,8 +424,12 @@ export function syncTrackSends(t) {
   if (!rack || !ctx) return;
   const now = ctx.currentTime;
   const drop = (rec) => {
-    try { rec.g.gain.cancelScheduledValues(now); rec.g.gain.setTargetAtTime(0, now, 0.008); } catch {}
-    setTimeout(() => { try { rec.from.disconnect(rec.g); } catch {} try { rec.g.disconnect(); } catch {} }, 80);
+    try { rec.amt.offset.cancelScheduledValues(now); rec.amt.offset.setTargetAtTime(0, now, 0.008); } catch {}
+    setTimeout(() => {
+      try { rec.from.disconnect(rec.g); } catch {}
+      try { rec.g.disconnect(); } catch {}
+      try { rec.amt.stop(); rec.amt.disconnect(); rec.shaper.disconnect(); } catch {}
+    }, 80);
   };
   // A rebuilt rack has a new output node: the old gains hang off the old one.
   if (t._sendRack !== rack) {
@@ -317,13 +439,17 @@ export function syncTrackSends(t) {
   }
   const recs = t._sendRecs;
   const want = new Map();
-  for (const s of t.sends || []) {
-    const bus = trackById(s.bus);
-    if (!bus || bus === t || bus.engineKey !== "bus" || bus._deckBus || bus._masterBus || !(s.amt > 0)) continue;
-    if (String(t.out) === String(bus.id)) continue;      // the whole track already goes there
-    if (wouldFeedback(t, bus.id)) continue;
+  const add = (bus, amt) => {
+    if (!bus || bus === t || bus.engineKey !== "bus" || bus._deckBus || bus._masterBus) return;
+    if (String(t.out) === String(bus.id)) return;        // the whole track already goes there
+    if (wouldFeedback(t, bus.id)) return;
     const input = bus.voice?.getInputNode?.();
-    if (input) want.set(String(bus.id), { input, amt: s.amt });
+    if (input) want.set(String(bus.id), { input, amt });
+  };
+  for (const s of t.sends || []) if (s.amt > 0) add(trackById(s.bus), s.amt);
+  // a send at zero with an LFO or a lane on it stays wired: that is the throw
+  if (!t._deckBus && !t._masterBus) for (const bus of deckBuses(t).slice(0, SEND_MOD_MAX)) {
+    if (!want.has(String(bus.id)) && sendHeld(t, bus)) add(bus, 0);
   }
   for (const [id, rec] of recs) {
     const w = want.get(id);
@@ -332,13 +458,12 @@ export function syncTrackSends(t) {
   for (const [id, w] of want) {
     let rec = recs.get(id);
     if (!rec) {
-      const g = ctx.createGain();
-      g.gain.value = 0;
-      try { rack.output.connect(g); g.connect(w.input); } catch {}
-      rec = { g, to: w.input, from: rack.output };
+      rec = makeSendRec(ctx, rack, w.input);
       recs.set(id, rec);
     }
-    try { rec.g.gain.setTargetAtTime(sendGain(w.amt), now, 0.012); } catch {}
+    // not under a lane that is playing it: the lane hands it back itself
+    const n = busOrdinal(trackById(id));
+    if (!(n && t._eqLanes?.has(`send${n}`))) { try { rec.amt.offset.setTargetAtTime(w.amt, now, 0.012); } catch {} }
   }
 }
 
@@ -1060,7 +1185,7 @@ function paintSendKnobs(t, buses) {
   const box = t.el?.querySelector(".sq-track__sends");
   if (!box) return;
   box.hidden = buses.length === 0;
-  const sig = buses.map(b => `${b.id}:${b.name || ""}`).join("|");
+  const sig = buses.map(b => `${b.id}:${busOrdinal(b)}:${b.name || ""}`).join("|");
   if (box.dataset.sig !== sig) {
     box.dataset.sig = sig;
     box.replaceChildren();
@@ -1071,7 +1196,8 @@ function paintSendKnobs(t, buses) {
       label.textContent = `→ ${b.name?.trim() || `bus ${b.id}`}`;
       const input = document.createElement("input");
       input.type = "range"; input.min = "0"; input.max = "1"; input.step = "0.01";
-      input.className = "p-send";
+      const ord = busOrdinal(b);
+      input.className = ord && ord <= SEND_MOD_MAX ? `p-send p-send${ord}` : "p-send";
       input.dataset.bus = String(b.id);
       input.title = `send: how much of this track also goes into ${b.name?.trim() || "this bus"}, beside where its output goes. 0 is off`;
       input.setAttribute("aria-label", `send to ${b.name?.trim() || "bus"}`);
