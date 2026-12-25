@@ -169,6 +169,9 @@ note says "see the X section", X is a heading in one of these files.
 ├── .claude/skills/compose/    the compose guide: which engine, step strings, order of work
 │                              (served by the server as seqbaby://guide)
 ├── firmware/fm1/              the M-VAVE FM-1 controller firmware (C, on fm1-base; its own README)
+├── mobile/                    the iOS/Android app (Flutter): the studio in a WebView, plus
+│                              native share sheet, downloads, audio session, app links, Web MIDI.
+│                              lib/bridge.dart is the injected seam; see mobile/README.md
 ├── server.js                  legacy static server (npm run legacy:dev)
 └── next.config.mjs  tsconfig.json (excludes public/js from TS)
 ```
