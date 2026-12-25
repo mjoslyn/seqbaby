@@ -1,3 +1,4 @@
+import { deferred } from "./batch.js";
 import { setCueResync, syncCue } from "./cue.js";
 import { setStatus } from "./dom.js";
 import { upgradeKnobs } from "./knob.js";
@@ -142,6 +143,7 @@ function armBedTail(t, seconds) {
  * a track duplicated or removed.
  */
 export function refreshNoiseBeds() {
+  if (deferred("beds", null, refreshNoiseBeds)) return;
   const soloAudible = soloAudibleTracks();
   // the cue's taps and gates turn on the same things (mute, solo, a rack rebuilt)
   syncCue(soloAudible);
@@ -704,6 +706,8 @@ export function routeTrackOutput(t, swap = false) {
  * connected to the *old* summing gain and nothing else would notice.
  */
 export function refreshAllTrackOutputs({ swap = false } = {}) {
+  // a whole session loading (batch.js): once, when every track is there
+  if (!swap && deferred("outputs", null, () => refreshAllTrackOutputs())) return;
   // A track on its way out (a transition's or a mix's `_leaving`) stays where
   // it is until it is removed: re-pointing it could only make it heard again.
   pruneFeeds();
@@ -1140,6 +1144,7 @@ export function soloAudibleTracks() {
  * session that never uses a bus never grows a row of pointless selects.
  */
 export function refreshOutputSelects() {
+  if (deferred("selects", null, refreshOutputSelects)) return;
   // A deck bus (mix.js) is never a send, and a track only sends within its deck.
   const buses = state.tracks.filter(x => x.engineKey === "bus" && !x._deckBus && !x._masterBus);
   for (const t of state.tracks) {
@@ -1313,6 +1318,7 @@ export function refreshVocoderSourceDropdowns() {
 }
 
 export function refreshCompSourceDropdowns() {
+  if (deferred("sources", null, refreshCompSourceDropdowns)) return;
   refreshVocoderSourceDropdowns();
   for (const t of state.tracks) {
     const sel = t.el?.querySelector(".sq-comp__source");

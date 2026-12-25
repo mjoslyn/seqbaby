@@ -428,6 +428,15 @@ note says "see the X section", X is a heading in one of these files.
   patch touched — so a border here and a peer's dot in the jam panel are
   always the same colour, from the same id, without the two agreeing on it.
   The room itself is the shell's (`app/JamPanel.tsx`). See the jam section.
+- `batch.js` — `batch(fn)` / `deferred(name, subject, fn)`, **no imports**:
+  the refreshes that walk every track (`refreshAllTrackOutputs`,
+  `refreshOutputSelects`, `refreshCompSourceDropdowns`, `refreshNoiseBeds`)
+  and a track's own `refreshParamIndicators` / `refreshPanelBadges` are held
+  inside a batch and run once at its end. `applySet` wraps its remove / create
+  / load loop in one: unbatched, an eight-track load ran 17 passes over every
+  output and nine badge refreshes a track (measured ~1.15s, ~0.87s batched).
+  Only that loop: the index resolution after it runs unbatched, as before.
+  Tested in `test/batch.test.js`.
 - `track.js` — track lifecycle (create/resize/clone), `shiftPattern` (the
   track head's ◂ ▸: a pattern rotated a step, or a beat with shift, every
   per-step array and lane moving with it, wrapping), and the track head's
@@ -577,6 +586,12 @@ All of this lives in `main.js` `init()` and `transport.js`:
 - **First-gesture unlock**: capture-phase `pointerdown/keydown/touchstart`
   listeners call `primeAudioForIOS()` whenever the context is suspended.
   Installed permanently — also recovers from browser re-suspends.
+- **The phone's gate dialog goes on the tap** (`openAudioGate`, main.js): the
+  click does `primeAudioForIOS` (everything that needs the gesture, all
+  synchronous) and removes the dialog; `ensureAudio` runs a frame later with
+  the status line saying so. It used to wait on the whole build (~1.1s on a
+  4x-throttled emulated phone). `ensureAudio` is single-flight, so a play
+  press during the build joins it.
 - **Keep-alive**: on the context's first transition to "running" (statechange),
   a silent ConstantSource pins the output device open for the session, and
   `state._outputRunningSince` is recorded.
@@ -885,7 +900,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 121 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 122 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.
