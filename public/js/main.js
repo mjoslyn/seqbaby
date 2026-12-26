@@ -46,6 +46,23 @@ import { renderStepGrid } from "./stepGrid.js";
 import { createTrack } from "./track.js";
 import { ensureAudio, loadWorklet, togglePlay } from "./transport.js";
 
+/**
+ * Arm or disarm record, as the record button does. The button is disabled on
+ * a phone (no computer keyboard to record), so the FM-1's REC calls this
+ * rather than clicking it: its keys and knobs record there too.
+ */
+export function toggleRecord() {
+  if (!state.kbdRecord) {
+    if (state.activeTrackId == null && state.tracks[0]) setActiveTrack(state.tracks[0]);
+    setKbdRecord(true);
+    setStatus("recording: keyboard notes land on the active track's current step, and a knob turned while it plays writes its automation lane. click a track to target it.");
+    if (!state.playing) togglePlay();   // roll the transport so notes get captured
+  } else {
+    setKbdRecord(false);
+    setStatus("recording off");
+  }
+}
+
 export function showAudioGateDialog() {
   if (!state.audioCtx) return;
   const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 0;
@@ -1004,17 +1021,7 @@ export function init() {
   // Record computer-keyboard notes into the active track (while the transport plays).
   const recBtn = document.getElementById("kbd-record");
   if (recBtn) { recBtn.innerHTML = ICON_REC; recBtn.disabled = !isDesktopKeyboard(); }
-  if (recBtn) recBtn.addEventListener("click", () => {
-    if (!state.kbdRecord) {
-      if (state.activeTrackId == null && state.tracks[0]) setActiveTrack(state.tracks[0]);
-      setKbdRecord(true);
-      setStatus("recording: keyboard notes land on the active track's current step, and a knob turned while it plays writes its automation lane. click a track to target it.");
-      if (!state.playing) togglePlay();   // roll the transport so notes get captured
-    } else {
-      setKbdRecord(false);
-      setStatus("recording off");
-    }
-  });
+  if (recBtn) recBtn.addEventListener("click", toggleRecord);
 
   const modeBtn = document.getElementById("pattern-mode");
   syncPatternModeUI();

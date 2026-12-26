@@ -327,7 +327,8 @@ on Android and iOS Safari does not.
   undone or shared, and not in a bounce or a compose listen, which tap the
   limiter. Its knob on screen is `volume` in the master panel
   (`.p-output-volume`), which `reset` leaves alone.
-  PLAY, REC; ENV, EDIT and GLO are page shortcuts
+  PLAY, REC (`toggleRecord`, main.js, called and not clicked: the record
+  button is disabled on a phone, where the FM-1 still records); ENV, EDIT and GLO are page shortcuts
   (`JUMPS`, `jumpPage`: ENV to FILTER ENV, again FILTER, again EQ; EDIT to
   DICE, EUCLID, CHANCE; GLO the SCALE page), lit on their pages (FX and
   HOME too), and with

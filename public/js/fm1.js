@@ -77,7 +77,7 @@ import { fxStageAdd, paintDiceDensity, renderModPanel, renderAutomationPanel } f
 import { FX_STAGE_KEYS, LFO_DIVS, lfoDivIndex, rateToSlider, sliderToRate } from "./constants.js";
 import { engineByKey, ENGINES, BUNDLED_SAMPLES, SAMPLE_KIT_LABELS } from "./catalog.js";
 import { GRANULAR_SAMPLES } from "./engineData.js";
-import { loadBundledSample, loadGranularTexture } from "./main.js";
+import { loadBundledSample, loadGranularTexture, toggleRecord } from "./main.js";
 import { createTrack } from "./track.js";
 import { activeMeter, stepsPerBarForMeter } from "./meter.js";
 import { outputVolume, setOutputVolume, cueActive, cueConfig, setCue, toggleCue, clearCues } from "./cue.js";
@@ -1090,7 +1090,7 @@ function onButton(btn, down) {
     case "PLAY":
       if (ctl.shift) cueTrack(t); else document.getElementById("play")?.click();
       break;
-    case "REC": document.getElementById("kbd-record")?.click(); break;
+    case "REC": toggleRecord(); break;   // not a click: the button is disabled on a phone
     case "SEQ":
       if (ctl.shift) {
         if (!t) break;
