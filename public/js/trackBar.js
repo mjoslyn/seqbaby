@@ -31,6 +31,7 @@
 // FLASH_MS after it, in the track's own colour.
 
 import { PHONE_MQ, isPhoneLayout } from "./dom.js";
+import { ICON_COMPACT } from "./icons.js";
 import { inSong, state } from "./state.js";
 import { focusTrack } from "./trackSwitch.js";
 
@@ -186,7 +187,9 @@ export function initTrackBar() {
   compactBtn = document.createElement("button");
   compactBtn.type = "button";
   compactBtn.className = "sq-btn--ghost sq-track-bar__compact";
-  compactBtn.textContent = "compact";
+  // the word on desktop, the icon on a phone (style.css shows one of them)
+  compactBtn.innerHTML = `${ICON_COMPACT}<span>compact</span>`;
+  compactBtn.setAttribute("aria-label", "compact");
   compactBtn.title = "compact: every track but the open one is folded to its name, mute, solo, volume and steps. Open a track from its chip here or the arrow on its row";
   compactBtn.addEventListener("click", () => {
     compact = !compact;

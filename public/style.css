@@ -5752,6 +5752,7 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
 /* The fold button (trackBar.js) only means anything in compact mode. */
 .sq-track__fold { display: none; }
 .sq-track-bar__compact { flex: none; padding: 3px 10px; font-size: 12px; }
+.sq-track-bar__compact .sq-btn-icon { display: none; }
 .sq-track-bar__compact[aria-pressed="true"] { background: var(--accent-2); color: #0b0d10; border-color: var(--accent-2); }
 .sq-pattern__bank { flex: none; position: relative; min-width: 58px; min-height: 28px; padding: 3px 8px; font-size: 11px; }
 .sq-pattern__bank.has-more::after {
@@ -5841,7 +5842,9 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
 /* ---- phone: the track bar, the folded transport, no idle status line ---- */
 @media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
   .sq-track__more-text { display: none; }
-  .sq-track-bar__compact { min-height: 40px; padding: 4px 8px; margin-left: 6px; }
+  .sq-track-bar__compact { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; margin-left: 6px; }
+  .sq-track-bar__compact .sq-btn-icon { display: block; }
+  .sq-track-bar__compact span { display: none; }
   body:not(.view-clips):not(.view-arrange):not(.view-piano):not(.view-mix) .sq-track-bar {
     display: flex; align-items: center;
     padding: 4px 6px;
@@ -5908,6 +5911,7 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
    short as a finger allows. */
 @media (max-height: 500px) and (pointer: coarse) {
   .sq-track-bar__chip button { min-height: 34px; }
+  .sq-track-bar__compact { height: 34px; min-height: 0; }
   body.sq-scrolled .sq-transport button.sq-play { min-height: 34px; height: 34px; }
   body.sq-scrolled .sq-transport .sq-knob { --knob-size: 26px; }
 }

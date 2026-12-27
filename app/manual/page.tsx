@@ -100,8 +100,8 @@ export default function ManualPage() {
             Tracks start <span className={styles.ui}>compact</span>: only one is open, and
             the rest are folded to a name, volume, solo, mute and steps. The arrow on a
             track opens it, and so does its name in the bar above the tracks.{" "}
-            <span className={styles.ui}>compact</span>, at the right of that bar, opens
-            them all.
+            <span className={styles.ui}>compact</span>, at the right of that bar
+            (an icon on a phone), opens them all.
           </p>
           <div className={styles.note}>
             The studio works on a phone, but it is built for a desktop or laptop.

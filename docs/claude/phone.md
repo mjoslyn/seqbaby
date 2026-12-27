@@ -137,7 +137,8 @@ of fold, name, vol, solo, mute with the step grid under it: 126px against
 384px, so a five-track song is 1270px of page where it was 2310. The grid
 keeps its eight columns at 32px a row rather than going to one row of
 sixteen, which would be 21px a step under a finger. `compact` sits at the
-right end of the track bar, outside the scrolling chips. The open card's
+right end of the track bar, outside the scrolling chips, as a 40px icon with
+no caption (the bar is too short for one, and the word took a chip's room). The open card's
 fold button is absolute over a margin on the name, so it is in the same
 corner open or folded. Folding the card above moves the one you tapped by
 most of a screen: `holdInPlace` scrolls it back, and `#tracks` is
