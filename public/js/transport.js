@@ -21,6 +21,7 @@ import { loadAuroraWorklet } from "./aurora.js";
 import { loadOracleWorklet } from "./oracle.js";
 import { loadHellsineWorklet } from "./hellsine.js";
 import { loadManifoldWorklet } from "./manifold.js";
+import { loadVoiceFilterWorklet } from "./voiceFilter.js";
 import { loadTrellisWorklet, setTrellisScaleSource } from "./trellis.js";
 import { loadBreathWorklet } from "./breath.js";
 import { loadCrusherWorklet } from "./crusher.js";
@@ -325,6 +326,8 @@ export function loadWorklet() {
   const manifold = loadManifoldWorklet(state.audioCtx).catch(e => { console.warn("manifold worklet load failed", e); });
   const trellis = loadTrellisWorklet(state.audioCtx).catch(e => { console.warn("trellis worklet load failed", e); });
   const breath = loadBreathWorklet(state.audioCtx).catch(e => { console.warn("breath worklet load failed", e); });
+  // The filters inside drift's and snarl's voices.
+  const voiceFilter = loadVoiceFilterWorklet(state.audioCtx).catch(e => { console.warn("voice filter worklet load failed", e); });
   // The bitcrusher's converter clock is a sample-and-hold, so it needs a
   // worklet too — and it belongs to the fx rack, which every track has.
   const crusher = loadCrusherWorklet(state.audioCtx).catch(e => { console.warn("crusher worklet load failed", e); });
@@ -346,7 +349,7 @@ export function loadWorklet() {
   const vocoder = loadVocoderWorklet(state.audioCtx).catch(e => { console.warn("vocoder worklet load failed", e); });
   // A Neural Amp Modeler capture: a network run per sample, the rack's.
   const nam = loadNamWorklet(state.audioCtx).catch(e => { console.warn("nam worklet load failed", e); });
-  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, aurora, hellsine, manifold, trellis, breath, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
+  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, aurora, hellsine, manifold, trellis, breath, voiceFilter, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
 }
 
 /**

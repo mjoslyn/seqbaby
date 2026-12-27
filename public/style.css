@@ -4311,10 +4311,11 @@ a.sq-modal__ok:active { transform: translateY(1px); }
   }
   .sq-param-group--guitar .sq-guitar__f { justify-self: center; min-width: 0; }
   /* A patch menu outside a card row takes the whole line, so the silverbox's
-     does not run under its wave menu. */
+     does not run under its wave menu. Snarl's filter menu does the same, or
+     it runs under the cutoff. */
   .sq-param-group:is(.sq-param-group--silverbox, .sq-param-group--snarl, .sq-param-group--drift, .sq-param-group--tines) { flex-wrap: wrap; }
-  .sq-param-group > .sq-field:has(> :is(.sq-silverbox__tone, .sq-snarl__tone, .sq-drift__tone, .sq-tines__tone)) { flex: 0 0 100%; grid-column: 1 / -1; }
-  .sq-field > :is(.sq-silverbox__tone, .sq-snarl__tone, .sq-drift__tone, .sq-tines__tone) { flex: 1 1 auto; min-width: 0; }
+  .sq-param-group > .sq-field:has(> :is(.sq-silverbox__tone, .sq-snarl__tone, .sq-drift__tone, .sq-tines__tone, .p-snfmode)) { flex: 0 0 100%; grid-column: 1 / -1; }
+  .sq-field > :is(.sq-silverbox__tone, .sq-snarl__tone, .sq-drift__tone, .sq-tines__tone, .p-snfmode) { flex: 1 1 auto; min-width: 0; }
   .sq-fx__ctl select { padding: 3px 4px; font-size: 11px; }
 
   /* The instrument panels on a phone (the guitar's and the bass's have

@@ -275,6 +275,10 @@ most; the kit comes from the bundled samples and the drum engines.
 
 - `dm:tines`, `dm:drift`, `dm:snarl`, `dm:contagion` and `dm:silverbox` have
   patches too (`apply_preset`): start from one, then move a few controls.
+- `dm:drift` and `dm:snarl` have a filter in every voice, wide open until set:
+  `drfcut` / `snfcut` 0.4..0.6 with some `drfenv` / `snfenv` makes each note of
+  a chord open by itself. Reach for it before the track filter. Snarl adds
+  `snfmode` (lp, bp, hp) and `snfdrive`.
 - Keys and chords: `dm:tines` (electric piano), `dm:hexop` from a preset,
   `dm:oracle` (the poly analog: warm pads, strings, brass, stabs),
   `dm:drift` (chorused analog), `dm:contagion` with unison 4..8 for

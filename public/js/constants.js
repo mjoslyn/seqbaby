@@ -17,7 +17,7 @@ import {
   HELLSINE_MOD_KEYS, HELLSINE_MOD_LABELS, HELLSINE_MOD_RANGE,
   MANIFOLD_MOD_KEYS, MANIFOLD_MOD_LABELS, MANIFOLD_MOD_RANGE,
   TRELLIS_MOD_KEYS, TRELLIS_MOD_LABELS, TRELLIS_MOD_RANGE,
-  BREATH_MOD_KEYS, BREATH_MOD_LABELS, BREATH_MOD_RANGE,
+  VOICE_FILTER_MODS, BREATH_MOD_KEYS, BREATH_MOD_LABELS, BREATH_MOD_RANGE,
 } from "./engineData.js";
 import { CHANCE_MOD_KEYS, CHANCE_MOD_LABELS } from "./chanceGen.js";
 import { staticEngineByKey } from "./engineData.js";
@@ -160,6 +160,8 @@ export const LFO_KEYS = [
   ...TRELLIS_MOD_KEYS.map(k => `trellis_${k}`),
   // Breath: the body, the breath, the pitch, the section. Breath only.
   ...BREATH_MOD_KEYS.map(k => `breath_${k}`),
+  // The filters inside a voice (voiceFilter.js), each its own engine only.
+  ...VOICE_FILTER_MODS.map(m => `${m.ns}_${m.k}`),
 ];
 // How much each target swings per unit of depth:
 //  - 0..1 unit params: amp = depth/2 (swings ±0.5)
@@ -234,6 +236,7 @@ export const LFO_LABELS = {
   ...Object.fromEntries(MANIFOLD_MOD_KEYS.map(k => [`manifold_${k}`, MANIFOLD_MOD_LABELS[k]])),
   ...Object.fromEntries(TRELLIS_MOD_KEYS.map(k => [`trellis_${k}`, TRELLIS_MOD_LABELS[k]])),
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => [`breath_${k}`, BREATH_MOD_LABELS[k]])),
+  ...Object.fromEntries(VOICE_FILTER_MODS.map(m => [`${m.ns}_${m.k}`, m.label])),
 };
 export const lfoLabel = (k) => {
   const inst = splitFxInstanceKey(k);
@@ -374,6 +377,7 @@ export const LFO_AMP_SCALE = {
     const [lo, hi] = TRELLIS_MOD_RANGE[k];
     return [`trellis_${k}`, hi - lo];
   })),
+  ...Object.fromEntries(VOICE_FILTER_MODS.map(m => [`${m.ns}_${m.k}`, m.hi - m.lo])),
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => {
     const [lo, hi] = BREATH_MOD_RANGE[k];
     return [`breath_${k}`, hi - lo];
@@ -778,6 +782,7 @@ export const AUTOMATION_TARGETS = {
   ...Object.fromEntries(TRELLIS_MOD_KEYS.map(k => [`trellis.${k}`, { label: TRELLIS_MOD_LABELS[k] }])),
   // Breath (breath engine only) — the body, the breath, the pitch, the section.
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => [`breath.${k}`, { label: BREATH_MOD_LABELS[k] }])),
+  ...Object.fromEntries(VOICE_FILTER_MODS.map(m => [`${m.ns}.${m.k}`, { label: m.label }])),
   // fx
   "fx.gain":            { label: "gain drive" },
   "fx.pan":             { label: "pan" },
@@ -933,6 +938,8 @@ export function canAutomateKey(engineKey, key, live = {}) {
   if (key.startsWith("manifold.")) return t.engineKey === "dm:manifold";
   if (key.startsWith("trellis.")) return t.engineKey === "dm:trellis";
   if (key.startsWith("breath.")) return t.engineKey === "dm:breath";
+  const vf = VOICE_FILTER_MODS.find(m => key === `${m.ns}.${m.k}`);
+  if (vf) return t.engineKey === vf.engine;
   if (key.startsWith("fx.")) return true;
   if (VOICE_AUTO_KEYS.includes(key)) return voiceAutoKeysForEngineKey(t.engineKey).includes(key);
   return false;
@@ -994,6 +1001,8 @@ export function canModulateKey(engineKey, key, live = {}) {
   if (key.startsWith("trellis_")) return t.engineKey === "dm:trellis";
   // The breath panel — breath only.
   if (key.startsWith("breath_")) return t.engineKey === "dm:breath";
+  const vf = VOICE_FILTER_MODS.find(m => key === `${m.ns}_${m.k}`);
+  if (vf) return t.engineKey === vf.engine;
   const eng = staticEngineByKey(t.engineKey);
   if (!eng) return false;
   // Plaits exposes harm/timb/morph/decay as voice params.

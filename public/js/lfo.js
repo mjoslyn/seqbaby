@@ -8,6 +8,7 @@ import { makeCassetteSatCurve, makeShaperCurve } from "./curves.js";
 import { eqToUnit, eqValue, splitEqKey } from "./soundDefaults.js";
 import { setParam } from "./params.js";
 import { hasMasterFeed, masterFeedParam, sendKeyOrdinal, sendOrdinals, sendParam } from "./signal.js";
+import { VOICE_FILTER_MODS } from "./engineData.js";
 import { fanOf } from "./paramHold.js";
 import { aliasPattern, state } from "./state.js";
 import { GRAN_DEFAULTS, granFromUnit, granToUnit } from "./voices.js";
@@ -266,6 +267,10 @@ export function getModTarget(t, key) {
   if (key.startsWith("siege_")) return t.voice?.getAudioParam?.("sge" + after(key, "siege_")) ?? null;
   // Ladder: ladder_fdec is the filter contour's decay, ldrfdec on the voice.
   if (key.startsWith("ladder_")) return t.voice?.getAudioParam?.("ldr" + after(key, "ladder_")) ?? null;
+  // The filters inside a voice: drift_cut is the cutoff, drfcut on the voice,
+  // and connectMod reaches every voice's copy.
+  const vf = VOICE_FILTER_MODS.find(m => key === `${m.ns}_${m.k}`);
+  if (vf) return t.voice?.getAudioParam?.(vf.param) ?? null;
   // Breath: breath_growl is the growl, brtgrowl on the voice.
   if (key.startsWith("breath_")) return t.voice?.getAudioParam?.("brt" + after(key, "breath_")) ?? null;
   // Aurora: aurora_motion is the per-voice movement, aurmotion on the voice.

@@ -455,13 +455,31 @@ const ORACLE_PANEL = `
           </div>
         </div>`;
 
-// The patch menu of the three engines that have no panel of their own (snarl,
-// drift, tines): everything a patch sets is on the sliders beside it. Filled
-// at runtime from ANALOG_PATCHES (engineData.js), as the silverbox's and the
-// contagion's menus are.
-const PATCH_PANEL = (name: string) => `
+// The filter inside each of an engine's voices (voiceFilter.js). Ranges and
+// defaults must match VOICE_FILTERS in engineData.js (test/voiceFilter.test.js).
+const VOICE_FILTER_FIELDS = (p: string) => [
+  ["cut", "cutoff", 0, 1, "the filter inside each voice, 30Hz to 20kHz. All the way up with no resonance it is out of the circuit"],
+  ["reso", "reso", 0, 0, "its resonance: a peak at the cutoff, whistling by itself near the top"],
+  ["env", "env", -1, 0, "how far each note's own envelope moves the cutoff, up or down. Playing harder moves it further"],
+  ["atk", "atk", 0, 0, "how long the filter takes to open on a note, 1ms to 4s"],
+  ["dec", "dec", 0, 0.4, "how long it takes to fall to the sustain"],
+  ["sus", "sus", 0, 0.5, "how open it stays while the note is held"],
+  ["rel", "rel", 0, 0.4, "how long it takes to close once the note is let go"],
+].map(([k, label, min, val, tip]) => `
+          <div class="sq-field"><label>${label}</label><input class="p-${p}${k}" type="range" min="${min}" max="1" step="0.01" value="${val}" title="${tip}" /></div>`).join("");
+
+const SNARL_MODE = `
+          <div class="sq-field"><label>filter</label><select class="p-snfmode" title="what the filter keeps: everything under the cutoff, a band around it, or everything over it. Turn the cutoff down for the last two, or there is little left to hear"><option value="lp" selected>lp</option><option value="bp">bp</option><option value="hp">hp</option></select></div>`;
+const SNARL_DRIVE = `
+          <div class="sq-field"><label>drive</label><input class="p-snfdrive" type="range" min="0" max="1" step="0.01" value="0" title="pushes the voice into the filter: it gets rougher as the resonance goes up" /></div>`;
+
+// The patch menu of the three engines with no emulator panel (snarl, drift,
+// tines), and the filter of the ones that have one. The menu is filled at
+// runtime from ANALOG_PATCHES (engineData.js), as the silverbox's and the
+// contagion's are.
+const PATCH_PANEL = (name: string, fields = "") => `
         <div class="sq-param-group sq-param-group--${name}" hidden>
-          <div class="sq-field"><label>patch</label><select class="sq-${name}__tone" title="load a patch: every slider this instrument has"></select></div>
+          <div class="sq-field"><label>patch</label><select class="sq-${name}__tone" title="load a patch: every slider this instrument has"></select></div>${fields}
         </div>`;
 
 // The trellis's panel: what chord a lone note becomes, how it is played, the
@@ -1106,8 +1124,8 @@ export const STUDIO_BODY = String.raw`
           <div class="sq-field"><label>metal</label><input class="p-metal" type="range" min="0" max="1" step="0.01" value="0" /></div>
         </div>
 ${LADDER_PANEL}
-${PATCH_PANEL("snarl")}
-${PATCH_PANEL("drift")}
+${PATCH_PANEL("snarl", SNARL_MODE + VOICE_FILTER_FIELDS("snf") + SNARL_DRIVE)}
+${PATCH_PANEL("drift", VOICE_FILTER_FIELDS("drf"))}
 ${PATCH_PANEL("tines")}
         <div class="sq-param-group sq-param-group--contagion" hidden>
           <div class="sq-contagion__row">

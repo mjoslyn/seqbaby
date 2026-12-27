@@ -723,71 +723,87 @@ const CONTAGION_TONES = {
 
 const SNARL_TONES = {
   "growl bass": {
-    d: "the saw over a loud sub with a touch of audio-rate fm: rough at the top, solid underneath",
-    p: { harm: 0.08, timb: 0.35, osc1: 0.6, osc2: 0.25, osc3: 0.15, osc4: 0.65, ultra: 0.3, fm: 0.06, metal: 0.2 },
+    d: "the saw over a loud sub with a touch of audio-rate fm, driven into a resonant filter that barks on every note: rough at the top, solid underneath",
+    p: { harm: 0.08, timb: 0.35, osc1: 0.6, osc2: 0.25, osc3: 0.15, osc4: 0.65, ultra: 0.3, fm: 0.06, metal: 0.2,
+         snfcut: 0.38, snfreso: 0.45, snfenv: 0.45, snfatk: 0.1, snfdec: 0.5, snfsus: 0.25, snfrel: 0.35, snfdrive: 0.45 },
   },
   "ultra lead": {
-    d: "the saw and its detuned copy at full, nothing else in the way: thick, bright and forward",
-    p: { harm: 0.05, timb: 0.3, osc1: 0.7, osc2: 0.1, osc3: 0, osc4: 0.2, ultra: 1, fm: 0, metal: 0 },
+    d: "the saw and its detuned copy at full behind a filter that opens a little on each note: thick, bright and forward",
+    p: { harm: 0.05, timb: 0.3, osc1: 0.7, osc2: 0.1, osc3: 0, osc4: 0.2, ultra: 1, fm: 0, metal: 0,
+         snfcut: 0.68, snfreso: 0.25, snfenv: 0.25, snfatk: 0.1, snfdec: 0.6, snfsus: 0.5, snfrel: 0.4, snfdrive: 0.15 },
   },
   "metal fold": {
-    d: "the triangle folded over several times and little else: hollow, hard and clanging, for riffs that cut",
-    p: { harm: 0.05, timb: 0.3, osc1: 0.1, osc2: 0, osc3: 0.8, osc4: 0.35, ultra: 0, fm: 0, metal: 0.75 },
+    d: "the triangle folded over several times through a ringing bandpass: hollow, hard and clanging, for riffs that cut",
+    p: { harm: 0.05, timb: 0.3, osc1: 0.4, osc2: 0, osc3: 1, osc4: 0.6, ultra: 0, fm: 0, metal: 0.75,
+         snfmode: "bp", snfcut: 0.42, snfreso: 0.4, snfenv: 0.4, snfatk: 0, snfdec: 0.55, snfsus: 0.3, snfrel: 0.4, snfdrive: 0.3 },
   },
   "square bass": {
-    d: "a still, nearly square pulse and the sub: plain and steady, the one to build a groove on. Close the track filter to round it off",
-    p: { harm: 0, timb: 0, osc1: 0, osc2: 0.6, osc3: 0.15, osc4: 0.6, ultra: 0, fm: 0, metal: 0 },
+    d: "a still, nearly square pulse and the sub, rounded off and clean: plain and steady, the one to build a groove on",
+    p: { harm: 0, timb: 0, osc1: 0, osc2: 0.6, osc3: 0.15, osc4: 0.6, ultra: 0, fm: 0, metal: 0,
+         snfcut: 0.4, snfreso: 0.15, snfenv: 0.25, snfatk: 0, snfdec: 0.45, snfsus: 0.2, snfrel: 0.35 },
   },
   "restless pulse": {
-    d: "the pulse with its width swept fast and wide: it choruses against itself on held notes",
-    p: { harm: 0.45, timb: 0.4, osc1: 0.12, osc2: 0.75, osc3: 0, osc4: 0.3, ultra: 0.2, fm: 0, metal: 0 },
+    d: "the pulse with its width swept fast and wide, slowly closing over: it choruses against itself on held notes",
+    p: { harm: 0.45, timb: 0.4, osc1: 0.12, osc2: 0.75, osc3: 0, osc4: 0.3, ultra: 0.2, fm: 0, metal: 0,
+         snfcut: 0.5, snfreso: 0.3, snfenv: 0.35, snfatk: 0.2, snfdec: 0.75, snfsus: 0.4, snfrel: 0.45, snfdrive: 0.1 },
   },
   "scream": {
-    d: "every oscillator bent hard by the fm: more noise than note. One at a time, high up, with a delay",
-    p: { harm: 0.2, timb: 0.6, osc1: 0.6, osc2: 0.4, osc3: 0.3, osc4: 0.15, ultra: 0.7, fm: 0.45, metal: 0.5 },
+    d: "every oscillator bent hard by the fm into a filter driven to its edge: more noise than note. One at a time, with a delay",
+    p: { harm: 0.2, timb: 0.6, osc1: 0.85, osc2: 0.5, osc3: 0.3, osc4: 0.3, ultra: 0.7, fm: 0.45, metal: 0.5,
+         snfcut: 0.55, snfreso: 0.7, snfenv: 0.2, snfatk: 0.35, snfdec: 0.6, snfsus: 0.6, snfrel: 0.4, snfdrive: 0.85 },
   },
   "thin wire": {
-    d: "a narrow pulse with no sub at all: small and nasal, for a line that sits over a big bass",
-    p: { harm: 0.1, timb: 0.95, osc1: 0.08, osc2: 0.8, osc3: 0, osc4: 0, ultra: 0, fm: 0, metal: 0 },
+    d: "a narrow pulse with no sub and the bottom cut away: small and nasal, for a line that sits over a big bass",
+    p: { harm: 0.1, timb: 0.95, osc1: 0.2, osc2: 1, osc3: 0, osc4: 0, ultra: 0, fm: 0, metal: 0,
+         snfmode: "hp", snfcut: 0.34, snfreso: 0.35, snfenv: 0.1, snfatk: 0, snfdec: 0.4, snfsus: 0.3, snfrel: 0.4 },
   },
   "sub and dust": {
-    d: "almost all sub with a little folded triangle on top, so a small speaker still hears where the note is",
-    p: { harm: 0, timb: 0.2, osc1: 0.06, osc2: 0, osc3: 0.25, osc4: 0.9, ultra: 0, fm: 0, metal: 0.35 },
+    d: "almost all sub with a little folded triangle on top and the drive warming both, so a small speaker still hears where the note is",
+    p: { harm: 0, timb: 0.2, osc1: 0.06, osc2: 0, osc3: 0.25, osc4: 0.9, ultra: 0, fm: 0, metal: 0.35,
+         snfcut: 0.45, snfreso: 0.05, snfenv: 0.15, snfatk: 0, snfdec: 0.4, snfsus: 0.3, snfrel: 0.35, snfdrive: 0.3 },
   },
 };
 
 const DRIFT_TONES = {
   "slow chorus": {
-    d: "a slow pulse-width sweep, the sub and a full chorus: the chord sound the engine was built around. Close the track filter to warm it",
-    p: { harm: 0.08, timb: 0.3, morph: 0.65, decay: 0.55, osc1: 0.6, osc2: 0.35, osc3: 0.01 },
+    d: "a slow pulse-width sweep, the sub and a full chorus behind a half-closed filter: the warm chord sound the engine was built around",
+    p: { harm: 0.08, timb: 0.3, morph: 0.65, decay: 0.55, osc1: 0.6, osc2: 0.35, osc3: 0.01,
+         drfcut: 0.56, drfreso: 0.1, drfenv: 0.2, drfatk: 0.4, drfdec: 0.7, drfsus: 0.6, drfrel: 0.5 },
   },
   "string machine": {
-    d: "no sub, a quicker sweep and the chorus all the way up: thin, wide and shimmering, for high held chords",
-    p: { harm: 0.16, timb: 0.4, morph: 1, decay: 0.9, osc1: 0.7, osc2: 0, osc3: 0.03 },
+    d: "no sub, a quicker sweep and the chorus all the way up, each note opening as it swells: thin, wide and shimmering, for high held chords",
+    p: { harm: 0.16, timb: 0.4, morph: 1, decay: 0.9, osc1: 0.7, osc2: 0, osc3: 0.03,
+         drfcut: 0.5, drfreso: 0.05, drfenv: 0.4, drfatk: 0.66, drfdec: 0.7, drfsus: 0.85, drfrel: 0.6 },
   },
   "square sub": {
-    d: "a near-square wave over a loud square an octave down, dry: a big buzzing bass. Close the track filter to round it off",
-    p: { harm: 0, timb: 0, morph: 0, decay: 0.12, osc1: 0.5, osc2: 0.7, osc3: 0 },
+    d: "a near-square wave over a loud square an octave down, dry, with the top taken off: a big round bass",
+    p: { harm: 0, timb: 0, morph: 0, decay: 0.12, osc1: 0.5, osc2: 0.7, osc3: 0,
+         drfcut: 0.4, drfreso: 0.12, drfenv: 0.25, drfatk: 0, drfdec: 0.45, drfsus: 0.2, drfrel: 0.3 },
   },
   "house stab": {
-    d: "a narrower pulse with some sub and a short fall: for off-beat chords, with the track filter closing on it",
-    p: { harm: 0.03, timb: 0.55, morph: 0.4, decay: 0.08, osc1: 0.7, osc2: 0.3, osc3: 0 },
+    d: "a narrower pulse with some sub, the filter snapping shut on every note of the chord: for off-beats",
+    p: { harm: 0.03, timb: 0.55, morph: 0.4, decay: 0.08, osc1: 0.7, osc2: 0.3, osc3: 0,
+         drfcut: 0.4, drfreso: 0.3, drfenv: 0.6, drfatk: 0, drfdec: 0.5, drfsus: 0.05, drfrel: 0.35 },
   },
   "neon lead": {
-    d: "a pulse swept fast enough to hear as vibrato, half chorused: the bright single line on top",
-    p: { harm: 0.4, timb: 0.35, morph: 0.5, decay: 0.5, osc1: 0.75, osc2: 0.15, osc3: 0 },
+    d: "a pulse swept fast enough to hear as vibrato, half chorused, a little peak on the filter: the bright single line on top",
+    p: { harm: 0.4, timb: 0.35, morph: 0.5, decay: 0.5, osc1: 0.75, osc2: 0.15, osc3: 0,
+         drfcut: 0.66, drfreso: 0.28, drfenv: 0.25, drfatk: 0.12, drfdec: 0.55, drfsus: 0.5, drfrel: 0.4 },
   },
   "sea fog": {
-    d: "as much noise as tone under the chorus: breath and surf with a chord somewhere inside it",
-    p: { harm: 0.06, timb: 0.2, morph: 0.85, decay: 0.8, osc1: 0.35, osc2: 0.25, osc3: 0.22 },
+    d: "noise and tone under a slow filter that rises and falls with each note: breath and surf with a chord somewhere inside it",
+    p: { harm: 0.06, timb: 0.2, morph: 0.85, decay: 0.8, osc1: 0.4, osc2: 0.25, osc3: 0.22,
+         drfcut: 0.42, drfreso: 0.4, drfenv: 0.4, drfatk: 0.8, drfdec: 0.8, drfsus: 0.4, drfrel: 0.7 },
   },
   "hollow reed": {
-    d: "a still square with no sub and almost no chorus: clarinet-like and plain, for a melody",
-    p: { harm: 0.02, timb: 0, morph: 0.15, decay: 0.4, osc1: 0.7, osc2: 0, osc3: 0.02 },
+    d: "a still square with no sub and almost no chorus, softly filtered: clarinet-like and plain, for a melody",
+    p: { harm: 0.02, timb: 0, morph: 0.15, decay: 0.4, osc1: 0.7, osc2: 0, osc3: 0.02,
+         drfcut: 0.55, drfreso: 0.08, drfenv: 0.15, drfatk: 0.3, drfdec: 0.5, drfsus: 0.7, drfrel: 0.4 },
   },
   "worn tape": {
-    d: "a very narrow pulse over the sub with a little hiss and a deep chorus: faded, uneven keys",
-    p: { harm: 0.12, timb: 0.85, morph: 0.75, decay: 0.3, osc1: 0.6, osc2: 0.45, osc3: 0.06 },
+    d: "a very narrow pulse over the sub with a little hiss, a deep chorus and no top end left: faded, uneven keys",
+    p: { harm: 0.12, timb: 0.85, morph: 0.75, decay: 0.3, osc1: 0.95, osc2: 0.6, osc3: 0.06,
+         drfcut: 0.54, drfreso: 0.15, drfenv: 0.3, drfatk: 0, drfdec: 0.6, drfsus: 0.25, drfrel: 0.45 },
   },
 };
 
@@ -828,6 +844,39 @@ const TINES_TONES = {
   },
 };
 
+// ---- the filters inside a voice (voiceFilter.js) ------------------------------
+// Engine key -> its panel: the key prefix, the mod / automation namespace, and
+// the controls as [short key, min, max, default, label]. The defaults are the
+// filter wide open, where it passes the voice through untouched: what a song
+// saved before it existed loads as.
+const VCF_CTLS = [
+  ["cut",  0, 1, 1,   "cutoff"],
+  ["reso", 0, 1, 0,   "resonance"],
+  ["env", -1, 1, 0,   "envelope amount"],
+  ["atk",  0, 1, 0,   "filter attack"],
+  ["dec",  0, 1, 0.4, "filter decay"],
+  ["sus",  0, 1, 0.5, "filter sustain"],
+  ["rel",  0, 1, 0.4, "filter release"],
+];
+export const VOICE_FILTERS = {
+  "dm:drift": { prefix: "drf", ns: "drift", num: VCF_CTLS, sel: [] },
+  "dm:snarl": {
+    prefix: "snf", ns: "snarl", svf: true,
+    num: [...VCF_CTLS, ["drive", 0, 1, 0, "filter drive"]],
+    sel: [["mode", "lp", ["lp", "bp", "hp"]]],
+  },
+};
+const vfAll = Object.values(VOICE_FILTERS);
+export const VOICE_FILTER_NUM_KEYS = vfAll.flatMap(f => f.num.map(c => f.prefix + c[0]));
+export const VOICE_FILTER_SEL_KEYS = vfAll.flatMap(f => f.sel.map(c => f.prefix + c[0]));
+export const VOICE_FILTER_DEFAULTS = Object.fromEntries(
+  vfAll.flatMap(f => [...f.num.map(c => [f.prefix + c[0], c[3]]), ...f.sel.map(c => [f.prefix + c[0], c[1]])]));
+/** Every modulatable control: the param key, the engine, the namespace, the short key, its range and label. */
+export const VOICE_FILTER_MODS = Object.entries(VOICE_FILTERS).flatMap(([engine, f]) =>
+  f.num.map(([k, lo, hi, , label]) => ({ param: f.prefix + k, engine, ns: f.ns, k, lo, hi, label: `${f.ns} ${label}` })));
+const vfDefaults = (engine) => Object.fromEntries(
+  Object.entries(VOICE_FILTER_DEFAULTS).filter(([k]) => k.startsWith(VOICE_FILTERS[engine].prefix)));
+
 const patchTable = (table, base = {}) => ({
   names: Object.keys(table),
   /** One line saying what a patch is for. */
@@ -840,8 +889,8 @@ const patchTable = (table, base = {}) => ({
 export const ANALOG_PATCHES = {
   "dm:silverbox": patchTable(SILVERBOX_TONES, { sbtune: 0 }),
   "dm:contagion": patchTable(CONTAGION_TONES, CONTAGION_DEFAULTS),
-  "dm:snarl": patchTable(SNARL_TONES),
-  "dm:drift": patchTable(DRIFT_TONES),
+  "dm:snarl": patchTable(SNARL_TONES, vfDefaults("dm:snarl")),
+  "dm:drift": patchTable(DRIFT_TONES, vfDefaults("dm:drift")),
   "dm:tines": patchTable(TINES_TONES),
 };
 
@@ -3772,8 +3821,8 @@ export const ENGINE_CHARACTER = {
   "dm:fm-bell": { kind: "raw", sound: "a simple two-operator fm bell with a fixed patch", use: "a quick bell accent", human: "reverb, sparse notes; better, dm:hexop/bell", cheap: "as a melody or arp it sounds like a ringtone" },
   "dm:pad": { kind: "raw", sound: "a plain AM synth pad with a slow envelope, thin and static", use: "a placeholder pad", human: "chorus, filter movement and reverb; better, dm:aurora/first light, dm:oracle/warm pad, dm:oracle/strings or dm:drift", cheap: "left as it is under a song: thin and synthetic" },
   "dm:contagion": { kind: "analog", basedOn: "Access Virus: two filters with saturation between; no wavetables, hypersaw or built-in effects", sound: "a virtual analog powerhouse: two oscillators, two multimode filters with saturation between, unison to 8 for the supersaw", use: "supersaw chords and leads, trance, reese and neuro basses, plucks", human: "unison on with detune, the filter envelope doing the pluck, lanes on cutoff, chorus and reverb", cheap: "unison off with a bare pulse and no filter movement" },
-  "dm:drift": { kind: "analog", basedOn: "Roland Juno: one DCO, sub, noise and the chorus", sound: "a chorused DCO poly: warm pulse, square sub, noise, a built-in chorus, 80s", use: "80s pads and stabs, synthpop, house chords, grime leads", human: "chorus up, a slow pwm, a soft attack", cheap: "chorus off with a narrow pulse: bare and video-gamey" },
-  "dm:snarl": { kind: "analog", basedOn: "Arturia MiniBrute: but four voices", sound: "an aggressive mono-ish synth: saw, ultrasaw, pwm pulse, a metallic fold, sub, soft clip", use: "growling basses, screaming leads, techno and electro riffs", human: "the track filter moving, drive, delay", cheap: "a raw pulse with nothing moving" },
+  "dm:drift": { kind: "analog", basedOn: "Roland Juno: one DCO, sub, noise and the chorus", sound: "a chorused DCO poly: warm pulse, square sub, noise, a filter with its own envelope in every voice (drfcut, drfreso, drfenv; wide open until set), a built-in chorus, 80s", use: "80s pads and stabs, synthpop, house chords, grime leads", human: "chorus up, a slow pwm, the voice filter half closed and opening on each note", cheap: "chorus off with a narrow pulse and the filter wide open: bare and video-gamey" },
+  "dm:snarl": { kind: "analog", basedOn: "Arturia MiniBrute: but four voices", sound: "an aggressive mono-ish synth: saw, ultrasaw, pwm pulse, a metallic fold, sub, soft clip, a dirty lp / bp / hp filter in every voice (snfcut, snfdrive; wide open until set)", use: "growling basses, screaming leads, techno and electro riffs", human: "snfcut down with its envelope moving, snfdrive, delay", cheap: "a raw pulse with nothing moving" },
   "dm:drone": { kind: "digital", basedOn: "Grone drone synth, with a Clouds-style grain stage", sound: "an equation oscillator into a screaming filter, a reverse delay and a granular cloud, notes latching on", use: "ambient, drone and dark ambient songs, where the held texture is the point; not a stock background layer for a song with a beat", human: "slow lanes on the filter and cloud, presets as a start", cheap: "as a melodic lead: it is a texture machine" },
   "dm:bass": { kind: "modelled", sound: "an electric bass rig: a stiff wound string, pickups, a compressor, an amp and a cab; fingers, picks and slap", use: "any bass that should sound played: funk, soul, rock, reggae, disco, jazz, pop", human: "ghost notes (velocity at or under 0.1), ties for hammer-ons and slides, bsfnoise for finger noise, notes held, a preset", cheap: "every note the same velocity and length" },
   "dm:guitar": { kind: "modelled", sound: "an electric guitar rig: six strings, a pickup, an amp, a cab and feedback; chords strummed, hammer-ons, vibrato, sympathy", use: "rock, funk, surf, blues, indie, metal, psych, any electric guitar", human: "a tone preset, chords left to ring, gtvib for vibrato, gtsymp for sympathetic strings, gtfnoise for finger squeaks, dead notes for chk", cheap: "single equal notes on a grid with no amp drive" },

@@ -2,7 +2,7 @@ import { AUTOMATION_TARGETS, VOICE_AUTO_KEYS, afterPrefix as after, baseModKey, 
 import { FX_APPLY, driveGain } from "./fxRack.js";
 import { controlForKey } from "./paramTargets.js";
 import { makeFuzzCurve, shaperPreampGain } from "./curves.js";
-import { auroraFromUnit, bassFromUnit, breathFromUnit, droneFromUnit, guitarFromUnit, haloFromUnit, hellsineFromUnit, manifoldFromUnit, hexopFromUnit, ladderFromUnit, lancetFromUnit, oracleFromUnit, siegeFromUnit, subFromUnit, trellisFromUnit, voxFromUnit } from "./engineData.js";
+import { VOICE_FILTER_MODS, auroraFromUnit, bassFromUnit, breathFromUnit, droneFromUnit, guitarFromUnit, haloFromUnit, hellsineFromUnit, manifoldFromUnit, hexopFromUnit, ladderFromUnit, lancetFromUnit, oracleFromUnit, siegeFromUnit, subFromUnit, trellisFromUnit, voxFromUnit } from "./engineData.js";
 import { euclidFromUnit, setEuclidLive } from "./euclid.js";
 import { setChanceLive } from "./chance.js";
 import { chanceFromUnit } from "./chanceGen.js";
@@ -220,6 +220,12 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
     return;
   }
   // The ladder, same again; `tune` is -1..1 semitones, so it maps through its range.
+  // The filters inside a voice (voiceFilter.js).
+  const vf = VOICE_FILTER_MODS.find(m => key === `${m.ns}.${m.k}`);
+  if (vf) {
+    ramp(t.voice?.getAudioParam?.(vf.param), vf.lo + vv * (vf.hi - vf.lo), vf.lo + vn * (vf.hi - vf.lo));
+    return;
+  }
   // The breath, same again; `players` is 1..4, so it maps through its range.
   if (key.startsWith("breath.")) {
     const which = after(key, "breath.");

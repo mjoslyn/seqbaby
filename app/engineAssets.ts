@@ -127,6 +127,7 @@ export const ENGINE_MODULES = [
   "hellsine.js",
   "manifold.js",
   "trellis.js",
+  "voiceFilter.js",
   "paramHold.js",
   "paramMenu.js",
   "paramTargets.js",

@@ -271,8 +271,8 @@ note says "see the X section", X is a heading in one of these files.
   listener (sampler / granular source modals included), undo and the jam ring
   (`ringTarget` redirects to the button) are unchanged. Options come from the
   select's own optgroups, so saved patches appear without the picker knowing.
-  Engines with a preset table (hexop voices, guitar / bass / subby tones, from
-  engineData.js) get a section of preset cards (the `presets` chip, and a
+  Engines with a preset table (hexop voices, guitar / bass / subby tones, the
+  analog patches in `ANALOG_PATCHES`, from engineData.js) get a section of preset cards (the `presets` chip, and a
   `N tones ›` jump on the engine card). A preset card picks the engine as above,
   then writes the track's own preset dropdown (`PRESET_TABLES[key].sel`) and
   dispatches its `change`, so the panel's listener applies it.
@@ -477,6 +477,9 @@ note says "see the X section", X is a heading in one of these files.
   note audible on a speaker that cannot reproduce 40Hz, plus a 303 resonator
   band-split above the crossover so the acid never reaches the fundamental. See
   the subby section.
+- `voiceFilter.js` — the filter inside each of drift's and snarl's pool
+  voices, one AudioWorklet node a voice. See "The filter inside drift's and
+  snarl's voices" in instruments.md.
 - `drone.js` — **drone**, after the Grone: an equation (bytebeat)
   oscillator into an MS-20 style filter, an LFO, a delay that runs backwards
   and a granular cloud, all in one AudioWorklet, with notes that latch. See
@@ -789,7 +792,7 @@ saved)` — plus runtime slots added by the unlock architecture
   do the same, or use `currentBpm()` (lfo.js) as the sync helpers do.
 - **Worklet processor sources are template literals** (`silverbox.js`,
   `contagion.js`, `hexop.js`, `guitar.js`, `bass.js`, `subbass.js`,
-  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `ladder.js`, `oracle.js`, `aurora.js`, `hellsine.js`, `manifold.js`, `trellis.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`, `stageSources.js`,
+  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `ladder.js`, `oracle.js`, `aurora.js`, `hellsine.js`, `manifold.js`, `trellis.js`, `voiceFilter.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`, `stageSources.js`,
   `filterModels.js`),
   so a stray backtick or `${` inside one — including in a comment — truncates
   the string. The module still parses, `node --check` still passes, and the
@@ -915,7 +918,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 125 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 126 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.

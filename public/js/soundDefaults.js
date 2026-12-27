@@ -9,7 +9,7 @@
 // The engine modules that owned these (fxRack.js, signal.js, track.js,
 // euclid.js) import and re-export them, so nothing else in the engine changed.
 
-import { BASS_DEFAULTS, CONTAGION_DEFAULTS, DRONE_DEFAULTS, GUITAR_DEFAULTS, HALO_DEFAULTS, HEXOP_DEFAULTS, LADDER_DEFAULTS, LANCET_DEFAULTS, ORACLE_DEFAULTS, AURORA_DEFAULTS, HELLSINE_DEFAULTS, MANIFOLD_DEFAULTS, BREATH_DEFAULTS, SIEGE_DEFAULTS, SUB_DEFAULTS, TRELLIS_DEFAULTS, VOX_DEFAULTS } from "./engineData.js";
+import { VOICE_FILTER_DEFAULTS, BASS_DEFAULTS, CONTAGION_DEFAULTS, DRONE_DEFAULTS, GUITAR_DEFAULTS, HALO_DEFAULTS, HEXOP_DEFAULTS, LADDER_DEFAULTS, LANCET_DEFAULTS, ORACLE_DEFAULTS, AURORA_DEFAULTS, HELLSINE_DEFAULTS, MANIFOLD_DEFAULTS, BREATH_DEFAULTS, SIEGE_DEFAULTS, SUB_DEFAULTS, TRELLIS_DEFAULTS, VOX_DEFAULTS } from "./engineData.js";
 
 /** The rack's stages, in chain order, and each one's controls at rest. */
 import { workletStageDefaults } from "./fxStageSpecs.js";
@@ -223,6 +223,8 @@ export function defaultTrackParams() {
       ...TRELLIS_DEFAULTS,
       // Breath: the exciter, the body, the breath, the pitch, the section (see breath.js)
       ...BREATH_DEFAULTS,
+      // The filters inside drift's and snarl's voices (see voiceFilter.js)
+      ...VOICE_FILTER_DEFAULTS,
   };
 }
 

@@ -36,9 +36,9 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:silverbox` | `buildSilverboxVoice` | mono | acid-box circuit model, AudioWorklet (`silverbox.js`) |
 | `dm:contagion` | `buildContagionVoice` | 8 (internal) | digital multi-filter architecture, AudioWorklet (`contagion.js`) |
 | `dm:hexop`     | `buildHexopVoice`     | 16 (internal) | 6-op FM, AudioWorklet (`hexop.js`) |
-| `dm:snarl`     | `buildSnarlVoice`     | 4 | saw + ultrasaw + PWM pulse + metalized tri + sub, growl soft-clip |
+| `dm:snarl`     | `buildSnarlVoice`     | 4 | saw + ultrasaw + PWM pulse + metalized tri + sub, growl soft-clip → its own filter (voiceFilter.js) |
 | `dm:ladder`    | `buildLadderWorkletVoice` | 6 (internal), or mono | transistor-ladder monosynth after the Minimoog, AudioWorklet (`ladder.js`) |
-| `dm:drift`     | `buildDriftVoice`     | 6 | DCO + sub + noise → HPF → baked-in chorus |
+| `dm:drift`     | `buildDriftVoice`     | 6 | DCO + sub + noise → HPF → its own filter (voiceFilter.js) → baked-in chorus |
 | `dm:guitar`    | `buildGuitarVoice`    | 6 (internal) | electric guitar rig, AudioWorklet (`guitar.js`) |
 | `dm:bass`      | `buildBassVoice`      | 4 (internal) | electric bass rig, AudioWorklet (`bass.js`) |
 | `dm:sub`       | `buildSubBassVoice`   | mono | subby, the sub bass, AudioWorklet (`subbass.js`) |
@@ -65,8 +65,8 @@ panel. The picker, render.js's menus (one loop) and the song builder's
 in a group of its own (`PATCH_PANEL`, studioMarkup.ts; `t._patchGroupEls`).
 
 - A tone sets every control its engine has, or the last sound stays behind.
-- Snarl and drift have no filter: a patch is bright until the TRACK filter is
-  closed, which a patch does not touch. Name them for what they are dry.
+- A patch sets the filter inside the voice on snarl and drift (below), never
+  the TRACK filter, which is the person's own.
 - The silverbox's stay under `silverboxWhistle`'s limits.
 - Tines' `harm` is the modulator ratio, 0.5 + 5 x harm: 0.1, 0.3, 0.5, 0.7
   and 0.9 are in tune. `timb` (bite) scales the velocity's index inside the
@@ -75,6 +75,35 @@ in a group of its own (`PATCH_PANEL`, studioMarkup.ts; `t._patchGroupEls`).
 - `presetOf` scores a track on what a patch moves off the engine's defaults,
   or an untouched contagion (most of a patch IS the defaults) reads as one.
 - `test/analogPatches.test.js`.
+
+### The filter inside drift's and snarl's voices (`voiceFilter.js`)
+
+One small AudioWorklet node per voice of the pool, between the oscillators and
+the amp envelope, with an envelope of its own. The track filter is one filter
+for the whole pool, so a new note moved it on the notes still ringing.
+
+- `VOICE_FILTERS` (engineData.js) is the table: engine -> key prefix (`drf`,
+  `snf`), mod namespace (`drift_cut`, `drift.cut`), controls. The defaults,
+  LFO and lane targets, render.js's wiring, the song builder's panel and the
+  voices all read it; the markup is held to it by `test/voiceFilter.test.js`.
+- **Drift** is a 4-pole ladder with the feedback solved in the same sample.
+  **Snarl** is a 2-pole state variable (lp / bp / hp) behind a drive whose
+  push grows with the resonance, at twice the sample rate.
+- **Wide open is a wire.** Cutoff 1, no resonance, no downward envelope (and
+  on snarl lp with no drive) copies the input through, so a song from before
+  the filter sounds the same: bounced against the older engine the difference
+  was under 1e-6. Keep the defaults there. Leaving the wire is a 3ms fade.
+- **A note is AudioParam events** (`trig`, `gate`, `note`, `vel`), not a
+  message: sample accurate, and the same in an offline bounce. `trig` counts
+  up, so a restrike under an open gate is still seen. The voice cancels what
+  an earlier note had scheduled past the new one.
+- Cutoff follows the keyboard by half, centred on C4, fading out near the top
+  of the knob. Velocity scales the envelope's reach.
+- The existing `decay` and the fixed amp release are untouched: the panel's
+  envelope moves the filter only.
+- A filter asleep (its gate shut for 2.5s) costs nearly nothing. Working, a
+  voice was 0.4% (drift) and 1% (snarl) of a core here.
+- With no worklet the voice gets a plain lowpass on cutoff and resonance.
 
 ### The emulator names (`migrateLegacyNames`, sessionFormat.js)
 

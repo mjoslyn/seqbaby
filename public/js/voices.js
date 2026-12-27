@@ -23,6 +23,8 @@ import { buildAuroraVoice, AURORA_NUM_KEYS, AURORA_SEL_KEYS } from "./aurora.js"
 import { buildOracleWorkletVoice, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS } from "./oracle.js";
 import { buildHellsineVoice, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS } from "./hellsine.js";
 import { buildManifoldVoice, MANIFOLD_NUM_KEYS, MANIFOLD_SEL_KEYS } from "./manifold.js";
+import { buildVoiceFilter } from "./voiceFilter.js";
+import { VOICE_FILTER_NUM_KEYS, VOICE_FILTER_SEL_KEYS } from "./engineData.js";
 import { buildTrellisVoice, TRELLIS_NUM_KEYS, TRELLIS_SEL_KEYS } from "./trellis.js";
 import { buildHexopVoice, HEXOP_NUM_KEYS, HEXOP_SEL_KEYS } from "./hexop.js";
 import { buildGuitarVoice, GUITAR_NUM_KEYS, GUITAR_SEL_KEYS } from "./guitar.js";
@@ -973,14 +975,19 @@ export function buildSnarlVoice(output) {
   mixSaw.connect(growl);
   mixPulse.connect(growl);
   mixTri.connect(growl);
-  mixSub.connect(amp);
-  growl.connect(amp);
+  // The voice's own filter (voiceFilter.js), over the sub as well, a wire
+  // while it is wide open.
+  const vcf = buildVoiceFilter(rawCtx(), "dm:snarl");
+  mixSub.connect(vcf.node);
+  growl.connect(vcf.node);
+  Tone.connect(vcf.node, amp);
   amp.connect(trim);
   trim.connect(output);
 
   let glideSec = 0.015;
   const setMBParam = (key, val) => {
     const v = Math.max(0, Math.min(1, Number(val) || 0));
+    vcf.setParam(key, val);
     if (key === "osc1")         mixSaw.gain.value   = v;
     else if (key === "osc2")    mixPulse.gain.value = v;
     else if (key === "osc3")    mixTri.gain.value   = v;
@@ -992,7 +999,7 @@ export function buildSnarlVoice(output) {
     else if (key === "fm")      fmDepth.gain.value = v * 1800;
   };
   return {
-    nodes: [saw, sawD, pulse, tri, sub, subMul, freqSig, pwmLfo, fmOsc, fmMul, fmDepth, metal, ultra, mixSaw, mixPulse, mixTri, mixSub, growl, amp, trim],
+    nodes: [saw, sawD, pulse, tri, sub, subMul, freqSig, pwmLfo, fmOsc, fmMul, fmDepth, metal, ultra, mixSaw, mixPulse, mixTri, mixSub, growl, vcf, amp, trim],
     setGlide: (g) => { glideSec = Math.max(0.002, Number(g) || 0); },
     setParam: setMBParam,
     getAudioParam: (key) => {
@@ -1005,7 +1012,7 @@ export function buildSnarlVoice(output) {
         case "fm":    return fmDepth.gain;
         case "harm":  return pwmLfo.frequency;
       }
-      return null;
+      return vcf.getAudioParam(key);
     },
     trigger: (note, time, dur, vel) => {
       const f = Tone.Frequency(note, "midi").toFrequency();
@@ -1013,9 +1020,10 @@ export function buildSnarlVoice(output) {
       // still in flight used to be restarted from its TARGET: a pitch tick).
       if (glideSec > 0) { holdParamAt(freqSig, time); freqSig.linearRampToValueAtTime(f, time + glideSec); }
       else { freqSig.cancelScheduledValues(time); freqSig.setValueAtTime(f, time); }
+      vcf.trigger(note, time, dur, vel);
       amp.triggerAttackRelease(Math.max(0.02, dur), time, vel);
     },
-    release: (time) => amp.triggerRelease(time),
+    release: (time) => { vcf.release(time); amp.triggerRelease(time); },
   };
 }
 
@@ -1128,8 +1136,8 @@ export function buildLadderVoice(output) {
 // ---- drift 60 builder ----------------------------------------------------
 // Drift voice. Single DCO (pulse with LFO-driven PWM) + a sub
 // square one octave below + a noise source, into HPF → soft-saturation → amp
-// envelope → chorus (the iconic drift chorus). Track-level filter + filter env
-// provide the VCF sweep.
+// envelope → chorus (the iconic drift chorus), with a filter per voice before the
+// amp envelope (voiceFilter.js).
 export function buildDriftVoice(output) {
   const freqSig = new Tone.Signal({ units: "frequency", value: 110 });
   const dco  = new Tone.PulseOscillator({ width: 0 }).start();       // width driven by LFO below
@@ -1165,7 +1173,10 @@ export function buildDriftVoice(output) {
   mixDco.connect(hpf);
   mixSub.connect(hpf);
   mixNoise.connect(hpf);
-  hpf.connect(amp);
+  // The voice's own filter (voiceFilter.js), a wire while it is wide open.
+  const vcf = buildVoiceFilter(rawCtx(), "dm:drift");
+  hpf.connect(vcf.node);
+  Tone.connect(vcf.node, amp);
   amp.connect(chorus);
   chorus.connect(trim);
   trim.connect(output);
@@ -1173,6 +1184,7 @@ export function buildDriftVoice(output) {
   let glideSec = 0.015;
   const setDriftParam = (key, val) => {
     const v = Math.max(0, Math.min(1, Number(val) || 0));
+    vcf.setParam(key, val);
     if (key === "osc1")         mixDco.gain.value   = v;                         // DCO level
     else if (key === "osc2")    mixSub.gain.value   = v;                         // sub level
     else if (key === "osc3")    mixNoise.gain.value = v;                         // noise level
@@ -1194,7 +1206,7 @@ export function buildDriftVoice(output) {
     }
   };
   return {
-    nodes: [dco, sub, subMul, freqSig, pwmLfo, mixDco, mixSub, mixNoise, hpf, amp, chorus, trim],
+    nodes: [dco, sub, subMul, freqSig, pwmLfo, mixDco, mixSub, mixNoise, hpf, vcf, amp, chorus, trim],
     setGlide: (g) => { glideSec = Math.max(0.002, Number(g) || 0); },
     setParam: setDriftParam,
     getAudioParam: (key) => {
@@ -1205,7 +1217,7 @@ export function buildDriftVoice(output) {
         case "noise": return mixNoise.gain;
         case "harm":  return pwmLfo.frequency;
       }
-      return null;
+      return vcf.getAudioParam(key);
     },
     trigger: (note, time, dur, vel) => {
       const f = Tone.Frequency(note, "midi").toFrequency();
@@ -1213,9 +1225,10 @@ export function buildDriftVoice(output) {
       // still in flight used to be restarted from its TARGET: a pitch tick).
       if (glideSec > 0) { holdParamAt(freqSig, time); freqSig.linearRampToValueAtTime(f, time + glideSec); }
       else { freqSig.cancelScheduledValues(time); freqSig.setValueAtTime(f, time); }
+      vcf.trigger(note, time, dur, vel);
       amp.triggerAttackRelease(Math.max(0.02, dur), time, vel);
     },
-    release: (time) => amp.triggerRelease(time),
+    release: (time) => { vcf.release(time); amp.triggerRelease(time); },
   };
 }
 
@@ -1553,7 +1566,8 @@ export class DrumSynthVoice {
                      ...TRELLIS_NUM_KEYS, ...TRELLIS_SEL_KEYS,
                      ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
                      ...LANCET_NUM_KEYS, ...LANCET_SEL_KEYS,
-                     ...HALO_NUM_KEYS, ...HALO_SEL_KEYS]) {
+                     ...HALO_NUM_KEYS, ...HALO_SEL_KEYS,
+                     ...VOICE_FILTER_NUM_KEYS, ...VOICE_FILTER_SEL_KEYS]) {
       if (this.params?.[k] != null) this.built.setParam(k, this.params[k]);
     }
   }

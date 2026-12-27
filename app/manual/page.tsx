@@ -945,6 +945,15 @@ export default function ManualPage() {
             picker.
           </p>
           <p>
+            Snarl and drift have a filter inside every voice, beside the{" "}
+            <span className={styles.ui}>patch</span> menu:{" "}
+            <span className={styles.ui}>cutoff</span>, <span className={styles.ui}>reso</span>{" "}
+            and an envelope that <span className={styles.ui}>env</span> sets the depth of,
+            so each note of a chord opens and closes by itself. All the way open it does
+            nothing. Snarl&apos;s has a lowpass, bandpass and highpass mode and
+            a <span className={styles.ui}>drive</span> that gets rougher as the resonance goes up.
+          </p>
+          <p>
             A big polyphonic synth built for movement. Its four knobs are{" "}
             <span className={styles.ui}>cutoff</span>,{" "}
             <span className={styles.ui}>reso</span>,{" "}

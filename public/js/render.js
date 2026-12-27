@@ -58,7 +58,7 @@ import { openWavetableEditor } from "./wavetableEditor.js";
 import { attachGridInteraction, paintStepCursor, renderStepGrid } from "./stepGrid.js";
 import { copyTrackPattern, duplicateTrack, hasTrackClip, pasteTrackPattern, extendPatternByDuplicate, removeTrack, resizePattern, resizeTrack, shiftPatternEdit, shiftTrackOctave, truncatePattern } from "./track.js";
 import { CONTAGION_NUM_KEYS, CONTAGION_SEL_KEYS } from "./contagion.js";
-import { ANALOG_PATCHES } from "./engineData.js";
+import { ANALOG_PATCHES, VOICE_FILTER_DEFAULTS, VOICE_FILTER_NUM_KEYS, VOICE_FILTER_SEL_KEYS } from "./engineData.js";
 import { GRAN_DEFAULTS, GRAN_NUM_KEYS, GRAN_SEL_KEYS } from "./voices.js";
 
 
@@ -246,6 +246,7 @@ export function syncTrackSoundUI(t) {
                    ...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS,
                    ...TRELLIS_NUM_KEYS, ...TRELLIS_SEL_KEYS,
                    ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
+                   ...VOICE_FILTER_NUM_KEYS, ...VOICE_FILTER_SEL_KEYS,
                    ...LANCET_NUM_KEYS, ...LANCET_SEL_KEYS,
                    ...HALO_NUM_KEYS, ...HALO_SEL_KEYS]) {
     const el = q(`.p-${k}`);
@@ -631,7 +632,8 @@ export function syncLadderPanel(t) {
  * @param {string[]} keys
  */
 function syncPatchControls(t, keys) {
-  const roots = [t._timbreGroupEl, t._oscMixGroupEl, t._oscModGroupEl, t._silverboxGroupEl, t._contagionGroupEl];
+  const roots = [t._timbreGroupEl, t._oscMixGroupEl, t._oscModGroupEl, t._silverboxGroupEl, t._contagionGroupEl,
+                 ...Object.values(t._patchGroupEls ?? {})];
   for (const k of keys) {
     for (const root of roots) {
       const el = root?.querySelector(`.p-${k}`);
@@ -1529,6 +1531,14 @@ export function renderTrack(t) {
   for (const k of LADDER_SEL_KEYS) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.addEventListener("change", e => setParam(t, k, e.target.value));
+  }
+  // The filters inside a voice (voiceFilter.js).
+  for (const k of [...VOICE_FILTER_NUM_KEYS, ...VOICE_FILTER_SEL_KEYS]) {
+    const el = node.querySelector(`.p-${k}`);
+    if (!el) continue;
+    el.value = t.params[k] ?? VOICE_FILTER_DEFAULTS[k];
+    const isNum = VOICE_FILTER_NUM_KEYS.includes(k);
+    el.addEventListener(isNum ? "input" : "change", () => setParam(t, k, isNum ? Number(el.value) : el.value));
   }
   // The patch menus of the silverbox, the contagion, snarl, drift and tines.
   for (const [key, patches] of Object.entries(ANALOG_PATCHES)) {

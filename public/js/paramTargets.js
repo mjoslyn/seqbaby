@@ -16,7 +16,7 @@ import { AURORA_MOD_KEYS, AURORA_MOD_LABELS } from "./engineData.js";
 import { HELLSINE_MOD_KEYS, HELLSINE_MOD_LABELS } from "./engineData.js";
 import { MANIFOLD_MOD_KEYS, MANIFOLD_MOD_LABELS } from "./engineData.js";
 import { TRELLIS_MOD_KEYS, TRELLIS_MOD_LABELS } from "./engineData.js";
-import { BREATH_MOD_KEYS, BREATH_MOD_LABELS } from "./engineData.js";
+import { VOICE_FILTER_MODS, BREATH_MOD_KEYS, BREATH_MOD_LABELS } from "./engineData.js";
 import { GUITAR_MOD_KEYS, GUITAR_MOD_LABELS } from "./guitar.js";
 import { CHANCE_MOD_KEYS, CHANCE_MOD_LABELS } from "./chanceGen.js";
 import { WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, workletKnobLabel, workletStageKnobs } from "./fxStageSpecs.js";
@@ -101,6 +101,8 @@ for (const k of SIEGE_MOD_KEYS) def(`p-sge${k}`, `siege_${k}`, `siege.${k}`);
 for (const k of LADDER_MOD_KEYS) def(`p-ldr${k}`, `ladder_${k}`, `ladder.${k}`);
 // ...and osc 2 / 3's detune, whose controls keep the bank's unprefixed class.
 for (const k of ["osc2freq", "osc3freq"]) def(`p-${k}`, `ladder_${k}`, `ladder.${k}`);
+// The filters inside a voice: `p-drfcut` is `drift_cut` and `drift.cut`.
+for (const m of VOICE_FILTER_MODS) def(`p-${m.param}`, `${m.ns}_${m.k}`, `${m.ns}.${m.k}`);
 // The breath — likewise, `p-brt*`.
 for (const k of BREATH_MOD_KEYS) def(`p-brt${k}`, `breath_${k}`, `breath.${k}`);
 // The oracle — likewise, `p-orc*`.
@@ -407,6 +409,7 @@ export const CONTROL_LABELS = {
   "p-trlengine": "sound engine", "p-trlchord": "chord", "p-trlext": "chord extension", "p-trlplay": "how the chord is played",
   "p-trldir": "play direction", "p-trlrange": "octave range", "p-trlrate": "play rate", "p-trlbmode": "bass mode",
   "sq-trellis__tone": "trellis patch",
+  ...Object.fromEntries(VOICE_FILTER_MODS.map(m => [`p-${m.param}`, m.label])),
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => [`p-brt${k}`, BREATH_MOD_LABELS[k]])),
   "p-brtkind": "breath exciter", "p-brtmode": "poly or mono", "sq-breath__tone": "breath instrument",
   "p-ldrkbd": "keyboard tracking", "p-ldrosc3kbd": "osc 3 keyboard control", "p-ldroscmod": "oscillator modulation",
