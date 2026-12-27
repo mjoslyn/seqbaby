@@ -15,6 +15,7 @@ import {
   ORACLE_MOD_KEYS, ORACLE_MOD_LABELS, ORACLE_MOD_RANGE,
   HELLSINE_MOD_KEYS, HELLSINE_MOD_LABELS, HELLSINE_MOD_RANGE,
   MANIFOLD_MOD_KEYS, MANIFOLD_MOD_LABELS, MANIFOLD_MOD_RANGE,
+  TRELLIS_MOD_KEYS, TRELLIS_MOD_LABELS, TRELLIS_MOD_RANGE,
   BREATH_MOD_KEYS, BREATH_MOD_LABELS, BREATH_MOD_RANGE,
 } from "./engineData.js";
 import { CHANCE_MOD_KEYS, CHANCE_MOD_LABELS } from "./chanceGen.js";
@@ -152,6 +153,8 @@ export const LFO_KEYS = [
   // Hellsine: the dive, crush, chaos, bias, gate, width, the envelope. Hellsine only.
   ...HELLSINE_MOD_KEYS.map(k => `hellsine_${k}`),
   ...MANIFOLD_MOD_KEYS.map(k => `manifold_${k}`),
+  // Trellis: the spread time, the bass, the width, the envelope. Trellis only.
+  ...TRELLIS_MOD_KEYS.map(k => `trellis_${k}`),
   // Breath: the body, the breath, the pitch, the section. Breath only.
   ...BREATH_MOD_KEYS.map(k => `breath_${k}`),
 ];
@@ -225,6 +228,7 @@ export const LFO_LABELS = {
   ...Object.fromEntries(ORACLE_MOD_KEYS.map(k => [`oracle_${k}`, ORACLE_MOD_LABELS[k]])),
   ...Object.fromEntries(HELLSINE_MOD_KEYS.map(k => [`hellsine_${k}`, HELLSINE_MOD_LABELS[k]])),
   ...Object.fromEntries(MANIFOLD_MOD_KEYS.map(k => [`manifold_${k}`, MANIFOLD_MOD_LABELS[k]])),
+  ...Object.fromEntries(TRELLIS_MOD_KEYS.map(k => [`trellis_${k}`, TRELLIS_MOD_LABELS[k]])),
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => [`breath_${k}`, BREATH_MOD_LABELS[k]])),
 };
 export const lfoLabel = (k) => {
@@ -357,6 +361,10 @@ export const LFO_AMP_SCALE = {
   ...Object.fromEntries(MANIFOLD_MOD_KEYS.map(k => {
     const [lo, hi] = MANIFOLD_MOD_RANGE[k];
     return [`manifold_${k}`, hi - lo];
+  })),
+  ...Object.fromEntries(TRELLIS_MOD_KEYS.map(k => {
+    const [lo, hi] = TRELLIS_MOD_RANGE[k];
+    return [`trellis_${k}`, hi - lo];
   })),
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => {
     const [lo, hi] = BREATH_MOD_RANGE[k];
@@ -756,6 +764,8 @@ export const AUTOMATION_TARGETS = {
   // Hellsine (hellsine engine only) — the dive, crush, chaos, bias, gate, width, the envelope.
   ...Object.fromEntries(HELLSINE_MOD_KEYS.map(k => [`hellsine.${k}`, { label: HELLSINE_MOD_LABELS[k] }])),
   ...Object.fromEntries(MANIFOLD_MOD_KEYS.map(k => [`manifold.${k}`, { label: MANIFOLD_MOD_LABELS[k] }])),
+  // Trellis (trellis engine only) — the spread time, the bass, the width, the envelope.
+  ...Object.fromEntries(TRELLIS_MOD_KEYS.map(k => [`trellis.${k}`, { label: TRELLIS_MOD_LABELS[k] }])),
   // Breath (breath engine only) — the body, the breath, the pitch, the section.
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => [`breath.${k}`, { label: BREATH_MOD_LABELS[k] }])),
   // fx
@@ -862,6 +872,7 @@ export function voiceAutoKeysForEngineKey(engineKey) {
     case "dm:oracle":   return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"];
     case "dm:hellsine": return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"];
     case "dm:manifold": return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"];
+    case "dm:trellis":  return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:breath":   return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:granular":   return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:contagion":      return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4", "noise"];
@@ -908,6 +919,7 @@ export function canAutomateKey(engineKey, key, live = {}) {
   if (key.startsWith("oracle.")) return t.engineKey === "dm:oracle";
   if (key.startsWith("hellsine.")) return t.engineKey === "dm:hellsine";
   if (key.startsWith("manifold.")) return t.engineKey === "dm:manifold";
+  if (key.startsWith("trellis.")) return t.engineKey === "dm:trellis";
   if (key.startsWith("breath.")) return t.engineKey === "dm:breath";
   if (key.startsWith("fx.")) return true;
   if (VOICE_AUTO_KEYS.includes(key)) return voiceAutoKeysForEngineKey(t.engineKey).includes(key);
@@ -964,6 +976,8 @@ export function canModulateKey(engineKey, key, live = {}) {
   // The hellsine panel — hellsine only.
   if (key.startsWith("hellsine_")) return t.engineKey === "dm:hellsine";
   if (key.startsWith("manifold_")) return t.engineKey === "dm:manifold";
+  // The trellis panel — trellis only.
+  if (key.startsWith("trellis_")) return t.engineKey === "dm:trellis";
   // The breath panel — breath only.
   if (key.startsWith("breath_")) return t.engineKey === "dm:breath";
   const eng = staticEngineByKey(t.engineKey);
@@ -1018,6 +1032,7 @@ export function canModulateKey(engineKey, key, live = {}) {
     // decay and the four mixer levels k-rate ones.
     case "dm:hellsine": return ["harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"].includes(key);
     case "dm:manifold": return ["harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"].includes(key);
+    case "dm:trellis":  return ["harm", "timb", "morph", "decay"].includes(key);
     // Tone, air, vibrato and release: k-rate AudioParams on the worklet node,
     // read every 16 samples, so an LFO on the tone is a swell in brightness.
     case "dm:breath":   return ["harm", "timb", "morph", "decay"].includes(key);

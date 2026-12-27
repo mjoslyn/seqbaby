@@ -273,6 +273,8 @@ export function getModTarget(t, key) {
   // Hellsine: hellsine_chaos is the feedback around the drive, hsnchaos on the voice.
   if (key.startsWith("hellsine_")) return t.voice?.getAudioParam?.("hsn" + after(key, "hellsine_")) ?? null;
   if (key.startsWith("manifold_")) return t.voice?.getAudioParam?.("mfd" + after(key, "manifold_")) ?? null;
+  // Trellis: trellis_bass is the bass level, trlbass on the voice.
+  if (key.startsWith("trellis_")) return t.voice?.getAudioParam?.("trl" + after(key, "trellis_")) ?? null;
   if (key === "cutoff") return t.filterNode?.frequency ?? null;
   if (key === "reson")  return t.filterNode?.Q ?? null;
   // The eq: the band's own biquad, its gain, frequency or Q.

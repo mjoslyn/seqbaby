@@ -231,7 +231,7 @@ function startLiveArp(rec, t, tones, startAt, opts) {
     while (arp.next < ctx.currentTime + ARP_LOOKAHEAD) {
       const n = random ? seq[Math.floor(Math.random() * seq.length)] : seq[arp.i % seq.length];
       const at = Math.max(arp.next, ctx.currentTime + 0.002);
-      try { t.voice.hit(n, at, rateSec * 0.92, 0.85, opts); } catch (e) { console.warn("kbd arp hit", e); }
+      try { t.voice.hit(n, at, rateSec * 0.92, 0.85, { ...opts, stack: seq.length }); } catch (e) { console.warn("kbd arp hit", e); }
       t.fxRack?.notes([n], at);
       arp.i++;
       arp.next += rateSec;
@@ -258,7 +258,7 @@ async function pressNote(k, midi) {
   // the note plays into a zeroed gain and you hear nothing.
   wakeMasterBus();
   const now = state.audioCtx.currentTime + 0.01;
-  const opts = hitOptsFor(t);
+  const opts = { ...hitOptsFor(t), stack: 1 };
   const rec = held.get(k);
   rec.t = t; rec.midi = midi;
   const vel = rec.vel ?? 0.85;         // a computer key has no velocity; a MIDI key brings its own
@@ -267,6 +267,7 @@ async function pressNote(k, midi) {
   holdNoiseBed(t); rec.bedHeld = true;
   const tones = tonesFor(midi);
   rec.tones = tones;
+  opts.stack = tones.length;             // a chord already made (trellis.js)
   // Arp mode plays the chord one note at a time instead of as a block. It always
   // uses hit() (each arp note has its own length), so there's no note-off to send.
   if (state.kbdChordType && state.kbdArp && tones.length > 1) {

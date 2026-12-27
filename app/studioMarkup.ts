@@ -455,6 +455,46 @@ const ORACLE_PANEL = `
           </div>
         </div>`;
 
+// The trellis's panel: what chord a lone note becomes, how it is played, the
+// bass and the envelope; the four sliders are voicing / tone / ensemble /
+// decay. The patch dropdown is filled at runtime from TRELLIS_TONE_NAMES; the
+// ranges, defaults and option values must match TRELLIS_NUM_CTLS /
+// TRELLIS_SEL_CTLS in engineData.js (test/trellis.test.js holds them to it).
+// Classes are `p-trl*`.
+const TRELLIS_PANEL = `
+        <div class="sq-param-group sq-param-group--trellis" hidden>
+          <div class="sq-trellis__row">
+            <span class="sq-trellis__lbl">patch</span>
+            <select class="sq-trellis__tone" title="load a patch: the four sliders and the whole panel"></select>
+            <select class="p-trlengine" title="what sounds: two detuned saws through a filter, a two-operator fm voice, or a struck reed over a pickup"><option value="analog" selected>analog</option><option value="fm">fm</option><option value="reed">reed</option></select>
+          </div>
+          <div class="sq-trellis__row">
+            <span class="sq-trellis__lbl">chord</span>
+            <select class="p-trlchord" title="what a single note becomes. In key builds the chord from the song's scale (C major when no scale is on). A step with a chord of its own keeps it"><option value="key" selected>in key</option><option value="major">major</option><option value="minor">minor</option><option value="sus">sus</option><option value="dim">dim</option><option value="off">off</option></select>
+            <select class="p-trlext" title="notes added over the triad. In key, each is the one the scale holds"><option value="none" selected>triad</option><option value="6">+ 6</option><option value="7">+ 7</option><option value="maj7">+ maj7</option><option value="9">+ 9</option><option value="7+9">+ 7 9</option><option value="maj7+9">+ maj7 9</option><option value="6+9">+ 6 9</option></select>
+          </div>
+          <div class="sq-trellis__row">
+            <span class="sq-trellis__lbl">play</span>
+            <select class="p-trlplay" title="how the chord is played: at once, strummed, loosely, raked up like a harp, one note at a time, or struck again in a 3-3-2 rhythm. The arp and the stabs last as long as the step"><option value="block" selected>block</option><option value="strum">strum</option><option value="slop">slop</option><option value="harp">harp</option><option value="arp">arp</option><option value="stabs">stabs</option></select>
+            <select class="p-trldir" title="the direction of a strum, a harp or an arp. Up + down turns a strum or a harp around every other chord"><option value="up" selected>up</option><option value="down">down</option><option value="updown">up + down</option><option value="random">random</option></select>
+            <select class="p-trlrange" title="how many octaves a strum or an arp covers. A harp covers one more"><option value="1" selected>1 oct</option><option value="2">2 oct</option><option value="3">3 oct</option></select>
+            <select class="p-trlrate" title="the time between notes of the arp, the stabs and the pulsing bass"><option value="1/4">1/4</option><option value="1/8">1/8</option><option value="1/8t">1/8 T</option><option value="1/16" selected>1/16</option><option value="1/16t">1/16 T</option><option value="1/32">1/32</option></select>
+            <label class="sq-trellis__f"><span>time</span><input class="p-trltime" type="range" min="0" max="1" step="0.01" value="0.3" title="how far a strum, a harp or a loose chord is spread, always inside the length of the step" /></label>
+          </div>
+          <div class="sq-trellis__row">
+            <span class="sq-trellis__lbl">bass</span>
+            <select class="p-trlbmode" title="the root in the bottom octave: held under the chord, struck again every other beat of the rate, or on its own with no chord"><option value="off">off</option><option value="hold" selected>hold</option><option value="pulse">pulse</option><option value="only">bass only</option></select>
+            <label class="sq-trellis__f"><span>bass</span><input class="p-trlbass" type="range" min="0" max="1" step="0.01" value="0.5" title="the level of the bass" /></label>
+            <label class="sq-trellis__f"><span>width</span><input class="p-trlwidth" type="range" min="0" max="1" step="0.01" value="0.5" title="how far the notes of the chord are spread across the stereo field. The bass stays in the middle" /></label>
+          </div>
+          <div class="sq-trellis__row">
+            <span class="sq-trellis__lbl">env</span>
+            <label class="sq-trellis__f"><span>attack</span><input class="p-trlatk" type="range" min="0" max="1" step="0.01" value="0.1" title="how long a note takes to reach full, 1ms to 4s" /></label>
+            <label class="sq-trellis__f"><span>sustain</span><input class="p-trlsus" type="range" min="0" max="1" step="0.01" value="0.6" title="the level a held note settles to after the decay" /></label>
+            <label class="sq-trellis__f"><span>release</span><input class="p-trlrel" type="range" min="0" max="1" step="0.01" value="0.5" title="how long a note takes to go once the step ends, 10ms to 8s" /></label>
+          </div>
+        </div>`;
+
 // The hellsine's panel: the chain after the four sliders (drive / tone /
 // fold / decay) and the mixer row. The patch dropdown ships empty and is
 // filled at runtime from HELLSINE_TONE_NAMES; the ranges, defaults and
@@ -1088,6 +1128,7 @@ ${SIEGE_PANEL}
 ${ORACLE_PANEL}
 ${HELLSINE_PANEL}
 ${MANIFOLD_PANEL}
+${TRELLIS_PANEL}
 ${BREATH_PANEL}
         <div class="sq-param-group sq-param-group--silverbox" hidden>
           <div class="sq-field"><label>wave</label>

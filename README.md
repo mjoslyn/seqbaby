@@ -86,6 +86,9 @@ site, sharing, the compose panel and the jam room. The two meet only through
     oscillators moving through banks of waves, each bent by two chained mutators
     (fm, sync, stack, squeeze and six more), ring mod, two filters in series,
     parallel or split, eight voices.
+  - **trellis**: a chord synth, after the idea of the Orchid ORC-1: one note
+    becomes a chord in the song's key, with a voicing dial, strum / harp / arp /
+    stab playing, a bass that follows the root, and analog, fm and reed engines.
 - **Analog-mono pools** in Tone.js: *snarl*, *drift*, *tines*.
 - **Wavetable** (bundled AKWF tables, in-app frame editor), **granular**
   (independent speed and pitch, modulatable grain controls) and a **unified

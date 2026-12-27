@@ -55,6 +55,7 @@ import {
   ORACLE_NUM_CTLS, ORACLE_SEL_CTLS, ORACLE_TONE_NAMES, oracleTone, oracleToneDescription,
   HELLSINE_NUM_CTLS, HELLSINE_SEL_CTLS, HELLSINE_TONE_NAMES, hellsineTone, hellsineToneDescription,
   MANIFOLD_NUM_CTLS, MANIFOLD_SEL_CTLS, MANIFOLD_TONE_NAMES, manifoldTone, manifoldToneDescription,
+  TRELLIS_NUM_CTLS, TRELLIS_SEL_CTLS, TRELLIS_TONE_NAMES, trellisTone, trellisToneDescription,
   BREATH_NUM_CTLS, BREATH_SEL_CTLS, BREATH_TONE_NAMES, breathTone, breathToneDescription,
   normalizeStepWord, voxSyllables,
 } from "./engineData.js";
@@ -220,6 +221,7 @@ const SLIDER_TIPS = {
   "dm:breath": { harm: "the tone: where the harmonics start to fall away, 250Hz (0) to 8kHz (1). Velocity opens it further, by `brtdyn`", timb: "air: how much breath is heard beside the note. 0.2 a clean trumpet, 0.5 a sax, 0.9 a breathy flute", morph: "vibrato depth, coming in after `brtvdelay`. 0 none, 0.5 a player's, 1 wide", decay: "release: how long a note takes to stop after its step, 20ms (0) to 1.5s (1)" },
   "dm:oracle": { harm: "VCO 2's detune against VCO 1, 30 cents either way, 0.5 unison (the slop keeps even unison beating)", timb: "VCO 2's shape: 0 triangle, 0.5 saw, 1 pulse (its width is `orcpw2`; VCO 1's shape is `orcshape1`)", morph: "drive on the summed voices: a gain into a knee, so chords compress and tails clean up. 0 is a wire, 0.5 warm, 1 crushed", decay: "the envelope's decay to its sustain, 50ms to 2s; `orcatk` / `orcsus` / `orcrel` are the rest of it" },
   "dm:manifold": { harm: "scan: where osc 1 sits in its bank's eight waves (`mfdbank1`), 0..1, each melting into the next. In the analog bank 0 is a sine, 0.14 a triangle, 0.43 a saw, 0.71 a square, 1 a thin pulse. Osc 2's is `mfdscan2`", timb: "filter 1's cutoff, 20Hz..20kHz (0.5 is 640Hz), opened by `mfdfenv`. With `mfdftype` vowel it is the vowel: u o a e i", morph: "mutate: scales all four mutator depths (`mfdmut1`..`mfdmut4`): 0 none, 0.5 as set, 1 double", decay: "the decay to the sustain, 50ms..2s; `mfdatk` / `mfdsus` / `mfdrel` are the rest of it", osc1: "oscillator 1", osc2: "oscillator 2", osc3: "oscillator 3, one plain wave (`mfdwave3`), an octave under by default", osc4: "noise, squared from the slider" },
+  "dm:trellis": { harm: "the voicing dial: 0.5 root position, lower inverts down, higher inverts up, 1/16 a step; a lane on it walks the inversions chord by chord", timb: "the tone: the filter (analog), the modulation (fm) or the bite (reed)", morph: "the ensemble, a stereo chorus on the chord and not the bass, 0 none", decay: "the decay to the sustain, 50ms..4s; attack, sustain and release are `trlatk` / `trlsus` / `trlrel`. WRITE ONE NOTE PER CHORD, the root, held for the chord's length: the engine makes the chord (`trlchord` key follows the song's scale, or major / minor / sus / dim; `trlext` adds 6, 7, 9), plays it (`trlplay`) and puts a bass under it (`trlbmode`). A step with a written chord keeps its own notes" },
   "dm:hellsine": { harm: "the drive into the stage `hsnstage` picks (fuzz, clip, rectify), 0 clean to 44dB; the level is held roughly steady", timb: "the tone after the drive: a lowpass from 300Hz (0) to wide open (1)", morph: "the fold before the drive: each voice's sines wrapped back on themselves, 0 none", decay: "the decay to the sustain, 50ms..2s; attack, sustain and release are `hsnatk` / `hsnsus` / `hsnrel`", osc1: "the sine at the note", osc2: "a sine an octave under", osc3: "a sine an octave over", osc4: "noise (squared)" },
   "dm:granular": { harm: "grain size", timb: "grain density", morph: "play position in the sample", decay: "spray: window, detune and jitter together" },
   "dm:808-kick": { harm: "tune", timb: "attack click", morph: "drive", decay: "decay" },
@@ -245,6 +247,7 @@ const PANELS = {
   "dm:siege":    { prefix: "sge", num: SIEGE_NUM_CTLS, sel: SIEGE_SEL_CTLS, tones: SIEGE_TONE_NAMES, tone: siegeTone, describe: siegeToneDescription },
   "dm:breath":   { prefix: "brt", num: BREATH_NUM_CTLS, sel: BREATH_SEL_CTLS, tones: BREATH_TONE_NAMES, tone: breathTone, describe: breathToneDescription },
   "dm:oracle":   { prefix: "orc", num: ORACLE_NUM_CTLS, sel: ORACLE_SEL_CTLS, tones: ORACLE_TONE_NAMES, tone: oracleTone, describe: oracleToneDescription },
+  "dm:trellis":  { prefix: "trl", num: TRELLIS_NUM_CTLS, sel: TRELLIS_SEL_CTLS, tones: TRELLIS_TONE_NAMES, tone: trellisTone, describe: trellisToneDescription },
   "dm:hellsine": { prefix: "hsn", num: HELLSINE_NUM_CTLS, sel: HELLSINE_SEL_CTLS, tones: HELLSINE_TONE_NAMES, tone: hellsineTone, describe: hellsineToneDescription },
   "dm:manifold": { prefix: "mfd", num: MANIFOLD_NUM_CTLS, sel: MANIFOLD_SEL_CTLS, tones: MANIFOLD_TONE_NAMES, tone: manifoldTone, describe: manifoldToneDescription },
   "dm:hexop": {
@@ -1668,7 +1671,7 @@ export function trackRole(t) {
   if (key === "dm:vox" || /\b(vox|vocal|voice|choir)\b/.test(name)) return "vox";
   if (key === "dm:drone" || key === "dm:granular" || /\b(drone|texture|noise|riser|sweep|fx|atmos\w*)\b/.test(name)) return "texture";
   if (/\b(pad|strings?)\b/.test(name) || key === "dm:pad") return "pad";
-  if (/\b(chords?|keys|piano|organ|stabs?|rhodes|comp)\b/.test(name) || key === "dm:tines") return "keys";
+  if (/\b(chords?|keys|piano|organ|stabs?|rhodes|comp)\b/.test(name) || key === "dm:tines" || key === "dm:trellis") return "keys";
   if (/\b(lead|melody|hook|arp|pluck|acid|riff|sax|trumpet|flute|clarinet|oboe|solo)\b/.test(name)) return "lead";
   return "part";
 }

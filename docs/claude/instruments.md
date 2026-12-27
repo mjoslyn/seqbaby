@@ -1,6 +1,6 @@
 # Voices and instruments
 
-Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, hellsine, manifold, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, hellsine, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
 
 ## Voice types (`buildVoiceForEngine`, voices.js)
 
@@ -25,7 +25,7 @@ Voice interface: `hit(midi, time, dur, vel, opts?)`, `setParam`,
 
 All engine type `drum-synth`. The three Tone.js analog-mono presets are each
 wrapped in `makePolyPool(size, buildOne)`; the silverbox, the contagion, the hexop, the
-guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the hellsine and the manifold are the odd ones out — AudioWorklet models that handle
+guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the hellsine, the manifold and the trellis are the odd ones out — AudioWorklet models that handle
 their own voicing (the silverbox, subby and the siege are mono, deliberately; the rest
 polyphonic, the ladder by a switch). See their
 sections below. The guitar, bass, ladder and oracle keep their old Tone builders in voices.js
@@ -52,6 +52,7 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:oracle`    | `buildOracleWorkletVoice` | 6 (internal) | the poly analog: morphing VCOs with slop, drive on the sum, chorus, AudioWorklet (`oracle.js`) |
 | `dm:hellsine`  | `buildHellsineVoice`  | 6 (internal), or mono | a sine through fold, fuzz, crush, feedback and a gate, AudioWorklet (`hellsine.js`) |
 | `dm:manifold`  | `buildManifoldVoice`  | 8 (internal), or mono | wave-scanning oscillators through chained mutators and two filters, AudioWorklet (`manifold.js`) |
+| `dm:trellis`   | `buildTrellisVoice`   | 16 (internal) + a bass | a chord synth: one note in, a voiced, performed chord out, AudioWorklet (`trellis.js`) |
 
 ### The emulator names (`migrateLegacyNames`, sessionFormat.js)
 
@@ -361,6 +362,57 @@ RING (1 x 2), NOISE ────────────────┘
   pressure.
 - A failed worklet falls back to a detuned saw PolySynth through a lowpass.
 - `test/manifold.test.js` renders the processor in Node.
+
+## Trellis (`dm:trellis`, `public/js/trellis.js`)
+
+A chord synth, after the idea of the Orchid ORC-1 (chord buttons, a voicing
+dial, performance modes, a bass on the root). Written from the idea, not the
+machine: the sounds, patches, names and figures are our own.
+
+```
+NOTE ─ CHORD (key / major / minor / sus / dim, + 6 7 9) ─ VOICING ─ PLAY
+     ├▶ x16 (analog / fm / reed) ─ VCA ─ PAN ─ Σ ─ ENSEMBLE ─┐
+     └▶ BASS (the root, E1..D#2: hold / pulse / only) ───────┴ knee ─ L/R
+```
+
+- **A lone note becomes a chord; a written chord keeps its notes.** Notes on
+  the same frame are one group (`playGroup`): voiced, performed and given a
+  bass, without the chord selects. A chord the STEP spreads out (an arp, a
+  strum) arrives a note at a time, so the transport and the keyboard send
+  `opts.stack`, how many notes were written, and those play as written with
+  no bass. Without it every arp note grew a chord. Anything new that plays a
+  chord through `voice.hit` one note at a time should send `stack` too.
+- **In key** builds from the song's scale, a 12-bit mask sent with each note
+  (`setTrellisScaleSource`, transport.js, the function the harmonizer uses);
+  no scale on is C major. It looks for a third, fifth, seventh and ninth the
+  scale holds rather than counting degrees, so a pentatonic still gives a
+  chord. Harmonic minor needs the diminished seventh and the sharp ninth in
+  those lists.
+- **The voicing** (`harm`) is read from its AudioParam as a note starts: a
+  lane or LFO moves the inversion chord by chord, and note by note in an arp.
+  A chord already ringing does not re-voice.
+- **The arp, the stabs (3-3-2) and the pulsing bass** are one performer,
+  last note wins, generated as they come due: a held key is a 30s note. Their
+  notes have ids of their own (negative) and a queued off each. The rate is
+  turned into seconds from the transport's bpm at the trigger.
+- **A strum's whole spread is held inside 3/4 of the note**, or the last
+  string would start after its own note-off and sound for good.
+- **The engines**: analog is two free-running saws into a 2-pole filter with
+  its own decay; fm a two-operator voice with a tine; reed a sine over a
+  charged plate (`x / (1 - bite x)`, its DC taken off exactly), so a hard
+  note is lopsided and bright and cleans up as it rings. Reasoned, not
+  measured against any instrument.
+- Keys are `trl` + short key -> `trellis_<short>` / `trellis.<short>`, from
+  `TRELLIS_NUM_CTLS` / `TRELLIS_SEL_CTLS` in engineData.js; the four sliders
+  are VOICING / TONE / ENSEMBLE / DECAY. The selects take no lanes. Eight
+  patches (`trellisTone`), all left on `key` so a patch never changes the
+  harmony. Panel markup `TRELLIS_PANEL` in `app/studioMarkup.ts`.
+- **Limits**: the vocoder, the harmonizer and the portable Strudel export see
+  the step's note, not the chord made from it. No looper or drum machine: the
+  sequencer is both.
+- `test/trellis.test.js` renders the processor in Node.
+- **Loading**: Blob-URL registration from `loadWorklet()`; a failure falls
+  back to a PolySynth on the step's own notes, no chords.
 
 ## Silverbox (`dm:silverbox`, `public/js/silverbox.js`)
 
@@ -1552,7 +1604,7 @@ gpattern, gsync, grate` in `t.params`.
 ## Engines catalog (`buildEngineCatalog`)
 
 Groups in order: `plaits` (16) · `drum / synth` (808/909 kit + poly-saw /
-fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + hellsine + manifold + 3 analog-mono) · `texture` (`dm:granular`) ·
+fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + hellsine + manifold + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
 `wavetable` (`wt:akwf`) · `sampler` (single unified entry) · `saved patches`
 (`saved:<name>`) · `midi` · `bus` (the fx bus — not an instrument, see below).
 The engine key string is the source of truth.

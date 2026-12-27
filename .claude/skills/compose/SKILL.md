@@ -134,7 +134,7 @@ is for, what makes it sound played and what makes it sound cheap) and a
 - **modelled**: `dm:guitar`, `dm:bass`, `dm:vox`, `dm:breath`, `plaits:11`.
   Played instruments; use their hand controls (ghost notes, ties, vibrato,
   finger noise).
-- **analog**: `dm:oracle`, `dm:ladder`, `dm:contagion`, `dm:drift`,
+- **analog**: `dm:oracle`, `dm:trellis`, `dm:ladder`, `dm:contagion`, `dm:drift`,
   `dm:silverbox`, `dm:sub`, `dm:snarl`. Synths with drift, filters and
   envelopes of their own: the default for any synth part.
 - **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:manifold`,
@@ -279,6 +279,12 @@ most; the kit comes from the bundled samples and the drum engines.
   supersaw stabs, `plaits:6` (one note plays a chord), `wt:akwf`. Prefer
   `dm:oracle` to `dm:pad`. Put a chord on the step (`set_step` chord "min7")
   on any poly engine.
+- `dm:trellis` makes the chord itself: write ONE held note per chord, the
+  root, with no chord on the step, and set the song's scale. `trlchord` "key"
+  builds it from the scale; `trlext` "7" or "7+9" colours it; `trlplay` is
+  block, strum, slop, harp, arp or stabs (hold one step for the bar and it
+  plays the rhythm); a lane on `harm` moves the voicing between chords. It has
+  its own bass on the roots: `trlbmode` "off" when another track is the bass.
 - Leads: `dm:ladder` (a singing mono lead, between C3 and C5,
   `ldrmod` under 0.1), `dm:oracle`, `dm:snarl` (aggressive mono),
   `dm:contagion` (its own filter envelope: `vfdec` short, `vfsus` low,
