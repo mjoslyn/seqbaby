@@ -408,6 +408,7 @@ const MELODIC_RULES = [
   [/^(drone|grone|bytebeat)$/, "dm:drone"],
   [/^(siege|kickdrum|kicksynth)$/, "dm:siege"],
   [/^(hellsine|distsine|sinefuzz)$/, "dm:hellsine"],
+  [/^(manifold|wavescan)$/, "dm:manifold"],
   [/(choir|voice|vox|vocal|aahs|oohs|sing)/, "dm:vox"],
   [/(piano|epiano|rhodes|wurli|clavinet|harpsichord)/, "dm:tines"],
   [/(nylon|classical_guitar|spanish_guitar)/, "inst:guitar-nylon"],
@@ -1627,6 +1628,8 @@ function soundForTrack(t, native = false) {
   }
   if (native && staticEngineByKey(t.engineKey)) return { s: nativeName(t.engineKey), drum: false };
   if (t.engineKey === "dm:breath") return { s: WIND_EXPORT[t.params?.brtkind] || WIND_EXPORT.reed, drum: false };
+  // The manifold has no stock equal: a saw is the nearest plain thing.
+  if (t.engineKey === "dm:manifold") return { s: "sawtooth", drum: false };
   // The hellsine's source is a sine: the chain is seqbaby's own.
   if (t.engineKey === "dm:hellsine") return { s: "sine", drum: false };
   if (EXPORT_SOUND[t.engineKey]) return { s: EXPORT_SOUND[t.engineKey], drum: false };

@@ -82,6 +82,10 @@ site, sharing, the compose panel and the jam room. The two meet only through
   - **oracle**: the poly analog after the Prophet-6: two morphing VCOs with
     slop, a sub, noise, an ADSR, a drive on the summed voices and a stereo
     chorus, six voices.
+  - **manifold**: a wave-scanning polysynth, inspired by the Hydrasynth. Two
+    oscillators moving through banks of waves, each bent by two chained mutators
+    (fm, sync, stack, squeeze and six more), ring mod, two filters in series,
+    parallel or split, eight voices.
 - **Analog-mono pools** in Tone.js: *snarl*, *drift*, *tines*.
 - **Wavetable** (bundled AKWF tables, in-app frame editor), **granular**
   (independent speed and pitch, modulatable grain controls) and a **unified

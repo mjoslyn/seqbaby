@@ -21,6 +21,7 @@ import { buildLadderWorkletVoice, LADDER_NUM_KEYS, LADDER_SEL_KEYS } from "./lad
 import { buildBreathVoice, BREATH_NUM_KEYS, BREATH_SEL_KEYS } from "./breath.js";
 import { buildOracleWorkletVoice, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS } from "./oracle.js";
 import { buildHellsineVoice, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS } from "./hellsine.js";
+import { buildManifoldVoice, MANIFOLD_NUM_KEYS, MANIFOLD_SEL_KEYS } from "./manifold.js";
 import { buildHexopVoice, HEXOP_NUM_KEYS, HEXOP_SEL_KEYS } from "./hexop.js";
 import { buildGuitarVoice, GUITAR_NUM_KEYS, GUITAR_SEL_KEYS } from "./guitar.js";
 import { buildContagionVoice, CONTAGION_NUM_KEYS, CONTAGION_SEL_KEYS } from "./contagion.js";
@@ -845,6 +846,24 @@ export function buildDrumSynthNode(kind, output) {
       if (v) return v;
       return makePolyPool(6, () => buildOracleVoice(output));
     }
+    // Manifold: wave-scanning oscillators through chained mutators and two
+    // filters, eight voices in one AudioWorklet (see manifold.js). The fallback
+    // is a detuned saw PolySynth through a lowpass, never a silent track.
+    case "manifold": {
+      const v = buildManifoldVoice(output);
+      if (v) return v;
+      const lp = new Tone.Filter({ type: "lowpass", frequency: 1800, rolloff: -24 }).connect(output);
+      const s = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "fatsawtooth", count: 3, spread: 18 },
+        envelope: { attack: 0.01, decay: 0.4, sustain: 0.7, release: 0.3 },
+      }).connect(lp);
+      s.volume.value = -12;
+      return {
+        nodes: [s, lp],
+        trigger: (note, time, dur, vel) => s.triggerAttackRelease(Tone.Frequency(note, "midi"), dur, time, vel),
+        release: (time) => s.releaseAll(time),
+      };
+    }
     // Hellsine: sines through a fold, a drive, a crusher, feedback and a gate,
     // in one AudioWorklet — see hellsine.js. The fallback is a sine PolySynth
     // into a Tone distortion: the idea, without the chain.
@@ -1496,6 +1515,7 @@ export class DrumSynthVoice {
                      ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS,
                      ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
                      ...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS,
+                     ...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS,
                      ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
                      ...LANCET_NUM_KEYS, ...LANCET_SEL_KEYS,
                      ...HALO_NUM_KEYS, ...HALO_SEL_KEYS]) {

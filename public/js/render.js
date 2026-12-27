@@ -18,6 +18,7 @@ import { LADDER_DEFAULTS, LADDER_NUM_KEYS, LADDER_SEL_KEYS, LADDER_TONE_NAMES, l
 import { BREATH_DEFAULTS, BREATH_KIND_TIPS, BREATH_NUM_KEYS, BREATH_SEL_KEYS, BREATH_TONE_NAMES, breathTone, breathToneDescription } from "./engineData.js";
 import { ORACLE_DEFAULTS, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS, ORACLE_TONE_NAMES, oracleTone, oracleToneDescription } from "./oracle.js";
 import { HELLSINE_DEFAULTS, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS, HELLSINE_STAGE_TIPS, HELLSINE_TONE_NAMES, hellsineTone, hellsineToneDescription } from "./hellsine.js";
+import { MANIFOLD_DEFAULTS, MANIFOLD_NUM_KEYS, MANIFOLD_SEL_KEYS, MANIFOLD_MUT_TIPS, MANIFOLD_TONE_NAMES, manifoldTone, manifoldToneDescription } from "./manifold.js";
 import { euclideanRhythm, refreshEuclidUI, renderEuclidPanel, wireEuclidPanel } from "./euclid.js";
 import { refreshChanceUI, renderChancePanel, wireChancePanel } from "./chance.js";
 import { randomizeMelody, randomizeTimbre } from "./generate.js";
@@ -238,6 +239,7 @@ export function syncTrackSoundUI(t) {
                    ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS,
                    ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
                    ...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS,
+                   ...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS,
                    ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
                    ...LANCET_NUM_KEYS, ...LANCET_SEL_KEYS,
                    ...HALO_NUM_KEYS, ...HALO_SEL_KEYS]) {
@@ -466,6 +468,30 @@ export function syncHellsinePanel(t) {
   const root = t._hellsineGroupEl || t.el?.querySelector(".sq-param-group--hellsine");
   if (root) {
     for (const k of [...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS]) {
+      const el = root.querySelector(`.p-${k}`);
+      if (el && t.params[k] != null) el.value = t.params[k];
+    }
+  }
+  const timbre = t._timbreGroupEl || t.el;
+  for (const k of ["harm", "timb", "morph", "decay"]) {
+    const el = timbre?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+  const mix = t._oscMixGroupEl || t.el;
+  for (const k of ["osc1", "osc2", "osc3", "osc4"]) {
+    const el = mix?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+}
+
+/**
+ * The same, for the manifold's panel.
+ * @param {Track} t
+ */
+export function syncManifoldPanel(t) {
+  const root = t._manifoldGroupEl || t.el?.querySelector(".sq-param-group--manifold");
+  if (root) {
+    for (const k of [...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS]) {
       const el = root.querySelector(`.p-${k}`);
       if (el && t.params[k] != null) el.value = t.params[k];
     }
@@ -942,6 +968,20 @@ export function renderTrack(t) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.value = t.params[k] ?? HELLSINE_DEFAULTS[k];
   }
+  const manifoldToneSel = node.querySelector(".sq-manifold__tone");
+  if (manifoldToneSel && !manifoldToneSel.options.length) {
+    for (const name of ["", ...MANIFOLD_TONE_NAMES]) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = name || "—";
+      o.title = manifoldToneDescription(name);
+      manifoldToneSel.appendChild(o);
+    }
+  }
+  for (const k of [...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS]) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.value = t.params[k] ?? MANIFOLD_DEFAULTS[k];
+  }
   const ladderToneSel = node.querySelector(".sq-ladder__tone");
   if (ladderToneSel && !ladderToneSel.options.length) {
     for (const name of ["", ...LADDER_TONE_NAMES]) {
@@ -1316,6 +1356,30 @@ export function renderTrack(t) {
       setStatus(`hellsine "${name}" — ${hellsineToneDescription(name)}`);
     });
   }
+  // The manifold: the banks, the mutators, both filters, the envelopes, and
+  // the patches.
+  for (const k of MANIFOLD_NUM_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("input", e => setParam(t, k, Number(e.target.value)));
+  }
+  for (const k of MANIFOLD_SEL_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("change", e => {
+      setParam(t, k, e.target.value);
+      if (k.startsWith("mfdtype")) setStatus(`mutator ${k.slice(-1)}, ${e.target.value}: ${MANIFOLD_MUT_TIPS[e.target.value] ?? ""}`);
+    });
+  }
+  if (manifoldToneSel) {
+    manifoldToneSel.addEventListener("change", e => {
+      const name = e.target.value;
+      const tone = manifoldTone(name);
+      if (!tone) return;
+      for (const [key, val] of Object.entries(tone)) setParam(t, key, val);
+      syncManifoldPanel(t);
+      refreshParamIndicators(t);
+      setStatus(`manifold "${name}": ${manifoldToneDescription(name)}`);
+    });
+  }
   // The ladder: the contours, the wheel, drift and tune, the switches, and
   // the patches. (The oscillator bank's own controls are wired above with
   // the osc1range / osc1wave / osc2freq / noise keys.)
@@ -1589,6 +1653,7 @@ export function renderTrack(t) {
   t._siegeGroupEl     = node.querySelector(".sq-param-group--siege");
   t._oracleGroupEl    = node.querySelector(".sq-param-group--oracle");
   t._hellsineGroupEl  = node.querySelector(".sq-param-group--hellsine");
+  t._manifoldGroupEl  = node.querySelector(".sq-param-group--manifold");
   t._breathGroupEl    = node.querySelector(".sq-param-group--breath");
   t._granGroupEl    = node.querySelector(".sq-param-group--granular");
 
@@ -1602,7 +1667,7 @@ export function renderTrack(t) {
                     t._timbreGroupEl, t._oscMixGroupEl, t._oscModGroupEl,
                     t._ladderOscGroupEl, t._silverboxGroupEl, t._contagionGroupEl,
                     t._hexopGroupEl, t._guitarGroupEl, t._bassGroupEl, t._subGroupEl,
-                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._oracleGroupEl, t._hellsineGroupEl, t._breathGroupEl, t._granGroupEl]) {
+                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._oracleGroupEl, t._hellsineGroupEl, t._manifoldGroupEl, t._breathGroupEl, t._granGroupEl]) {
     if (el) el.dataset.trackId = String(t.id);
   }
 

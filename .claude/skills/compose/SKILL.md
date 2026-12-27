@@ -137,7 +137,8 @@ is for, what makes it sound played and what makes it sound cheap) and a
 - **analog**: `dm:oracle`, `dm:ladder`, `dm:contagion`, `dm:drift`,
   `dm:silverbox`, `dm:sub`, `dm:snarl`. Synths with drift, filters and
   envelopes of their own: the default for any synth part.
-- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, plaits 1..10 and 12.
+- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:manifold`,
+  plaits 1..10 and 12.
   Clean and exact; give them velocity, chorus and space.
 - **raw**: `plaits:0`, `dm:poly-saw`, `dm:pad`, `dm:fm-bell`, `wt:akwf`.
   Bare oscillators. As they come they sound like a video game. Reach for
@@ -256,6 +257,12 @@ most; the kit comes from the bundled samples and the drum engines.
   over 0.5 screams, so keep it for a moment, not the whole song. Riffs sit
   low (E1..E2), syncopated, with rests: the silence is half the riff. One
   hellsine at a time carries the weight; two walls of fuzz is mush.
+- `dm:manifold`: a wave-scanning polysynth, for pads that evolve, glassy
+  plucks, vocal textures and sync leads. Start from a preset (`slow prism`,
+  `wire choir`, `tin rain`, `torn edge`, `undertow`, `static bloom`, `hollow
+  reed`, `split tide`), then make it move: an LFO or a lane on harm (the
+  scan) or morph (the mutate amount), or `mfdescan` so each note travels.
+  Parked still it is only a digital synth.
 - `dm:ladder`: the Minimoog bass and lead, easy to build from its knobs. harm the cutoff (0.3..0.5 for
   bass), timb the emphasis (it whistles past 0.75), morph the contour,
   decay the decay and release (over 0.55 every short note trails off). The

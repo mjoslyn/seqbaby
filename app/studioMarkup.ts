@@ -493,6 +493,76 @@ const HELLSINE_PANEL = `
           </div>
         </div>`;
 
+// The manifold's panel: everything past the four sliders (scan / cutoff /
+// mutate / decay) and the mixer row. The patch dropdown ships empty and is
+// filled at runtime from MANIFOLD_TONE_NAMES; the ranges, defaults and option
+// values must match MANIFOLD_NUM_CTLS / MANIFOLD_SEL_CTLS in engineData.js
+// (test/manifold.test.js holds them to it). Classes are `p-mfd*`.
+const MANIFOLD_PANEL = `
+        <div class="sq-param-group sq-param-group--manifold" hidden>
+          <div class="sq-manifold__row">
+            <span class="sq-manifold__lbl">patch</span>
+            <select class="sq-manifold__tone" title="load a patch: the mixer, the four sliders and the whole panel"></select>
+            <select class="p-mfdmode" title="poly: eight voices. Mono: one voice, last note wins, a note arriving while another is held slides there (the track's glide) without new envelopes"><option value="poly" selected>poly</option><option value="mono">mono</option></select>
+            <label class="sq-manifold__f"><span>width</span><input class="p-mfdwidth" type="range" min="0" max="1" step="0.01" value="0.4" title="spreads the voices of a chord across the stereo field. A single line stays in the middle" /></label>
+          </div>
+          <div class="sq-manifold__row">
+            <span class="sq-manifold__lbl">osc 1</span>
+            <select class="p-mfdbank1" title="oscillator 1's bank. Eight waves, scanned through by its scan knob (the first of the four sliders)"><option value="analog" selected>analog</option><option value="drawbar">drawbar</option><option value="glass">glass</option><option value="vowel">vowel</option><option value="shard">shard</option><option value="sweep">sweep</option></select>
+            <select class="p-mfdtype1" title="mutator 1, on oscillator 1. Off, or: fm (a sine at the note, 2x, or a bell ratio), fm osc 3, stack (five detuned copies), phase (a hollow comb), sync, width, squeeze, mirror"><option value="off">off</option><option value="fm">fm</option><option value="fm2">fm 2x</option><option value="bell">fm bell</option><option value="cross">fm osc 3</option><option value="stack" selected>stack</option><option value="phase">phase</option><option value="sync">sync</option><option value="width">width</option><option value="squeeze">squeeze</option><option value="mirror">mirror</option></select>
+            <label class="sq-manifold__f"><span>mut 1</span><input class="p-mfdmut1" type="range" min="0" max="1" step="0.01" value="0.3" title="how far mutator 1 goes. The mutate slider scales all four" /></label>
+            <select class="p-mfdtype2" title="mutator 2, on oscillator 1 after mutator 1. Off, or: fm (a sine at the note, 2x, or a bell ratio), fm osc 3, stack (five detuned copies), phase (a hollow comb), sync, width, squeeze, mirror"><option value="off" selected>off</option><option value="fm">fm</option><option value="fm2">fm 2x</option><option value="bell">fm bell</option><option value="cross">fm osc 3</option><option value="stack">stack</option><option value="phase">phase</option><option value="sync">sync</option><option value="width">width</option><option value="squeeze">squeeze</option><option value="mirror">mirror</option></select>
+            <label class="sq-manifold__f"><span>mut 2</span><input class="p-mfdmut2" type="range" min="0" max="1" step="0.01" value="0" title="how far mutator 2 goes" /></label>
+          </div>
+          <div class="sq-manifold__row">
+            <span class="sq-manifold__lbl">osc 2</span>
+            <select class="p-mfdbank2" title="oscillator 2's bank. Eight waves, scanned through by its scan knob"><option value="analog">analog</option><option value="drawbar">drawbar</option><option value="glass" selected>glass</option><option value="vowel">vowel</option><option value="shard">shard</option><option value="sweep">sweep</option></select>
+            <label class="sq-manifold__f"><span>scan</span><input class="p-mfdscan2" type="range" min="0" max="1" step="0.01" value="0.3" title="where oscillator 2 sits in its bank's eight waves" /></label>
+            <label class="sq-manifold__f"><span>tune</span><input class="p-mfdtune2" type="range" min="-24" max="24" step="1" value="0" title="oscillator 2's pitch against the note, in semitones" /></label>
+            <label class="sq-manifold__f"><span>fine</span><input class="p-mfdfine2" type="range" min="-50" max="50" step="1" value="6" title="oscillator 2's fine tune, in cents. A few either way beats against oscillator 1" /></label>
+            <select class="p-mfdtype3" title="mutator 3, on oscillator 2. Off, or: fm (a sine at the note, 2x, or a bell ratio), fm osc 3, stack (five detuned copies), phase (a hollow comb), sync, width, squeeze, mirror"><option value="off">off</option><option value="fm" selected>fm</option><option value="fm2">fm 2x</option><option value="bell">fm bell</option><option value="cross">fm osc 3</option><option value="stack">stack</option><option value="phase">phase</option><option value="sync">sync</option><option value="width">width</option><option value="squeeze">squeeze</option><option value="mirror">mirror</option></select>
+            <label class="sq-manifold__f"><span>mut 3</span><input class="p-mfdmut3" type="range" min="0" max="1" step="0.01" value="0.25" title="how far mutator 3 goes" /></label>
+            <select class="p-mfdtype4" title="mutator 4, on oscillator 2 after mutator 3. Off, or: fm (a sine at the note, 2x, or a bell ratio), fm osc 3, stack (five detuned copies), phase (a hollow comb), sync, width, squeeze, mirror"><option value="off" selected>off</option><option value="fm">fm</option><option value="fm2">fm 2x</option><option value="bell">fm bell</option><option value="cross">fm osc 3</option><option value="stack">stack</option><option value="phase">phase</option><option value="sync">sync</option><option value="width">width</option><option value="squeeze">squeeze</option><option value="mirror">mirror</option></select>
+            <label class="sq-manifold__f"><span>mut 4</span><input class="p-mfdmut4" type="range" min="0" max="1" step="0.01" value="0" title="how far mutator 4 goes" /></label>
+          </div>
+          <div class="sq-manifold__row">
+            <span class="sq-manifold__lbl">osc 3</span>
+            <select class="p-mfdwave3" title="oscillator 3's one wave. It is also what the fm osc 3 mutator bends with"><option value="sine" selected>sine</option><option value="tri">triangle</option><option value="saw">saw</option><option value="square">square</option></select>
+            <label class="sq-manifold__f"><span>tune</span><input class="p-mfdtune3" type="range" min="-24" max="24" step="1" value="-12" title="oscillator 3's pitch against the note, in semitones. An octave down unless you move it" /></label>
+            <label class="sq-manifold__f"><span>ring</span><input class="p-mfdring" type="range" min="0" max="1" step="0.01" value="0" title="oscillator 1 times oscillator 2, into the mix: clangs when they are tuned apart" /></label>
+          </div>
+          <div class="sq-manifold__row">
+            <span class="sq-manifold__lbl">filter 1</span>
+            <select class="p-mfdftype" title="filter 1. A four-pole ladder as a lowpass (24 or 12dB), a band or a highpass, or vowel: three formants that the cutoff moves from u through o, a and e to i"><option value="lp24" selected>low 24</option><option value="lp12">low 12</option><option value="bp">band</option><option value="hp">high</option><option value="vowel">vowel</option></select>
+            <label class="sq-manifold__f"><span>drive</span><input class="p-mfddrive" type="range" min="0" max="1" step="0.01" value="0.15" title="how hard the mixer is pushed into filter 1" /></label>
+            <label class="sq-manifold__f"><span>reso</span><input class="p-mfdreso" type="range" min="0" max="1" step="0.01" value="0.2" title="filter 1's resonance. Near the top it whistles on its own" /></label>
+            <label class="sq-manifold__f"><span>env</span><input class="p-mfdfenv" type="range" min="-1" max="1" step="0.01" value="0.35" title="how far the filter envelope moves the cutoff, up to six octaves either way. A harder note goes further" /></label>
+            <label class="sq-manifold__f"><span>key</span><input class="p-mfdtrack" type="range" min="0" max="1" step="0.01" value="0.3" title="how much the cutoff follows the keyboard" /></label>
+          </div>
+          <div class="sq-manifold__row">
+            <span class="sq-manifold__lbl">filter 2</span>
+            <select class="p-mfdroute" title="series: filter 1 into filter 2. Parallel: both hear everything, and are summed. Split: oscillators 1 and 3 through filter 1, oscillator 2, the ring and the noise through filter 2"><option value="series" selected>series</option><option value="parallel">parallel</option><option value="split">split</option></select>
+            <label class="sq-manifold__f"><span>cutoff</span><input class="p-mfdcut2" type="range" min="0" max="1" step="0.01" value="1" title="filter 2's cutoff. All the way up, with morph at zero, it is out of the way" /></label>
+            <label class="sq-manifold__f"><span>reso</span><input class="p-mfdreso2" type="range" min="0" max="1" step="0.01" value="0.1" title="filter 2's resonance" /></label>
+            <label class="sq-manifold__f"><span>morph</span><input class="p-mfdmorph2" type="range" min="0" max="1" step="0.01" value="0" title="filter 2's shape: lowpass, through bandpass in the middle, to highpass" /></label>
+          </div>
+          <div class="sq-manifold__row">
+            <span class="sq-manifold__lbl">f env</span>
+            <label class="sq-manifold__f"><span>attack</span><input class="p-mfdfatk" type="range" min="0" max="1" step="0.01" value="0.05" title="the filter envelope's attack, 1ms to 10s" /></label>
+            <label class="sq-manifold__f"><span>decay</span><input class="p-mfdfdec" type="range" min="0" max="1" step="0.01" value="0.45" title="the filter envelope's decay, 5ms to 10s" /></label>
+            <label class="sq-manifold__f"><span>sustain</span><input class="p-mfdfsus" type="range" min="0" max="1" step="0.01" value="0.3" title="the filter envelope's sustain level" /></label>
+            <label class="sq-manifold__f"><span>release</span><input class="p-mfdfrel" type="range" min="0" max="1" step="0.01" value="0.4" title="the filter envelope's release, 5ms to 10s" /></label>
+            <label class="sq-manifold__f"><span>to scan</span><input class="p-mfdescan" type="range" min="-1" max="1" step="0.01" value="0" title="how far the filter envelope moves both oscillators through their waves, either way: every note travels" /></label>
+            <label class="sq-manifold__f"><span>to mutate</span><input class="p-mfdemut" type="range" min="-1" max="1" step="0.01" value="0" title="how far the filter envelope moves the mutate amount, either way" /></label>
+          </div>
+          <div class="sq-manifold__row">
+            <span class="sq-manifold__lbl">env</span>
+            <label class="sq-manifold__f"><span>attack</span><input class="p-mfdatk" type="range" min="0" max="1" step="0.01" value="0.05" title="how long a note takes to reach full, 1ms to 10s" /></label>
+            <label class="sq-manifold__f"><span>sustain</span><input class="p-mfdsus" type="range" min="0" max="1" step="0.01" value="0.75" title="the level a held note settles to after the decay" /></label>
+            <label class="sq-manifold__f"><span>release</span><input class="p-mfdrel" type="range" min="0" max="1" step="0.01" value="0.35" title="how long a note takes to go once the step ends, 5ms to 10s" /></label>
+          </div>
+        </div>`;
+
 const VOX_PANEL = `
         <div class="sq-param-group sq-param-group--vox" hidden>
           <div class="sq-vox__row">
@@ -1017,6 +1087,7 @@ ${HALO_PANEL}
 ${SIEGE_PANEL}
 ${ORACLE_PANEL}
 ${HELLSINE_PANEL}
+${MANIFOLD_PANEL}
 ${BREATH_PANEL}
         <div class="sq-param-group sq-param-group--silverbox" hidden>
           <div class="sq-field"><label>wave</label>
