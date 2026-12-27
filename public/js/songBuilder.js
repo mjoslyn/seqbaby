@@ -53,6 +53,7 @@ import {
   SIEGE_NUM_CTLS, SIEGE_SEL_CTLS, SIEGE_TONE_NAMES, siegeTone, siegeToneDescription,
   LADDER_NUM_CTLS, LADDER_SEL_CTLS, LADDER_OSC_NUM_CTLS, LADDER_OSC_SEL_CTLS, LADDER_TONE_NAMES, ladderTone, ladderToneDescription,
   ORACLE_NUM_CTLS, ORACLE_SEL_CTLS, ORACLE_TONE_NAMES, oracleTone, oracleToneDescription,
+  AURORA_NUM_CTLS, AURORA_SEL_CTLS, AURORA_TONE_NAMES, auroraTone, auroraToneDescription,
   HELLSINE_NUM_CTLS, HELLSINE_SEL_CTLS, HELLSINE_TONE_NAMES, hellsineTone, hellsineToneDescription,
   BREATH_NUM_CTLS, BREATH_SEL_CTLS, BREATH_TONE_NAMES, breathTone, breathToneDescription,
   normalizeStepWord, voxSyllables,
@@ -217,6 +218,7 @@ const SLIDER_TIPS = {
   "dm:siege": { harm: "drive, after the envelope: crushes the attack, lifts the tail. fold or clip is `sgemode`", timb: "click: how far above the note the pitch starts, up to six octaves", morph: "depth: how long the pitch takes to fall onto the note, 1ms to 250ms", decay: "how long the body rings, 50ms to 4s" },
   "dm:ladder": { harm: "the ladder filter's cutoff, 30Hz..20kHz; `ldrkbd` is how much it follows the keyboard", timb: "emphasis (resonance): the passband thins as it climbs, past ~0.75 the filter whistles on its own. Under 0.4 for a lead or bass that should not twang", morph: "amount of contour: how far the filter envelope (`ldrfatk` / `ldrfdec` / `ldrfsus`) opens the filter, up to five octaves. The sweep heard on each note is 5 x morph x (1 - ldrfsus) octaves: about one for a lead or bass, more only for a pluck", decay: "the loudness contour's decay, and the release while `ldrdecsw` is on" },
   "dm:breath": { harm: "the tone: where the harmonics start to fall away, 250Hz (0) to 8kHz (1). Velocity opens it further, by `brtdyn`", timb: "air: how much breath is heard beside the note. 0.2 a clean trumpet, 0.5 a sax, 0.9 a breathy flute", morph: "vibrato depth, coming in after `brtvdelay`. 0 none, 0.5 a player's, 1 wide", decay: "release: how long a note takes to stop after its step, 20ms (0) to 1.5s (1)" },
+  "dm:aurora": { harm: "wave: where both layers sit in their five spectra, simple (0) to rich (1). A slow lane on it is the classic wavetable sweep", timb: "brightness: the filter before the swell moves it, 60Hz (0) to 15kHz (1), about 1kHz at 0.5", morph: "swell: how far each note opens as it blooms, up to four octaves of filter plus the wave; `aurshape` is the shape and `aurbloom` the time, fitted to the note", decay: "release, 50ms (0), 1s (0.52), 16s (1). Over 0.7 only under chords that change slowly", osc1: "layer A (`aursrca`)", osc2: "layer B (`aursrcb`, `aurbint` above or below)", osc3: "the sub, a sine an octave under", osc4: "air: noise ringing on the note (squared)" },
   "dm:oracle": { harm: "VCO 2's detune against VCO 1, 30 cents either way, 0.5 unison (the slop keeps even unison beating)", timb: "VCO 2's shape: 0 triangle, 0.5 saw, 1 pulse (its width is `orcpw2`; VCO 1's shape is `orcshape1`)", morph: "drive on the summed voices: a gain into a knee, so chords compress and tails clean up. 0 is a wire, 0.5 warm, 1 crushed", decay: "the envelope's decay to its sustain, 50ms to 2s; `orcatk` / `orcsus` / `orcrel` are the rest of it" },
   "dm:hellsine": { harm: "the drive into the stage `hsnstage` picks (fuzz, clip, rectify), 0 clean to 44dB; the level is held roughly steady", timb: "the tone after the drive: a lowpass from 300Hz (0) to wide open (1)", morph: "the fold before the drive: each voice's sines wrapped back on themselves, 0 none", decay: "the decay to the sustain, 50ms..2s; attack, sustain and release are `hsnatk` / `hsnsus` / `hsnrel`", osc1: "the sine at the note", osc2: "a sine an octave under", osc3: "a sine an octave over", osc4: "noise (squared)" },
   "dm:granular": { harm: "grain size", timb: "grain density", morph: "play position in the sample", decay: "spray: window, detune and jitter together" },
@@ -243,6 +245,7 @@ const PANELS = {
   "dm:siege":    { prefix: "sge", num: SIEGE_NUM_CTLS, sel: SIEGE_SEL_CTLS, tones: SIEGE_TONE_NAMES, tone: siegeTone, describe: siegeToneDescription },
   "dm:breath":   { prefix: "brt", num: BREATH_NUM_CTLS, sel: BREATH_SEL_CTLS, tones: BREATH_TONE_NAMES, tone: breathTone, describe: breathToneDescription },
   "dm:oracle":   { prefix: "orc", num: ORACLE_NUM_CTLS, sel: ORACLE_SEL_CTLS, tones: ORACLE_TONE_NAMES, tone: oracleTone, describe: oracleToneDescription },
+  "dm:aurora":   { prefix: "aur", num: AURORA_NUM_CTLS, sel: AURORA_SEL_CTLS, tones: AURORA_TONE_NAMES, tone: auroraTone, describe: auroraToneDescription },
   "dm:hellsine": { prefix: "hsn", num: HELLSINE_NUM_CTLS, sel: HELLSINE_SEL_CTLS, tones: HELLSINE_TONE_NAMES, tone: hellsineTone, describe: hellsineToneDescription },
   "dm:hexop": {
     prefix: "d",
@@ -1664,7 +1667,7 @@ export function trackRole(t) {
   if (key === "dm:bass" || key === "inst:bass-electric" || /bass/.test(name) || /\b(tuba|sousaphone)\b/.test(name)) return "bass";
   if (key === "dm:vox" || /\b(vox|vocal|voice|choir)\b/.test(name)) return "vox";
   if (key === "dm:drone" || key === "dm:granular" || /\b(drone|texture|noise|riser|sweep|fx|atmos\w*)\b/.test(name)) return "texture";
-  if (/\b(pad|strings?)\b/.test(name) || key === "dm:pad") return "pad";
+  if (/\b(pad|strings?)\b/.test(name) || key === "dm:pad" || (key === "dm:aurora" && !/\b(keys|lead|arp|melody|hook|solo)\b/.test(name))) return "pad";
   if (/\b(chords?|keys|piano|organ|stabs?|rhodes|comp)\b/.test(name) || key === "dm:tines") return "keys";
   if (/\b(lead|melody|hook|arp|pluck|acid|riff|sax|trumpet|flute|clarinet|oboe|solo)\b/.test(name)) return "lead";
   return "part";

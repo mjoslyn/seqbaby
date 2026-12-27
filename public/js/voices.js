@@ -19,6 +19,7 @@ import { buildHaloVoice, HALO_NUM_KEYS, HALO_SEL_KEYS } from "./halo.js";
 import { buildSiegeVoice, SIEGE_NUM_KEYS, SIEGE_SEL_KEYS } from "./siege.js";
 import { buildLadderWorkletVoice, LADDER_NUM_KEYS, LADDER_SEL_KEYS } from "./ladder.js";
 import { buildBreathVoice, BREATH_NUM_KEYS, BREATH_SEL_KEYS } from "./breath.js";
+import { buildAuroraVoice, AURORA_NUM_KEYS, AURORA_SEL_KEYS } from "./aurora.js";
 import { buildOracleWorkletVoice, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS } from "./oracle.js";
 import { buildHellsineVoice, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS } from "./hellsine.js";
 import { buildHexopVoice, HEXOP_NUM_KEYS, HEXOP_SEL_KEYS } from "./hexop.js";
@@ -845,6 +846,14 @@ export function buildDrumSynthNode(kind, output) {
       if (v) return v;
       return makePolyPool(6, () => buildOracleVoice(output));
     }
+    // Aurora: the pad synth, eight voices of layered wavetables with an
+    // ensemble and a space, in one AudioWorklet — see aurora.js. The fallback
+    // is the plain Tone pad: thin, never a silent track.
+    case "aurora": {
+      const v = buildAuroraVoice(output);
+      if (v) return v;
+      return buildDrumSynthNode("pad", output);
+    }
     // Hellsine: sines through a fold, a drive, a crusher, feedback and a gate,
     // in one AudioWorklet — see hellsine.js. The fallback is a sine PolySynth
     // into a Tone distortion: the idea, without the chain.
@@ -1495,6 +1504,7 @@ export class DrumSynthVoice {
                      ...SIEGE_NUM_KEYS, ...SIEGE_SEL_KEYS,
                      ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS,
                      ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
+                     ...AURORA_NUM_KEYS, ...AURORA_SEL_KEYS,
                      ...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS,
                      ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
                      ...LANCET_NUM_KEYS, ...LANCET_SEL_KEYS,

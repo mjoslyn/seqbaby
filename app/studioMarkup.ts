@@ -455,6 +455,57 @@ const ORACLE_PANEL = `
           </div>
         </div>`;
 
+// The aurora's panel: the pad synth. The four sliders are the wave, the
+// brightness, the swell and the release; the osc-mix row is the mixer. The
+// patch dropdown ships empty and is filled at runtime from AURORA_TONE_NAMES;
+// the ranges, defaults and option values must match AURORA_NUM_CTLS /
+// AURORA_SEL_CTLS in engineData.js (test/aurora.test.js holds them to it).
+// Classes are `p-aur*`.
+const AURORA_PANEL = `
+        <div class="sq-param-group sq-param-group--aurora" hidden>
+          <div class="sq-aurora__row">
+            <span class="sq-aurora__lbl">patch</span>
+            <select class="sq-aurora__tone" title="load a patch: the mixer, the four sliders and the whole panel"></select>
+            <select class="p-aurshape" title="the shape of a swell, drawn to the length of the note. Hold: rises and stays. Hairpin: peaks in the middle and is gone by the end. Reverse: grows until the step ends, then stops. Breathe: swells and falls for as long as it is held"><option value="hold" selected>hold</option><option value="hairpin">hairpin</option><option value="reverse">reverse</option><option value="breathe">breathe</option></select>
+          </div>
+          <div class="sq-aurora__row">
+            <span class="sq-aurora__lbl">layer a</span>
+            <select class="p-aursrca" title="layer A&#39;s waves; the wave slider moves through them. Analog: triangle, saw, square, pulse. Strings: a bowed saw under sliding notches. Vocal: oo to ee. Glass: a few partials spreading apart. Sweep: a resonance climbing the harmonics"><option value="analog" selected>analog</option><option value="strings">strings</option><option value="vocal">vocal</option><option value="glass">glass</option><option value="sweep">sweep</option></select>
+            <label class="sq-aurora__f"><span>swarm</span><input class="p-aurswarm" type="range" min="0" max="1" step="0.01" value="0.45" title="how many and how far apart the oscillators are: one voice at zero, a wide detuned crowd of seven at the top, up to 45 cents" /></label>
+            <label class="sq-aurora__f"><span>drift</span><input class="p-aurdrift" type="range" min="0" max="1" step="0.01" value="0.35" title="how unsteady the tuning is: each oscillator a few cents off, wandering" /></label>
+            <label class="sq-aurora__f"><span>width</span><input class="p-aurwidth" type="range" min="0" max="1" step="0.01" value="0.75" title="how far the oscillators and the notes of a chord spread across the stereo field" /></label>
+          </div>
+          <div class="sq-aurora__row">
+            <span class="sq-aurora__lbl">layer b</span>
+            <select class="p-aursrcb" title="layer B&#39;s waves, on the same wave slider. Analog: triangle, saw, square, pulse. Strings: a bowed saw under sliding notches. Vocal: oo to ee. Glass: a few partials spreading apart. Sweep: a resonance climbing the harmonics"><option value="analog">analog</option><option value="strings">strings</option><option value="vocal">vocal</option><option value="glass" selected>glass</option><option value="sweep">sweep</option></select>
+            <select class="p-aurbint" title="where layer B plays against layer A: an octave under, unison, a fifth, an octave or two up"><option value="under">under</option><option value="unison">unison</option><option value="fifth">fifth</option><option value="octave" selected>octave</option><option value="two octaves">two octaves</option></select>
+          </div>
+          <div class="sq-aurora__row">
+            <span class="sq-aurora__lbl">filter</span>
+            <select class="p-aurfilt" title="the filter each voice goes through. lp24 is warm and closed, lp12 more open, band is thin and vocal"><option value="lp24" selected>lp24</option><option value="lp12">lp12</option><option value="band">band</option></select>
+            <label class="sq-aurora__f"><span>res</span><input class="p-aurres" type="range" min="0" max="1" step="0.01" value="0.15" title="resonance: the filter rings where it is, and is heard moving. It never whistles on its own" /></label>
+            <label class="sq-aurora__f"><span>air ring</span><input class="p-aurairq" type="range" min="0" max="1" step="0.01" value="0.45" title="how tightly the air is tuned to the note: breath at the bottom, bowed glass at the top. Its level is the air slider" /></label>
+          </div>
+          <div class="sq-aurora__row">
+            <span class="sq-aurora__lbl">swell</span>
+            <label class="sq-aurora__f"><span>attack</span><input class="p-auratk" type="range" min="0" max="1" step="0.01" value="0.55" title="how long a note takes to arrive, 5ms to 10s. Longer than the note, it is fitted to the note" /></label>
+            <label class="sq-aurora__f"><span>bloom</span><input class="p-aurbloom" type="range" min="0" max="1" step="0.01" value="0.5" title="how long the filter and the wave take to open, 0.1 to 16s, by as much as the swell slider says. Fitted to the note as the attack is. On the breathe shape, half a breath" /></label>
+            <label class="sq-aurora__f"><span>sustain</span><input class="p-aursus" type="range" min="0" max="1" step="0.01" value="0.85" title="the level a held note settles to after it has arrived" /></label>
+          </div>
+          <div class="sq-aurora__row">
+            <span class="sq-aurora__lbl">motion</span>
+            <label class="sq-aurora__f"><span>motion</span><input class="p-aurmotion" type="range" min="0" max="1" step="0.01" value="0.4" title="how much each note wanders by itself, in its wave, its filter and its place. Every note goes its own way, so a chord shimmers" /></label>
+            <label class="sq-aurora__f"><span>rate</span><input class="p-aurrate" type="range" min="0" max="1" step="0.01" value="0.35" title="how fast it wanders, from 20 seconds to a fifth of a second" /></label>
+          </div>
+          <div class="sq-aurora__row">
+            <span class="sq-aurora__lbl">space</span>
+            <label class="sq-aurora__f"><span>ensemble</span><input class="p-aurens" type="range" min="0" max="1" step="0.01" value="0.4" title="the string machine&#39;s chorus: three moving taps a side" /></label>
+            <label class="sq-aurora__f"><span>space</span><input class="p-aurspace" type="range" min="0" max="1" step="0.01" value="0.4" title="the hall the synth carries with it. Turn it down when the track&#39;s own reverb is on" /></label>
+            <label class="sq-aurora__f"><span>tail</span><input class="p-aurtail" type="range" min="0" max="1" step="0.01" value="0.5" title="how long the hall rings, 0.6 to 19s" /></label>
+            <label class="sq-aurora__f"><span>shimmer</span><input class="p-aurshim" type="range" min="0" max="1" step="0.01" value="0" title="feeds the tail back an octave up, again and again: a halo above the chord" /></label>
+          </div>
+        </div>`;
+
 // The hellsine's panel: the chain after the four sliders (drive / tone /
 // fold / decay) and the mixer row. The patch dropdown ships empty and is
 // filled at runtime from HELLSINE_TONE_NAMES; the ranges, defaults and
@@ -1016,6 +1067,7 @@ ${LANCET_PANEL}
 ${HALO_PANEL}
 ${SIEGE_PANEL}
 ${ORACLE_PANEL}
+${AURORA_PANEL}
 ${HELLSINE_PANEL}
 ${BREATH_PANEL}
         <div class="sq-param-group sq-param-group--silverbox" hidden>

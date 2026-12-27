@@ -268,6 +268,8 @@ export function getModTarget(t, key) {
   if (key.startsWith("ladder_")) return t.voice?.getAudioParam?.("ldr" + after(key, "ladder_")) ?? null;
   // Breath: breath_growl is the growl, brtgrowl on the voice.
   if (key.startsWith("breath_")) return t.voice?.getAudioParam?.("brt" + after(key, "breath_")) ?? null;
+  // Aurora: aurora_motion is the per-voice movement, aurmotion on the voice.
+  if (key.startsWith("aurora_")) return t.voice?.getAudioParam?.("aur" + after(key, "aurora_")) ?? null;
   // Oracle: oracle_slop is the voice cards' tuning spread, orcslop on the voice.
   if (key.startsWith("oracle_")) return t.voice?.getAudioParam?.("orc" + after(key, "oracle_")) ?? null;
   // Hellsine: hellsine_chaos is the feedback around the drive, hsnchaos on the voice.

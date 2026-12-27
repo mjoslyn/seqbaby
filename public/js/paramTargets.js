@@ -12,6 +12,7 @@ import { HALO_MOD_KEYS, HALO_MOD_LABELS } from "./halo.js";
 import { SIEGE_MOD_KEYS, SIEGE_MOD_LABELS } from "./siege.js";
 import { LADDER_MOD_KEYS, LADDER_MOD_LABELS } from "./ladder.js";
 import { ORACLE_MOD_KEYS, ORACLE_MOD_LABELS } from "./oracle.js";
+import { AURORA_MOD_KEYS, AURORA_MOD_LABELS } from "./engineData.js";
 import { HELLSINE_MOD_KEYS, HELLSINE_MOD_LABELS } from "./engineData.js";
 import { BREATH_MOD_KEYS, BREATH_MOD_LABELS } from "./engineData.js";
 import { GUITAR_MOD_KEYS, GUITAR_MOD_LABELS } from "./guitar.js";
@@ -102,6 +103,8 @@ for (const k of ["osc2freq", "osc3freq"]) def(`p-${k}`, `ladder_${k}`, `ladder.$
 for (const k of BREATH_MOD_KEYS) def(`p-brt${k}`, `breath_${k}`, `breath.${k}`);
 // The oracle — likewise, `p-orc*`.
 for (const k of ORACLE_MOD_KEYS) def(`p-orc${k}`, `oracle_${k}`, `oracle.${k}`);
+// The aurora — likewise, `p-aur*`.
+for (const k of AURORA_MOD_KEYS) def(`p-aur${k}`, `aurora_${k}`, `aurora.${k}`);
 // The hellsine — likewise, `p-hsn*`.
 for (const k of HELLSINE_MOD_KEYS) def(`p-hsn${k}`, `hellsine_${k}`, `hellsine.${k}`);
 // Euclid's three counts — one list, three namespaces, as in hexop.js.
@@ -386,6 +389,9 @@ export const CONTROL_LABELS = {
   "p-osc2freq": LADDER_MOD_LABELS.osc2freq, "p-osc3freq": LADDER_MOD_LABELS.osc3freq,
   ...Object.fromEntries(ORACLE_MOD_KEYS.map(k => [`p-orc${k}`, ORACLE_MOD_LABELS[k]])),
   "sq-oracle__tone": "oracle patch",
+  ...Object.fromEntries(AURORA_MOD_KEYS.map(k => [`p-aur${k}`, AURORA_MOD_LABELS[k]])),
+  "p-aursrca": "layer A's wave", "p-aursrcb": "layer B's wave", "p-aurbint": "layer B's interval",
+  "p-aurshape": "swell shape", "p-aurfilt": "aurora filter", "sq-aurora__tone": "aurora patch",
   ...Object.fromEntries(HELLSINE_MOD_KEYS.map(k => [`p-hsn${k}`, HELLSINE_MOD_LABELS[k]])),
   "p-hsnmode": "poly or mono", "p-hsnstage": "drive stage", "sq-hellsine__tone": "hellsine patch",
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => [`p-brt${k}`, BREATH_MOD_LABELS[k]])),

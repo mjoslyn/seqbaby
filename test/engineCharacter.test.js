@@ -29,7 +29,7 @@ test("engines, presets and panel keys named in a character exist", () => {
         assert.ok(names.some((n) => m[2] === n || m[2].startsWith(n + " ")), `${key}: ${m[1]} has no preset ${m[2]}`);
       }
     }
-    for (const m of text.matchAll(/\b(?:sng|hlo|lnc|ldr|orc|gt|bs|sge)[a-z]{3,}\b/g)) assert.ok(panelKeys.has(m[0]), `${key}: no control ${m[0]}`);
+    for (const m of text.matchAll(/\b(?:aur(?!ora)|sng|hlo|lnc|ldr|orc|gt|bs|sge)[a-z]{3,}\b/g)) assert.ok(panelKeys.has(m[0]), `${key}: no control ${m[0]}`);
   }
 });
 

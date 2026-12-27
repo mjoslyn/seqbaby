@@ -17,6 +17,7 @@ import { loadLancetWorklet } from "./lancet.js";
 import { loadHaloWorklet } from "./halo.js";
 import { loadSiegeWorklet } from "./siege.js";
 import { loadLadderWorklet } from "./ladder.js";
+import { loadAuroraWorklet } from "./aurora.js";
 import { loadOracleWorklet } from "./oracle.js";
 import { loadHellsineWorklet } from "./hellsine.js";
 import { loadBreathWorklet } from "./breath.js";
@@ -313,6 +314,7 @@ export function loadWorklet() {
   const halo = loadHaloWorklet(state.audioCtx).catch(e => { console.warn("halo worklet load failed", e); });
   const siege = loadSiegeWorklet(state.audioCtx).catch(e => { console.warn("siege worklet load failed", e); });
   const ladder = loadLadderWorklet(state.audioCtx).catch(e => { console.warn("ladder worklet load failed", e); });
+  const aurora = loadAuroraWorklet(state.audioCtx).catch(e => { console.warn("aurora worklet load failed", e); });
   const oracle = loadOracleWorklet(state.audioCtx).catch(e => { console.warn("oracle worklet load failed", e); });
   const hellsine = loadHellsineWorklet(state.audioCtx).catch(e => { console.warn("hellsine worklet load failed", e); });
   const breath = loadBreathWorklet(state.audioCtx).catch(e => { console.warn("breath worklet load failed", e); });
@@ -337,7 +339,7 @@ export function loadWorklet() {
   const vocoder = loadVocoderWorklet(state.audioCtx).catch(e => { console.warn("vocoder worklet load failed", e); });
   // A Neural Amp Modeler capture: a network run per sample, the rack's.
   const nam = loadNamWorklet(state.audioCtx).catch(e => { console.warn("nam worklet load failed", e); });
-  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, hellsine, breath, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
+  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, aurora, hellsine, breath, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
 }
 
 /**
