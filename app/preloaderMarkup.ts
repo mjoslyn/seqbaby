@@ -64,9 +64,8 @@ const TIPS: Array<[scope: "any" | "touch" | "desktop", text: string]> = [
   ["desktop", "play the computer keyboard: q-] are white keys, the number row black, z/x octave"],
   ["desktop", "drag a knob and move sideways for finer resolution"],
   ["desktop", "press ` for vim mode: hjkl to move, i to play notes in, :k cutoff to turn a knob"],
-  ["touch", "long-press a step to open the note editor"],
+  ["touch", "long-press a step to change its pitch, chord or velocity"],
   ["touch", "long-press a knob for its lfo, automation and macro assignment"],
-  ["touch", "drag a step up or down to change its pitch"],
 ];
 
 /** Pathname of an asset URL, which is what resource-timing entries carry. */

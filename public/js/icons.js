@@ -18,9 +18,8 @@ export const ICON_METRONOME = `<svg class="sq-btn-icon" viewBox="0 0 16 16" widt
 export const ICON_HELP = `<svg class="sq-btn-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M6.1 6.2c0-1.1 0.9-2 1.9-2s1.9 0.9 1.9 2c0 1.2-1.9 1.5-1.9 2.8"/><circle cx="8" cy="11.6" r="0.55" fill="currentColor" stroke="none"/></svg>`;
 
 export const HELP_TIPS = [
-  "long-press a step to open the note editor",
+  "long-press a step to change its pitch, chord or velocity",
   "long-press a sample step to open the sample editor",
-  "drag a step up or down to change pitch",
   "tap filter / env / fx / eq / comp / mod on a track to open it",
   "32 pattern slots per session: loop one, chain them, or arrange them",
   "swap engines mid-session from the track header dropdown",

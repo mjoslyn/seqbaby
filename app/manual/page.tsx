@@ -427,7 +427,7 @@ export default function ManualPage() {
           <ul>
             <li><strong>Click</strong> an empty square to add a note, or a filled one to take it away.</li>
             <li><strong>Drag right</strong> from a note to make it longer.</li>
-            <li><strong>Drag up or down</strong> on a note to change its pitch.</li>
+            <li><strong>Drag up or down</strong> on a note to change its pitch. On a phone that scrolls the page; long-press the step instead.</li>
             <li><strong>Double-click</strong> to set a note to full velocity.</li>
             <li><strong>Right-click</strong>, or press and hold on a touchscreen, for the step editor.</li>
           </ul>

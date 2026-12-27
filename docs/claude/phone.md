@@ -150,6 +150,7 @@ does).
 few px of drag has moved one's pitch. stepGrid.js copies the pattern's step
 arrays on a touch `pointerdown` (`snapshotSteps`) and puts them back on the
 cancel (`restoreSteps`, both in rollNotes.js); `test/stepSwipe.test.js`.
+So there is no pitch drag on a phone: the tips and the manual say long-press.
 
 **Copy that names a gesture has to name the right one.** The mod panel's hint
 goes through `isMobileDevice()` (`long-press` / `right-click`); the preloader's
