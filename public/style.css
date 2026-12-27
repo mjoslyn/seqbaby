@@ -1115,6 +1115,9 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-param-group--silverbox { border-color: color-mix(in oklab, #ff7a4d 45%, var(--border)); }
 .sq-param-group--silverbox[hidden] { display: none !important; }
 .sq-param-group--silverbox select { padding: 2px 6px; font-size: 11px; }
+/* The patch menus of the engines with no panel of their own. */
+:is(.sq-param-group--snarl, .sq-param-group--drift, .sq-param-group--tines)[hidden] { display: none !important; }
+:is(.sq-param-group--snarl, .sq-param-group--drift, .sq-param-group--tines) select { padding: 2px 6px; font-size: 11px; }
 .sq-param-group--granular { border-color: color-mix(in oklab, #ffd35a 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
 .sq-param-group--granular[hidden] { display: none !important; }
 .sq-param-group--granular .sq-gran__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
@@ -4307,6 +4310,11 @@ a.sq-modal__ok:active { transform: translateY(1px); }
     border-color: var(--accent); color: var(--fg); font-weight: 600;
   }
   .sq-param-group--guitar .sq-guitar__f { justify-self: center; min-width: 0; }
+  /* A patch menu outside a card row takes the whole line, so the silverbox's
+     does not run under its wave menu. */
+  .sq-param-group:is(.sq-param-group--silverbox, .sq-param-group--snarl, .sq-param-group--drift, .sq-param-group--tines) { flex-wrap: wrap; }
+  .sq-param-group > .sq-field:has(> :is(.sq-silverbox__tone, .sq-snarl__tone, .sq-drift__tone, .sq-tines__tone)) { flex: 0 0 100%; grid-column: 1 / -1; }
+  .sq-field > :is(.sq-silverbox__tone, .sq-snarl__tone, .sq-drift__tone, .sq-tines__tone) { flex: 1 1 auto; min-width: 0; }
   .sq-fx__ctl select { padding: 3px 4px; font-size: 11px; }
 
   /* The instrument panels on a phone (the guitar's and the bass's have

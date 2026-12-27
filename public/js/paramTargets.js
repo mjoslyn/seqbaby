@@ -411,6 +411,8 @@ export const CONTROL_LABELS = {
   "p-brtkind": "breath exciter", "p-brtmode": "poly or mono", "sq-breath__tone": "breath instrument",
   "p-ldrkbd": "keyboard tracking", "p-ldrosc3kbd": "osc 3 keyboard control", "p-ldroscmod": "oscillator modulation",
   "p-ldrfiltmod": "filter modulation", "p-ldrdecsw": "decay switch", "p-ldrmode": "poly or mono", "sq-ladder__tone": "ladder patch",
+  "sq-silverbox__tone": "silverbox patch", "sq-contagion__tone": "contagion patch", "sq-snarl__tone": "snarl patch",
+  "sq-drift__tone": "drift patch", "sq-tines__tone": "tines patch",
   "p-bsamp": "bass amp", "p-bscab": "bass cabinet",
   "p-bspkupt": "bass pickup", "p-bsstrs": "string type",
   "sq-bass__tone": "bass tone",

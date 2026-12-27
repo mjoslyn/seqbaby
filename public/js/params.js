@@ -406,6 +406,11 @@ export function updatePlaitsControlsVisibility(t) {
   // Contagion oscillator / unison / filter-pair panel.
   const contagionGroup = t._contagionGroupEl || t.el.querySelector(".sq-param-group--contagion");
   if (contagionGroup) contagionGroup.hidden = !isContagion;
+  // The patch menus of the engines with no panel of their own.
+  for (const name of ["snarl", "drift", "tines"]) {
+    const el = t._patchGroupEls?.[name] || t.el.querySelector(`.sq-param-group--${name}`);
+    if (el) el.hidden = t.engineKey !== `dm:${name}`;
+  }
   // Hexop operator matrix. The algorithm readout has to be redrawn with it — the
   // panel is the same six rows whichever wiring they're in, so the carrier and
   // feedback markers are the only thing saying what the rows mean.

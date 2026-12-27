@@ -39,7 +39,7 @@
 import { WORKLET_STAGE_KEYS, workletStageSelects } from "./fxStageSpecs.js";
 import {
   BASS_NUM_CTLS, BASS_SEL_CTLS, BASS_TONE_NAMES, bassTone, bassToneDescription,
-  ACOUSTIC_KITS, BUNDLED_SAMPLES, ENGINE_CHARACTER, engineCharacter, hexopPresetDescription, CONTAGION_NUM_KEYS, CONTAGION_SEL_KEYS,
+  ACOUSTIC_KITS, ANALOG_PATCHES, BUNDLED_SAMPLES, ENGINE_CHARACTER, engineCharacter, hexopPresetDescription, CONTAGION_NUM_KEYS, CONTAGION_SEL_KEYS,
   GRANULAR_SAMPLES, GRAN_MOD_RANGE, GRAN_NUM_KEYS, GRAN_RATE_BEATS, GRAN_SEL_KEYS,
   GUITAR_NUM_CTLS, GUITAR_SEL_CTLS, GUITAR_TONE_NAMES, guitarTone, guitarToneDescription,
   HEXOP_MOD_RANGE, HEXOP_NUM_KEYS, HEXOP_OPS, HEXOP_PRESET_NAMES, hexopPreset,
@@ -299,7 +299,12 @@ const PANELS = {
     sel: [...LADDER_OSC_SEL_CTLS, ...LADDER_SEL_CTLS.map(([k, d, vals]) => [`ldr${k}`, d, vals])],
     tones: LADDER_TONE_NAMES, tone: ladderTone, describe: ladderToneDescription,
   },
+  // No panel: every control is a base param. Here for their patches.
+  "dm:snarl": { prefix: "", num: [], sel: [] },
+  "dm:drift": { prefix: "", num: [], sel: [] },
+  "dm:tines": { prefix: "", num: [], sel: [] },
 };
+for (const [key, p] of Object.entries(ANALOG_PATCHES)) Object.assign(PANELS[key], { tones: p.names, tone: p.tone, describe: p.describe });
 function hexopLabel(short) {
   const g = { ks: "key scale", vs: "velocity", peg: "pitch env", pegr: "pitch env rate", lfor: "lfo speed", lfod: "lfo delay", pmd: "pitch mod", amd: "amp mod" };
   if (g[short]) return `hexop ${g[short]}`;
@@ -962,10 +967,14 @@ export function applyPreset(song, index, name) {
 export function presetOf(t) {
   const p = PANELS[t?.engineKey];
   if (!p?.tones || !t?.params) return null;
+  const rest = defaultTrackParams();
   let best = null, bestScore = 0;
   for (const name of p.tones) {
     const tone = p.tone(name);
-    const keys = Object.keys(tone);
+    // What the patch moves off the engine's defaults. The rest it shares with
+    // a track nobody has touched, and says nothing about which patch this is.
+    const moved = Object.keys(tone).filter((k) => tone[k] !== rest[k]);
+    const keys = moved.length ? moved : Object.keys(tone);
     if (!keys.length) continue;
     const same = keys.filter((k) => t.params[k] === tone[k]).length / keys.length;
     if (same > bestScore) { bestScore = same; best = name; }

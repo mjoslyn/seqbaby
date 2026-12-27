@@ -273,6 +273,8 @@ most; the kit comes from the bundled samples and the drum engines.
 
 ### Chords, keys, leads
 
+- `dm:tines`, `dm:drift`, `dm:snarl`, `dm:contagion` and `dm:silverbox` have
+  patches too (`apply_preset`): start from one, then move a few controls.
 - Keys and chords: `dm:tines` (electric piano), `dm:hexop` from a preset,
   `dm:oracle` (the poly analog: warm pads, strings, brass, stabs),
   `dm:drift` (chorused analog), `dm:contagion` with unison 4..8 for

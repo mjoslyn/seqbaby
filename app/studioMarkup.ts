@@ -455,6 +455,15 @@ const ORACLE_PANEL = `
           </div>
         </div>`;
 
+// The patch menu of the three engines that have no panel of their own (snarl,
+// drift, tines): everything a patch sets is on the sliders beside it. Filled
+// at runtime from ANALOG_PATCHES (engineData.js), as the silverbox's and the
+// contagion's menus are.
+const PATCH_PANEL = (name: string) => `
+        <div class="sq-param-group sq-param-group--${name}" hidden>
+          <div class="sq-field"><label>patch</label><select class="sq-${name}__tone" title="load a patch: every slider this instrument has"></select></div>
+        </div>`;
+
 // The trellis's panel: what chord a lone note becomes, how it is played, the
 // bass and the envelope; the four sliders are voicing / tone / ensemble /
 // decay. The patch dropdown is filled at runtime from TRELLIS_TONE_NAMES; the
@@ -1097,7 +1106,14 @@ export const STUDIO_BODY = String.raw`
           <div class="sq-field"><label>metal</label><input class="p-metal" type="range" min="0" max="1" step="0.01" value="0" /></div>
         </div>
 ${LADDER_PANEL}
+${PATCH_PANEL("snarl")}
+${PATCH_PANEL("drift")}
+${PATCH_PANEL("tines")}
         <div class="sq-param-group sq-param-group--contagion" hidden>
+          <div class="sq-contagion__row">
+            <span class="sq-contagion__lbl">patch</span>
+            <select class="sq-contagion__tone" title="load a patch: the oscillator levels, the four sliders and the whole panel"></select>
+          </div>
           <div class="sq-contagion__row">
             <span class="sq-contagion__lbl">osc</span>
             <label class="sq-contagion__f"><span>semi</span><input class="p-vosc2semi" type="range" min="-24" max="24" step="1" value="0" title="osc 2 pitch offset in semitones" /></label>
@@ -1183,6 +1199,7 @@ ${MANIFOLD_PANEL}
 ${TRELLIS_PANEL}
 ${BREATH_PANEL}
         <div class="sq-param-group sq-param-group--silverbox" hidden>
+          <div class="sq-field"><label>patch</label><select class="sq-silverbox__tone" title="load a patch: the four sliders, the wave and the accent"></select></div>
           <div class="sq-field"><label>wave</label>
             <select class="p-sbwave" title="the two waveforms. Saw is brighter, square is hollower and sits lower">
               <option value="saw" selected>saw</option><option value="square">square</option>

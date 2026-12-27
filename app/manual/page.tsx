@@ -938,6 +938,13 @@ export default function ManualPage() {
         <section className={styles.section} id="contagion">
           <h2>The contagion</h2>
           <p>
+            Start from the <span className={styles.ui}>patch</span> menu: trance saws,
+            supersaw pluck, reese, neuro growl, sync lead, warm brass, night pad,
+            rubber pluck, ring bell, broken radio. The silverbox, snarl, drift and tines
+            have patches of their own too, in the same menu or on the instrument
+            picker.
+          </p>
+          <p>
             A big polyphonic synth built for movement. Its four knobs are{" "}
             <span className={styles.ui}>cutoff</span>,{" "}
             <span className={styles.ui}>reso</span>,{" "}

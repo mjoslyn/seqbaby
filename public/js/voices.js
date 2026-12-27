@@ -1348,10 +1348,16 @@ export function buildTinesVoice(output) {
 
   let lastFreq = 261.63;
   let glideSec = 0.002;
+  // The bite slider scales what velocity asks for; the middle leaves it alone.
+  // It has to act here, in the trigger: every note writes the index, so a
+  // value set on the synth alone lasts until the next note and is not heard.
+  let bite = 1;
+  let struck = 20;
+  const indexNow = () => Math.min(36, struck * bite);
   const setTinesParam = (key, val) => {
     const v = Math.max(0, Math.min(1, Number(val) || 0));
     if (key === "harm")      synth.harmonicity.value = 0.5 + v * 5;        // tine color (bell ↔ deep)
-    else if (key === "timb") synth.modulationIndex.value = 2 + v * 28;     // brightness / bite
+    else if (key === "timb") { bite = (2 + v * 28) / 16; synth.modulationIndex.value = indexNow(); }   // brightness / bite
     else if (key === "morph") chorus.wet.value = v;                        // chorus wet
     else if (key === "decay") {                                            // amp env decay + release
       synth.envelope.decay  = 0.1 + v * 3.5;
@@ -1368,9 +1374,9 @@ export function buildTinesVoice(output) {
         const v = Math.max(0.15, Math.min(1, vel || 0.8));
         // Softer keys = less modulation bite, harder keys = bright tine spank.
         // Modulate the mod index briefly during attack for velocity-sensitivity.
-        const bright = 6 + v * 20;
+        struck = 6 + v * 20;
         synth.modulationIndex.cancelScheduledValues(time);
-        synth.modulationIndex.setValueAtTime(bright, time);
+        synth.modulationIndex.setValueAtTime(indexNow(), time);
         synth.triggerAttackRelease(Tone.Frequency(note, "midi"), Math.max(0.08, dur), time, v);
       } catch {}
       lastFreq = Tone.Frequency(note, "midi").toFrequency();

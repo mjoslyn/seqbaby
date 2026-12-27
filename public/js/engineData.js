@@ -184,7 +184,7 @@ export const ENGINE_MACRO_TIPS = {
   },
   "dm:tines": {
     harm: "the ratio between the tine and the tone bar",
-    timb: "how hard the hammer hits",
+    timb: "how hard the hammer hits, on top of how hard the note is played",
     morph: "how much chorus is on the output",
     decay: "how long each note rings, and how long it takes to let go",
   },
@@ -614,6 +614,235 @@ export const CONTAGION_DEFAULTS = {
   vfatk: 0.02, vfdec: 0.4, vfsus: 0.6, vfrel: 0.25, vfslope: 0,
   vmode1: "lp", vpoles: "4", vmode2: "lp", vroute: "ser", vsat: "soft",
   vsubwave: "square", vsync: "off", vuni: "1",
+};
+
+// ---- patches for the engines with few controls of their own ----------------
+// The silverbox, the contagion, snarl, drift and tines. Written as plain track
+// params (`p`), since these five share the four sliders, the osc-mix row and
+// the osc-mod row rather than owning a prefixed panel; the contagion's sit on
+// CONTAGION_DEFAULTS. Each entry is complete for its engine, so nothing of the
+// old sound stays behind (test/analogPatches.test.js).
+
+const SILVERBOX_TONES = {
+  "acid line": {
+    d: "the saw with the resonance up and the envelope half open: the line everyone means by acid. Accents and slides do the rest",
+    p: { sbwave: "saw", harm: 0.3, timb: 0.75, morph: 0.55, decay: 0.4, sbaccent: 0.7 },
+  },
+  "squelch": {
+    d: "the filter nearly shut, resonance at the top of its safe range and a short deep sweep: a wet blip on every note",
+    p: { sbwave: "saw", harm: 0.2, timb: 0.82, morph: 0.7, decay: 0.15, sbaccent: 0.8 },
+  },
+  "hollow square": {
+    d: "the square wave, medium resonance, a gentle sweep: woody and round, further back than the saw",
+    p: { sbwave: "square", harm: 0.32, timb: 0.55, morph: 0.4, decay: 0.45, sbaccent: 0.5 },
+  },
+  "rubber bass": {
+    d: "low resonance and a short small sweep: a plain bouncing bassline with no squeal in it",
+    p: { sbwave: "saw", harm: 0.24, timb: 0.3, morph: 0.38, decay: 0.2, sbaccent: 0.4 },
+  },
+  "slow burn": {
+    d: "the longest decay, so each note closes slowly and tied notes smear into one another: hypnotic, for long slides",
+    p: { sbwave: "saw", harm: 0.34, timb: 0.68, morph: 0.55, decay: 0.95, sbaccent: 0.6 },
+  },
+  "cellar": {
+    d: "the square with the filter almost closed: a dark thud of a bass, felt more than heard, under a busier part",
+    p: { sbwave: "square", harm: 0.16, timb: 0.35, morph: 0.22, decay: 0.35, sbaccent: 0.3 },
+  },
+  "wide open": {
+    d: "a high cutoff, little resonance and little sweep: the bare saw, buzzing. Made for a distortion after it",
+    p: { sbwave: "saw", harm: 0.66, timb: 0.3, morph: 0.2, decay: 0.5, sbaccent: 0.6 },
+  },
+  "accent storm": {
+    d: "the square with the accent all the way up: soft steps mutter, hard ones leap out, and hard ones in a row climb",
+    p: { sbwave: "square", harm: 0.26, timb: 0.78, morph: 0.5, decay: 0.1, sbaccent: 1 },
+  },
+};
+
+const CONTAGION_TONES = {
+  "trance saws": {
+    d: "two saws in eight-voice unison, wide, the filter mostly open: the supersaw chord",
+    p: { harm: 0.7, timb: 0.12, morph: 0.66, decay: 0.7, osc1: 0.6, osc2: 0.55, osc3: 0.15, osc4: 0,
+         vshape2: 0.66, vosc2det: 0.2, vuni: "8", vunidet: 0.45, vunispread: 0.95, venvamt: 0.2, vreso2: 0.1,
+         vatk: 0.1, vsus: 0.85, vrel: 0.6, vsatamt: 0.15 },
+  },
+  "supersaw pluck": {
+    d: "the wide saws again with the filter snapping shut: a short bright pluck for arps and off-beat stabs",
+    p: { harm: 0.36, timb: 0.2, morph: 0.66, decay: 0.62, osc1: 0.6, osc2: 0.55, osc3: 0.1, osc4: 0,
+         vshape2: 0.66, vosc2det: 0.15, vuni: "6", vunidet: 0.35, vunispread: 0.9, venvamt: 0.85, vreso2: 0.15,
+         vatk: 0, vsus: 0.1, vrel: 0.5, vfatk: 0, vfdec: 0.55, vfsus: 0, vfrel: 0.45 },
+  },
+  "reese": {
+    d: "two saws beating slowly against each other over a sub, dark, with the saturation holding it together: a long moving bass",
+    p: { harm: 0.42, timb: 0.15, morph: 0.66, decay: 0.7, osc1: 0.6, osc2: 0.6, osc3: 0.4, osc4: 0,
+         vshape2: 0.66, vosc2det: 0.45, vuni: "2", vunidet: 0.5, vunispread: 0.3, venvamt: 0.08, vreso2: 0.1,
+         vsubwave: "triangle", vsat: "soft", vsatamt: 0.5, vatk: 0.05, vsus: 1, vrel: 0.35 },
+  },
+  "neuro growl": {
+    d: "osc 1 bending osc 2 into a hard saturator between a band pass and a low pass: a talking bass. Put a lane on the cutoff",
+    p: { harm: 0.5, timb: 0.55, morph: 0.75, decay: 0.7, osc1: 0.5, osc2: 0.65, osc3: 0.45, osc4: 0,
+         vshape2: 0.6, vosc2det: 0.12, vfm: 0.3, vuni: "2", vunidet: 0.3, vunispread: 0.4, vmode1: "bp", vpoles: "2",
+         vcut2: 0.45, vreso2: 0.35, vsat: "hard", vsatamt: 0.65, venvamt: 0.2, vatk: 0, vsus: 0.9, vrel: 0.3 },
+  },
+  "sync lead": {
+    d: "osc 2 forced to osc 1's pitch from well above it: the tearing lead. Move semi for a different vowel of it",
+    p: { harm: 0.72, timb: 0.2, morph: 0.66, decay: 0.7, osc1: 0.25, osc2: 0.7, osc3: 0.1, osc4: 0,
+         vosc2semi: 15, vshape2: 0.66, vsync: "on", vuni: "2", vunidet: 0.25, vunispread: 0.5, venvamt: 0.25, vreso2: 0.1,
+         vatk: 0.05, vsus: 0.85, vrel: 0.45, vsatamt: 0.35 },
+  },
+  "warm brass": {
+    d: "two saws and a filter that opens a moment after the note: the soft brass section, for held chords",
+    p: { harm: 0.42, timb: 0.1, morph: 0.6, decay: 0.75, osc1: 0.6, osc2: 0.5, osc3: 0.15, osc4: 0,
+         vshape2: 0.6, vosc2det: 0.12, vuni: "2", vunidet: 0.2, vunispread: 0.5, venvamt: 0.5, vreso2: 0.05,
+         vatk: 0.4, vsus: 0.85, vrel: 0.55, vfatk: 0.55, vfdec: 0.75, vfsus: 0.55, vfrel: 0.55 },
+  },
+  "night pad": {
+    d: "soft shapes in slow four-voice unison, each filter in its own ear, everything arriving and leaving late",
+    p: { harm: 0.5, timb: 0.2, morph: 0.45, decay: 0.85, osc1: 0.55, osc2: 0.55, osc3: 0.2, osc4: 0.04,
+         vshape2: 0.6, vosc2det: 0.18, vuni: "4", vunidet: 0.3, vunispread: 1, vroute: "split", vcut2: 0.2, vreso2: 0.25,
+         venvamt: 0.25, vsatamt: 0.15, vatk: 0.78, vsus: 0.9, vrel: 0.85, vfatk: 0.85, vfdec: 0.9, vfsus: 0.5, vfrel: 0.85 },
+  },
+  "rubber pluck": {
+    d: "a pulse and a sub through a resonant four-pole snap: a dry round pluck for basslines and house riffs",
+    p: { harm: 0.32, timb: 0.45, morph: 0.95, decay: 0.6, osc1: 0.65, osc2: 0.2, osc3: 0.35, osc4: 0,
+         vpw: 0.35, vshape2: 0.66, vosc2det: 0.05, venvamt: 0.6, vreso2: 0.1,
+         vatk: 0, vsus: 0.05, vrel: 0.35, vfatk: 0, vfdec: 0.5, vfsus: 0, vfrel: 0.35 },
+  },
+  "ring bell": {
+    d: "two sines multiplied a tritone and an octave apart: a clangorous bell with a long fall",
+    p: { harm: 0.85, timb: 0.05, morph: 0, decay: 0.88, osc1: 0.35, osc2: 0.2, osc3: 0, osc4: 0,
+         vosc2semi: 18, vosc2det: 0.05, vshape2: 0, vring: 0.8, venvamt: 0, vreso2: 0, vsat: "off", vsatamt: 0,
+         vatk: 0, vsus: 0, vrel: 0.8 },
+  },
+  "broken radio": {
+    d: "a pulse through the bit reducer and a band pass, noise in the gaps: small, crushed and lo-fi on purpose",
+    p: { harm: 0.62, timb: 0.4, morph: 0.9, decay: 0.6, osc1: 0.6, osc2: 0.35, osc3: 0, osc4: 0.12,
+         vpw: 0.3, vshape2: 0.8, vosc2semi: 7, vosc2det: 0.2, vsat: "bits", vsatamt: 0.7, vmode2: "bp", vreso2: 0.3,
+         venvamt: 0.15, vatk: 0, vsus: 0.6, vrel: 0.3 },
+  },
+};
+
+const SNARL_TONES = {
+  "growl bass": {
+    d: "the saw over a loud sub with a touch of audio-rate fm: rough at the top, solid underneath",
+    p: { harm: 0.08, timb: 0.35, osc1: 0.6, osc2: 0.25, osc3: 0.15, osc4: 0.65, ultra: 0.3, fm: 0.06, metal: 0.2 },
+  },
+  "ultra lead": {
+    d: "the saw and its detuned copy at full, nothing else in the way: thick, bright and forward",
+    p: { harm: 0.05, timb: 0.3, osc1: 0.7, osc2: 0.1, osc3: 0, osc4: 0.2, ultra: 1, fm: 0, metal: 0 },
+  },
+  "metal fold": {
+    d: "the triangle folded over several times and little else: hollow, hard and clanging, for riffs that cut",
+    p: { harm: 0.05, timb: 0.3, osc1: 0.1, osc2: 0, osc3: 0.8, osc4: 0.35, ultra: 0, fm: 0, metal: 0.75 },
+  },
+  "square bass": {
+    d: "a still, nearly square pulse and the sub: plain and steady, the one to build a groove on. Close the track filter to round it off",
+    p: { harm: 0, timb: 0, osc1: 0, osc2: 0.6, osc3: 0.15, osc4: 0.6, ultra: 0, fm: 0, metal: 0 },
+  },
+  "restless pulse": {
+    d: "the pulse with its width swept fast and wide: it choruses against itself on held notes",
+    p: { harm: 0.45, timb: 0.4, osc1: 0.12, osc2: 0.75, osc3: 0, osc4: 0.3, ultra: 0.2, fm: 0, metal: 0 },
+  },
+  "scream": {
+    d: "every oscillator bent hard by the fm: more noise than note. One at a time, high up, with a delay",
+    p: { harm: 0.2, timb: 0.6, osc1: 0.6, osc2: 0.4, osc3: 0.3, osc4: 0.15, ultra: 0.7, fm: 0.45, metal: 0.5 },
+  },
+  "thin wire": {
+    d: "a narrow pulse with no sub at all: small and nasal, for a line that sits over a big bass",
+    p: { harm: 0.1, timb: 0.95, osc1: 0.08, osc2: 0.8, osc3: 0, osc4: 0, ultra: 0, fm: 0, metal: 0 },
+  },
+  "sub and dust": {
+    d: "almost all sub with a little folded triangle on top, so a small speaker still hears where the note is",
+    p: { harm: 0, timb: 0.2, osc1: 0.06, osc2: 0, osc3: 0.25, osc4: 0.9, ultra: 0, fm: 0, metal: 0.35 },
+  },
+};
+
+const DRIFT_TONES = {
+  "slow chorus": {
+    d: "a slow pulse-width sweep, the sub and a full chorus: the chord sound the engine was built around. Close the track filter to warm it",
+    p: { harm: 0.08, timb: 0.3, morph: 0.65, decay: 0.55, osc1: 0.6, osc2: 0.35, osc3: 0.01 },
+  },
+  "string machine": {
+    d: "no sub, a quicker sweep and the chorus all the way up: thin, wide and shimmering, for high held chords",
+    p: { harm: 0.16, timb: 0.4, morph: 1, decay: 0.9, osc1: 0.7, osc2: 0, osc3: 0.03 },
+  },
+  "square sub": {
+    d: "a near-square wave over a loud square an octave down, dry: a big buzzing bass. Close the track filter to round it off",
+    p: { harm: 0, timb: 0, morph: 0, decay: 0.12, osc1: 0.5, osc2: 0.7, osc3: 0 },
+  },
+  "house stab": {
+    d: "a narrower pulse with some sub and a short fall: for off-beat chords, with the track filter closing on it",
+    p: { harm: 0.03, timb: 0.55, morph: 0.4, decay: 0.08, osc1: 0.7, osc2: 0.3, osc3: 0 },
+  },
+  "neon lead": {
+    d: "a pulse swept fast enough to hear as vibrato, half chorused: the bright single line on top",
+    p: { harm: 0.4, timb: 0.35, morph: 0.5, decay: 0.5, osc1: 0.75, osc2: 0.15, osc3: 0 },
+  },
+  "sea fog": {
+    d: "as much noise as tone under the chorus: breath and surf with a chord somewhere inside it",
+    p: { harm: 0.06, timb: 0.2, morph: 0.85, decay: 0.8, osc1: 0.35, osc2: 0.25, osc3: 0.22 },
+  },
+  "hollow reed": {
+    d: "a still square with no sub and almost no chorus: clarinet-like and plain, for a melody",
+    p: { harm: 0.02, timb: 0, morph: 0.15, decay: 0.4, osc1: 0.7, osc2: 0, osc3: 0.02 },
+  },
+  "worn tape": {
+    d: "a very narrow pulse over the sub with a little hiss and a deep chorus: faded, uneven keys",
+    p: { harm: 0.12, timb: 0.85, morph: 0.75, decay: 0.3, osc1: 0.6, osc2: 0.45, osc3: 0.06 },
+  },
+};
+
+// `harm` is the modulator's ratio, 0.5 + 5 x harm: the whole ones (0.1, 0.3,
+// 0.5, 0.7, 0.9 are 1 to 5) are in tune with the note, the ones between clang.
+const TINES_TONES = {
+  "suitcase": {
+    d: "a soft hammer and a slow chorus: the warm electric piano for held soul and r&b chords",
+    p: { harm: 0.1, timb: 0.3, morph: 0.4, decay: 0.45 },
+  },
+  "bright stage": {
+    d: "the bell of the tine forward and a harder hammer: it barks when played hard, and cuts through a band",
+    p: { harm: 0.5, timb: 0.6, morph: 0.2, decay: 0.4 },
+  },
+  "felt": {
+    d: "hardly any hammer and no chorus: close to a sine, dark and private",
+    p: { harm: 0.1, timb: 0.1, morph: 0, decay: 0.35 },
+  },
+  "wurly bite": {
+    d: "an octave ratio struck hard with a short ring: reedy and dirty, for clipped comping",
+    p: { harm: 0.3, timb: 0.75, morph: 0.1, decay: 0.15 },
+  },
+  "glass keys": {
+    d: "a high ratio with a light touch and a long ring: a clear 80s bell piano for ballad chords",
+    p: { harm: 0.9, timb: 0.3, morph: 0.45, decay: 0.7 },
+  },
+  "dream wash": {
+    d: "a soft tone under the full chorus with the longest ring: chords run together into a pad",
+    p: { harm: 0.3, timb: 0.18, morph: 1, decay: 0.95 },
+  },
+  "clav snap": {
+    d: "a hard strike that is gone at once: dry and percussive, for sixteenth-note funk",
+    p: { harm: 0.5, timb: 0.9, morph: 0, decay: 0 },
+  },
+  "cracked bell": {
+    d: "a ratio that is not in tune with the note: clanging and a little wrong, for one or two notes at a time",
+    p: { harm: 0.62, timb: 0.5, morph: 0.3, decay: 0.75 },
+  },
+};
+
+const patchTable = (table, base = {}) => ({
+  names: Object.keys(table),
+  /** One line saying what a patch is for. */
+  describe: (name) => table[name]?.d ?? "",
+  /** A patch as a complete set of the engine's track params, or null. */
+  tone: (name) => (table[name] ? { ...base, ...table[name].p } : null),
+});
+
+/** Engine key -> { names, describe(name), tone(name) }. */
+export const ANALOG_PATCHES = {
+  "dm:silverbox": patchTable(SILVERBOX_TONES, { sbtune: 0 }),
+  "dm:contagion": patchTable(CONTAGION_TONES, CONTAGION_DEFAULTS),
+  "dm:snarl": patchTable(SNARL_TONES),
+  "dm:drift": patchTable(DRIFT_TONES),
+  "dm:tines": patchTable(TINES_TONES),
 };
 
 // ---- hexop (hexop.js) --------------------------------------------------------

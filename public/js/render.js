@@ -58,6 +58,7 @@ import { openWavetableEditor } from "./wavetableEditor.js";
 import { attachGridInteraction, paintStepCursor, renderStepGrid } from "./stepGrid.js";
 import { copyTrackPattern, duplicateTrack, hasTrackClip, pasteTrackPattern, extendPatternByDuplicate, removeTrack, resizePattern, resizeTrack, shiftPatternEdit, shiftTrackOctave, truncatePattern } from "./track.js";
 import { CONTAGION_NUM_KEYS, CONTAGION_SEL_KEYS } from "./contagion.js";
+import { ANALOG_PATCHES } from "./engineData.js";
 import { GRAN_DEFAULTS, GRAN_NUM_KEYS, GRAN_SEL_KEYS } from "./voices.js";
 
 
@@ -619,6 +620,23 @@ export function syncLadderPanel(t) {
   for (const k of ["harm", "timb", "morph", "decay"]) {
     const el = timbre?.querySelector(`.p-${k}`);
     if (el && t.params[k] != null) el.value = t.params[k];
+  }
+}
+
+/**
+ * Write a patch's params back into their controls, for the engines whose
+ * patches are plain track params (ANALOG_PATCHES): the sliders, the mixer and
+ * mod rows, and the silverbox's and contagion's panels.
+ * @param {Track} t
+ * @param {string[]} keys
+ */
+function syncPatchControls(t, keys) {
+  const roots = [t._timbreGroupEl, t._oscMixGroupEl, t._oscModGroupEl, t._silverboxGroupEl, t._contagionGroupEl];
+  for (const k of keys) {
+    for (const root of roots) {
+      const el = root?.querySelector(`.p-${k}`);
+      if (el && t.params[k] != null) el.value = t.params[k];
+    }
   }
 }
 
@@ -1512,6 +1530,27 @@ export function renderTrack(t) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.addEventListener("change", e => setParam(t, k, e.target.value));
   }
+  // The patch menus of the silverbox, the contagion, snarl, drift and tines.
+  for (const [key, patches] of Object.entries(ANALOG_PATCHES)) {
+    const name = key.slice(3);
+    const sel = node.querySelector(`.sq-${name}__tone`);
+    if (!sel) continue;
+    for (const p of ["", ...patches.names]) {
+      const o = document.createElement("option");
+      o.value = p;
+      o.textContent = p || "—";
+      o.title = patches.describe(p);
+      sel.appendChild(o);
+    }
+    sel.addEventListener("change", () => {
+      const tone = patches.tone(sel.value);
+      if (!tone) return;
+      for (const [k, v] of Object.entries(tone)) setParam(t, k, v);
+      syncPatchControls(t, Object.keys(tone));
+      refreshParamIndicators(t);
+      setStatus(`${name} "${sel.value}": ${patches.describe(sel.value)}`);
+    });
+  }
   if (ladderToneSel) {
     ladderToneSel.addEventListener("change", e => {
       const name = e.target.value;
@@ -1763,6 +1802,7 @@ export function renderTrack(t) {
   t._ladderOscGroupEl = node.querySelector(".sq-param-group--ladder");
   t._silverboxGroupEl   = node.querySelector(".sq-param-group--silverbox");
   t._contagionGroupEl   = node.querySelector(".sq-param-group--contagion");
+  t._patchGroupEls = Object.fromEntries(["snarl", "drift", "tines"].map(n => [n, node.querySelector(`.sq-param-group--${n}`)]));
   t._hexopGroupEl     = node.querySelector(".sq-param-group--hexop");
   t._guitarGroupEl  = node.querySelector(".sq-param-group--guitar");
   t._bassGroupEl    = node.querySelector(".sq-param-group--bass");
@@ -1789,6 +1829,7 @@ export function renderTrack(t) {
                     t._euclidPanelEl, t._chancePanelEl, t._synthRowEl,
                     t._timbreGroupEl, t._oscMixGroupEl, t._oscModGroupEl,
                     t._ladderOscGroupEl, t._silverboxGroupEl, t._contagionGroupEl,
+                    ...Object.values(t._patchGroupEls),
                     t._hexopGroupEl, t._guitarGroupEl, t._bassGroupEl, t._subGroupEl,
                     t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._oracleGroupEl, t._auroraGroupEl, t._hellsineGroupEl, t._manifoldGroupEl, t._trellisGroupEl, t._breathGroupEl, t._granGroupEl]) {
     if (el) el.dataset.trackId = String(t.id);

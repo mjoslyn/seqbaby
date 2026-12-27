@@ -55,6 +55,27 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:manifold`  | `buildManifoldVoice`  | 8 (internal), or mono | wave-scanning oscillators through chained mutators and two filters, AudioWorklet (`manifold.js`) |
 | `dm:trellis`   | `buildTrellisVoice`   | 16 (internal) + a bass | a chord synth: one note in, a voiced, performed chord out, AudioWorklet (`trellis.js`) |
 
+### Patches for the five that had none (`ANALOG_PATCHES`, engineData.js)
+
+The silverbox, the contagion, snarl, drift and tines. One table, engine key ->
+`{ names, describe, tone }`, where a tone is plain track params, because these
+engines share the four sliders and the osc rows instead of owning a prefixed
+panel. The picker, render.js's menus (one loop) and the song builder's
+`PANELS` all read it. Snarl, drift and tines have no panel, so their menu sits
+in a group of its own (`PATCH_PANEL`, studioMarkup.ts; `t._patchGroupEls`).
+
+- A tone sets every control its engine has, or the last sound stays behind.
+- Snarl and drift have no filter: a patch is bright until the TRACK filter is
+  closed, which a patch does not touch. Name them for what they are dry.
+- The silverbox's stay under `silverboxWhistle`'s limits.
+- Tines' `harm` is the modulator ratio, 0.5 + 5 x harm: 0.1, 0.3, 0.5, 0.7
+  and 0.9 are in tune. `timb` (bite) scales the velocity's index inside the
+  trigger. It used to be written on the synth only, where the next note
+  overwrote it, so the knob did nothing; the middle still sounds as it did.
+- `presetOf` scores a track on what a patch moves off the engine's defaults,
+  or an untouched contagion (most of a patch IS the defaults) reads as one.
+- `test/analogPatches.test.js`.
+
 ### The emulator names (`migrateLegacyNames`, sessionFormat.js)
 
 All eight are named for what they do rather than for the hardware they model:
