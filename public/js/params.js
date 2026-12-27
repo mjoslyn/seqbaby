@@ -192,6 +192,7 @@ export function updatePlaitsControlsVisibility(t) {
   const isTines    = t.engineKey === "dm:tines";
   const isOracle  = t.engineKey === "dm:oracle";
   const isHellsine = t.engineKey === "dm:hellsine";
+  const isTrellis = t.engineKey === "dm:trellis";
   const isBreath  = t.engineKey === "dm:breath";
   const isGranular  = t.engineKey === "dm:granular";
   const isWavetable = t.engineKey === "wt:akwf";
@@ -203,7 +204,7 @@ export function updatePlaitsControlsVisibility(t) {
   // its panel knobs (see buildDrumSynthNode).
   const is808 = t.engineKey.startsWith("dm:808-");
   const is909 = t.engineKey.startsWith("dm:909-");
-  const showTimbre = isPlaits || isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isHellsine || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
+  const showTimbre = isPlaits || isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isHellsine || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
   const group = t._timbreGroupEl || t.el.querySelector(".sq-param-group--timbre");
   if (group) {
     group.hidden = !showTimbre;
@@ -349,7 +350,7 @@ export function updatePlaitsControlsVisibility(t) {
     // Randomize button only makes sense for Plaits' generic harm/timb/morph/decay —
     // hide it for the analog engines where those sliders do engine-specific things.
     const randBtn = group.querySelector(".track-rand");
-    if (randBtn) randBtn.hidden = isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isHellsine || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
+    if (randBtn) randBtn.hidden = isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isHellsine || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
   }
   // Per-oscillator volume sliders: only shown for the analog mono engines.
   const oscGroup = t._oscMixGroupEl || t.el.querySelector(".sq-param-group--osc-mix");
@@ -438,6 +439,9 @@ export function updatePlaitsControlsVisibility(t) {
   // The hellsine's chain: dive, crush, chaos, bias, gate, width, envelope.
   const hellsineGroup = t._hellsineGroupEl || t.el.querySelector(".sq-param-group--hellsine");
   if (hellsineGroup) hellsineGroup.hidden = !isHellsine;
+  // The trellis's chord, playing, bass and envelope.
+  const trellisGroup = t._trellisGroupEl || t.el.querySelector(".sq-param-group--trellis");
+  if (trellisGroup) trellisGroup.hidden = !isTrellis;
   // The breath's exciter, body, breath, pitch and section.
   const breathGroup = t._breathGroupEl || t.el.querySelector(".sq-param-group--breath");
   if (breathGroup) breathGroup.hidden = !isBreath;

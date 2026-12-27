@@ -82,6 +82,9 @@ site, sharing, the compose panel and the jam room. The two meet only through
   - **oracle**: the poly analog after the Prophet-6: two morphing VCOs with
     slop, a sub, noise, an ADSR, a drive on the summed voices and a stereo
     chorus, six voices.
+  - **trellis**: a chord synth, after the idea of the Orchid ORC-1: one note
+    becomes a chord in the song's key, with a voicing dial, strum / harp / arp /
+    stab playing, a bass that follows the root, and analog, fm and reed engines.
 - **Analog-mono pools** in Tone.js: *snarl*, *drift*, *tines*.
 - **Wavetable** (bundled AKWF tables, in-app frame editor), **granular**
   (independent speed and pitch, modulatable grain controls) and a **unified

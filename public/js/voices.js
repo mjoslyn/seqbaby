@@ -21,6 +21,7 @@ import { buildLadderWorkletVoice, LADDER_NUM_KEYS, LADDER_SEL_KEYS } from "./lad
 import { buildBreathVoice, BREATH_NUM_KEYS, BREATH_SEL_KEYS } from "./breath.js";
 import { buildOracleWorkletVoice, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS } from "./oracle.js";
 import { buildHellsineVoice, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS } from "./hellsine.js";
+import { buildTrellisVoice, TRELLIS_NUM_KEYS, TRELLIS_SEL_KEYS } from "./trellis.js";
 import { buildHexopVoice, HEXOP_NUM_KEYS, HEXOP_SEL_KEYS } from "./hexop.js";
 import { buildGuitarVoice, GUITAR_NUM_KEYS, GUITAR_SEL_KEYS } from "./guitar.js";
 import { buildContagionVoice, CONTAGION_NUM_KEYS, CONTAGION_SEL_KEYS } from "./contagion.js";
@@ -845,6 +846,23 @@ export function buildDrumSynthNode(kind, output) {
       if (v) return v;
       return makePolyPool(6, () => buildOracleVoice(output));
     }
+    // Trellis: the chord synth, one note in and a chord out, in one
+    // AudioWorklet — see trellis.js. The fallback is a plain PolySynth on the
+    // step's own notes: no chords, but never a silent track.
+    case "trellis": {
+      const v = buildTrellisVoice(output);
+      if (v) return v;
+      const s = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "triangle" },
+        envelope: { attack: 0.01, decay: 0.4, sustain: 0.6, release: 0.5 },
+      }).connect(output);
+      s.volume.value = -8;
+      return {
+        nodes: [s],
+        trigger: (note, time, dur, vel) => s.triggerAttackRelease(Tone.Frequency(note, "midi"), dur, time, vel),
+        release: (time) => s.releaseAll(time),
+      };
+    }
     // Hellsine: sines through a fold, a drive, a crusher, feedback and a gate,
     // in one AudioWorklet — see hellsine.js. The fallback is a sine PolySynth
     // into a Tone distortion: the idea, without the chain.
@@ -1496,6 +1514,7 @@ export class DrumSynthVoice {
                      ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS,
                      ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
                      ...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS,
+                     ...TRELLIS_NUM_KEYS, ...TRELLIS_SEL_KEYS,
                      ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
                      ...LANCET_NUM_KEYS, ...LANCET_SEL_KEYS,
                      ...HALO_NUM_KEYS, ...HALO_SEL_KEYS]) {
@@ -1555,10 +1574,10 @@ export class DrumSynthVoice {
   // Tone builders expose only a synth-wide release, so a held chord releases when
   // the last key lifts — fine for playing, and it also releases any sequencer
   // notes if you play while the transport runs.)
-  noteOn(midiNote, time, velocity = 1) {
+  noteOn(midiNote, time, velocity = 1, opts = null) {
     if (!this._heldNotes) this._heldNotes = new Set();
     this._heldNotes.add(midiNote);
-    try { this.built.trigger(midiNote, time, 30, Math.max(0, Math.min(1, velocity))); }
+    try { this.built.trigger(midiNote, time, 30, Math.max(0, Math.min(1, velocity)), opts?.stack ? { stack: opts.stack } : undefined); }
     catch (e) { console.warn("drum-synth noteOn", e); }
   }
   noteOff(midiNote, time) {

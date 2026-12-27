@@ -875,7 +875,7 @@ export default function ManualPage() {
               <tbody>
                 <tr><td>plaits</td><td>Sixteen synthesis models from the Mutable Instruments Plaits oscillator: virtual analogue, FM, wavetable, granular, noise and physical models.</td></tr>
                 <tr><td>drum / synth</td><td>An 808 and 909 kit, a poly saw, an FM bell and a pad.</td></tr>
-                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), and <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
+                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
                 <tr><td>texture</td><td>A granular engine that plays a sample as a cloud of tiny grains. Load your own, or pick from the bundled library of pads and drones.</td></tr>
                 <tr><td>wavetable</td><td>A wavetable synth with its own <a href="#wavetable">editor</a>.</td></tr>
                 <tr><td>instruments</td><td>Recorded instruments, a real note every few semitones: acoustic guitar, nylon guitar, sampled electric guitar and sampled electric bass. See <a href="#sampler">samples</a>.</td></tr>
@@ -1441,6 +1441,45 @@ export default function ManualPage() {
             a techno kick, a rumble, a tick, a gabber kick, a sub drum, a hard
             trance kick and a bassline.
           </p>
+        </section>
+
+        <section className={styles.section} id="trellis">
+          <h2>Trellis</h2>
+          <p>
+            A chord synth: write one note and it plays the whole chord, with a bass
+            under it. Put a root on a step, hold it for as long as the chord should
+            last, and pick how it is played. The idea comes from the Orchid ORC-1;
+            the sounds are our own.
+          </p>
+          <ul>
+            <li>
+              <strong>The four knobs</strong> are{" "}
+              <span className={styles.ui}>voicing</span> (root position in the
+              middle, inverted down to the left and up to the right),{" "}
+              <span className={styles.ui}>tone</span>,{" "}
+              <span className={styles.ui}>ensemble</span> (a stereo chorus) and{" "}
+              <span className={styles.ui}>decay</span>. A lane on voicing moves each
+              chord to a new inversion.
+            </li>
+            <li>
+              <strong>The chord.</strong> <span className={styles.ui}>in key</span>{" "}
+              builds it from the song&apos;s scale, or from C major when no scale is on.
+              You can also ask for major, minor, sus or dim, and add a 6, 7 or 9. A
+              step that has a chord of its own keeps it.
+            </li>
+            <li>
+              <strong>Playing it.</strong> At once, strummed, loosely, raked like a
+              harp, as an arp, or as stabs in a 3-3-2 rhythm. The last two run for as
+              long as the step is held.
+            </li>
+            <li>
+              <strong>The bass</strong> follows the root: held, pulsing, on its own, or
+              off.
+            </li>
+            <li>
+              <strong>Three engines:</strong> analog, fm and a reed piano.
+            </li>
+          </ul>
         </section>
 
         <section className={styles.section} id="hellsine">

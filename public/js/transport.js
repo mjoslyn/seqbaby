@@ -19,6 +19,7 @@ import { loadSiegeWorklet } from "./siege.js";
 import { loadLadderWorklet } from "./ladder.js";
 import { loadOracleWorklet } from "./oracle.js";
 import { loadHellsineWorklet } from "./hellsine.js";
+import { loadTrellisWorklet, setTrellisScaleSource } from "./trellis.js";
 import { loadBreathWorklet } from "./breath.js";
 import { loadCrusherWorklet } from "./crusher.js";
 import { loadPrismWorklet } from "./prism.js";
@@ -27,15 +28,18 @@ import { loadFuzzGunWorklet } from "./fuzzgun.js";
 import { loadWorkletStages, setStageScaleSource } from "./workletStages.js";
 import { SCALES } from "./theoryData.js";
 
-// The harmonizer's key: the song's scale as a 12-bit pitch-class mask, -1 off.
-setStageScaleSource(() => {
+// The key the harmonizer and the trellis play in: the song's scale as a 12-bit
+// pitch-class mask, -1 off.
+const songScaleMask = () => {
   const degrees = SCALES[state.scale?.mode];
   if (!state.scale?.active || !Array.isArray(degrees)) return -1;
   const root = (((state.scale.root | 0) % 12) + 12) % 12;
   let m = 0;
   for (const d of degrees) m |= 1 << ((root + d) % 12);
   return m;
-});
+};
+setStageScaleSource(songScaleMask);
+setTrellisScaleSource(songScaleMask);
 import { loadVocoderWorklet } from "./vocoder.js";
 import { loadNamWorklet } from "./nam.js";
 import { loadReverbWorklet } from "./reverb.js";
@@ -315,6 +319,7 @@ export function loadWorklet() {
   const ladder = loadLadderWorklet(state.audioCtx).catch(e => { console.warn("ladder worklet load failed", e); });
   const oracle = loadOracleWorklet(state.audioCtx).catch(e => { console.warn("oracle worklet load failed", e); });
   const hellsine = loadHellsineWorklet(state.audioCtx).catch(e => { console.warn("hellsine worklet load failed", e); });
+  const trellis = loadTrellisWorklet(state.audioCtx).catch(e => { console.warn("trellis worklet load failed", e); });
   const breath = loadBreathWorklet(state.audioCtx).catch(e => { console.warn("breath worklet load failed", e); });
   // The bitcrusher's converter clock is a sample-and-hold, so it needs a
   // worklet too — and it belongs to the fx rack, which every track has.
@@ -337,7 +342,7 @@ export function loadWorklet() {
   const vocoder = loadVocoderWorklet(state.audioCtx).catch(e => { console.warn("vocoder worklet load failed", e); });
   // A Neural Amp Modeler capture: a network run per sample, the rack's.
   const nam = loadNamWorklet(state.audioCtx).catch(e => { console.warn("nam worklet load failed", e); });
-  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, hellsine, breath, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
+  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, hellsine, trellis, breath, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
 }
 
 /**
@@ -770,7 +775,7 @@ export async function startPlayback(opts = {}) {
             const remain = arpSpan - k * rateSec;
             const noteDur = Math.max(0.01, Math.min(rateSec, remain) * 0.92);
             // the step's syllable (a vox's `words`) on the arp's first note only
-            try { t.voice.hit(n, hitTime + k * rateSec, noteDur, vel, k === 0 && word ? { word } : undefined); } catch (e) { console.warn(e); }
+            try { t.voice.hit(n, hitTime + k * rateSec, noteDur, vel, { word: k === 0 ? word : "", stack: notes.length }); } catch (e) { console.warn(e); }
             t.fxRack?.notes([n], hitTime + k * rateSec);
           }
         } else {
@@ -778,7 +783,8 @@ export async function startPlayback(opts = {}) {
           // Non-sampler voices still get the step's written span — the silverbox
           // reads it to tell a tie (slides into the next note) from a plain step.
           const sampleOpts = (t.voice.type !== "sampler")
-            ? { span, word }
+            // `stack`: how many notes the step wrote (trellis.js).
+            ? { span, word, stack: list.length }
             : {
                 startOffset: sd.start ?? 0,
                 endOffset:   sd.end   ?? 1,
@@ -806,7 +812,7 @@ export async function startPlayback(opts = {}) {
             const sub = duration / ratchet;
             // Each retrigger is its own note, tie or not — otherwise the silverbox
             // would read a tied step's repeats as one long slide and swallow them.
-            const ratchetOpts = (t.voice.type !== "sampler") ? { span: 1, word } : sampleOpts;
+            const ratchetOpts = (t.voice.type !== "sampler") ? { span: 1, word, stack: list.length } : sampleOpts;
             for (let r = 0; r < ratchet; r++) {
               for (let i = 0; i < list.length; i++) {
                 try { t.voice.hit(list[i], hitTime + r * sub + strum[i], Math.max(0.01, sub * 0.92 - strum[i]), vel, ratchetOpts); } catch (e) { console.warn(e); }

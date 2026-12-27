@@ -13,6 +13,7 @@ import { SIEGE_MOD_KEYS, SIEGE_MOD_LABELS } from "./siege.js";
 import { LADDER_MOD_KEYS, LADDER_MOD_LABELS } from "./ladder.js";
 import { ORACLE_MOD_KEYS, ORACLE_MOD_LABELS } from "./oracle.js";
 import { HELLSINE_MOD_KEYS, HELLSINE_MOD_LABELS } from "./engineData.js";
+import { TRELLIS_MOD_KEYS, TRELLIS_MOD_LABELS } from "./engineData.js";
 import { BREATH_MOD_KEYS, BREATH_MOD_LABELS } from "./engineData.js";
 import { GUITAR_MOD_KEYS, GUITAR_MOD_LABELS } from "./guitar.js";
 import { CHANCE_MOD_KEYS, CHANCE_MOD_LABELS } from "./chanceGen.js";
@@ -104,6 +105,8 @@ for (const k of BREATH_MOD_KEYS) def(`p-brt${k}`, `breath_${k}`, `breath.${k}`);
 for (const k of ORACLE_MOD_KEYS) def(`p-orc${k}`, `oracle_${k}`, `oracle.${k}`);
 // The hellsine — likewise, `p-hsn*`.
 for (const k of HELLSINE_MOD_KEYS) def(`p-hsn${k}`, `hellsine_${k}`, `hellsine.${k}`);
+// The trellis — likewise, `p-trl*`.
+for (const k of TRELLIS_MOD_KEYS) def(`p-trl${k}`, `trellis_${k}`, `trellis.${k}`);
 // Euclid's three counts — one list, three namespaces, as in hexop.js.
 for (const k of ["pulses", "steps", "rotate"]) def(`p-euc${k}`, `euclid_${k}`, `euclid.${k}`);
 // The chance generator's six, likewise. Its other controls (the twelve semitone
@@ -388,6 +391,10 @@ export const CONTROL_LABELS = {
   "sq-oracle__tone": "oracle patch",
   ...Object.fromEntries(HELLSINE_MOD_KEYS.map(k => [`p-hsn${k}`, HELLSINE_MOD_LABELS[k]])),
   "p-hsnmode": "poly or mono", "p-hsnstage": "drive stage", "sq-hellsine__tone": "hellsine patch",
+  ...Object.fromEntries(TRELLIS_MOD_KEYS.map(k => [`p-trl${k}`, TRELLIS_MOD_LABELS[k]])),
+  "p-trlengine": "sound engine", "p-trlchord": "chord", "p-trlext": "chord extension", "p-trlplay": "how the chord is played",
+  "p-trldir": "play direction", "p-trlrange": "octave range", "p-trlrate": "play rate", "p-trlbmode": "bass mode",
+  "sq-trellis__tone": "trellis patch",
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => [`p-brt${k}`, BREATH_MOD_LABELS[k]])),
   "p-brtkind": "breath exciter", "p-brtmode": "poly or mono", "sq-breath__tone": "breath instrument",
   "p-ldrkbd": "keyboard tracking", "p-ldrosc3kbd": "osc 3 keyboard control", "p-ldroscmod": "oscillator modulation",
