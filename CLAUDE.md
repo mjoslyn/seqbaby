@@ -297,8 +297,8 @@ note says "see the X section", X is a heading in one of these files.
 - `trackSwitch.js` — the transport's `track` select: go to a track from the
   pinned bar (`focusTrack`). See the transport section.
 - `trackBar.js` — the groove view's track bar: mute and solo for every
-  track, with fill and the mute scenes, pinned under the pattern bar.
-  Desktop only. See the fill and mute scenes section.
+  track, with fill and the mute scenes, pinned under the pattern bar, and
+  the `compact` toggle. On a phone too, without fill and the scenes. See the fill and mute scenes section.
 - `fm1.js` / `fm1Proto.js` — an M-VAVE FM-1 running seqbaby's firmware
   (`firmware/fm1`) as the studio's controller, over Web MIDI. `fm1Proto.js`
   is the wire, **no imports**, held to the firmware's header by

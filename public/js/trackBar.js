@@ -11,9 +11,10 @@
 // finds it.
 //
 // Two more things live here because they are about the same strip of chrome.
-// COMPACT (desktop, the bar's `compact` button, on by default, kept per
-// browser): every track but the open one is a single row (fold, name, solo,
-// mute, vol, its step grid), so a whole song's grids are on screen at once.
+// COMPACT (the bar's `compact` button, on by default, desktop and phone, kept
+// per browser): every track but the open one is folded to its fold button,
+// name, solo, mute, vol and step grid, so a whole song's grids are on screen
+// at once. One row on desktop; on a phone the grid is under the controls.
 // The open track is the one last gone to (a chip, the transport's track
 // select, a row's own fold button); the fold button on the open card shuts it.
 // The shape is all style.css's (`body.sq-compact`, `.sq-track.is-open`).
@@ -76,6 +77,15 @@ function openTrack(id) {
   if (id == null) shutAll = true;
   else { shutAll = false; openId = id; }
   paintCompact();
+}
+
+/** Run `change`, then scroll so `el` is where it was in the window: folding a
+ *  card above it moves it up by most of a phone's screen. (Chrome anchors the
+ *  scroll itself and Safari does not, so style.css turns that off on a phone.) */
+function holdInPlace(el, change) {
+  const was = el.getBoundingClientRect().top;
+  change();
+  if (isPhoneLayout()) window.scrollBy(0, el.getBoundingClientRect().top - was);
 }
 
 function signature(list) {
@@ -177,18 +187,20 @@ export function initTrackBar() {
   compactBtn.type = "button";
   compactBtn.className = "sq-btn--ghost sq-track-bar__compact";
   compactBtn.textContent = "compact";
-  compactBtn.title = "compact: every track but the open one is a single row, so all the step grids are on screen. Open a track from its chip here or the arrow on its row";
+  compactBtn.title = "compact: every track but the open one is folded to its name, mute, solo, volume and steps. Open a track from its chip here or the arrow on its row";
   compactBtn.addEventListener("click", () => {
     compact = !compact;
     try { localStorage.setItem(COMPACT_KEY, compact ? "1" : "0"); } catch {}
-    paintCompact();
+    // the card on screen stays there, whatever the ones above it now measure
+    const seen = state.tracks.find((t) => t.el && t.el.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom)?.el;
+    if (seen) holdInPlace(seen, paintCompact); else paintCompact();
   });
   bar.appendChild(compactBtn);
   document.addEventListener("click", (e) => {
     const fold = e.target.closest?.(".sq-track__fold");
     if (!fold) return;
     const t = state.tracks.find((x) => x.el === fold.parentNode);
-    if (t) openTrack(t.el.classList.contains("is-open") ? null : t.id);
+    if (t) holdInPlace(fold, () => openTrack(t.el.classList.contains("is-open") ? null : t.id));
   });
   window.addEventListener("seqbaby:focustrack", (e) => { if (e.detail?.id != null) openTrack(e.detail.id); });
   watchScroll();

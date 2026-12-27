@@ -1,6 +1,7 @@
 import { liveGeneratorOf, stepGateAt } from "./stepSource.js";
 import { updatePatternCell } from "./patternBar.js";
 import { refreshRollIfOpen } from "./pianoRoll.js";
+import { restoreSteps, snapshotSteps } from "./rollNotes.js";
 import { state } from "./state.js";
 import { hasTrig, trigMark } from "./trigCond.js";
 import { closeStepEditor, openStepEditor } from "./stepEditor.js";
@@ -242,6 +243,8 @@ export function attachGridInteraction(t, grid) {
     lastClickTime = now;
     lastClickIdx = idx;
 
+    // The pattern as the finger found it, in case the browser takes the gesture.
+    const before = e.pointerType === "touch" ? snapshotSteps(t) : null;
     const existing = anchorCovering(t, idx);
     let anchor, wasOn = false;
     if (existing >= 0) { anchor = existing; wasOn = true; }
@@ -251,7 +254,7 @@ export function attachGridInteraction(t, grid) {
       anchor, wasOn, startIdx: idx, lastIdx: idx, moved: false, pointerId: e.pointerId,
       startX: e.clientX, startY: e.clientY,
       startNote: t.notes[anchor] ?? 60,
-      pitchMode: false,
+      pitchMode: false, before,
     };
     // Long-press → open step editor (touch alternative to right-click).
     if (e.pointerType === "touch") {
@@ -346,8 +349,19 @@ export function attachGridInteraction(t, grid) {
     renderStepGrid(t);
   });
   grid.addEventListener("pointerup", endDrag);
-  grid.addEventListener("pointercancel", endDrag);
+  // Cancelled: on a phone the grid is `touch-action: pan-y`, so a swipe that
+  // starts on a step scrolls the page. By then the finger going down has
+  // written a note (or a few px of drag has moved one's pitch), so put the
+  // steps back: a scroll is not an edit.
+  grid.addEventListener("pointercancel", (e) => {
+    cancelLongPress();
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const { before } = drag;
+    drag = null;
+    if (!before) return;
+    lastClickTime = 0;                  // nor is it half of a double tap
+    if (restoreSteps(t, before)) renderStepGrid(t);
+  });
 }
-
 // ---- step editor popover ------------------------------------------------
 

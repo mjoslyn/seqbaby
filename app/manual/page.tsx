@@ -96,6 +96,13 @@ export default function ManualPage() {
             <li>The numbered buttons above the tracks are 32 pattern slots.</li>
             <li>Right-click anything you don&apos;t recognise (long-press on a touchscreen). You get what it does and whatever movement is on it.</li>
           </ul>
+          <p>
+            Tracks start <span className={styles.ui}>compact</span>: only one is open, and
+            the rest are folded to a name, volume, solo, mute and steps. The arrow on a
+            track opens it, and so does its name in the bar above the tracks.{" "}
+            <span className={styles.ui}>compact</span>, at the right of that bar, opens
+            them all.
+          </p>
           <div className={styles.note}>
             The studio works on a phone, but it is built for a desktop or laptop.
             A big screen and a computer keyboard make it much easier to play.

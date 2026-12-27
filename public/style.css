@@ -5840,7 +5840,8 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
 
 /* ---- phone: the track bar, the folded transport, no idle status line ---- */
 @media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
-  .sq-track-bar__compact, .sq-track__more-text { display: none; }
+  .sq-track__more-text { display: none; }
+  .sq-track-bar__compact { min-height: 40px; padding: 4px 8px; margin-left: 6px; }
   body:not(.view-clips):not(.view-arrange):not(.view-piano):not(.view-mix) .sq-track-bar {
     display: flex; align-items: center;
     padding: 4px 6px;
@@ -5873,6 +5874,34 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
   body.sq-scrolled .sq-transport .sq-bpm-dial,
   body.sq-scrolled .sq-transport .sq-field:has(#swing) { flex-direction: row; align-items: center; gap: 6px; }
   body.sq-scrolled .sq-transport .sq-knob { --knob-size: 30px; }
+
+  /* ---- compact tracks on a phone: every card but the open one is a line of
+     fold, name, vol, solo, mute with its step grid under it. The steps keep
+     their eight columns, so each is still a finger wide. ---- */
+  #tracks { overflow-anchor: none; }   /* trackBar.js holds the row instead */
+  body.sq-compact #tracks > .sq-track > .sq-track__fold {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: absolute; top: 6px; left: 8px; z-index: 1;
+    width: 40px; height: 40px; min-height: 0; padding: 0; font-size: 14px;
+  }
+  body.sq-compact #tracks > .sq-track.is-open > .sq-track__fold { top: 16px; }
+  body.sq-compact #tracks > .sq-track > .sq-track__head > .sq-track__name { margin-left: 44px; }
+  body.sq-compact #tracks { gap: 6px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) { gap: 5px; padding: 6px 8px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > :not(.sq-track__fold, .sq-track__head, .sq-steps) { display: none; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head::before,
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head::after,
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head > :not(.sq-track__name, .sq-track__solo, .sq-track__mute, .sq-track__volrow),
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-track__volrow > :not(.sq-vol__field),
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-vol__field label { display: none; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head > .sq-track__name { flex: 1 1 0; min-width: 0; height: 40px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head > .sq-track__solo,
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-track__head > .sq-track__mute { flex: 0 0 auto; height: 40px; min-height: 0; padding: 4px 10px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-track__head .sq-field.sq-vol__field .sq-vol-combo .sq-knob { --knob-size: 34px; --knob-hit: 40px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) > .sq-steps { grid-auto-rows: 32px; }
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-step,
+  body.sq-compact #tracks > .sq-track:not(.is-open) .sq-step.is-held { height: 32px; min-height: 32px; }
 }
 
 /* A phone on its side has 390px of height to share: the pinned rows are as

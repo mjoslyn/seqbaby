@@ -23,8 +23,8 @@ down, they do not stack). The button is lit while any of them is on
   head hides copy / paste / dup / remove and the oct / semi cluster, and the
   menu holds only those (pitch, pattern, track); the sound, length, routing
   and patch sections are the phone's (`isPhoneLayout()` decides).
-- **Compact tracks** (trackBar.js, the track bar's `compact` button, desktop,
-  ON by default, `seqbaby.compact.v1`): `body.sq-compact`, and every card but
+- **Compact tracks** (trackBar.js, the track bar's `compact` button, desktop
+  and phone (phone.md has its layout there), ON by default, `seqbaby.compact.v1`): `body.sq-compact`, and every card but
   the open one (`.sq-track.is-open`) is a single row: a fold button, the name,
   solo, mute, vol and the step grid at 30px. All the shape is style.css's. The
   open track is the last one gone to (`seqbaby:focustrack`: a chip, the track
@@ -40,7 +40,7 @@ down, they do not stack). The button is lit while any of them is on
   a dot when the other half has notes, and hovering it with a pattern in the
   hand turns the bank so a drag can cross. In the phone's session modal all 32
   show.
-- **On a phone the track bar shows too** (chips only; `#perf` stays in the
+- **On a phone the track bar shows too** (chips and `compact`; `#perf` stays in the
   live menu), sticky under the transport, scrolling sideways. And the
   transport folds to one row (play, set, tempo, swing) once the page has
   scrolled (`body.sq-scrolled`, trackBar.js's `watchScroll`, thresholds 140 /

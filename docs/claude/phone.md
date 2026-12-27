@@ -131,6 +131,26 @@ session load lands while the instrument modal is open. `openPanelAsModal`
 puts a panel's `hidden` back as it found it, not `true`: the synth row is
 never hidden on the track.
 
+**Compact is the phone's default too** (trackBar.js, `body.sq-compact`; see
+performance.md for the desktop half). Every card but the open one is a line
+of fold, name, vol, solo, mute with the step grid under it: 126px against
+384px, so a five-track song is 1270px of page where it was 2310. The grid
+keeps its eight columns at 32px a row rather than going to one row of
+sixteen, which would be 21px a step under a finger. `compact` sits at the
+right end of the track bar, outside the scrolling chips. The open card's
+fold button is absolute over a margin on the name, so it is in the same
+corner open or folded. Folding the card above moves the one you tapped by
+most of a screen: `holdInPlace` scrolls it back, and `#tracks` is
+`overflow-anchor: none` so Chrome does not do it a second time (Safari never
+does).
+
+**A swipe that starts on a step is a scroll, not an edit.** The grid is
+`touch-action: pan-y` here, so the browser takes a vertical swipe and sends
+`pointercancel`, but the finger going down has already written a note, or a
+few px of drag has moved one's pitch. stepGrid.js copies the pattern's step
+arrays on a touch `pointerdown` (`snapshotSteps`) and puts them back on the
+cancel (`restoreSteps`, both in rollNotes.js); `test/stepSwipe.test.js`.
+
 **Copy that names a gesture has to name the right one.** The mod panel's hint
 goes through `isMobileDevice()` (`long-press` / `right-click`); the preloader's
 tips and `HELP_TIPS` are already scoped `any` / `touch` / `desktop` for the same

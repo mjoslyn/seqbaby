@@ -172,3 +172,25 @@ export function pitchesAt(notes, step) {
   for (const n of notes) if (step >= n.start && step < n.start + n.len) out.push(n.pitch);
   return out;
 }
+
+// ---- a gesture taken back (stepGrid.js) ------------------------------------
+
+/** Every per-step array of the pattern on the track, copied. */
+export function snapshotSteps(t) {
+  const pattern = t.patterns[t._patternIdx];
+  const arrays = {};
+  for (const [k, v] of Object.entries(pattern)) if (Array.isArray(v)) arrays[k] = v.slice();
+  return { pattern, arrays, lastEditedNote: t.lastEditedNote };
+}
+
+/** Write a snapshot back in place (the track's own fields alias these arrays).
+ *  Left alone when the track has moved to another pattern or been resized. */
+export function restoreSteps(t, snap) {
+  const p = t.patterns[t._patternIdx];
+  if (p !== snap.pattern || p.steps.length !== snap.arrays.steps.length) return false;
+  for (const [k, was] of Object.entries(snap.arrays)) {
+    if (Array.isArray(p[k])) p[k].splice(0, p[k].length, ...was);
+  }
+  t.lastEditedNote = snap.lastEditedNote;
+  return true;
+}
