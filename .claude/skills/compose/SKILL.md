@@ -137,7 +137,7 @@ is for, what makes it sound played and what makes it sound cheap) and a
 - **analog**: `dm:oracle`, `dm:trellis`, `dm:ladder`, `dm:contagion`, `dm:drift`,
   `dm:silverbox`, `dm:sub`, `dm:snarl`. Synths with drift, filters and
   envelopes of their own: the default for any synth part.
-- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:manifold`,
+- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:aurora`, `dm:manifold`,
   plaits 1..10 and 12.
   Clean and exact; give them velocity, chorus and space.
 - **raw**: `plaits:0`, `dm:poly-saw`, `dm:pad`, `dm:fm-bell`, `wt:akwf`.
@@ -277,7 +277,7 @@ most; the kit comes from the bundled samples and the drum engines.
   `dm:oracle` (the poly analog: warm pads, strings, brass, stabs),
   `dm:drift` (chorused analog), `dm:contagion` with unison 4..8 for
   supersaw stabs, `plaits:6` (one note plays a chord), `wt:akwf`. Prefer
-  `dm:oracle` to `dm:pad`. Put a chord on the step (`set_step` chord "min7")
+  `dm:aurora` or `dm:oracle` to `dm:pad`. Put a chord on the step (`set_step` chord "min7")
   on any poly engine.
 - `dm:trellis` makes the chord itself: write ONE held note per chord, the
   root, with no chord on the step, and set the song's scale. `trlchord` "key"
@@ -293,6 +293,13 @@ most; the kit comes from the bundled samples and the drum engines.
   `plaits:4`, `plaits:5`.
 - `plaits:12` (modal) and `dm:fm-bell` are bell and music-box colours, never
   a lead, a hook, a pluck or an arp: those read as a toy.
+
+- Pads and swells: `dm:aurora`, from a preset. Long tied notes, a bar or
+  more, chords spread between C3 and C5. `aurshape` "hairpin" swells and
+  dies inside each note, "reverse" grows into the next downbeat (put it on
+  the last bar of a section), "breathe" pulses a held chord. The attack and
+  bloom are fitted to the note, so it always arrives. It has its own hall:
+  `aurspace` down when the song has a reverb bus. One at a time.
 
 ### Played instruments
 

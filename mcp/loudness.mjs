@@ -50,6 +50,8 @@ export function loudnessKey({ engine, preset, sample, texture }) {
 export function phraseFor(t, preset) {
   const role = trackRole(t);
   if (t.isDrumKit || ["kick", "snare", "hat", "cymbal", "perc"].includes(role)) return { steps: "7...7...7...7...", note: null };
+  // A pad's swell is fitted to its note, so one is heard at its own length.
+  if (t.engineKey === "dm:aurora") return { steps: "7_______________", note: "C4" };
   const low = LOW_ENGINES.has(t.engineKey) || LOW_PRESET.test(String(preset || "").toLowerCase());
   return { steps: "7_..7_..7_..7_..", note: low ? "C2" : "C4" };
 }

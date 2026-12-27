@@ -16,6 +16,7 @@ import { HALO_DEFAULTS, HALO_NUM_KEYS, HALO_SEL_KEYS, HALO_TONE_NAMES, haloModel
 import { SIEGE_DEFAULTS, SIEGE_NUM_KEYS, SIEGE_SEL_KEYS, SIEGE_TONE_NAMES, siegeTone, siegeToneDescription } from "./siege.js";
 import { LADDER_DEFAULTS, LADDER_NUM_KEYS, LADDER_SEL_KEYS, LADDER_TONE_NAMES, ladderTone, ladderToneDescription } from "./ladder.js";
 import { BREATH_DEFAULTS, BREATH_KIND_TIPS, BREATH_NUM_KEYS, BREATH_SEL_KEYS, BREATH_TONE_NAMES, breathTone, breathToneDescription } from "./engineData.js";
+import { AURORA_DEFAULTS, AURORA_NUM_KEYS, AURORA_SEL_KEYS, AURORA_SHAPE_TIPS, AURORA_TONE_NAMES, auroraTone, auroraToneDescription } from "./engineData.js";
 import { ORACLE_DEFAULTS, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS, ORACLE_TONE_NAMES, oracleTone, oracleToneDescription } from "./oracle.js";
 import { HELLSINE_DEFAULTS, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS, HELLSINE_STAGE_TIPS, HELLSINE_TONE_NAMES, hellsineTone, hellsineToneDescription } from "./hellsine.js";
 import { MANIFOLD_DEFAULTS, MANIFOLD_NUM_KEYS, MANIFOLD_SEL_KEYS, MANIFOLD_MUT_TIPS, MANIFOLD_TONE_NAMES, manifoldTone, manifoldToneDescription } from "./manifold.js";
@@ -239,6 +240,7 @@ export function syncTrackSoundUI(t) {
                    ...SIEGE_NUM_KEYS, ...SIEGE_SEL_KEYS,
                    ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS,
                    ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
+                   ...AURORA_NUM_KEYS, ...AURORA_SEL_KEYS,
                    ...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS,
                    ...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS,
                    ...TRELLIS_NUM_KEYS, ...TRELLIS_SEL_KEYS,
@@ -535,6 +537,30 @@ export function syncOraclePanel(t) {
   const root = t._oracleGroupEl || t.el?.querySelector(".sq-param-group--oracle");
   if (root) {
     for (const k of [...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS]) {
+      const el = root.querySelector(`.p-${k}`);
+      if (el && t.params[k] != null) el.value = t.params[k];
+    }
+  }
+  const timbre = t._timbreGroupEl || t.el;
+  for (const k of ["harm", "timb", "morph", "decay"]) {
+    const el = timbre?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+  const mix = t._oscMixGroupEl || t.el;
+  for (const k of ["osc1", "osc2", "osc3", "osc4"]) {
+    const el = mix?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+}
+
+/**
+ * The same, for the aurora's panel.
+ * @param {Track} t
+ */
+export function syncAuroraPanel(t) {
+  const root = t._auroraGroupEl || t.el?.querySelector(".sq-param-group--aurora");
+  if (root) {
+    for (const k of [...AURORA_NUM_KEYS, ...AURORA_SEL_KEYS]) {
       const el = root.querySelector(`.p-${k}`);
       if (el && t.params[k] != null) el.value = t.params[k];
     }
@@ -987,6 +1013,20 @@ export function renderTrack(t) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.value = t.params[k] ?? TRELLIS_DEFAULTS[k];
   }
+  const auroraToneSel = node.querySelector(".sq-aurora__tone");
+  if (auroraToneSel && !auroraToneSel.options.length) {
+    for (const name of ["", ...AURORA_TONE_NAMES]) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = name || "—";
+      o.title = auroraToneDescription(name);
+      auroraToneSel.appendChild(o);
+    }
+  }
+  for (const k of [...AURORA_NUM_KEYS, ...AURORA_SEL_KEYS]) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.value = t.params[k] ?? AURORA_DEFAULTS[k];
+  }
   const hellsineToneSel = node.querySelector(".sq-hellsine__tone");
   if (hellsineToneSel && !hellsineToneSel.options.length) {
     for (const name of ["", ...HELLSINE_TONE_NAMES]) {
@@ -1389,6 +1429,30 @@ export function renderTrack(t) {
       setStatus(`trellis "${name}": ${trellisToneDescription(name)}`);
     });
   }
+  // The aurora: the layers, the swell, the motion, the space, the selects (the
+  // status line says what a swell shape does) and the patches.
+  for (const k of AURORA_NUM_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("input", e => setParam(t, k, Number(e.target.value)));
+  }
+  for (const k of AURORA_SEL_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("change", e => {
+      setParam(t, k, e.target.value);
+      if (k === "aurshape") setStatus(`swell ${e.target.value}: ${AURORA_SHAPE_TIPS[e.target.value] ?? ""}`);
+    });
+  }
+  if (auroraToneSel) {
+    auroraToneSel.addEventListener("change", e => {
+      const name = e.target.value;
+      const tone = auroraTone(name);
+      if (!tone) return;
+      for (const [key, val] of Object.entries(tone)) setParam(t, key, val);
+      syncAuroraPanel(t);
+      refreshParamIndicators(t);
+      setStatus(`aurora "${name}": ${auroraToneDescription(name)}`);
+    });
+  }
   // The hellsine: the dive, crush, chaos, bias, gate, width, the envelope,
   // the mode and stage selects, and the patches.
   for (const k of HELLSINE_NUM_KEYS) {
@@ -1709,6 +1773,7 @@ export function renderTrack(t) {
   t._haloGroupEl      = node.querySelector(".sq-param-group--halo");
   t._siegeGroupEl     = node.querySelector(".sq-param-group--siege");
   t._oracleGroupEl    = node.querySelector(".sq-param-group--oracle");
+  t._auroraGroupEl    = node.querySelector(".sq-param-group--aurora");
   t._hellsineGroupEl  = node.querySelector(".sq-param-group--hellsine");
   t._manifoldGroupEl  = node.querySelector(".sq-param-group--manifold");
   t._trellisGroupEl   = node.querySelector(".sq-param-group--trellis");
@@ -1725,7 +1790,7 @@ export function renderTrack(t) {
                     t._timbreGroupEl, t._oscMixGroupEl, t._oscModGroupEl,
                     t._ladderOscGroupEl, t._silverboxGroupEl, t._contagionGroupEl,
                     t._hexopGroupEl, t._guitarGroupEl, t._bassGroupEl, t._subGroupEl,
-                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._oracleGroupEl, t._hellsineGroupEl, t._manifoldGroupEl, t._trellisGroupEl, t._breathGroupEl, t._granGroupEl]) {
+                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._oracleGroupEl, t._auroraGroupEl, t._hellsineGroupEl, t._manifoldGroupEl, t._trellisGroupEl, t._breathGroupEl, t._granGroupEl]) {
     if (el) el.dataset.trackId = String(t.id);
   }
 

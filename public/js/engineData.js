@@ -194,6 +194,18 @@ export const ENGINE_MACRO_TIPS = {
     morph: "vibrato depth, after the delay the panel sets: pitch for a reed or brass, mostly breath for a flute. Zero is none",
     decay: "how long a note takes to stop once the step ends, 20ms to 1.5s (longer with a fall on it)",
   },
+  "dm:aurora": {
+    harm: "where both layers sit in their waves: five spectra in a row, simple to rich, with everything between",
+    timb: "how open the filter is before the swell moves it, 60Hz to 15kHz",
+    morph: "how far each note opens as it swells: up to four octaves of filter, and the wave with it. On the breathe shape, the level too",
+    decay: "how long a note takes to go once the step ends, 50ms to 16s. A reverse swell stops short whatever this says",
+    osc: {
+      osc1: "level of layer A, up to seven detuned oscillators",
+      osc2: "level of layer B, three oscillators at its own interval",
+      osc3: "level of the sub, a sine an octave under",
+      osc4: "level of the air: stereo noise ringing on the note's harmonics",
+    },
+  },
   "dm:oracle": {
     harm: "detunes VCO2 against VCO1, 30 cents either way. The middle is unison, which still beats a little: the two never sit exactly together",
     timb: "VCO2's shape: triangle, saw in the middle, pulse at the top (its width is the panel's)",
@@ -313,6 +325,10 @@ export const ANALOG_ENGINES = [
   // drive on the summed voices and a chorus, six voices in one AudioWorklet
   // (oracle.js).
   { key: "dm:oracle",    label: "oracle",          defaultNote: 60, poly: true, melodic: true },
+  // The pad synth: two morphing wavetable layers, a sub, tuned air, a stereo
+  // ladder a voice, swells fitted to the note, an ensemble and a space of its
+  // own, eight voices in one AudioWorklet (aurora.js).
+  { key: "dm:aurora",    label: "aurora",          defaultNote: 60, poly: true, melodic: true },
   // A sine torn through a pedal chain: fold, fuzz, crush, feedback, gate.
   // Six voices into one drive, or mono with glide (hellsine.js).
   { key: "dm:hellsine",  label: "hellsine",        defaultNote: 48, poly: true, melodic: true },
@@ -548,6 +564,7 @@ export function engineSliderLabels(engineKey) {
     case "dm:lancet":      return { harm: "timbre",   timb: "color",  morph: "fx",        decay: "decay" };
     case "dm:halo":        return { harm: "tone",     timb: "size",   morph: "spread",    decay: "decay" };
     case "dm:tines":     return { harm: "tine",     timb: "bite",   morph: "chorus",    decay: "decay" };
+    case "dm:aurora":    return { harm: "wave",     timb: "bright", morph: "swell",     decay: "release" };
     case "dm:oracle":    return { harm: "detune",   timb: "shape",  morph: "drive",     decay: "decay" };
     case "dm:manifold":  return { harm: "scan",     timb: "cutoff", morph: "mutate",    decay: "decay" };
     case "dm:hellsine":  return { harm: "drive",    timb: "tone",   morph: "fold",      decay: "decay" };
@@ -2723,6 +2740,168 @@ export function hellsineTone(name) {
   return out;
 }
 
+// ---- aurora (aurora.js) -----------------------------------------------------
+// The pad synth. The four track sliders are the wave position, the
+// brightness, the swell and the release; the osc-mix row is the mixer (layer
+// A, layer B, the sub, the air); the panel is the rest: what the layers are,
+// the swarm, the air's ring, the swell's shape and times, the motion, the
+// ensemble and the space. Keys are `aur` + short key -> `aurora_<short>` /
+// `aurora.<short>`.
+
+/** Numeric panel controls: [short key, min, max, default, label]. */
+export const AURORA_NUM_CTLS = [
+  ["swarm",  0, 1, 0.45, "swarm"],
+  ["drift",  0, 1, 0.35, "drift"],
+  ["width",  0, 1, 0.75, "width"],
+  ["res",    0, 1, 0.15, "resonance"],
+  ["airq",   0, 1, 0.45, "air ring"],
+  ["atk",    0, 1, 0.55, "attack"],
+  ["bloom",  0, 1, 0.5,  "bloom"],
+  ["sus",    0, 1, 0.85, "sustain"],
+  ["motion", 0, 1, 0.4,  "motion"],
+  ["rate",   0, 1, 0.35, "motion rate"],
+  ["ens",    0, 1, 0.4,  "ensemble"],
+  ["space",  0, 1, 0.4,  "space"],
+  ["tail",   0, 1, 0.5,  "tail"],
+  ["shim",   0, 1, 0,    "shimmer"],
+];
+
+const AURORA_SOURCES = ["analog", "strings", "vocal", "glass", "sweep"];
+
+/** Select controls: [short key, default, [values]]. */
+export const AURORA_SEL_CTLS = [
+  ["srca",  "analog", AURORA_SOURCES],
+  ["srcb",  "glass",  AURORA_SOURCES],
+  ["bint",  "octave", ["under", "unison", "fifth", "octave", "two octaves"]],
+  ["shape", "hold",   ["hold", "hairpin", "reverse", "breathe"]],
+  ["filt",  "lp24",   ["lp24", "lp12", "band"]],
+];
+
+/** What each swell shape does, for the status line. */
+export const AURORA_SHAPE_TIPS = {
+  hold: "rises and stays: the pad",
+  hairpin: "peaks in the middle of the note and is gone by its end",
+  reverse: "grows until the step ends, then stops dead into the space",
+  breathe: "swells and falls for as long as it is held, once every two bloom times",
+};
+
+export const AURORA_MOD_KEYS = AURORA_NUM_CTLS.map(c => c[0]);
+export const AURORA_NUM_KEYS = AURORA_MOD_KEYS.map(k => `aur${k}`);
+export const AURORA_SEL_KEYS = AURORA_SEL_CTLS.map(c => `aur${c[0]}`);
+
+export const AURORA_MOD_RANGE = Object.fromEntries(AURORA_NUM_CTLS.map(c => [c[0], [c[1], c[2]]]));
+
+export const AURORA_MOD_LABELS = Object.fromEntries(
+  AURORA_NUM_CTLS.map(([k, , , , label]) => [k, `aurora ${label}`]));
+
+export const AURORA_DEFAULTS = {
+  ...Object.fromEntries(AURORA_NUM_CTLS.map(c => [`aur${c[0]}`, c[3]])),
+  ...Object.fromEntries(AURORA_SEL_CTLS.map(c => [`aur${c[0]}`, c[1]])),
+};
+
+/** A 0..1 lane value in this control's own units. @param {string} k short key */
+export function auroraFromUnit(k, u) {
+  const [lo, hi] = AURORA_MOD_RANGE[k] ?? [0, 1];
+  return lo + Math.max(0, Math.min(1, u)) * (hi - lo);
+}
+
+// ---- the patches ------------------------------------------------------------
+// Complete: the mixer, the four sliders and the whole panel. `m` is the mixer
+// [a, b, sub, air], `s` the sliders [wave, bright, swell, release].
+const AURORA_TONES = {
+  "first light": {
+    d: "a soft saw opening slowly under a high glass layer: the warm pad to start from",
+    m: [0.6, 0.3, 0.4, 0.25], s: [0.35, 0.36, 0.5, 0.62],
+    p: { srca: "analog", srcb: "glass", bint: "octave", shape: "hold", filt: "lp24", swarm: 0.45, drift: 0.4, width: 0.8, res: 0.12, airq: 0.5, atk: 0.6, bloom: 0.55, sus: 0.9, motion: 0.4, rate: 0.3, ens: 0.45, space: 0.45, tail: 0.55, shim: 0.1 },
+  },
+  "velvet poly": {
+    d: "two layers of drifting saws in unison through the ladder, chorused, little space: the vintage poly pad",
+    m: [0.6, 0.45, 0.35, 0.05], s: [0.45, 0.32, 0.4, 0.5],
+    p: { srca: "analog", srcb: "analog", bint: "unison", shape: "hold", filt: "lp24", swarm: 0.35, drift: 0.7, width: 0.65, res: 0.3, airq: 0.3, atk: 0.45, bloom: 0.4, sus: 0.8, motion: 0.25, rate: 0.35, ens: 0.65, space: 0.2, tail: 0.35, shim: 0 },
+  },
+  "silk strings": {
+    d: "a bowed section an octave deep, wide and bright, the ensemble full up: the string machine grown up",
+    m: [0.6, 0.45, 0.1, 0.2], s: [0.4, 0.55, 0.3, 0.55],
+    p: { srca: "strings", srcb: "strings", bint: "octave", shape: "hold", filt: "lp12", swarm: 0.5, drift: 0.5, width: 0.9, res: 0.05, airq: 0.2, atk: 0.52, bloom: 0.45, sus: 0.95, motion: 0.35, rate: 0.4, ens: 0.8, space: 0.35, tail: 0.45, shim: 0 },
+  },
+  "cathedral": {
+    d: "vowels over a fifth in a very long room: a choir heard from the far end of the nave",
+    m: [0.6, 0.35, 0.3, 0.35], s: [0.3, 0.5, 0.35, 0.7],
+    p: { srca: "vocal", srcb: "vocal", bint: "fifth", shape: "hold", filt: "lp12", swarm: 0.4, drift: 0.45, width: 0.8, res: 0.05, airq: 0.35, atk: 0.62, bloom: 0.6, sus: 1, motion: 0.45, rate: 0.25, ens: 0.45, space: 0.7, tail: 0.8, shim: 0.15 },
+  },
+  "glass tide": {
+    d: "glass over glass two octaves apart, the air ringing on the note, slow waves through the balance",
+    m: [0.7, 0.4, 0.3, 0.5], s: [0.4, 0.6, 0.3, 0.7],
+    p: { srca: "glass", srcb: "glass", bint: "octave", shape: "hold", filt: "lp12", swarm: 0.25, drift: 0.3, width: 0.95, res: 0.05, airq: 0.85, atk: 0.5, bloom: 0.6, sus: 0.8, motion: 0.75, rate: 0.35, ens: 0.35, space: 0.55, tail: 0.65, shim: 0.3 },
+  },
+  "horizon swell": {
+    d: "nearly shut, then four octaves of filter over a wide swarm: the riser under a chord. Give it a whole bar or more",
+    m: [0.65, 0.5, 0.45, 0.35], s: [0.4, 0.15, 1, 0.65],
+    p: { srca: "analog", srcb: "strings", bint: "octave", shape: "hold", filt: "lp24", swarm: 0.65, drift: 0.4, width: 1, res: 0.25, airq: 0.4, atk: 0.75, bloom: 0.8, sus: 1, motion: 0.3, rate: 0.35, ens: 0.45, space: 0.45, tail: 0.6, shim: 0.1 },
+  },
+  "reverse bloom": {
+    d: "grows to the end of the step and stops into its own tail: the backwards chord before a downbeat",
+    m: [0.75, 0.55, 0.25, 0.5], s: [0.4, 0.35, 0.75, 0.3],
+    p: { srca: "strings", srcb: "glass", bint: "octave", shape: "reverse", filt: "lp12", swarm: 0.5, drift: 0.35, width: 0.95, res: 0.1, airq: 0.5, atk: 0.5, bloom: 0.55, sus: 1, motion: 0.3, rate: 0.4, ens: 0.4, space: 0.6, tail: 0.6, shim: 0.25 },
+  },
+  "hairpin strings": {
+    d: "a section swelling to the middle of every note and dying away again: the film score's in and out",
+    m: [0.65, 0.3, 0.3, 0.2], s: [0.35, 0.35, 0.6, 0.5],
+    p: { srca: "strings", srcb: "analog", bint: "under", shape: "hairpin", filt: "lp12", swarm: 0.45, drift: 0.5, width: 0.85, res: 0.05, airq: 0.3, atk: 0.5, bloom: 0.6, sus: 1, motion: 0.3, rate: 0.35, ens: 0.55, space: 0.5, tail: 0.6, shim: 0 },
+  },
+  "breathing room": {
+    d: "a held chord that inhales and exhales, the filter and the level together: hold it for bars",
+    m: [0.6, 0.4, 0.4, 0.5], s: [0.3, 0.3, 0.7, 0.65],
+    p: { srca: "analog", srcb: "vocal", bint: "octave", shape: "breathe", filt: "lp24", swarm: 0.45, drift: 0.4, width: 0.85, res: 0.2, airq: 0.35, atk: 0.55, bloom: 0.55, sus: 1, motion: 0.5, rate: 0.3, ens: 0.45, space: 0.5, tail: 0.6, shim: 0.1 },
+  },
+  "solar wind": {
+    d: "mostly air, tuned until it sings, over a faint resonance climbing the series: atmosphere, with the chord inside it",
+    m: [0.3, 0.25, 0.3, 0.78], s: [0.4, 0.5, 0.5, 0.75],
+    p: { srca: "sweep", srcb: "glass", bint: "two octaves", shape: "hold", filt: "band", swarm: 0.4, drift: 0.4, width: 1, res: 0.2, airq: 0.75, atk: 0.65, bloom: 0.65, sus: 1, motion: 0.8, rate: 0.3, ens: 0.35, space: 0.6, tail: 0.75, shim: 0.25 },
+  },
+  "prism sweep": {
+    d: "a resonance walking up and down the harmonics of every note at its own pace: the digital, moving pad",
+    m: [0.65, 0.35, 0.35, 0.15], s: [0.4, 0.6, 0.4, 0.6],
+    p: { srca: "sweep", srcb: "sweep", bint: "fifth", shape: "hold", filt: "lp12", swarm: 0.35, drift: 0.25, width: 0.9, res: 0.1, airq: 0.5, atk: 0.5, bloom: 0.6, sus: 0.9, motion: 0.9, rate: 0.5, ens: 0.35, space: 0.45, tail: 0.55, shim: 0.1 },
+  },
+  "deep field": {
+    d: "dark and low, a sub under a shut filter, everything moving very slowly: the bed below a whole track",
+    m: [0.6, 0.4, 0.65, 0.2], s: [0.3, 0.22, 0.35, 0.8],
+    p: { srca: "analog", srcb: "sweep", bint: "under", shape: "hold", filt: "lp24", swarm: 0.4, drift: 0.55, width: 0.7, res: 0.3, airq: 0.6, atk: 0.68, bloom: 0.7, sus: 1, motion: 0.6, rate: 0.15, ens: 0.35, space: 0.5, tail: 0.75, shim: 0 },
+  },
+  "shimmer veil": {
+    d: "a quiet vocal layer feeding a tail that climbs by octaves: the ambient guitar cloud without the guitar",
+    m: [0.7, 0.5, 0.28, 0.3], s: [0.4, 0.45, 0.35, 0.7],
+    p: { srca: "vocal", srcb: "glass", bint: "octave", shape: "hold", filt: "lp12", swarm: 0.35, drift: 0.35, width: 0.9, res: 0.05, airq: 0.6, atk: 0.55, bloom: 0.55, sus: 0.8, motion: 0.4, rate: 0.35, ens: 0.35, space: 0.75, tail: 0.75, shim: 0.8 },
+  },
+  "dawn keys": {
+    d: "a quick soft attack falling to a low sustain: the pad you can play chords and arps on",
+    m: [0.8, 0.6, 0.4, 0.1], s: [0.25, 0.5, 0.15, 0.55],
+    p: { srca: "analog", srcb: "glass", bint: "octave", shape: "hold", filt: "lp12", swarm: 0.3, drift: 0.35, width: 0.75, res: 0.1, airq: 0.5, atk: 0.15, bloom: 0.3, sus: 0.35, motion: 0.3, rate: 0.4, ens: 0.5, space: 0.4, tail: 0.5, shim: 0.1 },
+  },
+};
+
+export const AURORA_TONE_NAMES = Object.keys(AURORA_TONES);
+
+/** One line saying what a patch is reaching for. @param {string} name */
+export function auroraToneDescription(name) { return AURORA_TONES[name]?.d ?? ""; }
+
+/**
+ * A patch as a complete set of track params: the mixer, every panel control
+ * and the four track sliders.
+ * @param {string} name
+ * @returns {Record<string, number|string>|null}
+ */
+export function auroraTone(name) {
+  const v = AURORA_TONES[name];
+  if (!v) return null;
+  const out = { ...AURORA_DEFAULTS };
+  for (const [k, val] of Object.entries(v.p)) out[`aur${k}`] = val;
+  [out.osc1, out.osc2, out.osc3, out.osc4] = v.m;
+  [out.harm, out.timb, out.morph, out.decay] = v.s;
+  return out;
+}
+
 // ---- manifold (manifold.js) -------------------------------------------------
 // The wave-scanning polysynth. The four track sliders are osc 1's scan, filter
 // 1's cutoff, the mutate amount (all four mutators at once, 0.5 as the panel
@@ -3362,7 +3541,7 @@ export const ENGINE_CHARACTER = {
 
   "dm:poly-saw": { kind: "raw", sound: "a bare polyphonic sawtooth with a plain envelope: no filter, no detune, no movement", use: "a quick stab only when the track filter and rack are set on it", human: "close the track filter and give it an envelope, chorus, a little drive, sidechain; better, use dm:oracle or dm:contagion", cheap: "used as it comes: a dry saw sounds like a computer demo" },
   "dm:fm-bell": { kind: "raw", sound: "a simple two-operator fm bell with a fixed patch", use: "a quick bell accent", human: "reverb, sparse notes; better, dm:hexop/bell", cheap: "as a melody or arp it sounds like a ringtone" },
-  "dm:pad": { kind: "raw", sound: "a plain AM synth pad with a slow envelope, thin and static", use: "a placeholder pad", human: "chorus, filter movement and reverb; better, dm:oracle/warm pad, dm:oracle/strings or dm:drift", cheap: "left as it is under a song: thin and synthetic" },
+  "dm:pad": { kind: "raw", sound: "a plain AM synth pad with a slow envelope, thin and static", use: "a placeholder pad", human: "chorus, filter movement and reverb; better, dm:aurora/first light, dm:oracle/warm pad, dm:oracle/strings or dm:drift", cheap: "left as it is under a song: thin and synthetic" },
   "dm:contagion": { kind: "analog", basedOn: "Access Virus: two filters with saturation between; no wavetables, hypersaw or built-in effects", sound: "a virtual analog powerhouse: two oscillators, two multimode filters with saturation between, unison to 8 for the supersaw", use: "supersaw chords and leads, trance, reese and neuro basses, plucks", human: "unison on with detune, the filter envelope doing the pluck, lanes on cutoff, chorus and reverb", cheap: "unison off with a bare pulse and no filter movement" },
   "dm:drift": { kind: "analog", basedOn: "Roland Juno: one DCO, sub, noise and the chorus", sound: "a chorused DCO poly: warm pulse, square sub, noise, a built-in chorus, 80s", use: "80s pads and stabs, synthpop, house chords, grime leads", human: "chorus up, a slow pwm, a soft attack", cheap: "chorus off with a narrow pulse: bare and video-gamey" },
   "dm:snarl": { kind: "analog", basedOn: "Arturia MiniBrute: but four voices", sound: "an aggressive mono-ish synth: saw, ultrasaw, pwm pulse, a metallic fold, sub, soft clip", use: "growling basses, screaming leads, techno and electro riffs", human: "the track filter moving, drive, delay", cheap: "a raw pulse with nothing moving" },
@@ -3376,6 +3555,7 @@ export const ENGINE_CHARACTER = {
   "dm:manifold": { kind: "digital", basedOn: "ASM Hydrasynth: the plan only (wave scanning, chained mutators, two filters); its waves, patches and names are our own, with no internal LFOs or effects", sound: "a wave-scanning polysynth: two oscillators moving through banks of waves, each bent by two chained mutators, ring mod and two filters, eight voices", use: "evolving pads, glassy plucks and bells, vocal textures, sync leads, modern digital basses and keys; ambient, synthwave, electronica, film score", human: "a preset first, then movement: an LFO or lane on the scan (harm) or mutate (morph), mfdescan so each note travels through the waves, velocity varied (it opens the filter envelope), chorus or reverb", cheap: "a scan that never moves, or mutate parked at full with fm and sync both on: a static buzz" },
   "dm:trellis": { kind: "analog", basedOn: "the idea of the Orchid ORC-1: chords from single notes, a voicing dial, performance modes; the sounds are our own", sound: "a chord synth: one note becomes a whole voiced chord with a bass under it, on an analog, fm or reed piano engine, held, strummed, harped, arpeggiated or stabbed", use: "pads, keys, strums, arps and stabs from a line of roots; a whole harmony on one track", human: "write ROOTS only, long, one per chord, and set the song's scale; a lane on harm to move the voicing between chords; trlext 7 or 9; slop or strum for hands", cheap: "a chord written on the step as well as on the panel; the same voicing for every chord; its bass on while another bass plays the same roots (set trlbmode off)" },
   "dm:hellsine": { kind: "digital", sound: "a sine wave torn through a pedal chain: folded, fuzzed, crushed, fed back and gated; from a clean sub to a screaming wall", use: "industrial and metal synth bass, djent-style chugs under guitars, aggressive game and film score riffs, dives into a drop", human: "a preset first, hsnmode mono with the track glide on tied notes, the gate up so stops are silent, hsndive on the first note of a phrase, velocity varied (it drives the chain harder)", cheap: "drive and fold at zero (a bare sine), or everything at full on every track at once: one wall of mush" },
+  "dm:aurora": { kind: "digital", sound: "the pad synth: two morphing wavetable layers (analog, strings, vocal, glass, sweep) in a drifting swarm, tuned air, a warm stereo filter, swells drawn to the length of the note, its own ensemble and shimmering space", use: "lush pads, swells into a drop, reverse chords before a downbeat, cinematic and ambient beds, string and choir pads", human: "a preset first; long tied notes, a bar or more, chords spread between C3 and C5; aurshape hairpin or reverse for a swell that lands on the bar; slow lanes on the wave and the brightness; aurspace lower when the rack or a bus already has a reverb", cheap: "short steps with a long release (everything smears); space, shimmer and air all high under a busy mix; close triads in octave 5" },
   "dm:oracle": { kind: "analog", basedOn: "Sequential Prophet-6: no filter inside the voice (use the track's), no sync, poly mod or unison", sound: "a poly analog after the prophet: two morphing VCOs with slop, a sub, drive and chorus", use: "warm pads, strings, brass, keys, chords in almost any genre", human: "orcslop up for analog drift, orcchorus for width, a preset, chords voiced between C3 and C5 with notes spread rather than stacked tight", cheap: "slop and chorus at zero; close triads up in octave 5, which sound like a toy organ" },
   "dm:siege": { kind: "drum", sound: "the bass drum synth: a sine with a pitch envelope and a drive after it, from a clean thud to a distorted industrial rumble", use: "techno, industrial, house, hard dance and trap kicks, rumbles", human: "tune it, sgefloor under 1 so velocity matters, a preset", cheap: "fine as it is" },
   "dm:silverbox": { kind: "analog", basedOn: "Roland TB-303: the same filter, accent and slide", sound: "the acid box: a saw or square through a squelching diode ladder with accent and slide", use: "acid lines, techno basses, squelchy hooks", human: "accents (velocity over 0.6), slides (ties), lanes on cutoff and resonance that move every section", cheap: "no accents, no slides, a parked filter" },

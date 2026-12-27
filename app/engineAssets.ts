@@ -60,6 +60,7 @@ export const ENGINE_MODULES = [
   "batch.js",
   "beat.js",
   "bounce.js",
+  "aurora.js",
   "breath.js",
   "buffers.js",
   "catalog.js",

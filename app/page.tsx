@@ -49,6 +49,7 @@ const EMULATORS = [
   ["siege", "a bass drum. a sine under a pitch envelope, with a wavefolder after the amp envelope, so the attack gets crushed and the tail stays clean."],
   ["tines", "an electric piano. a hammer, a tine and a tone bar, with chorus on the way out."],
   ["breath", "wind instruments. a reed, lips or a jet of air into a tube with a body of its own: saxes, clarinets, trumpets, trombones, tubas, flutes. blow harder and it gets brighter. scoops, falls, growl, and a section of four players if one is not enough."],
+  ["aurora", "pads and swells. two layers of morphing waves in a drifting crowd, air tuned to the chord, and a hall it carries with it. a swell knows how long its note is, so it lands on the bar: up, up and down, backwards, or breathing."],
   ["hellsine", "a sine wave torn through a pedal chain. folded, fuzzed, crushed and fed back, gated so every stop is silent. a clean sub at one end, a screaming wall at the other."],
   ["manifold", "a polysynth that scans through banks of waves, with two mutators on each oscillator to bend them: fm, sync, a stack of five, a squeeze. two filters after that. pads that keep moving, glass bells, torn leads."],
   ["trellis", "a chord synth. play one note and get the whole chord, in key, with a bass under it. a dial moves the voicing, and it strums, rakes, arpeggiates or stabs."],

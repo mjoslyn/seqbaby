@@ -638,7 +638,7 @@ function knobLabel(el) {
   const prev = el.previousElementSibling;
   if (prev && /(__|-)lbl\b/.test(prev.className || "")) return prev.textContent.trim();
   const key = [...el.classList].find(c => c.startsWith("p-"))?.slice(2) || "";
-  return key.replace(/^(brt|gt|ldr|sge|hlo|lnc|sng|drn|sub|orc|bs|sb|d\d|d(?=lfo)|v(?=[a-z]{4}))/, "") || (el.tagName === "SELECT" ? "pick" : "");
+  return key.replace(/^(aur|trl|brt|gt|ldr|sge|hlo|lnc|sng|drn|sub|orc|bs|sb|d\d|d(?=lfo)|v(?=[a-z]{4}))/, "") || (el.tagName === "SELECT" ? "pick" : "");
 }
 
 const isPick = (el) => el.tagName === "SELECT" || el.type === "checkbox";

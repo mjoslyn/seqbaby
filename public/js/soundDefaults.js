@@ -9,7 +9,7 @@
 // The engine modules that owned these (fxRack.js, signal.js, track.js,
 // euclid.js) import and re-export them, so nothing else in the engine changed.
 
-import { BASS_DEFAULTS, CONTAGION_DEFAULTS, DRONE_DEFAULTS, GUITAR_DEFAULTS, HALO_DEFAULTS, HEXOP_DEFAULTS, LADDER_DEFAULTS, LANCET_DEFAULTS, ORACLE_DEFAULTS, HELLSINE_DEFAULTS, MANIFOLD_DEFAULTS, BREATH_DEFAULTS, SIEGE_DEFAULTS, SUB_DEFAULTS, TRELLIS_DEFAULTS, VOX_DEFAULTS } from "./engineData.js";
+import { BASS_DEFAULTS, CONTAGION_DEFAULTS, DRONE_DEFAULTS, GUITAR_DEFAULTS, HALO_DEFAULTS, HEXOP_DEFAULTS, LADDER_DEFAULTS, LANCET_DEFAULTS, ORACLE_DEFAULTS, AURORA_DEFAULTS, HELLSINE_DEFAULTS, MANIFOLD_DEFAULTS, BREATH_DEFAULTS, SIEGE_DEFAULTS, SUB_DEFAULTS, TRELLIS_DEFAULTS, VOX_DEFAULTS } from "./engineData.js";
 
 /** The rack's stages, in chain order, and each one's controls at rest. */
 import { workletStageDefaults } from "./fxStageSpecs.js";
@@ -213,6 +213,8 @@ export function defaultTrackParams() {
       // engine was a Tone pool, and migrateOracleModel (sessionFormat.js)
       // rewrites it on the way in. ldrv's trick.
       ...ORACLE_DEFAULTS, orcv: 2,
+      // Aurora: the layers, the swarm, the swell, the motion, the space (see aurora.js)
+      ...AURORA_DEFAULTS,
       // Hellsine: the dive, crush, chaos, bias, gate, width, envelope, mode, stage (see hellsine.js)
       ...HELLSINE_DEFAULTS,
       // Manifold: the banks, the mutators, both filters, the envelopes (see manifold.js)

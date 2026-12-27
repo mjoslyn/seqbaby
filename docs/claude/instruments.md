@@ -1,6 +1,6 @@
 # Voices and instruments
 
-Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, hellsine, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
 
 ## Voice types (`buildVoiceForEngine`, voices.js)
 
@@ -25,7 +25,7 @@ Voice interface: `hit(midi, time, dur, vel, opts?)`, `setParam`,
 
 All engine type `drum-synth`. The three Tone.js analog-mono presets are each
 wrapped in `makePolyPool(size, buildOne)`; the silverbox, the contagion, the hexop, the
-guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the hellsine, the manifold and the trellis are the odd ones out — AudioWorklet models that handle
+guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the manifold and the trellis are the odd ones out — AudioWorklet models that handle
 their own voicing (the silverbox, subby and the siege are mono, deliberately; the rest
 polyphonic, the ladder by a switch). See their
 sections below. The guitar, bass, ladder and oracle keep their old Tone builders in voices.js
@@ -50,6 +50,7 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:siege`       | `buildSiegeVoice`       | mono | the bass drum synth: sine, pitch envelope, fold / clip drive after the envelope, AudioWorklet (`siege.js`) |
 | `dm:tines`     | `buildTinesVoice`     | 6 | electric piano |
 | `dm:oracle`    | `buildOracleWorkletVoice` | 6 (internal) | the poly analog: morphing VCOs with slop, drive on the sum, chorus, AudioWorklet (`oracle.js`) |
+| `dm:aurora`    | `buildAuroraVoice`    | 8 (internal) | the pad synth: two wavetable layers, tuned air, swells fitted to the note, ensemble and space, AudioWorklet (`aurora.js`) |
 | `dm:hellsine`  | `buildHellsineVoice`  | 6 (internal), or mono | a sine through fold, fuzz, crush, feedback and a gate, AudioWorklet (`hellsine.js`) |
 | `dm:manifold`  | `buildManifoldVoice`  | 8 (internal), or mono | wave-scanning oscillators through chained mutators and two filters, AudioWorklet (`manifold.js`) |
 | `dm:trellis`   | `buildTrellisVoice`   | 16 (internal) + a bass | a chord synth: one note in, a voiced, performed chord out, AudioWorklet (`trellis.js`) |
@@ -261,6 +262,61 @@ NOISE ────────────────┘      Σ ─▶ DRIVE (
 - **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
   back to `buildOracleVoice` (the Tone pool this engine used to be, in
   voices.js), never a silent track.
+
+## Aurora (`dm:aurora`, `public/js/aurora.js`)
+
+The pad synth, for lush held sounds and swells. One idea from each of four:
+Omnisphere's layered textures, Pigments' morphing wavetables and per-voice
+movement, Diva's drifting cards and saturating ladder, Iridium's tuned
+resonators. None of them is modelled.
+
+```
+LAYER A (wavetable, up to 7 detuned) ─┐
+LAYER B (wavetable, 3, an interval) ──┴▶ LADDER L/R ─┐
+SUB (sine, -1 oct) ──────────────────────────────────┼▶ VCA ─┐  x8 voices
+AIR (noise through 3 tuned resonators, L/R) ─────────┘       ▼
+        Σ ─▶ ENSEMBLE (3 taps a side) ─▶ SPACE (8-line FDN, shimmer) ─▶ L/R
+```
+
+- **A swell knows how long its note is.** The queue carries the note's
+  length, and `aurshape` is drawn against it: `hold` rises and stays,
+  `hairpin` is a sin² over the note, `reverse` an exponential to the note's
+  end with the release cut to 30ms, `breathe` a cosine of period twice the
+  bloom time. On `hold` an attack is never more than 80% of its note nor a
+  bloom longer than it, so a slow patch on a short step is a quick swell
+  rather than silence. A key held live arrives as `DrumSynthVoice.noteOn`'s
+  30s note; anything over 25s counts as having no length and takes the bloom
+  time.
+- **The swell slider** (`morph`) is one contour onto the filter (four octaves
+  at the top) and the wave position (0.3 of it), and onto the level in
+  `breathe`.
+- **The tables are additive and built once per context**, when the module
+  loads (about 75ms of audio thread, at `init()`). Five sources x five frames
+  x sixteen band-limits half an octave apart. Every harmonic is a sine at
+  phase 0 in every frame: keep it so, or a crossfade between frames cancels.
+- **The selects are read at note on** (a source swapped under a sounding note
+  would click), so changing one is heard from the next note.
+- **Motion is per voice**, three smoothed random curves each (wave, filter,
+  place and balance); drift is a fixed offset per oscillator and a walk.
+- **The air** is levelled by its own bandwidth, so `aurairq` tunes it without
+  changing how loud it is. It and the sub are after the filter.
+- **The space** scales what goes in by `sqrt(1 - g²)`, so a longer tail is
+  longer and not louder, and the shimmer (two heads reading the tail back at
+  double speed) feeds in by the same factor, so it climbs by octaves and
+  always dies (test: everything at the top still falls).
+- **Cost**: eight voices with everything on is about the contagion's.
+- **Controls**: the sliders are WAVE / BRIGHT / SWELL / RELEASE, the osc-mix
+  row layer a / layer b / sub / air (squared). Keys are `aur` + short key ->
+  `aurora_<short>` / `aurora.<short>`, from `AURORA_NUM_CTLS` /
+  `AURORA_SEL_CTLS` in engineData.js. Every number is a k-rate AudioParam,
+  smoothed inside. Fourteen patches via `auroraTone(name)`, complete; markup
+  `AURORA_PANEL` in `app/studioMarkup.ts`. Strudel: `s("aurora")`; the
+  portable export is `gm_pad_choir`.
+- **Loudness**: `phraseFor` (mcp/loudness.mjs) measures it on a whole-bar
+  note, since a swell is fitted to its note.
+- **Loading**: Blob-URL registration from `loadWorklet()`; a failure falls
+  back to the plain Tone `pad`.
+- `test/aurora.test.js` renders the processor in Node.
 
 ## Hellsine (`dm:hellsine`, `public/js/hellsine.js`)
 
@@ -1604,7 +1660,7 @@ gpattern, gsync, grate` in `t.params`.
 ## Engines catalog (`buildEngineCatalog`)
 
 Groups in order: `plaits` (16) · `drum / synth` (808/909 kit + poly-saw /
-fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + hellsine + manifold + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
+fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + manifold + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
 `wavetable` (`wt:akwf`) · `sampler` (single unified entry) · `saved patches`
 (`saved:<name>`) · `midi` · `bus` (the fx bus — not an instrument, see below).
 The engine key string is the source of truth.

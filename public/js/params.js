@@ -191,6 +191,7 @@ export function updatePlaitsControlsVisibility(t) {
   const isSiege       = t.engineKey === "dm:siege";
   const isTines    = t.engineKey === "dm:tines";
   const isOracle  = t.engineKey === "dm:oracle";
+  const isAurora  = t.engineKey === "dm:aurora";
   const isHellsine = t.engineKey === "dm:hellsine";
   const isManifold = t.engineKey === "dm:manifold";
   const isTrellis = t.engineKey === "dm:trellis";
@@ -205,7 +206,7 @@ export function updatePlaitsControlsVisibility(t) {
   // its panel knobs (see buildDrumSynthNode).
   const is808 = t.engineKey.startsWith("dm:808-");
   const is909 = t.engineKey.startsWith("dm:909-");
-  const showTimbre = isPlaits || isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isHellsine || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
+  const showTimbre = isPlaits || isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isAurora || isHellsine || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
   const group = t._timbreGroupEl || t.el.querySelector(".sq-param-group--timbre");
   if (group) {
     group.hidden = !showTimbre;
@@ -351,12 +352,12 @@ export function updatePlaitsControlsVisibility(t) {
     // Randomize button only makes sense for Plaits' generic harm/timb/morph/decay —
     // hide it for the analog engines where those sliders do engine-specific things.
     const randBtn = group.querySelector(".track-rand");
-    if (randBtn) randBtn.hidden = isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isHellsine || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
+    if (randBtn) randBtn.hidden = isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isAurora || isHellsine || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
   }
   // Per-oscillator volume sliders: only shown for the analog mono engines.
   const oscGroup = t._oscMixGroupEl || t.el.querySelector(".sq-param-group--osc-mix");
   if (oscGroup) {
-    const showOsc = isSnarl || isLadder || isDrift || isOracle || isHellsine || isManifold || isContagion;
+    const showOsc = isSnarl || isLadder || isDrift || isOracle || isAurora || isHellsine || isManifold || isContagion;
     oscGroup.hidden = !showOsc;
     if (showOsc) {
       const oscLabels = isSnarl
@@ -365,6 +366,8 @@ export function updatePlaitsControlsVisibility(t) {
         ? { osc1: "dco",  osc2: "sub",   osc3: "noise", osc4: "",    hide4: true }
         : isOracle
         ? { osc1: "vco1", osc2: "vco2",  osc3: "sub",   osc4: "noise", hide4: false }
+        : isAurora
+        ? { osc1: "layer a", osc2: "layer b", osc3: "sub", osc4: "air", hide4: false }
         : isHellsine
         ? { osc1: "sine", osc2: "sub",   osc3: "oct",   osc4: "noise", hide4: false }
         : isManifold
@@ -439,6 +442,9 @@ export function updatePlaitsControlsVisibility(t) {
   // The oracle's VCO 1 shape, the pulse widths, slop, chorus and envelope.
   const oracleGroup = t._oracleGroupEl || t.el.querySelector(".sq-param-group--oracle");
   if (oracleGroup) oracleGroup.hidden = !isOracle;
+  // The aurora's layers, swell, motion and space.
+  const auroraGroup = t._auroraGroupEl || t.el.querySelector(".sq-param-group--aurora");
+  if (auroraGroup) auroraGroup.hidden = !isAurora;
   // The hellsine's chain: dive, crush, chaos, bias, gate, width, envelope.
   const hellsineGroup = t._hellsineGroupEl || t.el.querySelector(".sq-param-group--hellsine");
   if (hellsineGroup) hellsineGroup.hidden = !isHellsine;

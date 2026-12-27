@@ -82,6 +82,10 @@ site, sharing, the compose panel and the jam room. The two meet only through
   - **oracle**: the poly analog after the Prophet-6: two morphing VCOs with
     slop, a sub, noise, an ADSR, a drive on the summed voices and a stereo
     chorus, six voices.
+  - **aurora**: the pad synth. Two morphing wavetable layers in a drifting
+    swarm, air tuned to the note, a stereo ladder filter, swells drawn to the
+    length of each note (hold, hairpin, reverse, breathe), and its own
+    ensemble and shimmering space, eight voices.
   - **manifold**: a wave-scanning polysynth, inspired by the Hydrasynth. Two
     oscillators moving through banks of waves, each bent by two chained mutators
     (fm, sync, stack, squeeze and six more), ring mod, two filters in series,
