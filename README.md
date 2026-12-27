@@ -86,6 +86,10 @@ site, sharing, the compose panel and the jam room. The two meet only through
     swarm, air tuned to the note, a stereo ladder filter, swells drawn to the
     length of each note (hold, hairpin, reverse, breathe), and its own
     ensemble and shimmering space, eight voices.
+  - **manifold**: a wave-scanning polysynth, inspired by the Hydrasynth. Two
+    oscillators moving through banks of waves, each bent by two chained mutators
+    (fm, sync, stack, squeeze and six more), ring mod, two filters in series,
+    parallel or split, eight voices.
 - **Analog-mono pools** in Tone.js: *snarl*, *drift*, *tines*.
 - **Wavetable** (bundled AKWF tables, in-app frame editor), **granular**
   (independent speed and pitch, modulatable grain controls) and a **unified

@@ -245,7 +245,7 @@ export const TOOLS = [
   // ---- tracks --------------------------------------------------------------------
   {
     name: "add_track", title: "Add track",
-    description: "Add a track. `engine` is a key or a name (808 kick, siege, silverbox, subby, drone, vox, lancet, halo, ladder, oracle, aurora, breath, plaits:fm, acoustic guitar, nylon guitar, inst:guitar-electric, inst:bass-electric, fx bus ...). A sampler needs `sample` (a bundled sample id or label, e.g. \"salamander/snare\" or \"virtuosity ride\"; describe_engine sampler lists them); a granular track needs `texture`. Returns the new track's index.",
+    description: "Add a track. `engine` is a key or a name (808 kick, siege, silverbox, subby, drone, vox, lancet, halo, ladder, oracle, aurora, manifold, breath, plaits:fm, acoustic guitar, nylon guitar, inst:guitar-electric, inst:bass-electric, fx bus ...). A sampler needs `sample` (a bundled sample id or label, e.g. \"salamander/snare\" or \"virtuosity ride\"; describe_engine sampler lists them); a granular track needs `texture`. Returns the new track's index.",
     inputSchema: { engine: z.string(), name: z.string().optional(), length: z.number().int().min(1).max(64).optional().describe("steps per pattern (default 16)"),
       sample: z.string().optional(), texture: z.string().optional(), drumKit: z.boolean().optional().describe("blank steps play C2 and the sampler pitches from C2; guessed from the engine and name when omitted") },
     handler: (ctx, a) => sb.addTrack(ctx.song, a),

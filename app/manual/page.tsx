@@ -875,7 +875,7 @@ export default function ManualPage() {
               <tbody>
                 <tr><td>plaits</td><td>Sixteen synthesis models from the Mutable Instruments Plaits oscillator: virtual analogue, FM, wavetable, granular, noise and physical models.</td></tr>
                 <tr><td>drum / synth</td><td>An 808 and 909 kit, a poly saw, an FM bell and a pad.</td></tr>
-                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), and <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
+                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, and <a href="#manifold">manifold</a>, a wave-scanning polysynth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
                 <tr><td>texture</td><td>A granular engine that plays a sample as a cloud of tiny grains. Load your own, or pick from the bundled library of pads and drones.</td></tr>
                 <tr><td>wavetable</td><td>A wavetable synth with its own <a href="#wavetable">editor</a>.</td></tr>
                 <tr><td>instruments</td><td>Recorded instruments, a real note every few semitones: acoustic guitar, nylon guitar, sampled electric guitar and sampled electric bass. See <a href="#sampler">samples</a>.</td></tr>
@@ -1490,6 +1490,47 @@ export default function ManualPage() {
             <li>
               <strong>Patches</strong>: sine bass, power chug, ripsaw, octave snarl,
               dive bomb, glitch grind, feedback howl, clean sub.
+            </li>
+          </ul>
+        </section>
+
+        <section className={styles.section} id="manifold">
+          <h2>Manifold</h2>
+          <p>
+            A polysynth whose oscillators move. Each one scans through a row of
+            eight waves, melting from one to the next, and is then bent by two
+            mutators in a chain. Two filters come after. Eight voices, or one that
+            glides.
+          </p>
+          <ul>
+            <li>
+              <strong>The four knobs</strong> are{" "}
+              <span className={styles.ui}>scan</span> (where oscillator 1 is in its
+              bank), <span className={styles.ui}>cutoff</span>,{" "}
+              <span className={styles.ui}>mutate</span> (all four mutators at once:
+              none at the bottom, as you set them in the middle, double at the top)
+              and <span className={styles.ui}>decay</span>. Put an LFO on scan or
+              mutate and the sound keeps changing.
+            </li>
+            <li>
+              <strong>The mutators</strong>: three kinds of fm, fm from oscillator
+              3, <span className={styles.ui}>stack</span> (five detuned copies),{" "}
+              <span className={styles.ui}>phase</span> (hollow),{" "}
+              <span className={styles.ui}>sync</span> (tearing),{" "}
+              <span className={styles.ui}>width</span>,{" "}
+              <span className={styles.ui}>squeeze</span> (thin, nasal) and{" "}
+              <span className={styles.ui}>mirror</span>. The second one on each
+              oscillator works on what the first one made, so the order matters.
+            </li>
+            <li>
+              <strong>Two filters</strong>. The first is a ladder, or{" "}
+              <span className={styles.ui}>vowel</span>, where the cutoff speaks: u,
+              o, a, e, i. The second morphs from lowpass to highpass. Run them in
+              series, in parallel, or split, with an oscillator in each.
+            </li>
+            <li>
+              <strong>The filter envelope</strong> can also move the scan and the
+              mutate amount, so every note travels through the waves on its own.
             </li>
           </ul>
         </section>

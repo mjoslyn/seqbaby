@@ -1,6 +1,6 @@
 # Voices and instruments
 
-Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, manifold, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
 
 ## Voice types (`buildVoiceForEngine`, voices.js)
 
@@ -25,7 +25,7 @@ Voice interface: `hit(midi, time, dur, vel, opts?)`, `setParam`,
 
 All engine type `drum-synth`. The three Tone.js analog-mono presets are each
 wrapped in `makePolyPool(size, buildOne)`; the silverbox, the contagion, the hexop, the
-guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora and the hellsine are the odd ones out — AudioWorklet models that handle
+guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine and the manifold are the odd ones out — AudioWorklet models that handle
 their own voicing (the silverbox, subby and the siege are mono, deliberately; the rest
 polyphonic, the ladder by a switch). See their
 sections below. The guitar, bass, ladder and oracle keep their old Tone builders in voices.js
@@ -52,6 +52,7 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:oracle`    | `buildOracleWorkletVoice` | 6 (internal) | the poly analog: morphing VCOs with slop, drive on the sum, chorus, AudioWorklet (`oracle.js`) |
 | `dm:aurora`    | `buildAuroraVoice`    | 8 (internal) | the pad synth: two wavetable layers, tuned air, swells fitted to the note, ensemble and space, AudioWorklet (`aurora.js`) |
 | `dm:hellsine`  | `buildHellsineVoice`  | 6 (internal), or mono | a sine through fold, fuzz, crush, feedback and a gate, AudioWorklet (`hellsine.js`) |
+| `dm:manifold`  | `buildManifoldVoice`  | 8 (internal), or mono | wave-scanning oscillators through chained mutators and two filters, AudioWorklet (`manifold.js`) |
 
 ### The emulator names (`migrateLegacyNames`, sessionFormat.js)
 
@@ -363,6 +364,59 @@ SINE / SUB (-1 oct) / OCT (+1 oct) / NOISE ─ FOLD ─ VCA (ADSR) ─┐  x6, o
 - `test/hellsine.test.js` renders the processor in Node.
 - **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
   back to a sine PolySynth into a Tone distortion.
+
+## Manifold (`dm:manifold`, `public/js/manifold.js`)
+
+A wave-scanning polysynth of our own, on the plan the ASM Hydrasynth made well
+known: oscillators that move through a row of waves, modifiers that bend each
+oscillator's cycle, two filters. The waves, names, panel and patches are
+ours; nothing is taken from a unit.
+
+```
+OSC 1 (bank, scan) ─ MUT 1 ─ MUT 2 ─┐
+OSC 2 (bank, scan) ─ MUT 3 ─ MUT 4 ─┼─ MIXER ─ DRIVE ─ FILTER 1 ─ FILTER 2 ─ VCA ─ PAN  x8
+OSC 3 (one wave) ───────────────────┤            (series, parallel or split)
+RING (1 x 2), NOISE ────────────────┘
+```
+
+- **The waves** are formulas for their harmonics (`spectrum`), six banks
+  (analog, drawbar, glass, vowel, shard, sweep) of eight frames, built by
+  inverse FFT when the module is added (about 40ms, on the audio thread, at
+  init when nothing plays). Ten tables a wave, 512 harmonics down to 1. All
+  partials start at sine phase with a positive fundamental, so neighbouring
+  frames crossfade without cancelling, and each is held to one RMS.
+- **A mutator is a function of phase** (`warp`), so two chain by calling one
+  after the other and order matters. `stack` (five detuned copies) and `phase`
+  (a second, shifted read) need more than one read and run around the chain.
+  Oscillators with nothing bending the phase take `plain()`, a tight loop. The
+  types are `MANIFOLD_MUT_TIPS`; **a new one needs its place in both lists**
+  (`MUTS` in the processor, that table), which the test holds together, plus a
+  `warp` case and a `bandwidth` case: how much faster than the note it reads
+  the wave, which picks the table. sync's reset is a polyBLEP (`jump`).
+- **`morph` (mutate) scales all four depths**, 0.5 leaving the panel as set.
+- **Filter 1** is a zero-delay 4-pole ladder, tanh at its input; lp12, bp and
+  hp are mixes of its taps. `vowel` is three formant bandpasses and reads the
+  cutoff as a position along u o a e i. **Filter 2** is a 2-pole SVF with a
+  low / band / high morph, transparent at its defaults. `split` sends osc 1
+  and 3 to filter 1 and the rest to filter 2.
+- **The filter envelope also reaches the scan and mutate** (`mfdescan`,
+  `mfdemut`), per voice; a track LFO is one for the whole track. Velocity
+  scales the envelope's reach on the cutoff, 40% at the softest.
+- **Voices run at 2x** into a 4-pole decimator, coefficients every 16 samples.
+  Cost: about 1.5% of a core a note, 10% for eight, up to 27% with stack and a
+  phase mutator on both oscillators of eight voices (measured in Node).
+- **Width** seats the voices, the first in the middle, so a line stays put and
+  a chord spreads.
+- Keys are `mfd` + short key -> `manifold_<short>` / `manifold.<short>`, from
+  `MANIFOLD_NUM_CTLS` / `MANIFOLD_SEL_CTLS` in engineData.js; eight patches
+  via `manifoldTone(name)`, complete; panel markup `MANIFOLD_PANEL` in
+  `app/studioMarkup.ts`. Strudel: `s("manifold")`; the portable export is
+  `sawtooth`.
+- **Not in it**: internal LFOs and a mod matrix (the track's LFOs, lanes and
+  macro pads are those), looping envelopes, effects (the rack), per-note
+  pressure.
+- A failed worklet falls back to a detuned saw PolySynth through a lowpass.
+- `test/manifold.test.js` renders the processor in Node.
 
 ## Silverbox (`dm:silverbox`, `public/js/silverbox.js`)
 
@@ -1554,7 +1608,7 @@ gpattern, gsync, grate` in `t.params`.
 ## Engines catalog (`buildEngineCatalog`)
 
 Groups in order: `plaits` (16) · `drum / synth` (808/909 kit + poly-saw /
-fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + 3 analog-mono) · `texture` (`dm:granular`) ·
+fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + manifold + 3 analog-mono) · `texture` (`dm:granular`) ·
 `wavetable` (`wt:akwf`) · `sampler` (single unified entry) · `saved patches`
 (`saved:<name>`) · `midi` · `bus` (the fx bus — not an instrument, see below).
 The engine key string is the source of truth.

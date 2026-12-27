@@ -218,6 +218,18 @@ export const ENGINE_MACRO_TIPS = {
       osc4: "level of the noise source",
     },
   },
+  "dm:manifold": {
+    harm: "scans oscillator 1 through the eight waves of its bank, each melting into the next. The bank is the panel's",
+    timb: "filter 1's cutoff, 20Hz to 20kHz. On the vowel filter it moves through u, o, a, e, i instead",
+    morph: "all four mutators at once: none at the bottom, as the panel has them in the middle, twice that at the top",
+    decay: "how long each note falls to its sustain, 50ms to 2s. The attack, sustain and release are the panel's",
+    osc: {
+      osc1: "level of oscillator 1, through mutators 1 and 2",
+      osc2: "level of oscillator 2, through mutators 3 and 4",
+      osc3: "level of oscillator 3, one plain wave, an octave down unless the panel moves it",
+      osc4: "level of the noise source",
+    },
+  },
   "dm:hellsine": {
     harm: "the drive: how hard the summed sines are pushed into the stage the panel picks (fuzz, clip or octave). Up to 44dB, the level held roughly steady",
     timb: "the tone after the drive: a lowpass from 300Hz (dark, woolly) to wide open (fizz and all)",
@@ -314,6 +326,9 @@ export const ANALOG_ENGINES = [
   // A sine torn through a pedal chain: fold, fuzz, crush, feedback, gate.
   // Six voices into one drive, or mono with glide (hellsine.js).
   { key: "dm:hellsine",  label: "hellsine",        defaultNote: 48, poly: true, melodic: true },
+  // The wave-scanning polysynth: two oscillators scanning banks of waves
+  // through chained mutators, a third, two filters, eight voices (manifold.js).
+  { key: "dm:manifold",  label: "manifold",        defaultNote: 60, poly: true, melodic: true },
 ].map(e => ({ ...e, group: "Emulators", type: "drum-synth", poly: e.poly ?? false, melodic: e.melodic ?? false }))
   // Alphabetical by name, wherever an engine is added in the list above.
   .sort((a, b) => a.label.localeCompare(b.label));
@@ -542,6 +557,7 @@ export function engineSliderLabels(engineKey) {
     case "dm:tines":     return { harm: "tine",     timb: "bite",   morph: "chorus",    decay: "decay" };
     case "dm:aurora":    return { harm: "wave",     timb: "bright", morph: "swell",     decay: "release" };
     case "dm:oracle":    return { harm: "detune",   timb: "shape",  morph: "drive",     decay: "decay" };
+    case "dm:manifold":  return { harm: "scan",     timb: "cutoff", morph: "mutate",    decay: "decay" };
     case "dm:hellsine":  return { harm: "drive",    timb: "tone",   morph: "fold",      decay: "decay" };
     case "dm:granular":  return { harm: "grain",    timb: "dense",  morph: "pos",       decay: "spray" };
     case "inst:guitar-acoustic": case "inst:guitar-nylon": case "inst:guitar-electric": case "inst:bass-electric":
@@ -2876,6 +2892,170 @@ export function auroraTone(name) {
   return out;
 }
 
+// ---- manifold (manifold.js) -------------------------------------------------
+// The wave-scanning polysynth. The four track sliders are osc 1's scan, filter
+// 1's cutoff, the mutate amount (all four mutators at once, 0.5 as the panel
+// has them) and the decay; the osc-mix row is the three oscillators and the
+// noise; the panel is the rest. Keys are `mfd` + short key ->
+// `manifold_<short>` / `manifold.<short>`.
+
+/** Numeric panel controls: [short key, min, max, default, label]. */
+export const MANIFOLD_NUM_CTLS = [
+  ["scan2",  0, 1, 0.3,    "scan 2"],
+  ["tune2",  -24, 24, 0,   "osc 2 tune"],
+  ["fine2",  -50, 50, 6,   "osc 2 fine"],
+  ["tune3",  -24, 24, -12, "osc 3 tune"],
+  ["mut1",   0, 1, 0.3,    "mutator 1"],
+  ["mut2",   0, 1, 0,      "mutator 2"],
+  ["mut3",   0, 1, 0.25,   "mutator 3"],
+  ["mut4",   0, 1, 0,      "mutator 4"],
+  ["ring",   0, 1, 0,      "ring mod"],
+  ["drive",  0, 1, 0.15,   "drive"],
+  ["reso",   0, 1, 0.2,    "resonance"],
+  ["fenv",   -1, 1, 0.35,  "envelope to cutoff"],
+  ["track",  0, 1, 0.3,    "key tracking"],
+  ["cut2",   0, 1, 1,      "filter 2 cutoff"],
+  ["reso2",  0, 1, 0.1,    "filter 2 resonance"],
+  ["morph2", 0, 1, 0,      "filter 2 morph"],
+  ["fatk",   0, 1, 0.05,   "filter attack"],
+  ["fdec",   0, 1, 0.45,   "filter decay"],
+  ["fsus",   0, 1, 0.3,    "filter sustain"],
+  ["frel",   0, 1, 0.4,    "filter release"],
+  ["escan",  -1, 1, 0,     "envelope to scan"],
+  ["emut",   -1, 1, 0,     "envelope to mutate"],
+  ["atk",    0, 1, 0.05,   "attack"],
+  ["sus",    0, 1, 0.75,   "sustain"],
+  ["rel",    0, 1, 0.35,   "release"],
+  ["width",  0, 1, 0.4,    "width"],
+];
+
+const MANIFOLD_BANKS = ["analog", "drawbar", "glass", "vowel", "shard", "sweep"];
+
+/** What each mutator does, for the status line and the builder. */
+export const MANIFOLD_MUT_TIPS = {
+  off: "nothing",
+  fm: "a sine at the note bends the cycle: brighter and brassier with depth",
+  fm2: "a sine an octave up bends the cycle: hollow, reedy, then hard",
+  bell: "a sine at 3.5 times the note bends the cycle: metal and bells",
+  cross: "oscillator 3 bends the cycle, so its tune and wave set the colour",
+  stack: "five copies pulled apart in pitch, up to 60 cents: one voice becomes a section",
+  phase: "the wave against a shifted copy of itself: a comb that hollows it, then an octave up",
+  sync: "the wave run up to eight times faster but restarted every cycle: the tearing sweep",
+  width: "the cycle's halves made unequal, as a pulse's width is, on any wave",
+  squeeze: "the wave pressed into the start of the cycle with silence after: thin and nasal",
+  mirror: "the wave played forwards then backwards within the cycle: rounder, then doubled",
+};
+const MANIFOLD_MUTS = Object.keys(MANIFOLD_MUT_TIPS);
+
+/** Select controls: [short key, default, [values]]. */
+export const MANIFOLD_SEL_CTLS = [
+  ["mode",  "poly",   ["poly", "mono"]],
+  ["bank1", "analog", MANIFOLD_BANKS],
+  ["bank2", "glass",  MANIFOLD_BANKS],
+  ["wave3", "sine",   ["sine", "tri", "saw", "square"]],
+  ["type1", "stack",  MANIFOLD_MUTS],
+  ["type2", "off",    MANIFOLD_MUTS],
+  ["type3", "fm",     MANIFOLD_MUTS],
+  ["type4", "off",    MANIFOLD_MUTS],
+  ["ftype", "lp24",   ["lp24", "lp12", "bp", "hp", "vowel"]],
+  ["route", "series", ["series", "parallel", "split"]],
+];
+
+export const MANIFOLD_MOD_KEYS = MANIFOLD_NUM_CTLS.map(c => c[0]);
+export const MANIFOLD_NUM_KEYS = MANIFOLD_MOD_KEYS.map(k => `mfd${k}`);
+export const MANIFOLD_SEL_KEYS = MANIFOLD_SEL_CTLS.map(c => `mfd${c[0]}`);
+
+export const MANIFOLD_MOD_RANGE = Object.fromEntries(MANIFOLD_NUM_CTLS.map(c => [c[0], [c[1], c[2]]]));
+
+export const MANIFOLD_MOD_LABELS = Object.fromEntries(
+  MANIFOLD_NUM_CTLS.map(([k, , , , label]) => [k, `manifold ${label}`]));
+
+export const MANIFOLD_DEFAULTS = {
+  ...Object.fromEntries(MANIFOLD_NUM_CTLS.map(c => [`mfd${c[0]}`, c[3]])),
+  ...Object.fromEntries(MANIFOLD_SEL_CTLS.map(c => [`mfd${c[0]}`, c[1]])),
+};
+
+/** A 0..1 lane value in this control's own units. @param {string} k short key */
+export function manifoldFromUnit(k, u) {
+  const [lo, hi] = MANIFOLD_MOD_RANGE[k] ?? [0, 1];
+  return lo + Math.max(0, Math.min(1, u)) * (hi - lo);
+}
+
+// ---- the patches ------------------------------------------------------------
+// Complete patches: a control one does not name is at its default, so nothing
+// of the last one survives a load.
+const MANIFOLD_TONES = {
+  "slow prism": {
+    d: "two stacked oscillators drifting through their waves as each note opens: the wide evolving pad",
+    mix: { osc1: 0.5, osc2: 0.45, osc3: 0.25, osc4: 0.05 }, scan: 0.3, cutoff: 0.48, mutate: 0.5, decay: 0.8,
+    p: { scan2: 0.2, fine2: 9, mut1: 0.35, mut3: 0.45, reso: 0.15, fenv: 0.25, fatk: 0.72, fdec: 0.8, fsus: 0.6, frel: 0.7, escan: 0.4, atk: 0.62, sus: 0.85, rel: 0.72, width: 0.9 },
+    s: { bank1: "sweep", bank2: "drawbar", type1: "stack", type3: "stack" },
+  },
+  "wire choir": {
+    d: "vowel waves through the formant filter, sliding from oo to ah: a choir that is not quite people",
+    mix: { osc1: 0.6, osc2: 0.5, osc3: 0.2, osc4: 0.12 }, scan: 0.15, cutoff: 0.12, mutate: 0.5, decay: 0.7,
+    p: { scan2: 0.35, fine2: -8, mut1: 0.4, mut3: 0.35, reso: 0.35, fenv: 0.7, fatk: 0.68, fdec: 0.75, fsus: 0.55, frel: 0.65, atk: 0.52, sus: 0.9, rel: 0.62, width: 0.8 },
+    s: { bank1: "vowel", bank2: "vowel", type1: "stack", type3: "stack", ftype: "vowel" },
+  },
+  "tin rain": {
+    d: "glass partials struck by the bell mutator, the envelope letting it go in a moment: bright plucked bells",
+    mix: { osc1: 0.6, osc2: 0.35, osc3: 0, osc4: 0 }, scan: 0.2, cutoff: 0.62, mutate: 0.35, decay: 0.45,
+    p: { scan2: 0.5, tune2: 12, fine2: 4, mut1: 0.35, mut3: 0.2, reso: 0.1, fenv: 0.4, fatk: 0, fdec: 0.5, fsus: 0, emut: 0.5, atk: 0, sus: 0, rel: 0.6, width: 0.7 },
+    s: { bank1: "glass", bank2: "glass", type1: "bell", type3: "fm2" },
+  },
+  "torn edge": {
+    d: "synced and stacked, the envelope dragging the sync down through every note: the lead that rips, mono and gliding",
+    mix: { osc1: 0.65, osc2: 0.35, osc3: 0.2, osc4: 0 }, scan: 0.45, cutoff: 0.62, mutate: 0.4, decay: 0.6,
+    p: { scan2: 0.45, fine2: 10, mut1: 0.5, mut2: 0.2, mut3: 0.35, drive: 0.4, reso: 0.25, fenv: 0.3, fatk: 0, fdec: 0.6, fsus: 0.35, emut: 0.4, atk: 0.02, sus: 0.85, rel: 0.3, width: 0 },
+    s: { mode: "mono", bank1: "analog", bank2: "analog", wave3: "square", type1: "sync", type2: "stack", type3: "stack" },
+  },
+  "undertow": {
+    d: "a squeezed saw over a clean sine an octave down, the filter shutting fast: the mono bass that growls and stays put",
+    mix: { osc1: 0.6, osc2: 0.25, osc3: 0.7, osc4: 0 }, scan: 0.45, cutoff: 0.3, mutate: 0.5, decay: 0.45,
+    p: { scan2: 0.5, tune2: 0, fine2: -7, mut1: 0.4, mut3: 0.3, drive: 0.45, reso: 0.3, fenv: 0.45, track: 0.4, fatk: 0, fdec: 0.42, fsus: 0.2, frel: 0.3, atk: 0, sus: 0.8, rel: 0.2, width: 0 },
+    s: { mode: "mono", bank1: "analog", bank2: "sweep", type1: "squeeze", type3: "width" },
+  },
+  "static bloom": {
+    d: "jagged waves through a hard bend and a band of filter 2: digital keys with grit in the attack",
+    mix: { osc1: 0.55, osc2: 0.5, osc3: 0.2, osc4: 0.1 }, scan: 0.35, cutoff: 0.55, mutate: 0.5, decay: 0.4,
+    p: { scan2: 0.7, tune2: 7, fine2: 3, mut1: 0.35, mut2: 0.4, mut3: 0.45, ring: 0.3, drive: 0.35, reso: 0.3, fenv: 0.35, cut2: 0.6, reso2: 0.35, morph2: 0.4, fatk: 0, fdec: 0.4, fsus: 0.15, escan: 0.45, atk: 0, sus: 0.35, rel: 0.4, width: 0.7 },
+    s: { bank1: "shard", bank2: "shard", type1: "width", type2: "fm", type3: "mirror", route: "parallel" },
+  },
+  "hollow reed": {
+    d: "a square against its own shadow, breathy and round: a soft lead or a flute for a machine",
+    mix: { osc1: 0.65, osc2: 0.2, osc3: 0.25, osc4: 0.2 }, scan: 0.7, cutoff: 0.5, mutate: 0.5, decay: 0.5,
+    p: { scan2: 0.1, fine2: 5, mut1: 0.3, mut3: 0.15, reso: 0.15, fenv: 0.2, track: 0.6, tune3: 0, fatk: 0.35, fdec: 0.5, fsus: 0.6, atk: 0.3, sus: 0.85, rel: 0.35, width: 0.3 },
+    s: { bank1: "analog", bank2: "drawbar", wave3: "tri", type1: "phase", type3: "fm2", ftype: "lp12" },
+  },
+  "split tide": {
+    d: "osc 1 through the lowpass and osc 2 through the other filter's highpass, both stacked: big chords with air on top",
+    mix: { osc1: 0.6, osc2: 0.5, osc3: 0.3, osc4: 0 }, scan: 0.45, cutoff: 0.5, mutate: 0.55, decay: 0.5,
+    p: { scan2: 0.6, tune2: 12, fine2: -6, mut1: 0.45, mut3: 0.5, drive: 0.2, reso: 0.2, fenv: 0.35, cut2: 0.62, reso2: 0.2, morph2: 0.95, fatk: 0, fdec: 0.5, fsus: 0.3, atk: 0.02, sus: 0.7, rel: 0.45, width: 0.9 },
+    s: { bank1: "analog", bank2: "sweep", type1: "stack", type3: "stack", route: "split" },
+  },
+};
+
+export const MANIFOLD_TONE_NAMES = Object.keys(MANIFOLD_TONES);
+
+/** One line saying what a patch is reaching for. @param {string} name */
+export function manifoldToneDescription(name) { return MANIFOLD_TONES[name]?.d ?? ""; }
+
+/**
+ * A patch as a complete set of track params: the mixer, every panel control
+ * and the four track sliders.
+ * @param {string} name
+ * @returns {Record<string, number|string>|null}
+ */
+export function manifoldTone(name) {
+  const v = MANIFOLD_TONES[name];
+  if (!v) return null;
+  const out = { ...MANIFOLD_DEFAULTS, ...v.mix };
+  for (const [k, val] of Object.entries(v.p)) out[`mfd${k}`] = val;
+  for (const [k, val] of Object.entries(v.s)) out[`mfd${k}`] = val;
+  out.harm = v.scan; out.timb = v.cutoff; out.morph = v.mutate; out.decay = v.decay;
+  return out;
+}
+
 // ---- breath (breath.js) ------------------------------------------------------
 // The wind instruments' panel. The four track sliders are the tone (where the
 // harmonics start to fall away), the air, the vibrato depth and the release;
@@ -3223,6 +3403,7 @@ export const ENGINE_CHARACTER = {
   "dm:hexop": { kind: "digital", basedOn: "Yamaha DX7: its 32 algorithms; the presets here are our own, not its ROM voices, and each operator has a plain ADSR", sound: "a six-operator fm synth: electric piano, bass, bells, brass, marimba, organ, pads", use: "80s keys and basses, bells, mallets, organ, brass stabs", human: "a preset, velocity driving brightness (it does, through the modulators), chorus and reverb", cheap: "the init patch, or fm brass as a melody played dry" },
   "dm:ladder": { kind: "analog", basedOn: "Minimoog: but it can also play chords (ldrmode)", sound: "a transistor-ladder monosynth after the minimoog: fat oscillators, the 24dB ladder, contours, drift", use: "fat basses, singing glide leads, g-funk whines, analog brass", human: "a preset first (model d bass, funk lead, vibrato lead), leads between C3 and C5, ldrmode mono with the track glide on tied notes, the filter half shut with the contour opening it a little (morph 0.2..0.4, timb under 0.4, ldrfsus 0.5 or more), ldrmod no higher than about 0.1 for vibrato, delay and reverb on a bus", cheap: "a lead in octave 5 or above with the filter open, which beeps like a toy; the wheel deep onto the oscillators (ldrmod 0.3 and up swings notes by semitones, a siren); poly mode with no glide; a bare square; a deep contour onto a resonant filter (morph and timb both 0.5 or more with ldrfsus low), which twangs on every long note and goes pew on every short one; the track glide up on a line of untied notes, which slides into each of them" },
   "dm:lancet": { kind: "drum", sound: "a snare synthesizer with seven models, from analog to physical to a granular rattle: tight, crushed, metallic or distorted hits", use: "the snare in any electronic kit, claps, rims, industrial metal hits", human: "lncdyn up so ghost notes are quieter and softer, lncrtimbre and lncrlevel around 0.2 so no two hits match", cheap: "one velocity and the randomizer off" },
+  "dm:manifold": { kind: "digital", basedOn: "ASM Hydrasynth: the plan only (wave scanning, chained mutators, two filters); its waves, patches and names are our own, with no internal LFOs or effects", sound: "a wave-scanning polysynth: two oscillators moving through banks of waves, each bent by two chained mutators, ring mod and two filters, eight voices", use: "evolving pads, glassy plucks and bells, vocal textures, sync leads, modern digital basses and keys; ambient, synthwave, electronica, film score", human: "a preset first, then movement: an LFO or lane on the scan (harm) or mutate (morph), mfdescan so each note travels through the waves, velocity varied (it opens the filter envelope), chorus or reverb", cheap: "a scan that never moves, or mutate parked at full with fm and sync both on: a static buzz" },
   "dm:hellsine": { kind: "digital", sound: "a sine wave torn through a pedal chain: folded, fuzzed, crushed, fed back and gated; from a clean sub to a screaming wall", use: "industrial and metal synth bass, djent-style chugs under guitars, aggressive game and film score riffs, dives into a drop", human: "a preset first, hsnmode mono with the track glide on tied notes, the gate up so stops are silent, hsndive on the first note of a phrase, velocity varied (it drives the chain harder)", cheap: "drive and fold at zero (a bare sine), or everything at full on every track at once: one wall of mush" },
   "dm:aurora": { kind: "digital", sound: "the pad synth: two morphing wavetable layers (analog, strings, vocal, glass, sweep) in a drifting swarm, tuned air, a warm stereo filter, swells drawn to the length of the note, its own ensemble and shimmering space", use: "lush pads, swells into a drop, reverse chords before a downbeat, cinematic and ambient beds, string and choir pads", human: "a preset first; long tied notes, a bar or more, chords spread between C3 and C5; aurshape hairpin or reverse for a swell that lands on the bar; slow lanes on the wave and the brightness; aurspace lower when the rack or a bus already has a reverb", cheap: "short steps with a long release (everything smears); space, shimmer and air all high under a busy mix; close triads in octave 5" },
   "dm:oracle": { kind: "analog", basedOn: "Sequential Prophet-6: no filter inside the voice (use the track's), no sync, poly mod or unison", sound: "a poly analog after the prophet: two morphing VCOs with slop, a sub, drive and chorus", use: "warm pads, strings, brass, keys, chords in almost any genre", human: "orcslop up for analog drift, orcchorus for width, a preset, chords voiced between C3 and C5 with notes spread rather than stacked tight", cheap: "slop and chorus at zero; close triads up in octave 5, which sound like a toy organ" },
