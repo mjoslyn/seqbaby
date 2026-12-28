@@ -263,12 +263,16 @@ most; the kit comes from the bundled samples and the drum engines.
   reed`, `split tide`), then make it move: an LFO or a lane on harm (the
   scan) or morph (the mutate amount), or `mfdescan` so each note travels.
   Parked still it is only a digital synth.
-- `dm:ladder`: the Minimoog bass and lead, easy to build from its knobs. harm the cutoff (0.3..0.5 for
-  bass), timb the emphasis (it whistles past 0.75), morph the contour,
-  decay the decay and release (over 0.55 every short note trails off). The
-  sweep on each note is 5 x morph x (1 - `ldrfsus`) octaves, so keep morph
-  0.2..0.4, timb under 0.4 and `ldrfsus` 0.5 or more unless a pluck is the
-  point, or it goes "pew" on every note. `ldrmode` "mono" for a line.
+- `dm:ladder`: the Moog Grandmother bass and lead, easy to build from its knobs.
+  harm the cutoff (0.3..0.5 for bass), timb the emphasis (it whistles past
+  0.75), morph the envelope amount, decay the envelope's decay, `ldrrel` the
+  release (over 0.55 every short note trails off). The sweep on each note is
+  5 x morph x (1 - `ldrsus`) octaves, so keep morph 0.2..0.4, timb under 0.4
+  and `ldrsus` 0.5 or more unless a pluck is the point, or it goes "pew" on
+  every note. `ldrmode` "mono" for a line. Modulation needs the wheel:
+  `ldrmod` 0.5 with `ldrpitchamt` 0.06 is a vibrato, `ldrpwamt` 0.5 on squares
+  is a string machine. `ldrsync` "on" with `ldrenv2` 0.4 is the sync lead, and
+  `ldrspring` 0.1..0.3 its own spring reverb.
 - `plaits:0` only for a plain chip bass, the filter at 0.3..0.5.
 
 ### Chords, keys, leads
@@ -292,7 +296,7 @@ most; the kit comes from the bundled samples and the drum engines.
   plays the rhythm); a lane on `harm` moves the voicing between chords. It has
   its own bass on the roots: `trlbmode` "off" when another track is the bass.
 - Leads: `dm:ladder` (a singing mono lead, between C3 and C5,
-  `ldrmod` under 0.1), `dm:oracle`, `dm:snarl` (aggressive mono),
+  `ldrpitchamt` under 0.1), `dm:oracle`, `dm:snarl` (aggressive mono),
   `dm:contagion` (its own filter envelope: `vfdec` short, `vfsus` low,
   `venvamt` up is a pluck), `dm:breath`, `dm:vox`, `dm:guitar`, `dm:hexop`.
   More digital: `plaits:11` (plucked string), `plaits:1`, `plaits:2`,

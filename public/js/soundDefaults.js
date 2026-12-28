@@ -175,15 +175,16 @@ export function defaultTrackParams() {
       osc1: 0.55, osc2: 0.45, osc3: 0.35, osc4: 0.4,
       ultra: 0.35, fm: 0, metal: 0,
       // Ladder osc-bank params (the machine's waves and ranges, ladder.js)
-      osc1wave: "sawtooth", osc2wave: "sawtooth", osc3wave: "triangle",
-      osc1range: 0, osc2range: 0, osc3range: -1,
-      osc2freq: 0, osc3freq: 0,
-      noise: 0, noisetype: "white",
+      osc1wave: "sawtooth", osc2wave: "sawtooth",
+      osc1range: 0, osc2range: 0,
+      osc2freq: 0,
+      noise: 0,
       // The rest of the ladder's panel, and `ldrv`: the ladder's format
       // marker. A sound without it was written when the four sliders meant
-      // detune / warmth, and migrateLadderFilter (sessionFormat.js) rewrites
-      // it on the way in. gspeedV's trick, for the same reason.
-      ...LADDER_DEFAULTS, ldrv: 2,
+      // detune / warmth, one at 2 when the engine had three oscillators and
+      // two contours; migrateLadderFilter and migrateLadderSemi
+      // (sessionFormat.js) rewrite them on the way in.
+      ...LADDER_DEFAULTS, ldrv: 3,
       // Silverbox panel controls that don't fit the four timbre sliders
       sbwave: "saw", sbaccent: 0.6, sbtune: 0,
       // Contagion panel (see contagion.js)

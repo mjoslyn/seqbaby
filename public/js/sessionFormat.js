@@ -272,6 +272,80 @@ export function migrateLadderFilter(params) {
   params.ldrdrift = 0;
 }
 
+// The ladder was then remodelled on a two-oscillator semi-modular with one
+// envelope (ladder.js). `ldrv` 2 is a sound from the three-oscillator,
+// two-contour version, and there is no exact translation of it; this is the
+// nearest one:
+//   - osc 3 at an audio range takes osc 2's place when osc 1 and 2 share a
+//     footage and it adds another (a suboctave says more than a unison), or
+//     when osc 2 is down; otherwise it goes. In LO it was only ever the LFO.
+//   - shark becomes a saw, sine a triangle, the wide pulse a square, the
+//     narrow one the pulse.
+//   - the loudness contour becomes the envelope. The amount and the cutoff are
+//     re-solved so the filter peaks and settles where its own contour had it.
+//   - the wheel's source becomes the modulation oscillator, at osc 3's rate and
+//     nearest wave (noise is sample and hold), and the two switches its amounts.
+//   - mono was low-note priority; the tracking thirds become the half.
+// A sparse song leaves out whatever was at its default, so the old defaults
+// are filled in first. Every track carries every panel, so a sound on another
+// engine is only relieved of the old keys and re-marked: left at 2 it would be
+// migrated the first time it was saved AS a ladder, long after the change.
+const LADDER2_DEFAULTS = {
+  harm: 0.5, timb: 0.5, morph: 0.5, decay: 0.4, osc1: 0.55, osc2: 0.45, osc3: 0.35, noise: 0, noisetype: "white",
+  osc1wave: "sawtooth", osc2wave: "sawtooth", osc3wave: "triangle", osc1range: 0, osc2range: 0, osc3range: -1,
+  osc2freq: 0, osc3freq: 0, ldrfsus: 0.6, ldratk: 0.05, ldrsus: 0.75, ldrmod: 0, ldrmodmix: 0,
+  ldrkbd: "1/3", ldrosc3kbd: "on", ldroscmod: "off", ldrfiltmod: "off", ldrdecsw: "on", ldrmode: "poly",
+};
+const LADDER2_GONE = ["osc3wave", "osc3range", "osc3freq", "noisetype", "ldrfatk", "ldrfdec", "ldrfsus",
+  "ldrmodmix", "ldrosc3kbd", "ldroscmod", "ldrfiltmod", "ldrdecsw"];
+const LADDER2_WAVES = { shark: "sawtooth", sine: "triangle", pulse: "square", narrow: "pulse" };
+export function migrateLadderSemi(o, isLadder = true) {
+  const p = o?.params;
+  if (!p || typeof p !== "object" || p.ldrv !== 2) return;
+  const c = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, Number(v) || 0));
+  if (!isLadder) {
+    for (const k of Object.keys(p)) if (k.startsWith("ldr") || LADDER2_GONE.includes(k)) delete p[k];
+    for (const k of ["osc1wave", "osc2wave"]) if (LADDER2_WAVES[p[k]]) p[k] = LADDER2_WAVES[p[k]];
+    for (const k of ["osc1range", "osc2range"]) if (Number(p[k]) < -2) p[k] = -2;
+    p.ldrv = 3;
+    return;
+  }
+  const q = { ...LADDER2_DEFAULTS, ...p };
+  const wave = (w) => LADDER2_WAVES[w] || w;
+  const range = (r) => Math.round(c(r, -2, 2));
+  const lo3 = Number(q.osc3range) < -2;
+  let b = { wave: q.osc2wave, range: q.osc2range, freq: q.osc2freq, level: q.osc2 };
+  if (!lo3 && Number(q.osc3) > 0.05 && q.ldrosc3kbd !== "off" &&
+      (Number(q.osc2) < 0.05 || (range(q.osc1range) === range(q.osc2range) && range(q.osc3range) !== range(q.osc1range)))) {
+    b = { wave: q.osc3wave, range: q.osc3range, freq: q.osc3freq, level: q.osc3 };
+  }
+  p.osc1wave = wave(q.osc1wave); p.osc1range = range(q.osc1range); p.osc1 = c(q.osc1);
+  p.osc2wave = wave(b.wave); p.osc2range = range(b.range); p.osc2freq = c(b.freq, -7, 7); p.osc2 = c(b.level);
+  p.noise = q.noisetype === "pink" ? c(q.noise) * 0.6 : c(q.noise);
+  // cutoff + 5 x amount octaves at the top, cutoff + 5 x amount x sustain held.
+  const amt = c(q.morph), sus = c(q.ldrsus), fsus = c(q.ldrfsus);
+  const now = sus > 0.95 ? amt : c(amt * (1 - fsus) / (1 - sus));
+  p.harm = c(c(q.harm) + (amt * fsus - now * sus) * 5 / 9.4);
+  p.timb = c(q.timb); p.morph = now; p.decay = c(q.decay);
+  p.ldratk = c(q.ldratk); p.ldrsus = sus; p.ldrrel = q.ldrdecsw === "off" ? 0.04 : c(q.decay);
+  // The modulation oscillator, at the rate osc 3 ran (at middle C if it tracked).
+  const hz = (q.ldrosc3kbd === "off" ? 440 : 261.63) * Math.pow(2, c(q.osc3range, -7, 2) + c(q.osc3freq, -7, 7) / 12);
+  const noisy = Number(q.ldrmodmix) > 0.5;
+  p.ldrmod = c(q.ldrmod);
+  p.ldrrate = c(Math.log((noisy ? 8 : hz) / 0.07) / Math.log(18571));
+  p.ldrmodwave = noisy ? "s/h" : { sawtooth: "ramp", shark: "ramp", square: "square", pulse: "square", narrow: "square" }[q.osc3wave] || "sine";
+  p.ldrpitchamt = q.ldroscmod === "on" ? 5 / 12 : 0;
+  p.ldrcutamt = q.ldrfiltmod === "on" ? 0.75 : 0;
+  p.ldrkbd = q.ldrkbd === "off" || q.ldrkbd === "full" ? q.ldrkbd : "1/2";
+  p.ldrmode = q.ldrmode; p.ldrprio = "low"; p.ldrtrig = "single";
+  for (const k of LADDER2_GONE) delete p[k];
+  delete p.osc3;
+  p.ldrv = 3;
+  // An LFO on a control that is gone has nothing left to move.
+  if (o.lfoConfig && typeof o.lfoConfig === "object") for (const k of LADDER2_DEAD_LFOS) delete o.lfoConfig[k];
+}
+const LADDER2_DEAD_LFOS = ["osc3", "ladder_osc3freq", "ladder_fatk", "ladder_fdec", "ladder_fsus", "ladder_modmix"];
+
 // The oracle became a model (oracle.js) and three of its four sliders moved
 // under it: timb was a saw/pulse crossfade and is VCO 2's triangle/saw/pulse
 // shape (the saw now in the middle), morph was a parallel blend of a Tone
@@ -303,6 +377,7 @@ function migrateSoundNames(o, engineKey, flanging) {
   if (!o || typeof o !== "object") return false;
   if (engineKey === "dm:contagion") migrateContagionSplit(o.params);
   if (engineKey === "dm:ladder") migrateLadderFilter(o.params);
+  migrateLadderSemi(o, engineKey === "dm:ladder");
   if (engineKey === "dm:oracle") migrateOracleModel(o.params);
   renameKeys(o.params, (k) => LEGACY_PARAM_KEYS[k] || k);
   renameKeys(o.lfoConfig, migrateModKey);
@@ -328,6 +403,8 @@ export function migrateTrackNames(td) {
   for (const p of Array.isArray(td.patterns) ? td.patterns : []) {
     if (!p || typeof p !== "object") continue;
     renameKeys(p.automation, migrateModKey);
+    // Lanes on controls the ladder no longer has (see migrateLadderSemi).
+    if (ek === "dm:ladder" && p.automation) for (const k of LADDER2_DEAD_LFOS) delete p.automation[k.replace("_", ".")];
     // A lane on the repeat's pitch was written in the old knob's units too.
     const lane = repeatMoved && p.automation?.["fx.repeat.pitch"];
     if (lane && Array.isArray(lane.values)) {

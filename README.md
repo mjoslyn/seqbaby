@@ -71,10 +71,11 @@ site, sharing, the compose panel and the jam room. The two meet only through
   - **siege**: the bass drum synth. A sine under a pitch envelope, with a
     wavefolder or clipper drive after the amplitude envelope, pitch lock and a
     gate mode that turns it into a bassline.
-  - **ladder**: the transistor-ladder monosynth after the Minimoog: six waves
-    and six ranges, a mixer that overloads the filter, the 4-pole feedback
-    ladder with the saturator in its loop, two contours, the mod wheel, drift,
-    and a mono mode with low-note priority.
+  - **ladder**: the two-oscillator semi-modular after the Moog Grandmother:
+    hard sync and linear FM, a mixer that overloads, the 4-pole ladder with the
+    saturator in its loop, one ADSR, a modulation section up to audio rate on a
+    mod wheel, a highpass, a spring reverb, and a mono mode with last, low or
+    high note priority.
   - **breath**: the wind instruments (saxes, clarinet, oboe, bassoon, trumpet,
     trombone, french horn, tuba, flutes): a reed, lips or a jet, a body of two
     formants, breath noise, scoops, falls, growl, and a section of up to four

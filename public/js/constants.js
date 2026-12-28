@@ -146,7 +146,7 @@ export const LFO_KEYS = [
   ...HALO_MOD_KEYS.map(k => `halo_${k}`),
   // Siege: the kick's tune and velocity floor. Siege only.
   ...SIEGE_MOD_KEYS.map(k => `siege_${k}`),
-  // Ladder: the two contours, the mod wheel, the drift, the tune and osc 2 / 3's
+  // Ladder: the envelope, the modulation, the patch knobs, drift, tune and osc 2's
   // detune. Ladder only.
   ...LADDER_TARGET_KEYS.map(k => `ladder_${k}`),
   // Oracle: VCO 1's shape, the widths, the slop, the chorus, the envelope. Oracle only.
@@ -769,7 +769,7 @@ export const AUTOMATION_TARGETS = {
   ...Object.fromEntries(HALO_MOD_KEYS.map(k => [`halo.${k}`, { label: HALO_MOD_LABELS[k] }])),
   // Siege (siege engine only) — tune, velocity floor.
   ...Object.fromEntries(SIEGE_MOD_KEYS.map(k => [`siege.${k}`, { label: SIEGE_MOD_LABELS[k] }])),
-  // Ladder (ladder engine only) — the contours, the mod wheel, drift, tune, detunes.
+  // Ladder (ladder engine only) — the front plate and osc 2's detune.
   ...Object.fromEntries(LADDER_TARGET_KEYS.map(k => [`ladder.${k}`, { label: LADDER_MOD_LABELS[k] }])),
   // Oracle (oracle engine only) — VCO 1's shape, the widths, slop, chorus, the envelope.
   ...Object.fromEntries(ORACLE_MOD_KEYS.map(k => [`oracle.${k}`, { label: ORACLE_MOD_LABELS[k] }])),
@@ -873,7 +873,7 @@ export function voiceAutoKeysForEngineKey(engineKey) {
   switch (t.engineKey) {
     case "dm:silverbox":        return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:snarl": return ["vol", "harm", "timb", "osc1", "osc2", "osc3", "osc4", "ultra", "fm", "metal"];
-    case "dm:ladder":       return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "noise"];
+    case "dm:ladder":       return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "noise"];
     case "dm:drift":       return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "noise"];
     case "dm:guitar":     return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:bass":       return ["vol", "harm", "timb", "morph", "decay"];
@@ -1046,7 +1046,7 @@ export function canModulateKey(engineKey, key, live = {}) {
     case "dm:snarl": return ["harm", "osc1", "osc2", "osc3", "osc4", "ultra", "fm"].includes(key);
     // One worklet node, so the whole instrument follows: the filter's three
     // knobs and the decay, and the four mixer levels, all AudioParams on it.
-    case "dm:ladder":       return ["harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "noise"].includes(key);
+    case "dm:ladder":       return ["harm", "timb", "morph", "decay", "osc1", "osc2", "noise"].includes(key);
     case "dm:drift":       return ["harm", "osc1", "osc2", "osc3", "noise"].includes(key);
     // One worklet node: the detune, VCO 2's shape and the drive are a-rate
     // AudioParams on it, the decay and the four mixer levels k-rate ones.

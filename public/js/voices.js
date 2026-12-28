@@ -716,7 +716,7 @@ export function buildDrumSynthNode(kind, output) {
       return makePolyPool(6, () => buildPluckGuitarVoice(output));
     }
     case "snarl": return makePolyPool(4, () => buildSnarlVoice(output));
-    // Ladder: the transistor-ladder monosynth, oscillators, mixer overload,
+    // Ladder: the two-oscillator semi-modular, oscillators, mixer overload,
     // filter and contours in one AudioWorklet that voices itself — see
     // ladder.js. The fallback is the Tone oscillator pool this engine used to
     // be, with a 24dB lowpass standing in for the ladder, never a silent track.
@@ -1028,95 +1028,71 @@ export function buildSnarlVoice(output) {
 }
 
 // ---- ladder builder (the worklet's fallback) --------------------------------
-// What the ladder engine was before ladder.js: three Tone oscillators with a
-// waveform, a range and a tuning each, plus noise, through an amp envelope.
-// Kept only for a context whose worklet failed to register. A 24dB Tone
-// lowpass stands in for the ladder so the four sliders mean what they mean
-// on the worklet (cutoff / emphasis / contour / decay); the machine's waves it
-// does not have fall back to the nearest Tone one.
+// Two Tone oscillators with a waveform, a range and a tuning each, plus noise,
+// through a lowpass and an amp envelope. Used only by a context whose worklet
+// failed to register: the four sliders mean about what they mean on the
+// worklet, and the sync, the modulation and the spring are not here.
 export function buildLadderVoice(output) {
   const freqSig = new Tone.Signal({ units: "frequency", value: 110 });
   const osc1 = new Tone.Oscillator({ type: "sawtooth", detune: 0 }).start();
   const osc2 = new Tone.Oscillator({ type: "sawtooth", detune: 5 }).start();
-  const osc3 = new Tone.Oscillator({ type: "triangle", detune: -7 }).start();
   const mul1 = new Tone.Multiply(1);
   const mul2 = new Tone.Multiply(1);
-  const mul3 = new Tone.Multiply(0.5);
   freqSig.chain(mul1, osc1.frequency);
   freqSig.chain(mul2, osc2.frequency);
-  freqSig.chain(mul3, osc3.frequency);
-
   const mix1 = new Tone.Gain(0.55);
   const mix2 = new Tone.Gain(0.45);
-  const mix3 = new Tone.Gain(0.35);
   osc1.connect(mix1);
   osc2.connect(mix2);
-  osc3.connect(mix3);
-
-  let noise = new Tone.Noise({ type: "white" }).start();
+  const noise = new Tone.Noise({ type: "white" }).start();
   const mixNoise = new Tone.Gain(0);
   noise.connect(mixNoise);
 
   const vcf = new Tone.Filter({ type: "lowpass", rolloff: -24, frequency: 780, Q: 1 });
-  const amp = new Tone.AmplitudeEnvelope({ attack: 0.006, decay: 0.22, sustain: 0.75, release: 0.45 });
-  const trim = new Tone.Gain(0.34);
-  mix1.connect(vcf);
-  mix2.connect(vcf);
-  mix3.connect(vcf);
-  mixNoise.connect(vcf);
+  const amp = new Tone.AmplitudeEnvelope({ attack: 0.006, decay: 0.22, sustain: 0.6, release: 0.09 });
+  const trim = new Tone.Gain(0.4);
+  for (const m of [mix1, mix2, mixNoise]) m.connect(vcf);
   vcf.connect(amp);
   amp.connect(trim);
   trim.connect(output);
-  const TONE_WAVE = { triangle: "triangle", shark: "sawtooth", sawtooth: "sawtooth", square: "square", pulse: "square", narrow: "square", sine: "sine" };
+  const TONE_WAVE = { triangle: "triangle", sawtooth: "sawtooth", square: "square", pulse: "square" };
 
-  const osc2SemiBase = { range: 0, freq: 0 };
-  const osc3SemiBase = { range: -1, freq: 0 };
-  const osc1Range = { n: 0 };
+  let range1 = 0, range2 = 0, freq2 = 0;
   const updateMul = () => {
-    mul1.factor.value = Math.pow(2, osc1Range.n / 12);
-    mul2.factor.value = Math.pow(2, (osc2SemiBase.range * 12 + osc2SemiBase.freq) / 12);
-    mul3.factor.value = Math.pow(2, (osc3SemiBase.range * 12 + osc3SemiBase.freq) / 12);
+    mul1.factor.value = Math.pow(2, range1);
+    mul2.factor.value = Math.pow(2, range2 + freq2 / 12);
   };
   updateMul();
 
   let glideSec = 0.02;
   const setLadderParam = (key, val) => {
-    if (key === "osc1")         mix1.gain.value = Math.max(0, Math.min(1, Number(val) || 0));
-    else if (key === "osc2")    mix2.gain.value = Math.max(0, Math.min(1, Number(val) || 0));
-    else if (key === "osc3")    mix3.gain.value = Math.max(0, Math.min(1, Number(val) || 0));
-    else if (key === "harm")    vcf.frequency.value = 30 * Math.pow(2, Math.max(0, Math.min(1, Number(val) || 0)) * 9.4);
-    else if (key === "timb")    vcf.Q.value = 0.5 + Math.max(0, Math.min(1, Number(val) || 0)) * 12;
-    else if (key === "decay")   amp.decay = 0.006 * Math.pow(10, 3.3 * Math.max(0, Math.min(1, Number(val) || 0)));
-    else if (key === "ldratk")  amp.attack = 0.001 * Math.pow(10, 4 * Math.max(0, Math.min(1, Number(val) || 0)));
-    else if (key === "ldrsus")  amp.sustain = Math.max(0, Math.min(1, Number(val) || 0));
-    else if (key === "osc1wave") { if (TONE_WAVE[val]) osc1.type = TONE_WAVE[val]; }
-    else if (key === "osc2wave") { if (TONE_WAVE[val]) osc2.type = TONE_WAVE[val]; }
-    else if (key === "osc3wave") { if (TONE_WAVE[val]) osc3.type = TONE_WAVE[val]; }
-    else if (key === "osc1range") { osc1Range.n = Number(val) * 12; updateMul(); }
-    else if (key === "osc2range") { osc2SemiBase.range = Number(val) || 0; updateMul(); }
-    else if (key === "osc3range") { osc3SemiBase.range = Number(val) || 0; updateMul(); }
-    else if (key === "osc2freq")  { osc2SemiBase.freq  = Number(val) || 0; updateMul(); }
-    else if (key === "osc3freq")  { osc3SemiBase.freq  = Number(val) || 0; updateMul(); }
-    else if (key === "noise")     mixNoise.gain.value = Math.max(0, Math.min(1, Number(val) || 0));
-    else if (key === "noisetype") {
-      if (val === "white" || val === "pink") {
-        try { noise.stop(); } catch {}
-        try { noise.disconnect(); } catch {}
-        try { noise.dispose(); } catch {}
-        noise = new Tone.Noise({ type: val }).start();
-        noise.connect(mixNoise);
-      }
+    const u = Math.max(0, Math.min(1, Number(val) || 0));
+    const fall = 0.006 * Math.pow(10, 3.3 * u);
+    switch (key) {
+      case "osc1":      mix1.gain.value = u; break;
+      case "osc2":      mix2.gain.value = u; break;
+      case "noise":     mixNoise.gain.value = u; break;
+      case "harm":      vcf.frequency.value = 30 * Math.pow(2, u * 9.4); break;
+      case "timb":      vcf.Q.value = 0.5 + u * 12; break;
+      case "decay":     amp.decay = fall; break;
+      case "ldrrel":    amp.release = fall; break;
+      case "ldratk":    amp.attack = 0.001 * Math.pow(10, 4 * u); break;
+      case "ldrsus":    amp.sustain = u; break;
+      case "osc1wave":  if (TONE_WAVE[val]) osc1.type = TONE_WAVE[val]; break;
+      case "osc2wave":  if (TONE_WAVE[val]) osc2.type = TONE_WAVE[val]; break;
+      case "osc1range": range1 = Number(val) || 0; updateMul(); break;
+      case "osc2range": range2 = Number(val) || 0; updateMul(); break;
+      case "osc2freq":  freq2 = Number(val) || 0; updateMul(); break;
     }
   };
   return {
-    nodes: [osc1, osc2, osc3, mul1, mul2, mul3, freqSig, mix1, mix2, mix3, mixNoise, vcf, amp, trim],
+    nodes: [osc1, osc2, noise, mul1, mul2, freqSig, mix1, mix2, mixNoise, vcf, amp, trim],
     setGlide: (g) => { glideSec = Math.max(0.002, Number(g) || 0); },
     setParam: setLadderParam,
     getAudioParam: (key) => {
       switch (key) {
         case "osc1":  return mix1.gain;
         case "osc2":  return mix2.gain;
-        case "osc3":  return mix3.gain;
         case "noise": return mixNoise.gain;
       }
       return null;
@@ -1546,9 +1522,9 @@ export class DrumSynthVoice {
     for (const k of ["harm", "timb", "morph", "decay",
                      "osc1", "osc2", "osc3", "osc4",
                      "ultra", "fm", "metal",
-                     "osc1wave", "osc2wave", "osc3wave",
-                     "osc1range", "osc2range", "osc3range",
-                     "osc2freq", "osc3freq", "noise", "noisetype",
+                     "osc1wave", "osc2wave",
+                     "osc1range", "osc2range",
+                     "osc2freq", "noise",
                      "sbwave", "sbaccent", "sbtune",
                      ...CONTAGION_NUM_KEYS, ...CONTAGION_SEL_KEYS,
                      ...HEXOP_NUM_KEYS, ...HEXOP_SEL_KEYS,

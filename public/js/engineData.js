@@ -162,13 +162,12 @@ export const ENGINE_MACRO_TIPS = {
   },
   "dm:ladder": {
     harm: "the ladder's cutoff, 30Hz to 20kHz. Keyboard tracking moves it with the note",
-    timb: "emphasis: the resonance. The passband thins as it climbs, and past about 0.75 the filter whistles on its own",
-    morph: "amount of contour: how far the filter envelope opens the filter, up to five octaves",
-    decay: "the loudness contour's decay, and its release while the decay switch is on",
+    timb: "resonance. The passband thins as it climbs, and past about 0.75 the filter whistles on its own",
+    morph: "envelope amount: how far the envelope moves the filter, up to five octaves, up or down by the panel's switch",
+    decay: "the envelope's decay, from the top of the attack to the sustain",
     osc: {
-      osc1: "oscillator 1's level in the mixer. Everything up drives the filter's input stage",
-      osc2: "oscillator 2's level, the one you detune",
-      osc3: "oscillator 3's level, usually an octave under, or in LO as the mod source",
+      osc1: "oscillator 1's level in the mixer. Both up past half drives the mixer and the filter's input",
+      osc2: "oscillator 2's level, the one you detune, sync or fm",
     },
   },
   "dm:drift": {
@@ -552,7 +551,7 @@ export function engineSliderLabels(engineKey) {
   const k = String(engineKey || "");
   switch (k) {
     case "dm:snarl":     return { harm: "pwm rate", timb: "pw",     morph: null,        decay: null };
-    case "dm:ladder":    return { harm: "cutoff",   timb: "emph",   morph: "contour",   decay: "decay" };
+    case "dm:ladder":    return { harm: "cutoff",   timb: "reso",   morph: "env amt",   decay: "decay" };
     case "dm:drift":     return { harm: "pwm rate", timb: "pw",     morph: "chorus",    decay: "dec" };
     case "dm:guitar":    return { harm: "drive",    timb: "tone",   morph: "bloom",     decay: "sustain" };
     case "dm:bass":      return { harm: "drive",    timb: "tone",   morph: "comp",      decay: "sustain" };
@@ -2599,48 +2598,57 @@ export function siegeTone(name) {
 }
 
 // ---- ladder (ladder.js) ----------------------------------------------------
-// The Minimoog-style monosynth's panel. The four track sliders are the
-// filter's own knobs (cutoff / emphasis / contour amount) and the loudness
-// contour's decay; the oscillator bank keeps its old, unprefixed keys
-// (`osc1wave` / `osc1range` / `osc2freq` / `noise` / `noisetype` ...), and
-// the rest of the front plate is `ldr` + short key -> `ladder_<short>` /
-// `ladder.<short>`: the two contours' attack and sustain, the filter contour's
-// decay, the mod wheel and what it carries, the drift, and the switches.
+// The panel of the two-oscillator semi-modular after the Moog Grandmother. The
+// four track sliders are the filter's own knobs (cutoff / emphasis / envelope
+// amount) and the envelope's decay; the oscillator bank keeps its old,
+// unprefixed keys (`osc1wave` / `osc1range` / `osc2freq` / `noise`), and the
+// rest is `ldr` + short key -> `ladder_<short>` / `ladder.<short>`.
 
 /** Numeric panel controls: [short key, min, max, default, label]. */
 export const LADDER_NUM_CTLS = [
-  ["fatk",   0, 1, 0,    "filter attack"],
-  ["fdec",   0, 1, 0.45, "filter decay"],
-  ["fsus",   0, 1, 0.6,  "filter sustain"],
-  ["atk",    0, 1, 0.05, "attack"],
-  ["sus",    0, 1, 0.75, "sustain"],
-  ["mod",    0, 1, 0,    "mod wheel"],
-  ["modmix", 0, 1, 0,    "mod source"],
-  ["drift",  0, 1, 0.25, "drift"],
-  ["tune",  -1, 1, 0,    "tune"],
+  ["atk",      0, 1, 0.05, "attack"],
+  ["sus",      0, 1, 0.6,  "sustain"],
+  ["rel",      0, 1, 0.35, "release"],
+  ["mod",      0, 1, 0,    "mod wheel"],
+  ["rate",     0, 1, 0.44, "mod rate"],
+  ["pitchamt", 0, 1, 0.05, "pitch amount"],
+  ["cutamt",   0, 1, 0,    "cutoff amount"],
+  ["pwamt",    0, 1, 0,    "pulse width amount"],
+  ["env2",     0, 1, 0,    "envelope to osc 2"],
+  ["fm",       0, 1, 0,    "osc 2 fm"],
+  ["hpf",      0, 1, 0,    "highpass"],
+  ["spring",   0, 1, 0,    "spring"],
+  ["drift",    0, 1, 0.25, "drift"],
+  ["tune",    -1, 1, 0,    "tune"],
 ];
+
+/** The modulation oscillator's waves; the index is what the processor takes. */
+export const LADDER_MODWAVES = ["sine", "saw", "ramp", "square", "s/h"];
 
 /** Select controls: [short key, default, [values]]. */
 export const LADDER_SEL_CTLS = [
-  ["kbd",     "1/3",  ["off", "1/3", "2/3", "full"]],
-  ["osc3kbd", "on",   ["on", "off"]],
-  ["oscmod",  "off",  ["off", "on"]],
-  ["filtmod", "off",  ["off", "on"]],
-  ["decsw",   "on",   ["off", "on"]],
-  ["mode",    "poly", ["poly", "mono"]],
+  ["mode",    "poly",   ["poly", "mono"]],
+  ["prio",    "last",   ["last", "low", "high"]],
+  ["trig",    "single", ["single", "multi"]],
+  ["sync",    "off",    ["off", "on"]],
+  ["kbd",     "1/2",    ["off", "1/2", "full"]],
+  ["envpol",  "+",      ["+", "-"]],
+  ["vca",     "env",    ["env", "gate"]],
+  ["modwave", "sine",   LADDER_MODWAVES],
+  ["moddest", "both",   ["both", "osc2"]],
 ];
 
 export const LADDER_MOD_KEYS = LADDER_NUM_CTLS.map(c => c[0]);
 export const LADDER_NUM_KEYS = LADDER_MOD_KEYS.map(k => `ldr${k}`);
 export const LADDER_SEL_KEYS = LADDER_SEL_CTLS.map(c => `ldr${c[0]}`);
 
-/** Osc 2 and 3's tuning: the oscillator bank's unprefixed panel keys, but
- *  AudioParams like the front plate's, so they take an LFO and a lane too
+/** Osc 2's tuning: the oscillator bank's unprefixed panel key, but an
+ *  AudioParam like the front plate's, so it takes an LFO and a lane too
  *  (`ladder_osc2freq` / `ladder.osc2freq`), the way the oracle's detune does. */
 export const LADDER_DETUNE_CTLS = [
-  ["osc2freq", -7, 7, 0, "osc 2 semitones"], ["osc3freq", -7, 7, 0, "osc 3 semitones"],
+  ["osc2freq", -7, 7, 0, "osc 2 semitones"],
 ];
-/** Every ladder control with a mod target: the front plate's and the detunes. */
+/** Every ladder control with a mod target: the front plate's and the detune. */
 export const LADDER_TARGET_KEYS = [...LADDER_MOD_KEYS, ...LADDER_DETUNE_CTLS.map(c => c[0])];
 
 export const LADDER_MOD_RANGE = Object.fromEntries(
@@ -2661,100 +2669,126 @@ export function ladderFromUnit(k, u) {
 }
 
 /** The oscillator bank's own keys, which predate the prefix and keep their
- *  spelling: the machine's six waves (plus `sine`, which it never had, kept
- *  for songs written when the bank was Tone oscillators), six ranges (`-7`
- *  is LO, seven octaves under 8', the LFO range), and the two tuning knobs
- *  in semitones, continuous. */
-export const LADDER_WAVES = ["triangle", "shark", "sawtooth", "square", "pulse", "narrow", "sine"];
-export const LADDER_RANGES = [-7, -2, -1, 0, 1, 2];
+ *  spelling: four waves and the footage switch, 32' to 2'. The machine's
+ *  osc 1 stops at 4' and its osc 2 starts at 16'; both have all five here, for
+ *  songs that were on the other two. */
+export const LADDER_WAVES = ["triangle", "sawtooth", "square", "pulse"];
+export const LADDER_RANGES = [-2, -1, 0, 1, 2];
 // A range is a footage switch, not a knob: the sixth field lists the values
-// it takes (the song builder refuses anything else; -4.5 is a tritone off).
+// it takes (the song builder refuses anything else).
 export const LADDER_OSC_NUM_CTLS = [
-  ["osc1range", -7, 2, 0, "osc 1 range", LADDER_RANGES], ["osc2range", -7, 2, 0, "osc 2 range", LADDER_RANGES],
-  ["osc3range", -7, 2, -1, "osc 3 range", LADDER_RANGES],
+  ["osc1range", -2, 2, 0, "osc 1 range", LADDER_RANGES], ["osc2range", -2, 2, 0, "osc 2 range", LADDER_RANGES],
   ...LADDER_DETUNE_CTLS,
 ];
 export const LADDER_OSC_SEL_CTLS = [
   ["osc1wave", "sawtooth", LADDER_WAVES], ["osc2wave", "sawtooth", LADDER_WAVES],
-  ["osc3wave", "triangle", LADDER_WAVES], ["noisetype", "white", ["white", "pink"]],
 ];
 
 // ---- the patches ------------------------------------------------------------
 // Complete patches: the oscillator bank, the mixer, every panel control and
-// the four track sliders, so nothing of the last one survives a load. Each
-// is a front-plate setting in the spirit of the machine's own patch book.
-// The leads and the bass keep the contour's SWEEP (5 x amount x (1 - sustain)
+// the four track sliders, so nothing of the last one survives a load.
+// The leads and the bass keep the envelope's SWEEP (5 x amount x (1 - sustain)
 // octaves) near one octave and the emphasis at 0.4 or under: with two and a
-// half octaves falling through a resonant peak on every note, and a release
-// of most of a second, a sequenced line was a twang on the long notes and a
-// "pew" on each short one. Only "percussive" and "pedal bass" are plucks.
+// half octaves falling through a resonant peak on every note, a sequenced line
+// is a twang on the long notes and a "pew" on each short one.
 const LADDER_TONES = {
-  "model d bass": {
-    d: "two saws at 16' a hair apart over a square an octave under, the filter half shut with a quick contour: the bass",
-    osc: { osc1wave: "sawtooth", osc1range: -1, osc2wave: "sawtooth", osc2range: -1, osc2freq: 0.08, osc3wave: "square", osc3range: -2, osc3freq: 0,
-           osc1: 0.7, osc2: 0.6, osc3: 0.45, noise: 0, noisetype: "white" },
-    cutoff: 0.44, emph: 0.22, amt: 0.38, decay: 0.42,
-    p: { fatk: 0.08, fdec: 0.45, fsus: 0.25, atk: 0.02, sus: 0.6, mod: 0, modmix: 0, drift: 0.3, tune: 0,
-         kbd: "1/3", osc3kbd: "on", oscmod: "off", filtmod: "off", decsw: "on", mode: "mono" },
+  "grand bass": {
+    d: "a saw at 16' over a square an octave down, the filter half shut with a quick envelope: the bass",
+    osc: { osc1wave: "square", osc1range: -2, osc2wave: "sawtooth", osc2range: -1, osc2freq: 0.04, osc1: 0.6, osc2: 0.75, noise: 0 },
+    cutoff: 0.44, emph: 0.22, amt: 0.34, decay: 0.42,
+    p: { atk: 0.02, sus: 0.35, rel: 0.25, mod: 0, rate: 0.44, pitchamt: 0.05, cutamt: 0, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0, drift: 0.3, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "sine", moddest: "both", mode: "mono", prio: "last", trig: "single" },
   },
   "funk lead": {
-    d: "three saws, the third an octave up, the emphasis up and the contour biting: the lead that talks",
-    osc: { osc1wave: "sawtooth", osc1range: 0, osc2wave: "sawtooth", osc2range: 0, osc2freq: 0.12, osc3wave: "sawtooth", osc3range: 1, osc3freq: -0.1,
-           osc1: 0.7, osc2: 0.6, osc3: 0.3, noise: 0, noisetype: "white" },
-    cutoff: 0.54, emph: 0.4, amt: 0.38, decay: 0.48,
-    p: { fatk: 0.1, fdec: 0.42, fsus: 0.45, atk: 0.02, sus: 0.8, mod: 0, modmix: 0, drift: 0.3, tune: 0,
-         kbd: "2/3", osc3kbd: "on", oscmod: "off", filtmod: "off", decsw: "on", mode: "mono" },
+    d: "two saws a hair apart, the emphasis up and the envelope biting: the lead that talks",
+    osc: { osc1wave: "sawtooth", osc1range: 0, osc2wave: "sawtooth", osc2range: 0, osc2freq: 0.1, osc1: 0.7, osc2: 0.6, noise: 0 },
+    cutoff: 0.54, emph: 0.4, amt: 0.34, decay: 0.45,
+    p: { atk: 0.02, sus: 0.55, rel: 0.3, mod: 0, rate: 0.44, pitchamt: 0.05, cutamt: 0, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0.12, drift: 0.3, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "sine", moddest: "both", mode: "mono", prio: "last", trig: "single" },
   },
   "brass": {
-    d: "saws at 8' and 16' with a slow filter attack: the swell is the brass",
-    osc: { osc1wave: "sawtooth", osc1range: 0, osc2wave: "sawtooth", osc2range: 0, osc2freq: -0.08, osc3wave: "sawtooth", osc3range: -1, osc3freq: 0.05,
-           osc1: 0.65, osc2: 0.6, osc3: 0.5, noise: 0, noisetype: "white" },
-    cutoff: 0.4, emph: 0.2, amt: 0.5, decay: 0.55,
-    p: { fatk: 0.3, fdec: 0.5, fsus: 0.6, atk: 0.15, sus: 0.9, mod: 0, modmix: 0, drift: 0.3, tune: 0,
-         kbd: "2/3", osc3kbd: "on", oscmod: "off", filtmod: "off", decsw: "on", mode: "poly" },
+    d: "saws at 8' and 16' with a slow attack: the swell is the brass",
+    osc: { osc1wave: "sawtooth", osc1range: 0, osc2wave: "sawtooth", osc2range: -1, osc2freq: -0.07, osc1: 0.65, osc2: 0.6, noise: 0 },
+    cutoff: 0.42, emph: 0.2, amt: 0.42, decay: 0.5,
+    p: { atk: 0.3, sus: 0.75, rel: 0.4, mod: 0, rate: 0.44, pitchamt: 0.05, cutamt: 0, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0.15, drift: 0.3, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "sine", moddest: "both", mode: "poly", prio: "last", trig: "single" },
+  },
+  "sync lead": {
+    d: "osc 2 hard synced to osc 1 with the envelope on its pitch: every note tears open and closes",
+    osc: { osc1wave: "sawtooth", osc1range: 0, osc2wave: "sawtooth", osc2range: 0, osc2freq: 2, osc1: 0.25, osc2: 0.8, noise: 0 },
+    cutoff: 0.72, emph: 0.15, amt: 0.1, decay: 0.55,
+    p: { atk: 0.03, sus: 0.4, rel: 0.35, mod: 0, rate: 0.44, pitchamt: 0.05, cutamt: 0, pwamt: 0, env2: 0.45, fm: 0, hpf: 0, spring: 0.15, drift: 0.3, tune: 0,
+         kbd: "1/2", sync: "on", envpol: "+", vca: "env", modwave: "sine", moddest: "both", mode: "mono", prio: "last", trig: "single" },
+  },
+  "vibrato lead": {
+    d: "two saws with the wheel a touch up onto their pitch: a gentle vibrato, the singing lead",
+    osc: { osc1wave: "sawtooth", osc1range: 0, osc2wave: "sawtooth", osc2range: 0, osc2freq: 0.08, osc1: 0.7, osc2: 0.55, noise: 0 },
+    cutoff: 0.6, emph: 0.22, amt: 0.18, decay: 0.5,
+    p: { atk: 0.1, sus: 0.75, rel: 0.4, mod: 0.5, rate: 0.44, pitchamt: 0.06, cutamt: 0, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0.2, drift: 0.3, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "sine", moddest: "both", mode: "mono", prio: "last", trig: "single" },
+  },
+  "pulse strings": {
+    d: "two squares, their widths swept slowly against the note, a slow attack and the spring behind: the string machine",
+    osc: { osc1wave: "square", osc1range: 0, osc2wave: "square", osc2range: 1, osc2freq: 0.06, osc1: 0.6, osc2: 0.4, noise: 0 },
+    cutoff: 0.55, emph: 0.1, amt: 0.15, decay: 0.6,
+    p: { atk: 0.5, sus: 0.85, rel: 0.58, mod: 0.7, rate: 0.2, pitchamt: 0, cutamt: 0, pwamt: 0.6, env2: 0, fm: 0, hpf: 0.35, spring: 0.3, drift: 0.3, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "sine", moddest: "both", mode: "poly", prio: "last", trig: "single" },
+  },
+  "spring pluck": {
+    d: "a triangle and a narrow pulse, no sustain, a wet spring: surf with no guitar in it",
+    osc: { osc1wave: "triangle", osc1range: 0, osc2wave: "pulse", osc2range: 1, osc2freq: 0.03, osc1: 0.7, osc2: 0.35, noise: 0 },
+    cutoff: 0.38, emph: 0.3, amt: 0.5, decay: 0.45,
+    p: { atk: 0, sus: 0, rel: 0.45, mod: 0, rate: 0.44, pitchamt: 0.05, cutamt: 0, pwamt: 0, env2: 0, fm: 0, hpf: 0.25, spring: 0.5, drift: 0.3, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "sine", moddest: "both", mode: "poly", prio: "last", trig: "single" },
+  },
+  "percussive": {
+    d: "squares an octave apart, the envelope all the way with no sustain: a struck thing",
+    osc: { osc1wave: "square", osc1range: 0, osc2wave: "square", osc2range: 1, osc2freq: 0.03, osc1: 0.6, osc2: 0.4, noise: 0 },
+    cutoff: 0.3, emph: 0.5, amt: 0.75, decay: 0.5,
+    p: { atk: 0, sus: 0, rel: 0.3, mod: 0, rate: 0.44, pitchamt: 0.05, cutamt: 0, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0, drift: 0.3, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "sine", moddest: "both", mode: "poly", prio: "last", trig: "single" },
+  },
+  "pedal bass": {
+    d: "a square at 32' and a saw at 16' on an open gate, the envelope left to the filter: the pedal synth's thump",
+    osc: { osc1wave: "square", osc1range: -2, osc2wave: "sawtooth", osc2range: -1, osc2freq: 0.05, osc1: 0.7, osc2: 0.6, noise: 0 },
+    cutoff: 0.3, emph: 0.3, amt: 0.6, decay: 0.55,
+    p: { atk: 0, sus: 0, rel: 0.1, mod: 0, rate: 0.44, pitchamt: 0.05, cutamt: 0, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0, drift: 0.3, tune: 0,
+         kbd: "off", sync: "off", envpol: "+", vca: "gate", modwave: "sine", moddest: "both", mode: "mono", prio: "last", trig: "single" },
   },
   "whistle": {
     d: "every oscillator off and the emphasis past the edge: the filter whistles on its own, tracking the keyboard",
-    osc: { osc1wave: "sawtooth", osc1range: 0, osc2wave: "sawtooth", osc2range: 0, osc2freq: 0, osc3wave: "triangle", osc3range: -1, osc3freq: 0,
-           osc1: 0, osc2: 0, osc3: 0, noise: 0.03, noisetype: "pink" },
-    cutoff: 0.5, emph: 0.95, amt: 0.25, decay: 0.55,
-    p: { fatk: 0.05, fdec: 0.35, fsus: 0, atk: 0.08, sus: 0.9, mod: 0, modmix: 0, drift: 0.4, tune: 0,
-         kbd: "full", osc3kbd: "on", oscmod: "off", filtmod: "off", decsw: "on", mode: "mono" },
+    osc: { osc1wave: "sawtooth", osc1range: 0, osc2wave: "sawtooth", osc2range: 0, osc2freq: 0, osc1: 0, osc2: 0, noise: 0.03 },
+    cutoff: 0.5, emph: 0.95, amt: 0.2, decay: 0.35,
+    p: { atk: 0.1, sus: 0.3, rel: 0.45, mod: 0, rate: 0.44, pitchamt: 0.05, cutamt: 0, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0.3, drift: 0.3, tune: 0,
+         kbd: "full", sync: "off", envpol: "+", vca: "gate", modwave: "sine", moddest: "both", mode: "mono", prio: "last", trig: "single" },
   },
-  "pedal bass": {
-    d: "a square and a saw at 32', contour wide open onto a shut filter, no sustain: the pedal synth's thump",
-    osc: { osc1wave: "square", osc1range: -2, osc2wave: "sawtooth", osc2range: -2, osc2freq: 0.05, osc3wave: "triangle", osc3range: -2, osc3freq: 0,
-           osc1: 0.7, osc2: 0.6, osc3: 0, noise: 0, noisetype: "white" },
-    cutoff: 0.3, emph: 0.3, amt: 0.7, decay: 0.7,
-    p: { fatk: 0, fdec: 0.55, fsus: 0, atk: 0.02, sus: 1, mod: 0, modmix: 0, drift: 0.3, tune: 0,
-         kbd: "off", osc3kbd: "on", oscmod: "off", filtmod: "off", decsw: "off", mode: "mono" },
+  "fm bell": {
+    d: "osc 1 into osc 2's linear fm, a fifth apart, struck and left to ring in the spring",
+    osc: { osc1wave: "triangle", osc1range: 1, osc2wave: "triangle", osc2range: 1, osc2freq: 7, osc1: 0, osc2: 0.8, noise: 0 },
+    cutoff: 0.7, emph: 0.1, amt: 0.15, decay: 0.62,
+    p: { atk: 0, sus: 0, rel: 0.6, mod: 0, rate: 0.44, pitchamt: 0.05, cutamt: 0, pwamt: 0, env2: 0, fm: 0.5, hpf: 0, spring: 0.4, drift: 0.1, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "sine", moddest: "both", mode: "poly", prio: "last", trig: "single" },
   },
-  "vibrato lead": {
-    // The wheel is a touch up, not half: its full travel is ±5 semitones, and
-    // at 0.4 every note swung ±2 at four hertz, a siren that read as a toy.
-    // 0.07 is about ±0.35 semitones, a singer's vibrato.
-    d: "osc 3 taken out of the mix and dropped to LO, the wheel a touch up onto the oscillators: a gentle vibrato, the singing lead",
-    osc: { osc1wave: "sawtooth", osc1range: 0, osc2wave: "sawtooth", osc2range: 0, osc2freq: 0.1, osc3wave: "triangle", osc3range: -7, osc3freq: 5,
-           osc1: 0.7, osc2: 0.55, osc3: 0, noise: 0, noisetype: "white" },
-    cutoff: 0.62, emph: 0.22, amt: 0.2, decay: 0.5,
-    p: { fatk: 0.2, fdec: 0.6, fsus: 0.65, atk: 0.06, sus: 0.85, mod: 0.07, modmix: 0, drift: 0.3, tune: 0,
-         kbd: "2/3", osc3kbd: "off", oscmod: "on", filtmod: "off", decsw: "on", mode: "mono" },
+  "burble": {
+    d: "sample and hold on the cutoff, the emphasis up: the machine thinking out loud",
+    osc: { osc1wave: "sawtooth", osc1range: -1, osc2wave: "square", osc2range: 0, osc2freq: 0.05, osc1: 0.7, osc2: 0.4, noise: 0 },
+    cutoff: 0.4, emph: 0.6, amt: 0.1, decay: 0.5,
+    p: { atk: 0.02, sus: 0.8, rel: 0.3, mod: 0.8, rate: 0.5, pitchamt: 0, cutamt: 0.45, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0.2, drift: 0.3, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "s/h", moddest: "both", mode: "mono", prio: "last", trig: "single" },
   },
-  "percussive": {
-    d: "squares an octave apart, the contour all the way with no sustain on either: a struck, plucked thing",
-    osc: { osc1wave: "square", osc1range: 0, osc2wave: "square", osc2range: 1, osc2freq: 0.03, osc3wave: "triangle", osc3range: 0, osc3freq: 0,
-           osc1: 0.6, osc2: 0.4, osc3: 0, noise: 0, noisetype: "white" },
-    cutoff: 0.3, emph: 0.5, amt: 0.8, decay: 0.55,
-    p: { fatk: 0, fdec: 0.25, fsus: 0, atk: 0, sus: 0, mod: 0, modmix: 0, drift: 0.3, tune: 0,
-         kbd: "1/3", osc3kbd: "on", oscmod: "off", filtmod: "off", decsw: "on", mode: "poly" },
+  "dub siren": {
+    d: "a square on the pitch of one saw, all spring: hold one long note",
+    osc: { osc1wave: "square", osc1range: 0, osc2wave: "sawtooth", osc2range: 0, osc2freq: 0, osc1: 0.55, osc2: 0, noise: 0 },
+    cutoff: 0.62, emph: 0.3, amt: 0, decay: 0.4,
+    p: { atk: 0.05, sus: 1, rel: 0.45, mod: 0.8, rate: 0.33, pitchamt: 0.45, cutamt: 0, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0.5, drift: 0.3, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "square", moddest: "both", mode: "mono", prio: "last", trig: "single" },
   },
-  "noise pad": {
-    d: "triangles with a saw underneath and a little pink noise, slow on both contours, the wheel carrying the noise onto the filter",
-    osc: { osc1wave: "triangle", osc1range: 0, osc2wave: "triangle", osc2range: 0, osc2freq: 0.07, osc3wave: "sawtooth", osc3range: -1, osc3freq: -0.04,
-           osc1: 0.6, osc2: 0.6, osc3: 0.4, noise: 0.1, noisetype: "pink" },
-    cutoff: 0.38, emph: 0.25, amt: 0.4, decay: 0.72,
-    p: { fatk: 0.45, fdec: 0.6, fsus: 0.5, atk: 0.5, sus: 0.9, mod: 0.25, modmix: 1, drift: 0.4, tune: 0,
-         kbd: "1/3", osc3kbd: "on", oscmod: "off", filtmod: "on", decsw: "on", mode: "poly" },
+  "noise wind": {
+    d: "noise through a resonant filter with the modulation slowly on the cutoff: weather",
+    osc: { osc1wave: "triangle", osc1range: 0, osc2wave: "triangle", osc2range: 0, osc2freq: 0, osc1: 0.1, osc2: 0, noise: 1 },
+    cutoff: 0.55, emph: 0.6, amt: 0.1, decay: 0.6,
+    p: { atk: 0.42, sus: 0.9, rel: 0.7, mod: 0.7, rate: 0.1, pitchamt: 0, cutamt: 0.3, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0.35, drift: 0.3, tune: 0,
+         kbd: "full", sync: "off", envpol: "+", vca: "env", modwave: "sine", moddest: "both", mode: "poly", prio: "last", trig: "single" },
   },
 };
 
@@ -3828,7 +3862,7 @@ export const ENGINE_CHARACTER = {
   "dm:guitar": { kind: "modelled", sound: "an electric guitar rig: six strings, a pickup, an amp, a cab and feedback; chords strummed, hammer-ons, vibrato, sympathy", use: "rock, funk, surf, blues, indie, metal, psych, any electric guitar", human: "a tone preset, chords left to ring, gtvib for vibrato, gtsymp for sympathetic strings, gtfnoise for finger squeaks, dead notes for chk", cheap: "single equal notes on a grid with no amp drive" },
   "dm:halo": { kind: "drum", sound: "a cymbal synthesizer: hats, rides, crashes, chinas, a gong, a shaker", use: "every hat and cymbal in any electronic style", human: "hlovary for per-hit variation, hlochoke so one track is a played hat", cheap: "equal-velocity sixteenths with hlovary at zero; the modal model, gong or ride bell in techno or house, where the metal model is the sound" },
   "dm:hexop": { kind: "digital", basedOn: "Yamaha DX7: its 32 algorithms; the presets here are our own, not its ROM voices, and each operator has a plain ADSR", sound: "a six-operator fm synth: electric piano, bass, bells, brass, marimba, organ, pads", use: "80s keys and basses, bells, mallets, organ, brass stabs", human: "a preset, velocity driving brightness (it does, through the modulators), chorus and reverb", cheap: "the init patch, or fm brass as a melody played dry" },
-  "dm:ladder": { kind: "analog", basedOn: "Minimoog: but it can also play chords (ldrmode)", sound: "a transistor-ladder monosynth after the minimoog: fat oscillators, the 24dB ladder, contours, drift", use: "fat basses, singing glide leads, g-funk whines, analog brass", human: "a preset first (model d bass, funk lead, vibrato lead), leads between C3 and C5, ldrmode mono with the track glide on tied notes, the filter half shut with the contour opening it a little (morph 0.2..0.4, timb under 0.4, ldrfsus 0.5 or more), ldrmod no higher than about 0.1 for vibrato, delay and reverb on a bus", cheap: "a lead in octave 5 or above with the filter open, which beeps like a toy; the wheel deep onto the oscillators (ldrmod 0.3 and up swings notes by semitones, a siren); poly mode with no glide; a bare square; a deep contour onto a resonant filter (morph and timb both 0.5 or more with ldrfsus low), which twangs on every long note and goes pew on every short one; the track glide up on a line of untied notes, which slides into each of them" },
+  "dm:ladder": { kind: "analog", basedOn: "Moog Grandmother: but it can also play chords (ldrmode)", sound: "a two-oscillator semi-modular after the moog grandmother: hard sync, linear fm, a mixer that overloads, the 24dB ladder, one ADSR, a modulation section on a wheel, a spring reverb", use: "fat basses, singing glide leads, sync leads, g-funk whines, pulse strings, analog brass, sample and hold burble", human: "a preset first (grand bass, funk lead, vibrato lead, sync lead), leads between C3 and C5, ldrmode mono with the track glide on tied notes, the filter half shut with the envelope opening it a little (morph 0.2..0.4, timb under 0.4, ldrsus 0.5 or more), vibrato as ldrmod 0.5 with ldrpitchamt about 0.06, ldrspring 0.1..0.3 on a lead", cheap: "a lead in octave 5 or above with the filter open, which beeps like a toy; the modulation deep on the pitch (ldrmod x ldrpitchamt over 0.1 swings notes by more than a semitone, a siren); poly mode with no glide; a bare square; a deep envelope onto a resonant filter (morph and timb both 0.5 or more with ldrsus low), which twangs on every long note and goes pew on every short one; the track glide up on a line of untied notes, which slides into each of them" },
   "dm:lancet": { kind: "drum", sound: "a snare synthesizer with seven models, from analog to physical to a granular rattle: tight, crushed, metallic or distorted hits", use: "the snare in any electronic kit, claps, rims, industrial metal hits", human: "lncdyn up so ghost notes are quieter and softer, lncrtimbre and lncrlevel around 0.2 so no two hits match", cheap: "one velocity and the randomizer off" },
   "dm:manifold": { kind: "digital", basedOn: "ASM Hydrasynth: the plan only (wave scanning, chained mutators, two filters); its waves, patches and names are our own, with no internal LFOs or effects", sound: "a wave-scanning polysynth: two oscillators moving through banks of waves, each bent by two chained mutators, ring mod and two filters, eight voices", use: "evolving pads, glassy plucks and bells, vocal textures, sync leads, modern digital basses and keys; ambient, synthwave, electronica, film score", human: "a preset first, then movement: an LFO or lane on the scan (harm) or mutate (morph), mfdescan so each note travels through the waves, velocity varied (it opens the filter envelope), chorus or reverb", cheap: "a scan that never moves, or mutate parked at full with fm and sync both on: a static buzz" },
   "dm:trellis": { kind: "analog", basedOn: "the idea of the Orchid ORC-1: chords from single notes, a voicing dial, performance modes; the sounds are our own", sound: "a chord synth: one note becomes a whole voiced chord with a bass under it, on an analog, fm or reed piano engine, held, strummed, harped, arpeggiated or stabbed", use: "pads, keys, strums, arps and stabs from a line of roots; a whole harmony on one track", human: "write ROOTS only, long, one per chord, and set the song's scale; a lane on harm to move the voicing between chords; trlext 7 or 9; slop or strum for hands", cheap: "a chord written on the step as well as on the panel; the same voicing for every chord; its bass on while another bass plays the same roots (set trlbmode off)" },

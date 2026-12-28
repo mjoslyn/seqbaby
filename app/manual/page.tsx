@@ -1610,64 +1610,76 @@ export default function ManualPage() {
         <section className={styles.section} id="ladder">
           <h2>Ladder</h2>
           <p>
-            The transistor-ladder monosynth, after the Minimoog. Three oscillators
-            and noise go into a mixer, the mixer feeds the four-pole ladder filter,
-            and the filter feeds the amplifier, with a contour on each. Its
-            character comes from the details. When the levels are up, the mixer
-            overloads the filter&apos;s input stage. The filter thins out as the
-            emphasis climbs, and past three quarters of the knob it whistles on
-            its own. The oscillators also drift a little against each other.
+            A two-oscillator semi-modular, after the Moog Grandmother. The
+            oscillators and noise go into a mixer, the mixer feeds the four-pole
+            ladder filter, and the filter feeds the amplifier, a highpass and a
+            spring reverb. One envelope works both the filter and the volume.
+            The filter thins out as the resonance climbs, and past about three
+            quarters of the knob it whistles on its own.
           </p>
           <ul>
             <li>
               <strong>The four knobs</strong> are the filter&apos;s:{" "}
               <span className={styles.ui}>cutoff</span>,{" "}
-              <span className={styles.ui}>emph</span> (the emphasis, or
-              resonance), <span className={styles.ui}>contour</span> (how far the
-              filter contour opens the filter, up to five octaves) and{" "}
-              <span className={styles.ui}>decay</span> (the loudness contour&apos;s
+              <span className={styles.ui}>reso</span> (the resonance),{" "}
+              <span className={styles.ui}>env amt</span> (how far the
+              envelope moves the filter, up to five octaves) and{" "}
+              <span className={styles.ui}>decay</span> (the envelope&apos;s
               decay). The rest of the front plate is in the panel.
             </li>
             <li>
-              <strong>The oscillator bank.</strong> Each oscillator has a range
-              (<span className={styles.ui}>lo</span>, the LFO range, then 32&apos;
-              to 2&apos;) and one of the machine&apos;s six waves: triangle, shark
-              (the triangle-saw), saw, square, wide and narrow pulse. Osc 2 and
-              osc 3 tune smoothly up to seven semitones either way, and a few
-              hundredths of a semitone gives you the detune. Osc 3 can be taken off the
-              keyboard, which is how it becomes a fixed-rate LFO.
+              <strong>The oscillators.</strong> Each has an octave switch and
+              four waves: triangle, saw, square and a narrow pulse. Osc 2 tunes
+              smoothly up to seven semitones either way, and a few hundredths of
+              a semitone gives you the detune.
             </li>
             <li>
-              <strong>The mixer is the overdrive.</strong> One oscillator at its
-              usual level arrives clean. Push all three up and the filter&apos;s
-              input saturates, which is most of what makes this machine sound fat.
+              <strong>Sync</strong> restarts osc 2 every time osc 1 comes round,
+              so its tuning becomes a tone colour, and reaches three times as
+              far. Turn up{" "}
+              <span className={styles.ui}>env&gt;osc2</span> for the tearing
+              sync lead. <span className={styles.ui}>fm</span> sends osc 1 into
+              osc 2, for bells and clang.
             </li>
             <li>
-              <strong>Two contours</strong>, attack, decay and sustain each, and
-              the <span className={styles.ui}>decay switch</span>. With it on, a
-              note releases at its decay time. With it off, a note stops as soon as
-              the step ends. <span className={styles.ui}>kbd</span> is how much of
-              the keyboard the cutoff follows. At full, a whistling filter plays in
-              tune.
+              <strong>The mixer is the overdrive.</strong> Push both oscillators
+              past half and it starts to saturate.
             </li>
             <li>
-              <strong>The mod wheel</strong> carries osc 3 or noise (
-              <span className={styles.ui}>mix</span> between them) to the
-              oscillators, for vibrato, or to the filter, each behind its own
-              switch. Drop osc 3 to lo, take it out of the mix, and turn the
-              wheel up.
+              <strong>The envelope</strong> has its attack, sustain and release
+              in the panel. With <span className={styles.ui}>vca kb rls</span>, the
+              note holds flat while it lasts and the envelope works only the
+              filter. <span className={styles.ui}>env -</span> makes it shut the
+              filter rather than open it.
             </li>
             <li>
-              <strong>Mono plays like the machine.</strong> The lowest held note
-              wins. A note that arrives while another is held changes the pitch
-              without restarting the contours, and the track&apos;s glide is the
-              glide knob. Poly plays six notes at once, for chords.
+              <strong>Modulation</strong> goes through the{" "}
+              <span className={styles.ui}>wheel</span>. The{" "}
+              <span className={styles.ui}>pitch</span>,{" "}
+              <span className={styles.ui}>cutoff</span> and{" "}
+              <span className={styles.ui}>width</span> knobs set how far each one
+              goes with the wheel all the way up. The rate runs from a
+              fifteen-second sweep into the audio range, and the waves include
+              sample and hold.
             </li>
             <li>
-              <strong>Eight patches</strong> in the panel&apos;s dropdown, from a
-              bass and a funk lead to the filter whistling by itself.
+              <strong>Spring</strong> is the reverb, dry at the left and all
+              spring at the right. It rings on after the note.
+            </li>
+            <li>
+              <strong>Mono plays like the machine.</strong> The last note wins,
+              or the lowest or highest if you choose, and the track&apos;s glide
+              is the glide knob. Poly plays six notes at once, for chords.
+            </li>
+            <li>
+              <strong>Fourteen patches</strong> in the panel&apos;s dropdown,
+              from a bass and a sync lead to the filter whistling by itself.
             </li>
           </ul>
+          <p>
+            Songs made with the older ladder, which had three oscillators and two
+            envelopes, open with the nearest settings this one has.
+          </p>
         </section>
 
         <section className={styles.section} id="sampler">

@@ -37,7 +37,7 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:contagion` | `buildContagionVoice` | 8 (internal) | digital multi-filter architecture, AudioWorklet (`contagion.js`) |
 | `dm:hexop`     | `buildHexopVoice`     | 16 (internal) | 6-op FM, AudioWorklet (`hexop.js`) |
 | `dm:snarl`     | `buildSnarlVoice`     | 4 | saw + ultrasaw + PWM pulse + metalized tri + sub, growl soft-clip → its own filter (voiceFilter.js) |
-| `dm:ladder`    | `buildLadderWorkletVoice` | 6 (internal), or mono | transistor-ladder monosynth after the Minimoog, AudioWorklet (`ladder.js`) |
+| `dm:ladder`    | `buildLadderWorkletVoice` | 6 (internal), or mono | two-oscillator semi-modular after the Moog Grandmother, AudioWorklet (`ladder.js`) |
 | `dm:drift`     | `buildDriftVoice`     | 6 | DCO + sub + noise → HPF → its own filter (voiceFilter.js) → baked-in chorus |
 | `dm:guitar`    | `buildGuitarVoice`    | 6 (internal) | electric guitar rig, AudioWorklet (`guitar.js`) |
 | `dm:bass`      | `buildBassVoice`      | 4 (internal) | electric bass rig, AudioWorklet (`bass.js`) |
@@ -135,102 +135,101 @@ per-engine by `updatePlaitsControlsVisibility`.
 
 ## Ladder (`dm:ladder`, `public/js/ladder.js`)
 
-The transistor-ladder monosynth, modelled on the Minimoog's signal path. It
-used to be three Tone oscillators into a Chebyshev waveshaper with no ladder
-in it at all, which is why it is a worklet now: the ladder is the instrument.
+A two-oscillator semi-modular, modelled on the Moog Grandmother's signal path.
+It is the third engine under this key: first three Tone oscillators into a
+waveshaper, then a Minimoog model (three oscillators, two contours). Songs from
+both are migrated, below.
 
 ```
-OSC 1 ─┐
-OSC 2 ─┼─ MIXER ─▶ LADDER VCF (4-pole, 24 dB/oct) ─▶ VCA ─▶ out
-OSC 3 ─┤  (the     ▲  cutoff · emphasis · kbd       ▲
-NOISE ─┘  overload) │  ◀── FILTER CONTOUR × amount   │  ◀── LOUDNESS CONTOUR
-   │                └── mod wheel (osc 3 / noise) ───┘      (decay switch)
-   └── osc 3 in LO is the LFO
+OSC 1 ──┬────────┐
+  │sync │lin fm  ├─ MIXER ─▶ LADDER VCF ─▶ VCA ─▶ HIGHPASS ─▶ SPRING ─▶ out
+  ▼     ▼        │ (overloads) ▲ 24dB/oct  ▲      1-pole      REVERB
+OSC 2 ───────────┤             │           │
+NOISE ───────────┘             └── ADSR ───┘
+MODULATION x MOD WHEEL ─▶ pitch amt · cutoff amt · pulse width amt
 ```
 
-- **The filter is a feedback ladder with the saturator inside the loop**:
-  four one-pole TPT stages, the resonance fed back through a tanh at the
-  input pair, 2x oversampled, the same structure as `filterModels.js`'s
-  ladder family. That topology costs passband as the emphasis climbs
-  (1/(1+k) at DC) and the machine never compensated; a quarter of the loss
-  is clawed back (`fat`'s own figure) so the default emphasis does not read
-  as a fault. Measured: half emphasis thins the fundamental 8dB, full 13dB.
-  The loop gain is `5.3 × emphasis`, so the whistle starts between 0.7 and
-  0.75 of the knob (the machine's ~7.5 of 10), bounded by the loop's tanh,
-  at the cutoff, tracking the keyboard at full tracking (an octave of keys is
-  an octave of whistle, measured within 25 cents). It needs a kick to start:
-  a -80dB noise floor rides under the mix at the input pair, as a circuit's
-  does, which is what lets every oscillator be switched off.
-- **Keyboard tracking is a switch pair** (`ldrkbd`: off, 1/3, 2/3, full),
-  around middle C.
-- **The mixer overloads the filter's input stage.** One oscillator at its
-  default level is 33dB clean; three up full sit a dozen dB dirtier. Warm,
-  never a square: the machine's overload is a saturation, not a fuzz. The
-  levels are the osc1 / osc2 / osc3 / noise sliders and nothing else.
-- **The oscillators are the machine's six waves** (`LADDER_WAVES`: triangle,
-  shark, saw, square, wide and narrow pulse, polyBLEP on every edge; `sine`
-  is kept for songs written when the bank was Tone oscillators) and six
-  ranges (`LADDER_RANGES`: `-7` is LO, seven octaves under 8', then 32' to
-  2'). `osc2freq` / `osc3freq` are ±7 semitones, **continuous** now (the
-  markup's step went from 1 to 0.01): a few hundredths is the detune. Osc 3
-  off the keyboard (`ldrosc3kbd`) sits at A440 times its range and knob,
-  which in LO is a 3.4Hz LFO.
-- **Two contours**, attack / decay / sustain each (`ldrfatk` / `ldrfdec` /
-  `ldrfsus`, `ldratk` / `ldrsus`; the loudness decay is the track's decay
-  slider), 1ms..10s attacks and 6ms..12s decays, exponential in the knob. The
-  attack charges toward 1.25 and clamps, as a cap into a comparator does.
-  **The decay switch** (`ldrdecsw`): on, a note releases at its decay time;
-  off, it stops 8ms after the gate. The filter contour's amount is the morph
-  slider: up to five octaves.
-- **The mod wheel** (`ldrmod`) carries `ldrmodmix` of osc 3 and noise (the
-  noise slowed to a 12Hz wobble, as the machine's pink noise reads) to the
-  oscillators (`ldroscmod`, ±5 semitones at full, per sub-sample so osc 3 in
-  an audio range is FM) and to the filter (`ldrfiltmod`, ±3 octaves, per
-  control block). Osc 3 is read before the mixer, so it modulates with its
-  mixer level at zero.
-- **Drift** (`ldrdrift`): each oscillator walks a few cents on its own and
-  the three sit a little apart; ±5 cents at the top of the knob, measured,
-  and dead on at zero.
-- **Mono mode is the machine** (`ldrmode`): low-note priority, single
-  trigger (a note arriving while one is held changes the pitch and leaves the
-  contours alone; letting a key go returns the pitch to the lowest still
-  held), the track's glide as the glide knob. Poly is six voices stolen
-  quietest first, for the chords a step can already carry, and the default,
-  since the catalog says `poly: true` and songs have chords on it.
-- **Velocity is a level** (0.45 + 0.55 × vel). The keyboard had none; a
-  sequencer step does.
-- **Controls** — the four sliders are CUTOFF / EMPH / CONTOUR / DECAY. The
-  panel keeps the oscillator bank's old unprefixed keys (`osc1wave`,
-  `osc1range`, `osc2freq`, `noise`, `noisetype`...) and adds `ldr` + short
-  key -> `ladder_<short>` / `ladder.<short>` from `LADDER_NUM_CTLS` /
-  `LADDER_SEL_CTLS` in engineData.js. `ldr`, not `l`: there is no other
-  `l`-prefixed panel, but the lancet's is `lnc`. Eight patches via
-  `ladderTone(name)`, complete (bank, mixer, panel, sliders); the markup is
-  `LADDER_PANEL` in `app/studioMarkup.ts` with the dropdown filled at runtime
-  from `LADDER_TONE_NAMES`. The song builder's `PANELS` entry joins the two
-  lists under an empty prefix.
-- **A song from before the model is migrated** (`migrateLadderFilter`,
-  sessionFormat.js). The four sliders used to mean osc 2's detune (harm,
-  5..30 cents) and a waveshaper amount (decay); a sound without the `ldrv`
-  marker (defaultTrackParams stamps 2 on every new track, the builder's
-  `addTrack` on every ladder track it makes) gets the detune folded into
-  `osc2freq`, the filter open, no emphasis, no contour and no drift, so it
-  plays as it did. Keyed on the marker, not on a panel key being absent as
-  the contagion's is, because a sparse builder song written after the change
-  leaves the same keys unset and means the new thing. An LFO a song had on
-  `harm` now sweeps the cutoff rather than the detune; nothing is done about
-  that.
-- `test/ladder.test.js` renders the processor in Node: the tables against
-  the processor and the markup, pitch through every range and knob, the six
-  waves' spectra, the 24dB slope and the tracking switch, the passband loss
-  and the whistle's onset, pitch and tracking, the overload, both contours
-  and the switch, mono priority and legato, the chord, the wheel to both
-  destinations and from both sources, drift, a stop, silence, every patch's
-  level, the builder, Strudel and the migration.
-- **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
-  back to `buildLadderVoice` (the Tone pool this engine used to be, with a
-  24dB Tone lowpass reading the sliders the worklet's way), never a silent
-  track.
+**From the manual**: two oscillators with triangle / saw / square / narrow
+pulse, osc 1 at 32' to 4' and osc 2 at 16' to 2' (its MIDI table says 32' for
+osc 2, its text and panel do not), osc 2 tuning +/-7 and "greatly increased"
+with sync on, hard sync of osc 2 to osc 1, linear FM into osc 2, white
+noise, a mixer that starts to distort past one o'clock, the 24dB ladder, a bipolar envelope
+amount, one ADSR, the VCA switch (KB RLS uses the envelope's release), tracking at
+off / 1:2 / 1:1, the spring after the VCA, the modulation section's three amounts
+scaled by the wheel, its 0.07Hz..1.3kHz range, last-note priority and multi
+trigger off by default, the 6dB highpass and a spring reverb. **Ours, not
+measured**: every envelope time, the depth at the top of each amount knob, how
+far sync widens the tuning (three times), the cutoff law (30Hz to 20kHz; the
+machine says 10Hz), the mixer's curve (a CP3 by reputation), the spring's
+tuning, and where the highpass sits (it is unpatched on the machine; the
+manual's tip puts it between the filter and the VCA, which for a linear filter
+is where it is here). Poly mode, velocity as a level, drift as a knob, all five
+footages on both oscillators, and sample and hold on the wave switch (a jack on
+the machine) are not on the machine.
+The VCA's drone position is left out: a track that never stops needs a stop.
+
+- **The pulse is 17%**, which is what Sound On Sound measured (as quoted in a search
+  excerpt), not the manual's 25.
+- **Hard sync is band-limited where it happens.** When osc 1 wraps partway
+  through a 2x sample, osc 2 restarts at that fraction, and the step it makes
+  (whatever height that is) gets a polyBLEP residual on both sides. The side
+  before it is why osc 2's output runs one 2x sample late. Aliases on a C6 sit
+  38dB or more under the note.
+- **The cables are knobs**: `ldrenv2`, the envelope to osc 2's pitch (up to
+  three octaves; with sync on, the sync sweep), and `ldrfm`, osc 1 into osc
+  2's linear FM, which stops at zero rather than going through it.
+- **One envelope**, attack 1ms..10s, decay (the track slider) and release
+  6ms..12s, exponential in the knob. The attack aims at 1.25 and clamps. It
+  moves the filter by up to five octaves; the machine's knob is bipolar, ours
+  is the morph slider (0..1, so a lane or an LFO on it reads the same as on
+  any engine) with `ldrenvpol` for the direction. **`ldrvca` "gate"** is the
+  panel's KB RLS: the VCA follows the key and lets go at the release time, the
+  envelope left to the filter.
+- **The modulation section is one free-running oscillator** for all voices.
+  The amount knobs do nothing until the wheel (`ldrmod`) is up. At the top:
+  pitch an octave either way, cutoff four, width 0.45. The default pitch amount
+  (0.05) makes the wheel alone a vibrato. The pitch and width follow it every
+  2x sample and the cutoff every host sample, so an audio rate is filter FM.
+  `ldrmoddest` "osc2" is the cable into osc 2's own pitch input: the one to
+  use with sync.
+- **The mixer overloads, and leans**: a tanh held off centre, so there is a
+  2nd harmonic in it, then the filter's input pair. The envelope and the
+  DC blocker take the offset back out.
+- **The filter** is the feedback ladder with the saturator in its loop, as it
+  was: `5.3 x emphasis` of loop gain, whistling from just under 0.75, half
+  emphasis thinning the fundamental about 8dB. A -80dB noise floor starts the
+  whistle with every oscillator off. `ldrkbd` is off / half / full around
+  middle C; at full the whistle plays in tune.
+- **The spring** (`ldrspring`, dry to all wet) is two delay loops, 33 and 41ms,
+  each with 28 stretched first-order allpasses in it, so every trip smears the
+  lows ahead of the highs. It takes the sum of the voices. It rings on after
+  the last note until it is under -100dB for a quarter of a second, and then
+  the processor is digital silence again. Off, it costs nothing.
+- **Mono** (`ldrmode`) with `ldrprio` last / low / high and `ldrtrig` single /
+  multi. Poly is six voices stolen quietest first, and the default, since the
+  catalog says `poly: true` and songs have chords on it.
+- **Controls**: the four sliders are CUTOFF / RESO / ENV AMT / DECAY. The bank
+  keeps its old unprefixed keys (`osc1wave`, `osc1range`, `osc2freq`,
+  `noise`); the rest is `ldr` + short key -> `ladder_<short>` /
+  `ladder.<short>` from `LADDER_NUM_CTLS` / `LADDER_SEL_CTLS` in
+  engineData.js. The mixer row hides its third and fourth sliders. Fourteen
+  patches via `ladderTone(name)`, complete. The markup is `LADDER_PANEL` in
+  `app/studioMarkup.ts`.
+- **Songs from before** (sessionFormat.js) are keyed on `ldrv`. No marker is
+  the Tone engine (`migrateLadderFilter`, which stamps 2 and hands on). `ldrv`
+  2 is the Minimoog model, and `migrateLadderSemi` writes the nearest thing: it
+  is **not** the same sound, since a third oscillator and a second contour have
+  nowhere to go. Osc 3 takes osc 2's place when it adds a footage the other
+  two share; in LO it becomes the modulation oscillator at its own rate; the
+  loudness contour becomes the envelope, with the cutoff and the amount
+  re-solved so the filter peaks and settles where it did. LFOs and lanes on
+  controls that are gone are dropped. Every track carries every panel's
+  params, so a track on another engine is re-marked too, or switching it to a
+  ladder and saving would migrate a new sound.
+- `test/ladder.test.js` renders the processor in Node and holds all of this.
+- **Loading**: Blob-URL registration from `loadWorklet()`; a failure falls back
+  to `buildLadderVoice` (two Tone oscillators and a lowpass, no sync,
+  modulation or spring), never a silent track.
 
 ## Oracle (`dm:oracle`, `public/js/oracle.js`)
 

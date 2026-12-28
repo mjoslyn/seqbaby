@@ -259,9 +259,9 @@ const SUB_PANEL = `
 // engineData.js; the consonant and words option VALUES are the names in
 // VOX_CONSONANTS / VOX_WORDS (test/vox.test.js holds them together). Classes
 // are `p-sng*`: `p-v*` is the contagion's.
-// The ladder's panel: the transistor-ladder monosynth's front plate minus the
-// four knobs that are the track sliders (cutoff / emphasis / contour / decay).
-// The oscillator bank keeps its old unprefixed classes (`p-osc1wave`,
+// The ladder's panel: the semi-modular's front plate minus the four knobs that
+// are the track sliders (cutoff / emphasis / envelope amount / decay). The
+// oscillator bank keeps its old unprefixed classes (`p-osc1wave`,
 // `p-osc2freq`, `p-noise`...); the rest is `p-ldr*`. The patch dropdown ships
 // empty and is filled at runtime from LADDER_TONE_NAMES; the ranges and
 // defaults must match LADDER_NUM_CTLS in engineData.js, the wave and range
@@ -272,79 +272,58 @@ const LADDER_PANEL = `
           <div class="sq-ladder__osc-row">
             <span class="sq-ladder__osc-lbl">patch</span>
             <select class="sq-ladder__tone" title="load a patch: the oscillator bank, the mixer, the panel and the four knobs"></select>
-            <select class="p-ldrmode" title="poly plays every note it is given, six at once. Mono is the machine: low note priority, single trigger (a note arriving while one is held changes the pitch and leaves the contours alone), the track's glide between them">
-              <option value="poly" selected>poly</option><option value="mono">mono</option>
-            </select>
-            <select class="p-ldrkbd" title="keyboard tracking: how much of the keyboard the cutoff follows. At full, a whistling filter plays in tune with the notes">
-              <option value="off">kbd off</option><option value="1/3" selected>kbd 1/3</option><option value="2/3">kbd 2/3</option><option value="full">kbd full</option>
-            </select>
-            <select class="p-ldrdecsw" title="the decay switch. On, a note releases at its decay time (both contours). Off, it stops a few milliseconds after the step ends">
-              <option value="off">decay sw off</option><option value="on" selected>decay sw on</option>
-            </select>
+            <select class="p-ldrmode" title="poly plays every note it is given, six at once. Mono is the machine, with the track's glide between notes"><option value="poly" selected>poly</option><option value="mono">mono</option></select>
+            <select class="p-ldrprio" title="mono only: which of the held notes plays"><option value="last" selected>last note</option><option value="low">low note</option><option value="high">high note</option></select>
+            <select class="p-ldrtrig" title="mono only: whether a note arriving while another is held restarts the envelope (multi) or only changes the pitch (single)"><option value="single" selected>single trig</option><option value="multi">multi trig</option></select>
           </div>
           <div class="sq-ladder__osc-row">
             <span class="sq-ladder__osc-lbl">osc1</span>
-            <select class="p-osc1range" title="range, in organ footages. lo is the LFO range, seven octaves under 8'">
-              <option value="-7">lo</option><option value="-2">32'</option><option value="-1">16'</option><option value="0" selected>8'</option><option value="1">4'</option><option value="2">2'</option>
-            </select>
-            <select class="p-osc1wave" title="waveform: the machine's six, triangle to narrow pulse (sine is not one of them, kept for old songs)">
-              <option value="triangle">tri</option><option value="shark">shark</option><option value="sawtooth" selected>saw</option><option value="square">sqr</option><option value="pulse">pulse</option><option value="narrow">narrow</option><option value="sine">sin</option>
-            </select>
+            <select class="p-osc1range" title="octave, in organ footages"><option value="-2">32'</option><option value="-1">16'</option><option value="0" selected>8'</option><option value="1">4'</option><option value="2">2'</option></select>
+            <select class="p-osc1wave" title="waveform. Pulse is the narrow one; its width and the square's can be modulated"><option value="triangle">tri</option><option value="sawtooth" selected>saw</option><option value="square">sqr</option><option value="pulse">pulse</option></select>
           </div>
           <div class="sq-ladder__osc-row">
             <span class="sq-ladder__osc-lbl">osc2</span>
-            <label class="sq-ladder__freq"><span>freq</span><input class="p-osc2freq" type="range" min="-7" max="7" step="0.01" value="0" title="osc 2's tuning against osc 1, seven semitones either way, continuous: a few hundredths is the detune" /></label>
-            <select class="p-osc2range" title="range, in organ footages">
-              <option value="-7">lo</option><option value="-2">32'</option><option value="-1">16'</option><option value="0" selected>8'</option><option value="1">4'</option><option value="2">2'</option>
-            </select>
-            <select class="p-osc2wave" title="waveform">
-              <option value="triangle">tri</option><option value="shark">shark</option><option value="sawtooth" selected>saw</option><option value="square">sqr</option><option value="pulse">pulse</option><option value="narrow">narrow</option><option value="sine">sin</option>
-            </select>
+            <label class="sq-ladder__freq"><span>freq</span><input class="p-osc2freq" type="range" min="-7" max="7" step="0.01" value="0" title="osc 2's tuning against osc 1, seven semitones either way, continuous: a few hundredths is the detune. With sync on it reaches three times as far and is a tone colour" /></label>
+            <select class="p-osc2range" title="octave, in organ footages"><option value="-2">32'</option><option value="-1">16'</option><option value="0" selected>8'</option><option value="1">4'</option><option value="2">2'</option></select>
+            <select class="p-osc2wave" title="waveform"><option value="triangle">tri</option><option value="sawtooth" selected>saw</option><option value="square">sqr</option><option value="pulse">pulse</option></select>
+            <select class="p-ldrsync" title="hard sync: osc 2 starts again every time osc 1 does. Tune osc 2 up, or put the envelope on its pitch"><option value="off" selected>sync off</option><option value="on">sync on</option></select>
           </div>
           <div class="sq-ladder__osc-row">
-            <span class="sq-ladder__osc-lbl">osc3</span>
-            <label class="sq-ladder__freq"><span>freq</span><input class="p-osc3freq" type="range" min="-7" max="7" step="0.01" value="0" title="osc 3's tuning against osc 1 (against A440 with its keyboard control off), seven semitones either way" /></label>
-            <select class="p-osc3range" title="range, in organ footages. lo makes osc 3 the mod wheel's LFO">
-              <option value="-7">lo</option><option value="-2">32'</option><option value="-1" selected>16'</option><option value="0">8'</option><option value="1">4'</option><option value="2">2'</option>
-            </select>
-            <select class="p-osc3wave" title="waveform. Osc 3 is also the mod wheel's source, read before the mixer">
-              <option value="triangle" selected>tri</option><option value="shark">shark</option><option value="sawtooth">saw</option><option value="square">sqr</option><option value="pulse">pulse</option><option value="narrow">narrow</option><option value="sine">sin</option>
-            </select>
-            <select class="p-ldrosc3kbd" title="osc 3 keyboard control. Off, osc 3 sits at a fixed pitch whatever the note: the LFO, or a drone under the keyboard">
-              <option value="on" selected>kbd on</option><option value="off">kbd off</option>
-            </select>
+            <span class="sq-ladder__osc-lbl">mix</span>
+            <label class="sq-ladder__freq"><span>noise</span><input class="p-noise" type="range" min="0" max="1" step="0.01" value="0" title="the white noise's level in the mixer. Osc 1 and osc 2 are the sliders above; both past half and the mixer starts to overload" /></label>
           </div>
-          <div class="sq-field sq-ladder__noise">
-            <label>noise</label><input class="p-noise" type="range" min="0" max="1" step="0.01" value="0" title="the noise generator's mixer level" />
-            <select class="p-noisetype" title="noise color">
-              <option value="white" selected>white</option><option value="pink">pink</option>
-            </select>
+          <div class="sq-ladder__osc-row">
+            <span class="sq-ladder__osc-lbl">env</span>
+            <label class="sq-ladder__freq"><span>attack</span><input class="p-ldratk" type="range" min="0" max="1" step="0.01" value="0.05" title="the envelope's attack, 1ms to 10s" /></label>
+            <label class="sq-ladder__freq"><span>sustain</span><input class="p-ldrsus" type="range" min="0" max="1" step="0.01" value="0.6" title="where the envelope settles while the note is held. Its decay is the track's decay slider" /></label>
+            <label class="sq-ladder__freq"><span>release</span><input class="p-ldrrel" type="range" min="0" max="1" step="0.01" value="0.35" title="how long the envelope takes to fall once the note ends, 6ms to 12s" /></label>
+            <select class="p-ldrvca" title="what works the volume. Env: the envelope. Kb rls: the note itself, flat while it is held and gone at the release time, with the envelope left to the filter"><option value="env" selected>vca env</option><option value="gate">vca kb rls</option></select>
           </div>
           <div class="sq-ladder__osc-row">
             <span class="sq-ladder__osc-lbl">filter</span>
-            <label class="sq-ladder__freq"><span>attack</span><input class="p-ldrfatk" type="range" min="0" max="1" step="0.01" value="0" title="the filter contour's attack, 1ms to 10s" /></label>
-            <label class="sq-ladder__freq"><span>decay</span><input class="p-ldrfdec" type="range" min="0" max="1" step="0.01" value="0.45" title="the filter contour's decay, 6ms to 12s. Its release too, while the decay switch is on" /></label>
-            <label class="sq-ladder__freq"><span>sustain</span><input class="p-ldrfsus" type="range" min="0" max="1" step="0.01" value="0.6" title="where the filter contour settles while the note is held" /></label>
+            <label class="sq-ladder__freq"><span>hpf</span><input class="p-ldrhpf" type="range" min="0" max="1" step="0.01" value="0" title="the one-pole highpass after the filter, 20Hz to 5kHz. Zero is out" /></label>
+            <select class="p-ldrkbd" title="keyboard tracking: how much of the keyboard the cutoff follows. At full, a whistling filter plays in tune with the notes"><option value="off">kbd off</option><option value="1/2" selected>kbd 1:2</option><option value="full">kbd 1:1</option></select>
+            <select class="p-ldrenvpol" title="which way the envelope amount moves the filter: open, or shut"><option value="+" selected>env +</option><option value="-">env -</option></select>
           </div>
           <div class="sq-ladder__osc-row">
-            <span class="sq-ladder__osc-lbl">loud</span>
-            <label class="sq-ladder__freq"><span>attack</span><input class="p-ldratk" type="range" min="0" max="1" step="0.01" value="0.05" title="the loudness contour's attack, 1ms to 10s" /></label>
-            <label class="sq-ladder__freq"><span>sustain</span><input class="p-ldrsus" type="range" min="0" max="1" step="0.01" value="0.75" title="the level the loudness contour holds while the note is held. Its decay is the track's decay slider" /></label>
+            <span class="sq-ladder__osc-lbl">mod</span>
+            <label class="sq-ladder__freq"><span>wheel</span><input class="p-ldrmod" type="range" min="0" max="1" step="0.01" value="0" title="the mod wheel: how much of each amount knob gets through. Down, there is no modulation" /></label>
+            <label class="sq-ladder__freq"><span>rate</span><input class="p-ldrrate" type="range" min="0" max="1" step="0.01" value="0.44" title="the modulation oscillator's rate, 0.07Hz to 1.3kHz" /></label>
+            <label class="sq-ladder__freq"><span>pitch</span><input class="p-ldrpitchamt" type="range" min="0" max="1" step="0.01" value="0.05" title="pitch amount: how far the pitch goes with the wheel all the way up. The top is an octave either way, the default a vibrato" /></label>
+            <label class="sq-ladder__freq"><span>cutoff</span><input class="p-ldrcutamt" type="range" min="0" max="1" step="0.01" value="0" title="cutoff amount: how far the filter goes with the wheel up, to four octaves either way" /></label>
+            <label class="sq-ladder__freq"><span>width</span><input class="p-ldrpwamt" type="range" min="0" max="1" step="0.01" value="0" title="pulse width amount: how far the square and the pulse change width with the wheel up" /></label>
+            <select class="p-ldrmodwave" title="the modulation oscillator's wave. S/h is a new random level each cycle"><option value="sine" selected>sine</option><option value="saw">saw</option><option value="ramp">ramp</option><option value="square">square</option><option value="s/h">s/h</option></select>
+            <select class="p-ldrmoddest" title="whether the pitch amount reaches both oscillators or osc 2 alone, which is the one to pick with sync on"><option value="both" selected>to osc 1+2</option><option value="osc2">to osc 2</option></select>
           </div>
           <div class="sq-ladder__osc-row">
-            <span class="sq-ladder__osc-lbl">wheel</span>
-            <label class="sq-ladder__freq"><span>mod</span><input class="p-ldrmod" type="range" min="0" max="1" step="0.01" value="0" title="the mod wheel: how much of the source reaches whatever the two switches send it to. Up to five semitones on the oscillators, three octaves on the filter" /></label>
-            <label class="sq-ladder__freq"><span>mix</span><input class="p-ldrmodmix" type="range" min="0" max="1" step="0.01" value="0" title="the modulation source: osc 3 at the left, noise (slowed to a wobble) at the right, a mix between" /></label>
-            <select class="p-ldroscmod" title="send the wheel to oscillators 1 and 2: a vibrato with osc 3 in lo, FM once it is in an audio range">
-              <option value="off" selected>osc mod off</option><option value="on">osc mod on</option>
-            </select>
-            <select class="p-ldrfiltmod" title="send the wheel to the filter's cutoff">
-              <option value="off" selected>filter mod off</option><option value="on">filter mod on</option>
-            </select>
+            <span class="sq-ladder__osc-lbl">cables</span>
+            <label class="sq-ladder__freq"><span>env&gt;osc2</span><input class="p-ldrenv2" type="range" min="0" max="1" step="0.01" value="0" title="a cable from the envelope to osc 2's pitch, up to three octaves. With sync on, this is the sync sweep" /></label>
+            <label class="sq-ladder__freq"><span>fm</span><input class="p-ldrfm" type="range" min="0" max="1" step="0.01" value="0" title="a cable from osc 1 to osc 2's linear fm input: bells and clang. Turn osc 1 down in the mixer to hear osc 2 alone" /></label>
           </div>
           <div class="sq-ladder__osc-row">
-            <span class="sq-ladder__osc-lbl">tune</span>
-            <label class="sq-ladder__freq"><span>drift</span><input class="p-ldrdrift" type="range" min="0" max="1" step="0.01" value="0.25" title="how far each oscillator wanders on its own, a few cents at the top, and how far apart the three sit. Zero is a calibrated reissue" /></label>
+            <span class="sq-ladder__osc-lbl">out</span>
+            <label class="sq-ladder__freq"><span>spring</span><input class="p-ldrspring" type="range" min="0" max="1" step="0.01" value="0" title="the spring reverb, dry at the left and all spring at the right. It rings on after the note" /></label>
+            <label class="sq-ladder__freq"><span>drift</span><input class="p-ldrdrift" type="range" min="0" max="1" step="0.01" value="0.25" title="how far each oscillator wanders on its own, a few cents at the top, and how far apart the two sit" /></label>
             <label class="sq-ladder__freq"><span>tune</span><input class="p-ldrtune" type="range" min="-1" max="1" step="0.01" value="0" title="the whole instrument's tuning, a semitone either way" /></label>
           </div>
         </div>`;

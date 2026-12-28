@@ -1,58 +1,58 @@
-// ---- ladder: the transistor-ladder monosynth -------------------------------
-// A model of the Minimoog-style signal path rather than three Tone oscillators
-// into a waveshaper, which is what this engine was: that version had no ladder
-// in it at all, and the ladder is the instrument.
+// ---- ladder: the two-oscillator semi-modular --------------------------------
+// A model of the Moog Grandmother's signal path. It was a model of the
+// Minimoog (three oscillators, two contours) and before that three Tone
+// oscillators into a waveshaper; songs from both are migrated on the way in
+// (sessionFormat.js).
 //
-//   OSC 1 ─┐
-//   OSC 2 ─┼─ MIXER ─▶ LADDER VCF (4-pole, 24 dB/oct) ─▶ VCA ─▶ out
-//   OSC 3 ─┤  (the     ▲  cutoff · emphasis · kbd       ▲
-//   NOISE ─┘  overload) │  ◀── FILTER CONTOUR × amount   │  ◀── LOUDNESS CONTOUR
-//      │                └── mod wheel (osc 3 / noise) ───┘      (decay switch)
-//      └── osc 3 in LO is the LFO; the wheel sends it to the oscillators and the filter
+//   OSC 1 ──┬────────┐
+//     │sync │lin fm  ├─ MIXER ─▶ LADDER VCF ─▶ VCA ─▶ HIGHPASS ─▶ SPRING ─▶ out
+//     ▼     ▼        │ (overloads) ▲ 24dB/oct  ▲      1-pole      REVERB
+//   OSC 2 ───────────┤             │           │
+//   NOISE ───────────┘             └── ADSR ───┘  (one envelope, both jobs)
 //
+//   MODULATION (sine saw ramp square s/h, 0.07Hz..1.3kHz) × MOD WHEEL
+//      ├─ pitch amt ─▶ osc 1 + 2, or osc 2 alone
+//      ├─ cutoff amt ─▶ filter
+//      └─ pulse width amt ─▶ the square and the narrow pulse
+//
+// - **Two oscillators, four waves**: triangle, saw, square and a narrow pulse
+//   (17%, which is what the machine measures, not the 25% its manual says),
+//   polyBLEP on every edge. Osc 2 tunes ±7 semitones, continuous.
+// - **Hard sync** restarts osc 2 at every cycle of osc 1, with the step it
+//   makes band-limited at the instant it happens, and widens osc 2's tuning
+//   knob to ±21 semitones (the manual: "greatly increased", no figure). Osc 2's output runs one
+//   2x sample late so the sample before the step can be corrected too.
+// - **One envelope.** The ADSR moves the filter (envelope amount, up to five
+//   octaves, either way) and opens the VCA. The VCA switch on "gate" (KB RLS
+//   on the panel) has the VCA follow the key instead, letting go at the
+//   release time, which leaves the envelope to the filter alone.
+// - **The modulation section is one free-running oscillator** for the whole
+//   machine, up to audio rates, and nothing of it is heard until the wheel is
+//   up: each amount knob is the most the wheel can reach. The pitch, the
+//   cutoff and the width all follow it sample by sample, so 200Hz on the
+//   cutoff is filter FM.
+// - **The patch cables** that players leave in are knobs: envelope to osc 2's
+//   pitch (with sync on, the sync sweep) and osc 1 to osc 2's linear FM.
+// - **The mixer overloads**, softly and unevenly (it is a CP3, which clips one
+//   side before the other), and then so does the filter's input pair.
 // - **The filter is a feedback ladder with the saturator inside the loop**:
-//   four one-pole stages, the resonance fed back through a tanh at the input
-//   transistor pair, 2x oversampled. That topology is what makes a ladder
-//   lose passband level as the emphasis climbs (1/(1+k) at DC), and the
-//   machine never compensated: a high-emphasis line is thin, and the whistle
-//   past about three quarters of the knob is the loop's own oscillation,
-//   bounded by that tanh. A quarter of the loss is clawed back here, the
-//   same figure filterModels.js's `fat` character uses, so the default
-//   emphasis does not read as a fault; the rest is the sound.
-// - **Keyboard tracking is a switch pair** (off, 1/3, 2/3, full), so a
-//   whistling filter at full tracking plays in tune.
-// - **The mixer overloads the filter.** Each oscillator at its default level
-//   arrives clean; three of them up together push the input stage into
-//   saturation, and that overdrive is most of what "fat" means on this
-//   machine. The levels are the mixer knobs, nothing else.
-// - **The oscillators are the machine's six waves**: triangle, the
-//   triangle-saw (shark), saw, square, wide and narrow pulse, with polyBLEP on
-//   every edge, and six ranges from LO (the LFO range, seven octaves under
-//   8') to 2'. Osc 2 and osc 3 tune ±7 semitones, continuous. Osc 3 can be
-//   taken off the keyboard, which is how it becomes a fixed-rate LFO.
-// - **Two contours, attack / decay / sustain each, and one decay switch**:
-//   on, a note releases at its decay time; off, it stops a few ms after the
-//   gate, as the panel switch does. The filter contour's amount is a track
-//   slider because it is the knob a Moog player lives on.
-// - **The mod wheel carries osc 3 or noise** (a mix of the two) to the
-//   oscillators (a vibrato, or audio-rate FM once osc 3 is in an audio
-//   range) and to the filter, each behind its own switch. Osc 3 is read
-//   before the mixer, so it modulates with its mixer level at zero.
-// - **Drift**: each oscillator walks a few cents on its own, slowly, and the
-//   three never sit exactly together, as the machine's never did. The knob
-//   is how much; zero is a calibrated reissue.
-// - **Mono mode is the machine**: low-note priority, single trigger (a note
-//   arriving while one is held changes the pitch and leaves the contours
-//   where they are), the track's glide as the glide knob. Poly mode is six
-//   of them, for the chords a step can already carry; a voice is stolen
-//   quietest first.
-// - **Velocity is a level** (the keyboard had none; a sequencer step does).
+//   four one-pole stages, the resonance fed back through a tanh, 2x
+//   oversampled. It loses passband as the emphasis climbs (1/(1+k) at DC); a
+//   quarter of the loss is clawed back, filterModels.js's `fat` figure. The
+//   whistle past about three quarters of the knob is the loop's own.
+// - **The spring** is two dispersive delay loops: a chain of stretched
+//   allpasses makes the lows arrive before the highs, which is the chirp.
+//   After the VCA, so a note's tail rings on.
+// - **Mono is the machine**: last-note priority by default (low and high are
+//   its other two), single trigger unless told otherwise, the track's glide.
+//   Poly is six of them, for the chords a step can already carry, into one
+//   spring.
+// - **Velocity is a level.**
 //
-// One list, three namespaces, as in the other emulators: every panel control
-// is `ldr` + a short key, which spells its LFO target (`ladder_<short>`) and
-// its automation lane (`ladder.<short>`). The oscillator bank's keys predate
-// the prefix (`osc1wave`, `osc2freq`, `noise`...) and keep their spelling.
-// The four track sliders are CUTOFF / EMPHASIS / CONTOUR / DECAY.
+// The panel is `ldr` + a short key, which spells its LFO target
+// (`ladder_<short>`) and its automation lane (`ladder.<short>`). The bank's
+// keys predate the prefix (`osc1wave`, `osc2freq`, `noise`...) and keep their
+// spelling. The four track sliders are CUTOFF / RESONANCE / ENV AMOUNT / DECAY.
 
 const LADDER_PROCESSOR_SOURCE = `
 const BLK = 16;       // control-block size, at the host rate
@@ -67,10 +67,10 @@ function tanhA(x) {
   const x2 = x * x;
   return x * (27 + x2) / (27 + 9 * x2);
 }
-// 2^x for small x, as a vibrato needs it: within 0.3% to |x| 0.5 octave.
+// 2^x for the pitch modulation: within 0.4 cents to |x| 1 octave.
 function exp2s(x) {
   const u = x * 0.6931471805599453;
-  return 1 + u + u * u * 0.5 + u * u * u * 0.1666667;
+  return 1 + u * (1 + u * (0.5 + u * (0.16666667 + u * (0.04166667 + u * 0.00833333))));
 }
 // polyBLEP corrector for a discontinuity at phase 0.
 function blep(t, dt) {
@@ -146,50 +146,77 @@ class EventQueue {
 }
 
 // ---- the waves --------------------------------------------------------------
-// triangle, shark (triangle-saw), saw, square, wide pulse, narrow pulse, sine.
-const W_TRI = 0, W_SHARK = 1, W_SAW = 2, W_SQR = 3, W_PULSE = 4, W_NARROW = 5, W_SINE = 6;
-const PW = [0, 0, 0, 0.5, 0.3, 0.1, 0];
-function wave(kind, p, dt) {
-  switch (kind) {
-    case W_SAW: return 2 * p - 1 - blep(p, dt);
-    case W_SQR: case W_PULSE: case W_NARROW: {
-      const pw = PW[kind];
-      let s = p < pw ? 1 : -1;
-      s += blep(p, dt);
-      let p2 = p - pw; if (p2 < 0) p2 += 1;
-      s -= blep(p2, dt);
-      return s - (2 * pw - 1);        // the pulse's own DC, taken off
+const W_TRI = 0, W_SAW = 1, W_SQR = 2, W_PULSE = 3;
+const PW = [0, 0, 0.5, 0.17];
+function naive(kind, p, pw) {
+  if (kind === W_SAW) return 2 * p - 1;
+  if (kind === W_TRI) return 1 - 4 * Math.abs(p - 0.5);
+  return (p < pw ? 1 : -1) - (2 * pw - 1);        // the pulse's own DC, taken off
+}
+function wave(kind, p, dt, pw) {
+  const s = naive(kind, p, pw);
+  if (kind === W_TRI) return s;
+  if (kind === W_SAW) return s - blep(p, dt);
+  let p2 = p - pw; if (p2 < 0) p2 += 1;
+  return s + blep(p, dt) - blep(p2, dt);
+}
+
+const KBD = { off: 0, "1/2": 0.5, full: 1 };
+const PRIO = { last: 0, low: 1, high: 2 };
+const M_SINE = 0, M_SAW = 1, M_RAMP = 2, M_SQR = 3, M_SH = 4;
+
+// The CP3 mixer's curve: a tanh held off centre, so one side clips first, with
+// the offset taken back off and unity gain for a small signal.
+const CPG = 0.7, CPO = 0.12, CP0 = tanhA(CPO), CPN = 1 / (CPG * (1 - CP0 * CP0));
+function cp3(x) { return (tanhA(x * CPG + CPO) - CP0) * CPN; }
+
+// ---- the spring ---------------------------------------------------------------
+// One spring: a delay loop with a chain of stretched first-order allpasses in
+// it. Each pass smears the spectrum a little further, lows first, up to the
+// chain's transition near 4.3kHz; the loop's lowpass takes off what is above.
+const AP_N = 28;
+class Spring {
+  constructor(sr, sec, a, fb) {
+    this.K = Math.max(1, Math.round(sr / 8600));
+    this.st = new Float64Array(AP_N * this.K); this.ix = 0;
+    this.buf = new Float64Array(Math.round(sec * sr)); this.w = 0;
+    this.a = a; this.fb = fb;
+    this.lc = 1 - Math.exp(-2 * Math.PI * 4600 / sr);
+    this.l1 = 0; this.l2 = 0;
+  }
+  clear() { this.st.fill(0); this.buf.fill(0); this.l1 = 0; this.l2 = 0; }
+  run(x) {
+    const st = this.st, K = this.K, a = this.a, ix = this.ix;
+    const d = this.buf[this.w];
+    this.l1 += (d - this.l1) * this.lc; this.l2 += (this.l1 - this.l2) * this.lc;
+    let y = x - this.fb * this.l2;
+    for (let i = ix, e = AP_N * K; i < e; i += K) {
+      const s = st[i], v = y - a * s;
+      y = a * v + s; st[i] = v;
     }
-    case W_TRI: return 1 - 4 * Math.abs(p - 0.5);
-    case W_SHARK: return 0.55 * (1 - 4 * Math.abs(p - 0.5)) + 0.55 * (2 * p - 1 - blep(p, dt));
-    default: return Math.sin(6.283185307179586 * p);
+    this.ix = ix + 1 === K ? 0 : ix + 1;
+    this.buf[this.w] = y;
+    this.w = this.w + 1 === this.buf.length ? 0 : this.w + 1;
+    return this.l2;
   }
 }
 
-const KBD = { off: 0, "1/3": 1 / 3, "2/3": 2 / 3, full: 1 };
-
 class Voice {
   constructor() {
-    this.ph = new Float64Array(3);
-    this.dt = new Float64Array(3);        // per-osc phase step this block
-    this.drift = new Float64Array(3);     // the walk, in units of the drift span
-    this.driftT = new Float64Array(3);
+    this.ph1 = 0; this.ph2 = 0; this.o2 = 0;
+    this.drift = new Float64Array(2);     // the walk, in units of the drift span
+    this.driftT = new Float64Array(2);
     this.s = new Float64Array(4);         // the four ladder stages
     this.fb = 0;
-    this.env = 0; this.stage = 0;         // loudness contour: 0 idle 1 atk 2 dec 3 rel
-    this.fenv = 0; this.fstage = 0;       // filter contour
+    this.env = 0; this.stage = 0;         // the ADSR: 0 idle 1 atk 2 dec 3 rel
+    this.vca = 0; this.on = false;        // the amplifier's own gain
     this.note = 60; this.logF = Math.log2(261.63); this.logT = this.logF; this.glideC = 1;
-    this.id = 0; this.held = false; this.vel = 1; this.age = 0;
-    this.osc3 = 0;                        // last osc 3 sample, the mod source
-    // this block's filter constants
-    this.g = 0.1; this.k = 0; this.mk = 1;
-    this.attC = 1; this.decC = 0; this.relC = 0; this.susL = 0.75;
-    this.fattC = 1; this.fdecC = 0; this.frelC = 0; this.fsusL = 0.6;
+    this.id = 0; this.held = false; this.vel = 1;
   }
-  active() { return this.stage !== 0; }
+  active() { return this.on; }
   reset() {
-    this.s.fill(0); this.fb = 0;
-    for (let i = 0; i < 3; i++) this.ph[i] = 0;
+    this.s.fill(0); this.fb = 0; this.ph1 = 0; this.ph2 = 0; this.o2 = 0;
+    this.env = 0; this.vca = 0;
   }
 }
 
@@ -198,14 +225,15 @@ class LadderProcessor extends AudioWorkletProcessor {
     const a = (name, defaultValue) => ({ name, defaultValue, minValue: 0, maxValue: 1, automationRate: "a-rate" });
     const k = (name, defaultValue, minValue = 0, maxValue = 1) => ({ name, defaultValue, minValue, maxValue, automationRate: "k-rate" });
     return [
-      // The four track sliders (cutoff / emphasis / contour amount / decay).
+      // The four track sliders (cutoff / emphasis / envelope amount / decay).
       a("cutoff", 0.5), a("emphasis", 0.5), a("contour", 0.5), k("decay", 0.4),
       // The mixer.
-      k("osc1", 0.55), k("osc2", 0.45), k("osc3", 0.35), k("noise", 0),
-      k("osc2freq", 0, -7, 7), k("osc3freq", 0, -7, 7),
+      k("osc1", 0.55), k("osc2", 0.45), k("noise", 0), k("osc2freq", 0, -7, 7),
       // The panel.
-      k("fatk", 0), k("fdec", 0.45), k("fsus", 0.6), k("atk", 0.05), k("sus", 0.75),
-      k("mod", 0), k("modmix", 0), k("drift", 0.25), k("tune", 0, -1, 1),
+      k("atk", 0.05), k("sus", 0.6), k("rel", 0.35),
+      k("mod", 0), k("rate", 0.44), k("pitchamt", 0.05), k("cutamt", 0), k("pwamt", 0),
+      k("env2", 0), k("fm", 0), k("hpf", 0), k("spring", 0),
+      k("drift", 0.25), k("tune", 0, -1, 1),
     ];
   }
 
@@ -217,22 +245,19 @@ class LadderProcessor extends AudioWorkletProcessor {
     this.queue = new EventQueue();
     this.voices = [];
     for (let i = 0; i < NV; i++) this.voices.push(new Voice());
-    this.waves = [W_SAW, W_SAW, W_TRI];
-    this.ranges = [0, 0, -1];
-    this.kbd = 1 / 3;
-    this.osc3kbd = 1; this.oscmod = 0; this.filtmod = 0; this.decsw = 1;
-    this.mono = 0; this.pink = 0;
+    this.waves = [W_SAW, W_SAW];
+    this.ranges = [0, 0];
+    this.kbd = 0.5; this.sync = 0; this.envneg = 0; this.gate = 0; this.osc2only = 0;
+    this.mono = 0; this.prio = 0; this.multi = 0;
+    this.modwave = M_SINE;
     this.glideSec = 0;
-    this.noteId = 0;
-    // Mono mode's held notes, lowest wins. A small fixed table: a sequencer
+    // Mono mode's held notes, oldest first. A small fixed table: a sequencer
     // never holds more than a chord.
     this.heldN = new Float64Array(16); this.heldId = new Float64Array(16); this.heldF = new Float64Array(16);
     this.nHeld = 0;
-    // The noise: one source for the machine, written per block at 2x.
-    this.nz = new Float64Array(BLK * 2);
-    this.pk0 = 0; this.pk1 = 0; this.pk2 = 0;
-    this.nzLP = 0;                        // the wheel's noise, slowed to a wobble
-    this.nzLPc = 1 - Math.exp(-2 * Math.PI * 12 / sr);
+    this.nz = new Float64Array(BLK * 2);   // the noise, one source, at 2x
+    this.md = new Float64Array(BLK * 2);   // the modulation oscillator, at 2x
+    this.mph = 0; this.sh = Math.random() * 2 - 1;
     // The 2x mix bus and its decimator (2-pole Butterworth at 0.45 sr).
     this.bus = new Float64Array(BLK * 2);
     const wc = Math.tan(Math.PI * 0.45 * sr / this.sr2);
@@ -240,7 +265,10 @@ class LadderProcessor extends AudioWorkletProcessor {
     this.db0 = w2 / a0; this.db1 = 2 * this.db0; this.db2 = this.db0;
     this.da1 = (2 * (w2 - 1)) / a0; this.da2 = (1 - kk + w2) / a0;
     this.dx1 = 0; this.dx2 = 0; this.dy1 = 0; this.dy2 = 0;
-    this.dcX = 0; this.dcY = 0;
+    this.dcX = 0; this.dcY = 0; this.hp = 0;
+    this.springs = [new Spring(sr, 0.0331, 0.62, 0.88), new Spring(sr, 0.0413, 0.58, 0.86)];
+    this.sphp = 0; this.sphpc = 1 - Math.exp(-2 * Math.PI * 200 / sr);
+    this.springOn = false;
     this.allOff = undefined;
     this.port.onmessage = (e) => this.onMessage(e.data);
   }
@@ -257,23 +285,22 @@ class LadderProcessor extends AudioWorkletProcessor {
       this.queue.keepOffsBefore(at);
       this.allOff = at;
     } else if (m.type === "set") {
-      if (m.waves) for (let i = 0; i < 3; i++) if (m.waves[i] != null) this.waves[i] = m.waves[i] | 0;
-      if (m.ranges) for (let i = 0; i < 3; i++) if (m.ranges[i] != null) this.ranges[i] = +m.ranges[i];
-      if (m.kbd !== undefined) this.kbd = KBD[m.kbd] ?? 1 / 3;
-      if (m.osc3kbd !== undefined) this.osc3kbd = m.osc3kbd ? 1 : 0;
-      if (m.oscmod !== undefined) this.oscmod = m.oscmod ? 1 : 0;
-      if (m.filtmod !== undefined) this.filtmod = m.filtmod ? 1 : 0;
-      if (m.decsw !== undefined) this.decsw = m.decsw ? 1 : 0;
-      if (m.pink !== undefined) this.pink = m.pink ? 1 : 0;
+      if (m.waves) for (let i = 0; i < 2; i++) if (m.waves[i] != null) this.waves[i] = m.waves[i] | 0;
+      if (m.ranges) for (let i = 0; i < 2; i++) if (m.ranges[i] != null) this.ranges[i] = +m.ranges[i];
+      if (m.kbd !== undefined) this.kbd = KBD[m.kbd] ?? 0.5;
+      if (m.sync !== undefined) this.sync = m.sync ? 1 : 0;
+      if (m.envneg !== undefined) this.envneg = m.envneg ? 1 : 0;
+      if (m.gate !== undefined) this.gate = m.gate ? 1 : 0;
+      if (m.osc2only !== undefined) this.osc2only = m.osc2only ? 1 : 0;
+      if (m.modwave !== undefined) this.modwave = m.modwave | 0;
+      if (m.prio !== undefined) this.prio = PRIO[m.prio] ?? 0;
+      if (m.multi !== undefined) this.multi = m.multi ? 1 : 0;
       if (m.glide !== undefined) this.glideSec = Math.max(0, +m.glide || 0);
       if (m.mono !== undefined) {
         const mono = m.mono ? 1 : 0;
-        if (mono !== this.mono) {
-          // Changing the keyboard's priority lets everything go: a held
-          // note is the other mode's.
-          for (const v of this.voices) if (v.stage) { v.held = false; v.stage = 3; v.fstage = 3; }
-          this.nHeld = 0;
-        }
+        // Changing the keyboard lets everything go: a held note is the other
+        // mode's.
+        if (mono !== this.mono) this.releaseAll();
         this.mono = mono;
       }
     } else if (m.type === "dispose") {
@@ -282,57 +309,59 @@ class LadderProcessor extends AudioWorkletProcessor {
   }
 
   // ---- the keyboard ---------------------------------------------------------
-  startVoice(v, ev, glide, retrigger) {
-    const was = v.stage !== 0;
-    v.logT = Math.log2(ev.freq);
-    if (!was || glide <= 0) { v.logF = v.logT; v.glideC = 1; }
-    else v.glideC = 1 - Math.exp(-3 / Math.max(1, glide * this.sr / BLK));
-    v.note = ev.note; v.id = ev.id; v.held = true; v.vel = ev.vel; v.age = 0;
+  glideTo(v, freq, glide) {
+    v.logT = Math.log2(freq);
+    if (glide > 0) v.glideC = 1 - Math.exp(-3 / Math.max(1, glide * this.sr / BLK));
+    else { v.logF = v.logT; v.glideC = 1; }
+  }
+
+  startVoice(v, ev, glide) {
+    const was = v.on;
+    this.glideTo(v, ev.freq, was ? glide : 0);
+    v.note = ev.note; v.id = ev.id; v.held = true; v.vel = ev.vel;
     if (!was) v.reset();
-    if (retrigger || !was) {
-      // An analog contour retriggers from where it is: no reset to zero, so a
-      // note landing on a ringing one has no step in it.
-      v.stage = 1; v.fstage = 1;
+    // An analog envelope retriggers from where it is: no reset to zero, so a
+    // note landing on a ringing one has no step in it.
+    v.on = true; v.stage = 1;
+  }
+
+  // Which held key has the oscillators.
+  pickHeld() {
+    let b = this.nHeld - 1;
+    if (this.prio) for (let i = 0; i < this.nHeld; i++) {
+      if (this.prio === 1 ? this.heldN[i] < this.heldN[b] : this.heldN[i] > this.heldN[b]) b = i;
     }
+    return b;
   }
 
   noteOn(ev) {
     const glide = ev.glide > 0 ? ev.glide : this.glideSec;
     if (this.mono) {
       const v = this.voices[0];
-      // Low-note priority, single trigger: the lowest held key is the pitch,
-      // and only a note arriving on an open keyboard starts the contours.
       if (this.nHeld < 16) { this.heldN[this.nHeld] = ev.note; this.heldId[this.nHeld] = ev.id; this.heldF[this.nHeld] = ev.freq; this.nHeld++; }
-      let lo = 0;
-      for (let i = 1; i < this.nHeld; i++) if (this.heldN[i] < this.heldN[lo]) lo = i;
-      const wasHeld = v.held && v.stage !== 0;
-      if (this.heldN[lo] === ev.note || !wasHeld) {
-        if (wasHeld) {
-          // Legato onto a lower note: the pitch moves, the contours do not.
-          v.logT = Math.log2(ev.freq);
-          v.glideC = glide > 0 ? 1 - Math.exp(-3 / Math.max(1, glide * this.sr / BLK)) : 1;
-          if (glide <= 0) v.logF = v.logT;
-          v.note = ev.note; v.id = ev.id;
-        } else {
-          this.startVoice(v, ev, glide, true);
-        }
+      const b = this.pickHeld();
+      if (!v.held || !v.on) this.startVoice(v, ev, glide);
+      else if (this.heldId[b] === ev.id) {
+        // Legato: the pitch moves, and the envelope only when multi says so.
+        this.glideTo(v, ev.freq, glide);
+        v.note = ev.note; v.id = ev.id;
+        if (this.multi) { v.stage = 1; v.vel = ev.vel; }
       }
-      v.held = true;
       return;
     }
     // Poly: a free voice, else the quietest one being stolen. Glide is from
-    // whatever that voice last played, as the pooled version did.
+    // whatever that voice last played.
     let pick = -1;
-    for (let i = 0; i < NV; i++) if (!this.voices[i].active()) { pick = i; break; }
+    for (let i = 0; i < NV; i++) if (!this.voices[i].on) { pick = i; break; }
     if (pick < 0) {
       let best = Infinity;
       for (let i = 0; i < NV; i++) {
         const v = this.voices[i];
-        const score = (v.held ? 10 : 0) + v.env;
+        const score = (v.held ? 10 : 0) + v.vca;
         if (score < best) { best = score; pick = i; }
       }
     }
-    this.startVoice(this.voices[pick], ev, glide, true);
+    this.startVoice(this.voices[pick], ev, glide);
   }
 
   noteOff(id) {
@@ -344,15 +373,11 @@ class LadderProcessor extends AudioWorkletProcessor {
       for (; i < this.nHeld; i++) { this.heldN[i] = this.heldN[i + 1]; this.heldId[i] = this.heldId[i + 1]; this.heldF[i] = this.heldF[i + 1]; }
       const v = this.voices[0];
       if (this.nHeld === 0) { v.held = false; return; }
-      // Another key is still down: the pitch goes back to the lowest of them.
-      let lo = 0;
-      for (let j = 1; j < this.nHeld; j++) if (this.heldN[j] < this.heldN[lo]) lo = j;
-      if (this.heldN[lo] !== v.note) {
-        v.logT = Math.log2(this.heldF[lo]);
-        const glide = this.glideSec;
-        v.glideC = glide > 0 ? 1 - Math.exp(-3 / Math.max(1, glide * this.sr / BLK)) : 1;
-        if (glide <= 0) v.logF = v.logT;
-        v.note = this.heldN[lo]; v.id = this.heldId[lo];
+      // Another key is still down: the pitch goes to the one with priority.
+      const b = this.pickHeld();
+      if (this.heldId[b] !== v.id) {
+        this.glideTo(v, this.heldF[b], this.glideSec);
+        v.note = this.heldN[b]; v.id = this.heldId[b];
       }
       return;
     }
@@ -378,6 +403,7 @@ class LadderProcessor extends AudioWorkletProcessor {
 
     for (let base = 0; base < n128; base += BLK) {
       const blk = Math.min(BLK, n128 - base);
+      const n2 = blk * 2;
       const at = startFrame + base;
       if (this.allOff !== undefined && at >= this.allOff) { this.releaseAll(); this.allOff = undefined; }
       while (this.queue.len && this.queue.headAt() <= at) {
@@ -387,144 +413,199 @@ class LadderProcessor extends AudioWorkletProcessor {
 
       const cut = P.cutoff.length > 1 ? P.cutoff[base] : P.cutoff[0];
       const res = P.emphasis.length > 1 ? P.emphasis[base] : P.emphasis[0];
-      const amt = P.contour.length > 1 ? P.contour[base] : P.contour[0];
-      const decay = kv(P.decay);
-      const L1 = kv(P.osc1), L2 = kv(P.osc2), L3 = kv(P.osc3), Ln = kv(P.noise);
-      const f2 = kv(P.osc2freq), f3 = kv(P.osc3freq);
-      const fatk = kv(P.fatk), fdec = kv(P.fdec), fsus = kv(P.fsus), atk = kv(P.atk), sus = kv(P.sus);
-      const mod = kv(P.mod), modmix = kv(P.modmix), drift = kv(P.drift), tune = kv(P.tune);
+      const amt = (P.contour.length > 1 ? P.contour[base] : P.contour[0]) * (this.envneg ? -5 : 5);
+      const L1 = kv(P.osc1), L2 = kv(P.osc2), Ln = kv(P.noise) * 0.5 + 1e-4;
+      const f2 = kv(P.osc2freq), sus = kv(P.sus);
+      const f2w = this.sync ? f2 * 3 : f2;             // sync widens the knob, as on the panel
+      const wheel = kv(P.mod), drift = kv(P.drift), tune = kv(P.tune);
+      const env2 = kv(P.env2) * 3, fm = kv(P.fm) * 2, spring = kv(P.spring), hpf = kv(P.hpf);
+      const pitchMod = wheel * kv(P.pitchamt);          // up to an octave either way
+      const cutMod = wheel * kv(P.cutamt) * 4;          // up to four
+      const pwMod = wheel * kv(P.pwamt) * 0.45;
 
-      // ---- the noise, once for every voice ----
-      const nz = this.nz;
-      for (let i = 0; i < blk * 2; i++) {
-        const w = Math.random() * 2 - 1;
-        if (this.pink) {
-          // Kellet's three-pole pink approximation.
-          this.pk0 = 0.99765 * this.pk0 + w * 0.0990460;
-          this.pk1 = 0.96300 * this.pk1 + w * 0.2965164;
-          this.pk2 = 0.57000 * this.pk2 + w * 1.0526913;
-          nz[i] = (this.pk0 + this.pk1 + this.pk2 + w * 0.1848) * 0.25;
-        } else nz[i] = w;
+      let any = false;
+      for (let vi = 0; vi < NV; vi++) if (this.voices[vi].on) { any = true; break; }
+
+      // ---- the modulation oscillator: one, free-running, notes or not ----
+      const mdt = Math.min(0.45, 0.07 * Math.pow(18571, kv(P.rate)) / sr2);
+      if (!any || wheel <= 0) {
+        const p = this.mph + mdt * n2;
+        if (p >= 1) this.sh = Math.random() * 2 - 1;
+        this.mph = p - Math.floor(p);
+        if (any) for (let i = 0; i < n2; i++) this.md[i] = 0;
+      } else {
+        const md = this.md, w = this.modwave;
+        let p = this.mph;
+        for (let i = 0; i < n2; i++) {
+          p += mdt;
+          if (p >= 1) { p -= 1; this.sh = Math.random() * 2 - 1; }
+          md[i] = w === M_SINE ? Math.sin(6.283185307179586 * p)
+            : w === M_SAW ? -wave(W_SAW, p, mdt, 0)
+            : w === M_RAMP ? wave(W_SAW, p, mdt, 0)
+            : w === M_SQR ? wave(W_SQR, p, mdt, 0.5)
+            : this.sh;
+        }
+        this.mph = p;
       }
-      // The wheel's noise is a wobble, not a hiss: a 12Hz one-pole on it.
-      this.nzLP += (nz[0] - this.nzLP) * this.nzLPc * BLK;
-      const nzMod = Math.max(-1, Math.min(1, this.nzLP * 6));
-
-      // ---- the contours' rates, shared by every voice ----
-      // Attack 1ms..10s, decay 6ms..12s, both exponential in the knob. The
-      // attack aims past full scale and clamps, as a charging cap does.
-      const tAtt = 0.001 * Math.pow(10, 4 * atk), tDec = 0.006 * Math.pow(10, 3.3 * decay);
-      const tFAtt = 0.001 * Math.pow(10, 4 * fatk), tFDec = 0.006 * Math.pow(10, 3.3 * fdec);
-      const attC = 1 - Math.exp(-1.6 / (tAtt * sr2)), decC = Math.exp(-4 / (tDec * sr2));
-      const fattC = 1 - Math.exp(-1.6 / (tFAtt * sr2)), fdecC = Math.exp(-4 / (tFDec * sr2));
-      const relC = this.decsw ? decC : Math.exp(-4 / (0.008 * sr2));
-      const frelC = this.decsw ? fdecC : Math.exp(-4 / (0.008 * sr2));
 
       const bus = this.bus;
-      for (let i = 0; i < blk * 2; i++) bus[i] = 0;
-      let anyActive = false;
-      const gin = 0.8;                          // the mixer into the input pair
-      const kRes = 5.3 * res;                   // the loop gain; 4 is the edge
-      const mk = Math.pow(1 + kRes, 0.2);
-      const driftSpan = drift * 6 / 1200;       // ±6 cents at the top, in octaves
-      const driftStatic = drift * 1.5 / 1200;   // the three never sit exactly together
+      if (any) {
+        for (let i = 0; i < n2; i++) { bus[i] = 0; this.nz[i] = Math.random() * 2 - 1; }
 
-      for (let vi = 0; vi < (this.mono ? 1 : NV); vi++) {
-        const v = this.voices[vi];
-        if (!v.active()) continue;
-        anyActive = true;
-        v.age += blk;
+        // Attack 1ms..10s, decay and release 6ms..12s, exponential in the
+        // knob. The attack aims past full scale and clamps, as a charging cap
+        // does.
+        const attC = 1 - Math.exp(-1.6 / (0.001 * Math.pow(10, 4 * kv(P.atk)) * sr2));
+        const decC = Math.exp(-4 / (0.006 * Math.pow(10, 3.3 * kv(P.decay)) * sr2));
+        const relC = Math.exp(-4 / (0.006 * Math.pow(10, 3.3 * kv(P.rel)) * sr2));
+        const gateC = 1 - Math.exp(-1 / (0.001 * sr2));   // "gate": there at once, less the click
 
-        // ---- pitch: the glide, then each oscillator's own offset ----
-        if (v.glideC < 1) {
-          v.logF += (v.logT - v.logF) * v.glideC;
-          if (Math.abs(v.logT - v.logF) < 1e-5) { v.logF = v.logT; v.glideC = 1; }
+        const kRes = 5.3 * res;                   // the loop gain; 4 is the edge
+        const mk = Math.pow(1 + kRes, 0.2);
+        const driftSpan = drift * 6 / 1200;       // ±6 cents at the top, in octaves
+        const driftStatic = drift * 1.5 / 1200;   // the two never sit exactly together
+        const w1 = this.waves[0], w2 = this.waves[1];
+        const pw10 = PW[w1], pw20 = PW[w2];
+        const md = this.md, nz = this.nz;
+        // The cutoff is worked out every fourth 2x sample, or every other one
+        // while the modulation is on it, which may be at audio rate.
+        const mask = cutMod > 0 ? 1 : 3;
+        const sync = this.sync, only2 = this.osc2only, gate = this.gate;
+
+        for (let vi = 0; vi < NV; vi++) {
+          const v = this.voices[vi];
+          if (!v.on) continue;
+
+          // ---- pitch: the glide, then each oscillator's own offset ----
+          if (v.glideC < 1) {
+            v.logF += (v.logT - v.logF) * v.glideC;
+            if (Math.abs(v.logT - v.logF) < 1e-5) { v.logF = v.logT; v.glideC = 1; }
+          }
+          for (let i = 0; i < 2; i++) {
+            v.driftT[i] = Math.max(-1, Math.min(1, v.driftT[i] + (Math.random() * 2 - 1) * 0.03));
+            v.drift[i] += (v.driftT[i] - v.drift[i]) * 0.003;
+          }
+          const baseLog = v.logF + tune / 12;
+          const dt1 = Math.pow(2, baseLog + this.ranges[0] + v.drift[0] * driftSpan) / sr2;
+          const dt2 = Math.pow(2, baseLog + this.ranges[1] + f2w / 12 + v.drift[1] * driftSpan + driftStatic) / sr2;
+          // Keyboard tracking around middle C.
+          const oct0 = Math.log2(30) + cut * 9.4 + this.kbd * (v.note - 60) / 12;
+          const velLvl = 0.45 + 0.55 * v.vel;
+          const s = v.s;
+          if (!v.held) v.stage = 3;
+          let env = v.env, vca = v.vca, stage = v.stage, g = 0, e2 = 1;
+
+          for (let i = 0; i < n2; i++) {
+            // ---- the envelope, and the VCA it does or does not drive ----
+            if (stage === 1) { env += (1.25 - env) * attC; if (env >= 1) { env = 1; stage = 2; } }
+            else if (stage === 2) env = sus + (env - sus) * decC;
+            else env *= relC;
+            if (gate) { if (stage === 3) vca *= relC; else vca += (1 - vca) * gateC; }
+            else vca = env;
+
+            const m = md[i];
+            if ((i & mask) === 0) {
+              let fc = Math.pow(2, oct0 + amt * env + cutMod * m);
+              if (fc > 18000) fc = 18000; else if (fc < 20) fc = 20;
+              const G = Math.tan(Math.PI * fc / sr2);
+              g = G / (1 + G);
+              if (env2 > 0) e2 = Math.pow(2, env2 * env);
+            }
+
+            // ---- the oscillators ----
+            const pm = pitchMod > 0 ? exp2s(pitchMod * m) : 1;
+            let pw1 = pw10, pw2 = pw20;
+            if (pwMod > 0) {
+              pw1 = Math.max(0.03, Math.min(0.97, pw1 + pwMod * m));
+              pw2 = Math.max(0.03, Math.min(0.97, pw2 + pwMod * m));
+            }
+            const d1 = only2 ? dt1 : dt1 * pm;
+            let p = v.ph1 + d1, wrap = false;
+            if (p >= 1) { p -= 1; wrap = true; }
+            v.ph1 = p;
+            const o1 = wave(w1, p, d1, pw1);
+
+            let d2 = dt2 * pm * e2;
+            if (fm > 0) d2 *= Math.max(0, 1 + fm * o1);   // linear, and it stops at zero
+            if (d2 > 0.45) d2 = 0.45;
+            let o2 = v.o2, cur;
+            if (sync && wrap) {
+              // Osc 1 came round d of a sample ago: osc 2 starts again there,
+              // and the step that makes is rounded off on both sides of it.
+              const d = p / d1;
+              let was = v.ph2 + d2 * (1 - d); if (was >= 1) was -= 1;
+              const J = naive(w2, 0, pw2) - naive(w2, was, pw2);
+              v.ph2 = d * d2;
+              o2 += J * d * d * 0.5;
+              cur = naive(w2, v.ph2, pw2) - J * (1 - d) * (1 - d) * 0.5;
+            } else {
+              p = v.ph2 + d2; if (p >= 1) p -= 1; v.ph2 = p;
+              cur = wave(w2, p, d2, pw2);
+            }
+            v.o2 = cur;
+
+            // ---- the mixer, into the ladder's input pair ----
+            // A -80dB noise floor rides under the mix: it is what lets the
+            // loop start whistling with every oscillator off.
+            const x = cp3(o1 * L1 + o2 * L2 + nz[i] * Ln) * 0.85;
+            let y = tanhA(x - kRes * tanhA(v.fb));
+            let t = (y - s[0]) * g; let yo = t + s[0]; s[0] = yo + t; y = yo;
+            t = (y - s[1]) * g; yo = t + s[1]; s[1] = yo + t; y = yo;
+            t = (y - s[2]) * g; yo = t + s[2]; s[2] = yo + t; y = yo;
+            t = (y - s[3]) * g; yo = t + s[3]; s[3] = yo + t; y = yo;
+            v.fb = y;
+
+            bus[i] += y * mk * vca * velLvl;
+          }
+          v.env = env; v.vca = vca; v.stage = stage;
+          if (stage === 3 && vca < 1e-5) { v.on = false; v.stage = 0; v.env = 0; v.vca = 0; }
         }
-        for (let i = 0; i < 3; i++) {
-          v.driftT[i] += (Math.random() * 2 - 1) * 0.03;
-          if (v.driftT[i] > 1) v.driftT[i] = 1; else if (v.driftT[i] < -1) v.driftT[i] = -1;
-          v.drift[i] += (v.driftT[i] - v.drift[i]) * 0.003;
-        }
-        const baseLog = v.logF + tune / 12;
-        const st1 = 0, st2 = 0.7, st3 = -1;      // the static misalignment, scaled by drift
-        const l1 = baseLog + this.ranges[0] + v.drift[0] * driftSpan + st1 * driftStatic;
-        const l2 = baseLog + this.ranges[1] + f2 / 12 + v.drift[1] * driftSpan + st2 * driftStatic;
-        const l3 = (this.osc3kbd ? baseLog : Math.log2(440) + tune / 12) + this.ranges[2] + f3 / 12 + v.drift[2] * driftSpan + st3 * driftStatic;
-        const fq1 = Math.pow(2, l1), fq2 = Math.pow(2, l2), fq3 = Math.pow(2, l3);
-        v.dt[0] = fq1 / sr2; v.dt[1] = fq2 / sr2; v.dt[2] = fq3 / sr2;
-
-        // ---- the filter's cutoff this block ----
-        // kbd tracking around middle C; the contour adds up to five octaves;
-        // the wheel up to three, from osc 3 / the slowed noise.
-        const modSig = (1 - modmix) * v.osc3 + modmix * nzMod;
-        let oct = Math.log2(30) + cut * 9.4 + this.kbd * (v.note - 60) / 12 + 5 * amt * v.fenv;
-        if (this.filtmod) oct += 3 * mod * modSig;
-        let fc = Math.pow(2, oct);
-        if (fc > 18000) fc = 18000; else if (fc < 20) fc = 20;
-        const G = Math.tan(Math.PI * fc / sr2);
-        const g = G / (1 + G);
-        const pitchMod = this.oscmod ? 5 / 12 * mod : 0;   // ±5 semitones at the top
-        const w1 = this.waves[0], w2 = this.waves[1], w3 = this.waves[2];
-        const velLvl = 0.45 + 0.55 * v.vel;
-        const s = v.s;
-
-        for (let i = 0; i < blk * 2; i++) {
-          // ---- the contours (at 2x, one multiply-add each) ----
-          if (v.stage === 1) { v.env += (1.25 - v.env) * attC; if (v.env >= 1) { v.env = 1; v.stage = 2; } }
-          else if (v.stage === 2) { v.env = sus + (v.env - sus) * decC; }
-          if (!v.held && v.stage !== 3 && v.stage !== 0) v.stage = 3;
-          if (v.stage === 3) { v.env *= relC; if (v.env < 1e-5) { v.env = 0; v.stage = 0; v.fstage = 0; v.fenv = 0; } }
-          if (v.fstage === 1) { v.fenv += (1.25 - v.fenv) * fattC; if (v.fenv >= 1) { v.fenv = 1; v.fstage = 2; } }
-          else if (v.fstage === 2) { v.fenv = fsus + (v.fenv - fsus) * fdecC; }
-          if (!v.held && v.fstage !== 3 && v.fstage !== 0) v.fstage = 3;
-          if (v.fstage === 3) { v.fenv *= frelC; }
-
-          // ---- the oscillators ----
-          const m = pitchMod !== 0 ? exp2s(pitchMod * ((1 - modmix) * v.osc3 + modmix * nzMod)) : 1;
-          let p = v.ph[0] + v.dt[0] * m; if (p >= 1) p -= 1; v.ph[0] = p;
-          const o1 = wave(w1, p, v.dt[0] * m);
-          p = v.ph[1] + v.dt[1] * m; if (p >= 1) p -= 1; v.ph[1] = p;
-          const o2 = wave(w2, p, v.dt[1] * m);
-          p = v.ph[2] + v.dt[2]; if (p >= 1) p -= 1; v.ph[2] = p;
-          const o3 = wave(w3, p, v.dt[2]);
-          v.osc3 = o3;
-
-          // ---- the mixer, into the ladder's input pair ----
-          // The input pair's own noise floor (-80dB) rides under the mix: it
-          // is what lets the loop start whistling with every oscillator off.
-          const x = (o1 * L1 + o2 * L2 + o3 * L3 + nz[i] * (Ln * 0.5 + 1e-4)) * gin;
-          let y = tanhA(x - kRes * tanhA(v.fb));
-          let t = (y - s[0]) * g; let yo = t + s[0]; s[0] = yo + t; y = yo;
-          t = (y - s[1]) * g; yo = t + s[1]; s[1] = yo + t; y = yo;
-          t = (y - s[2]) * g; yo = t + s[2]; s[2] = yo + t; y = yo;
-          t = (y - s[3]) * g; yo = t + s[3]; s[3] = yo + t; y = yo;
-          v.fb = y;
-
-          bus[i] += y * mk * v.env * velLvl;
-        }
-        if (v.stage === 0) v.held = false;
       }
 
-      // ---- decimate the bus, block the DC, the output stage's knee ----
-      // Nothing sounding is digital silence: the decimator and the DC blocker
-      // are let go rather than left ringing down into denormals.
-      if (!anyActive) {
-        this.dx1 = this.dx2 = this.dy1 = this.dy2 = this.dcX = this.dcY = 0;
+      // ---- decimate, block the DC, the highpass, the spring, the knee ----
+      // Nothing sounding is digital silence: the filters are let go rather
+      // than left ringing down into denormals. The spring rings on by itself
+      // until it is under hearing.
+      if (!any && !this.springOn) {
+        this.dx1 = this.dx2 = this.dy1 = this.dy2 = this.dcX = this.dcY = this.hp = this.sphp = 0;
         for (let i = 0; i < blk; i++) o[base + i] = 0;
         continue;
       }
+      if (spring > 0) { if (any) this.springOn = true; }
+      else if (this.springOn) { this.springOn = false; for (const sp of this.springs) sp.clear(); }
+      const wetOn = this.springOn;
+      const dry = wetOn ? Math.cos(spring * Math.PI / 2) : 1, wet = Math.sin(spring * Math.PI / 2) * 0.55;
+      const hc = hpf > 0 ? 1 - Math.exp(-2 * Math.PI * 20 * Math.pow(2, 8 * hpf) / sr) : 0;
+      const S0 = this.springs[0], S1 = this.springs[1];
+      let ring = 0;
       for (let i = 0; i < blk; i++) {
         let y = 0;
-        for (let os = 0; os < 2; os++) {
-          const xn = bus[i * 2 + os];
-          y = this.db0 * xn + this.db1 * this.dx1 + this.db2 * this.dx2 - this.da1 * this.dy1 - this.da2 * this.dy2;
-          this.dx2 = this.dx1; this.dx1 = xn;
-          this.dy2 = this.dy1; this.dy1 = y;
+        if (any) {
+          for (let os = 0; os < 2; os++) {
+            const xn = bus[i * 2 + os];
+            y = this.db0 * xn + this.db1 * this.dx1 + this.db2 * this.dx2 - this.da1 * this.dy1 - this.da2 * this.dy2;
+            this.dx2 = this.dx1; this.dx1 = xn;
+            this.dy2 = this.dy1; this.dy1 = y;
+          }
+          const dz = y - this.dcX + 0.9995 * this.dcY;
+          this.dcX = y; this.dcY = dz;
+          y = dz;
+          if (hc > 0) { this.hp += (y - this.hp) * hc; y -= this.hp; }
         }
-        const dz = y - this.dcX + 0.9995 * this.dcY;
-        this.dcX = y; this.dcY = dz;
-        o[base + i] = tanhA(dz * 1.1);
+        if (wetOn) {
+          this.sphp += (y - this.sphp) * this.sphpc;
+          const x = y - this.sphp;
+          const r = S0.run(x) + S1.run(x);
+          const ar = r < 0 ? -r : r; if (ar > ring) ring = ar;
+          y = y * dry + r * wet;
+        }
+        o[base + i] = tanhA(y * 1.1);
       }
+      if (!any && wetOn) {
+        // Quiet for a quarter of a second, which is several trips round the loop.
+        this.quiet = ring < 1e-5 ? (this.quiet || 0) + blk : 0;
+        if (this.quiet > sr / 4) { this.quiet = 0; this.springOn = false; S0.clear(); S1.clear(); }
+      } else this.quiet = 0;
     }
     return true;
   }
@@ -565,11 +646,11 @@ export function ladderReady(ctx) { return !!ctx && _ready.has(ctx); }
 // Keys are `ldr` + short key -> `ladder_<short>` / `ladder.<short>`; the
 // oscillator bank's are its old unprefixed ones. The lists, the ranges, the
 // defaults and the patches are data in engineData.js; re-exported here.
-import { LADDER_RANGES, LADDER_TARGET_KEYS, LADDER_WAVES } from "./engineData.js";
+import { LADDER_MODWAVES, LADDER_RANGES, LADDER_TARGET_KEYS, LADDER_WAVES } from "./engineData.js";
 export {
   LADDER_NUM_CTLS, LADDER_SEL_CTLS, LADDER_MOD_KEYS, LADDER_TARGET_KEYS, LADDER_DETUNE_CTLS, LADDER_NUM_KEYS, LADDER_SEL_KEYS,
   LADDER_MOD_RANGE, LADDER_MOD_LABELS, LADDER_DEFAULTS, ladderFromUnit,
-  LADDER_WAVES, LADDER_RANGES, LADDER_OSC_NUM_CTLS, LADDER_OSC_SEL_CTLS,
+  LADDER_WAVES, LADDER_MODWAVES, LADDER_RANGES, LADDER_OSC_NUM_CTLS, LADDER_OSC_SEL_CTLS,
   LADDER_TONE_NAMES, ladderToneDescription, ladderTone,
 } from "./engineData.js";
 
@@ -597,20 +678,19 @@ export function buildLadderWorkletVoice(output) {
 
   const PARAM_OF = {
     harm: "cutoff", timb: "emphasis", morph: "contour", decay: "decay",
-    osc1: "osc1", osc2: "osc2", osc3: "osc3", noise: "noise",
-    osc2freq: "osc2freq", osc3freq: "osc3freq",
+    osc1: "osc1", osc2: "osc2", noise: "noise", osc2freq: "osc2freq",
   };
-  // `ladder_<k>` reaches `ldr<k>`; for the detunes that is an alias of the
+  // `ladder_<k>` reaches `ldr<k>`; for the detune that is an alias of the
   // bank's own key (ldrosc2freq -> osc2freq).
   for (const k of LADDER_TARGET_KEYS) PARAM_OF[`ldr${k}`] = k;
 
   const P = {};
   for (const name of Object.values(PARAM_OF)) P[name] = node.parameters.get(name);
   const post = (m) => { try { node.port.postMessage(m); } catch {} };
-  const waveIdx = (w) => { const i = LADDER_WAVES.indexOf(String(w)); return i < 0 ? 2 : i; };
+  const waveIdx = (w) => { const i = LADDER_WAVES.indexOf(String(w)); return i < 0 ? 1 : i; };
 
-  const waves = [2, 2, 0];
-  const ranges = [0, 0, -1];
+  const waves = [1, 1];
+  const ranges = [0, 0];
   let noteId = 0;
   let glide = 0;
   const paramFor = (key) => P[PARAM_OF[key]] ?? null;
@@ -619,7 +699,7 @@ export function buildLadderWorkletVoice(output) {
     nodes: [{ dispose() { try { node.port.postMessage({ type: "dispose" }); } catch {} try { node.disconnect(); } catch {} } }],
     setGlide: (g) => { glide = Math.max(0, Number(g) || 0); post({ type: "set", glide }); },
     setParam: (key, val) => {
-      const osc = /^osc([123])(wave|range)$/.exec(key);
+      const osc = /^osc([12])(wave|range)$/.exec(key);
       if (osc) {
         const i = Number(osc[1]) - 1;
         if (osc[2] === "wave") { waves[i] = waveIdx(val); post({ type: "set", waves }); }
@@ -634,12 +714,14 @@ export function buildLadderWorkletVoice(output) {
         return;
       }
       switch (key) {
-        case "noisetype":  post({ type: "set", pink: val === "pink" }); return;
         case "ldrkbd":     post({ type: "set", kbd: String(val) }); return;
-        case "ldrosc3kbd": post({ type: "set", osc3kbd: val !== "off" }); return;
-        case "ldroscmod":  post({ type: "set", oscmod: val === "on" }); return;
-        case "ldrfiltmod": post({ type: "set", filtmod: val === "on" }); return;
-        case "ldrdecsw":   post({ type: "set", decsw: val !== "off" }); return;
+        case "ldrsync":    post({ type: "set", sync: val === "on" }); return;
+        case "ldrenvpol":  post({ type: "set", envneg: val === "-" }); return;
+        case "ldrvca":     post({ type: "set", gate: val === "gate" }); return;
+        case "ldrmodwave": post({ type: "set", modwave: Math.max(0, LADDER_MODWAVES.indexOf(String(val))) }); return;
+        case "ldrmoddest": post({ type: "set", osc2only: val === "osc2" }); return;
+        case "ldrprio":    post({ type: "set", prio: String(val) }); return;
+        case "ldrtrig":    post({ type: "set", multi: val === "multi" }); return;
         case "ldrmode":    post({ type: "set", mono: val === "mono" }); return;
       }
       const p = paramFor(key);

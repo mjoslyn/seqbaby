@@ -374,12 +374,12 @@ export function updatePlaitsControlsVisibility(t) {
         ? { osc1: "osc1", osc2: "osc2",  osc3: "osc3",  osc4: "noise", hide4: false }
         : isContagion
         ? { osc1: "osc1", osc2: "osc2",  osc3: "sub",   osc4: "noise", hide4: false }
-        : { osc1: "osc1", osc2: "osc2",  osc3: "osc3",  osc4: "",    hide4: true };
+        : { osc1: "osc1", osc2: "osc2",  osc3: "",      osc4: "",    hide3: true, hide4: true };
       const oscTips = ENGINE_MACRO_TIPS[t.engineKey]?.osc;
       for (const k of ["osc1", "osc2", "osc3", "osc4"]) {
         const field = oscGroup.querySelector(`.p-${k}`)?.closest(".sq-field");
         if (!field) continue;
-        if (k === "osc4" && oscLabels.hide4) { field.hidden = true; continue; }
+        if ((k === "osc4" && oscLabels.hide4) || (k === "osc3" && oscLabels.hide3)) { field.hidden = true; continue; }
         field.hidden = false;
         const lbl = field.querySelector("label");
         if (lbl) lbl.textContent = oscLabels[k];
@@ -397,7 +397,7 @@ export function updatePlaitsControlsVisibility(t) {
       if (field) field.title = modTips?.[k] ?? "";
     }
   }
-  // Ladder osc-bank group (per-osc range + waveform + osc2/3 freq + noise).
+  // Ladder osc-bank group (per-osc range + waveform, osc 2 freq, noise and the front plate).
   const ladderGroup = t._ladderOscGroupEl || t.el.querySelector(".sq-param-group--ladder");
   if (ladderGroup) ladderGroup.hidden = !isLadder;
   // Silverbox panel controls with no home among the four timbre sliders.

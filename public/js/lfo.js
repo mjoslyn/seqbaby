@@ -265,7 +265,7 @@ export function getModTarget(t, key) {
   if (key.startsWith("halo_")) return t.voice?.getAudioParam?.("hlo" + after(key, "halo_")) ?? null;
   // Siege: siege_tune is the kick's tuning, sgetune on the voice.
   if (key.startsWith("siege_")) return t.voice?.getAudioParam?.("sge" + after(key, "siege_")) ?? null;
-  // Ladder: ladder_fdec is the filter contour's decay, ldrfdec on the voice.
+  // Ladder: ladder_rate is the modulation oscillator's rate, ldrrate on the voice.
   if (key.startsWith("ladder_")) return t.voice?.getAudioParam?.("ldr" + after(key, "ladder_")) ?? null;
   // The filters inside a voice: drift_cut is the cutoff, drfcut on the voice,
   // and connectMod reaches every voice's copy.

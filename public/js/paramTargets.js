@@ -99,8 +99,8 @@ for (const k of HALO_MOD_KEYS) def(`p-hlo${k}`, `halo_${k}`, `halo.${k}`);
 for (const k of SIEGE_MOD_KEYS) def(`p-sge${k}`, `siege_${k}`, `siege.${k}`);
 // The ladder — likewise, `p-ldr*`.
 for (const k of LADDER_MOD_KEYS) def(`p-ldr${k}`, `ladder_${k}`, `ladder.${k}`);
-// ...and osc 2 / 3's detune, whose controls keep the bank's unprefixed class.
-for (const k of ["osc2freq", "osc3freq"]) def(`p-${k}`, `ladder_${k}`, `ladder.${k}`);
+// ...and osc 2's detune, whose control keeps the bank's unprefixed class.
+def("p-osc2freq", "ladder_osc2freq", "ladder.osc2freq");
 // The filters inside a voice: `p-drfcut` is `drift_cut` and `drift.cut`.
 for (const m of VOICE_FILTER_MODS) def(`p-${m.param}`, `${m.ns}_${m.k}`, `${m.ns}.${m.k}`);
 // The breath — likewise, `p-brt*`.
@@ -341,9 +341,8 @@ export const CONTROL_LABELS = {
   "p-vmode1": "filter 1 mode", "p-vpoles": "filter 1 slope", "p-vmode2": "filter 2 mode",
   "p-vroute": "filter routing", "p-vsat": "saturation curve", "p-vsubwave": "sub waveform",
   "p-vsync": "hard sync", "p-vuni": "unison voices",
-  "p-osc1range": "osc 1 range", "p-osc2range": "osc 2 range", "p-osc3range": "osc 3 range",
-  "p-osc1wave": "osc 1 wave", "p-osc2wave": "osc 2 wave", "p-osc3wave": "osc 3 wave",
-  "p-noisetype": "noise colour",
+  "p-osc1range": "osc 1 range", "p-osc2range": "osc 2 range",
+  "p-osc1wave": "osc 1 wave", "p-osc2wave": "osc 2 wave",
   // The prism's four amount knobs are all drawn "amt" beside their module's
   // select, so the menu and the undo label need the module named.
   ...Object.fromEntries(PRISM_KNOBS.map(k => [`fx-prism-${k}`, PRISM_KNOB_LABELS[k]])),
@@ -393,7 +392,7 @@ export const CONTROL_LABELS = {
   ...Object.fromEntries(SIEGE_MOD_KEYS.map(k => [`p-sge${k}`, SIEGE_MOD_LABELS[k]])),
   "p-sgemode": "drive type", "p-sgegate": "trig or gate", "p-sgehpf": "low cut", "p-sgelock": "pitch lock", "sq-siege__tone": "siege kick",
   ...Object.fromEntries(LADDER_MOD_KEYS.map(k => [`p-ldr${k}`, LADDER_MOD_LABELS[k]])),
-  "p-osc2freq": LADDER_MOD_LABELS.osc2freq, "p-osc3freq": LADDER_MOD_LABELS.osc3freq,
+  "p-osc2freq": LADDER_MOD_LABELS.osc2freq,
   ...Object.fromEntries(ORACLE_MOD_KEYS.map(k => [`p-orc${k}`, ORACLE_MOD_LABELS[k]])),
   "sq-oracle__tone": "oracle patch",
   ...Object.fromEntries(AURORA_MOD_KEYS.map(k => [`p-aur${k}`, AURORA_MOD_LABELS[k]])),
@@ -412,8 +411,9 @@ export const CONTROL_LABELS = {
   ...Object.fromEntries(VOICE_FILTER_MODS.map(m => [`p-${m.param}`, m.label])),
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => [`p-brt${k}`, BREATH_MOD_LABELS[k]])),
   "p-brtkind": "breath exciter", "p-brtmode": "poly or mono", "sq-breath__tone": "breath instrument",
-  "p-ldrkbd": "keyboard tracking", "p-ldrosc3kbd": "osc 3 keyboard control", "p-ldroscmod": "oscillator modulation",
-  "p-ldrfiltmod": "filter modulation", "p-ldrdecsw": "decay switch", "p-ldrmode": "poly or mono", "sq-ladder__tone": "ladder patch",
+  "p-ldrkbd": "keyboard tracking", "p-ldrsync": "hard sync", "p-ldrenvpol": "envelope direction", "p-ldrvca": "vca mode",
+  "p-ldrmodwave": "modulation wave", "p-ldrmoddest": "pitch modulation goes to", "p-ldrprio": "note priority",
+  "p-ldrtrig": "envelope trigger", "p-ldrmode": "poly or mono", "sq-ladder__tone": "ladder patch",
   "sq-silverbox__tone": "silverbox patch", "sq-contagion__tone": "contagion patch", "sq-snarl__tone": "snarl patch",
   "sq-drift__tone": "drift patch", "sq-tines__tone": "tines patch",
   "p-bsamp": "bass amp", "p-bscab": "bass cabinet",
@@ -555,21 +555,20 @@ export const PARAM_DESCRIPTIONS = {
 
   // ── controls with no lfo or automation target: keyed by class ──
   // Ladder oscillator bank.
-  "p-osc1range": "octave for oscillator 1, in organ footages. lo is the LFO range, seven octaves under 8'",
-  "p-osc2range": "octave for oscillator 2, in organ footages. lo is the LFO range",
-  "p-osc3range": "octave for oscillator 3, in organ footages. lo makes it the mod wheel's LFO",
-  "p-osc1wave":  "waveform for oscillator 1: the machine's six, triangle to narrow pulse",
+  "p-osc1range": "octave for oscillator 1, in organ footages",
+  "p-osc2range": "octave for oscillator 2, in organ footages",
+  "p-osc1wave":  "waveform for oscillator 1. The square and the pulse are the two whose width can be modulated",
   "p-osc2wave":  "waveform for oscillator 2",
-  "p-osc3wave":  "waveform for oscillator 3, which is also the mod wheel's source",
-  "p-osc2freq":  "oscillator 2's tuning against oscillator 1, seven semitones either way, continuous",
-  "p-osc3freq":  "oscillator 3's tuning against oscillator 1 (or against A440 with its keyboard control off)",
-  "p-noisetype": "noise colour: white or pink",
-  "p-ldrkbd":    "how much of the keyboard the cutoff follows: off, a third, two thirds, all. At full, a whistling filter plays in tune",
-  "p-ldrosc3kbd": "whether oscillator 3 follows the keyboard. Off, it sits at a fixed pitch: the LFO",
-  "p-ldroscmod": "sends the mod wheel's source to oscillators 1 and 2: vibrato, or FM once osc 3 is in an audio range",
-  "p-ldrfiltmod": "sends the mod wheel's source to the filter's cutoff",
-  "p-ldrdecsw":  "the decay switch. On, a note releases at its decay time; off, it stops a few milliseconds after the step",
-  "p-ldrmode":   "poly plays every note it is given, six at once. Mono is the machine: low note priority, single trigger, the track's glide",
+  "p-osc2freq":  "oscillator 2's tuning against oscillator 1, seven semitones either way, or three times that with sync on",
+  "p-ldrsync":   "hard sync: oscillator 2 starts again every time oscillator 1 does, so its tuning becomes a tone colour",
+  "p-ldrkbd":    "how much of the keyboard the cutoff follows: off, half, all. At full, a whistling filter plays in tune",
+  "p-ldrenvpol": "whether the envelope opens the filter or shuts it",
+  "p-ldrvca":    "what works the volume. Env is the envelope; kb rls holds the note flat while it lasts and leaves the envelope to the filter",
+  "p-ldrmodwave": "the modulation oscillator's wave, or sample and hold",
+  "p-ldrmoddest": "whether the pitch modulation reaches both oscillators or osc 2 alone, which is the one to pick with sync on",
+  "p-ldrprio":   "in mono, which held note plays: the last, the lowest or the highest",
+  "p-ldrtrig":   "in mono, whether a note arriving while another is held restarts the envelope",
+  "p-ldrmode":   "poly plays every note it is given, six at once. Mono is the machine, with the track's glide",
   // Contagion filter selects the markup only labels in passing.
   "p-vmode1": "what filter 1 does with the signal",
   "p-vmode2": "what filter 2 does with the signal",

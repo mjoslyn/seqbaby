@@ -340,8 +340,7 @@ input[type="range"] { accent-color: var(--accent); }
 .sq-manifold__f[data-knob],
 .sq-trellis__f[data-knob],
 .sq-breath__f[data-knob],
-.sq-ladder__freq[data-knob],
-.sq-ladder__noise[data-knob] {
+.sq-ladder__freq[data-knob] {
   flex-direction: column;
   align-items: center;
   gap: 2px;
@@ -364,8 +363,7 @@ input[type="range"] { accent-color: var(--accent); }
 .sq-manifold__f[data-knob] > span,
 .sq-trellis__f[data-knob] > span,
 .sq-breath__f[data-knob] > span,
-.sq-ladder__freq[data-knob] > span,
-.sq-ladder__noise[data-knob] > span {
+.sq-ladder__freq[data-knob] > span {
   font-size: 10px;
   line-height: 1.1;
   max-width: 100%;
@@ -963,12 +961,10 @@ body.view-mix .sq-add-track-row { display: none; }
   gap: 6px;
   font-size: 11px;
 }
-.sq-param-group--ladder .sq-ladder__osc-lbl { min-width: 32px; color: var(--fg-dim); }
+.sq-param-group--ladder .sq-ladder__osc-lbl { min-width: 40px; color: var(--fg-dim); }
 .sq-param-group--ladder .sq-ladder__freq { display: inline-flex; align-items: center; gap: 4px; }
 .sq-param-group--ladder .sq-ladder__freq .sq-knob { --knob-size: 38px; }
 .sq-param-group--ladder select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--ladder .sq-ladder__noise { display: flex; align-items: center; gap: 6px; }
-.sq-param-group--ladder .sq-ladder__noise .sq-knob { --knob-size: 38px; }
 .sq-param-group--contagion { border-color: color-mix(in oklab, #6ec6ff 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
 .sq-param-group--contagion[hidden] { display: none !important; }
 .sq-param-group--contagion .sq-contagion__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
@@ -4360,16 +4356,6 @@ a.sq-modal__ok:active { transform: translateY(1px); }
   .sq-param-group :is(.sq-contagion__row, .sq-drone__row, .sq-hexop__row, .sq-sub__row, .sq-vox__row, .sq-lancet__row, .sq-halo__row, .sq-siege__row, .sq-oracle__row, .sq-aurora__row, .sq-hellsine__row, .sq-manifold__row, .sq-trellis__row, .sq-breath__row, .sq-ladder__osc-row, .sq-gran__row) > input[type="text"] { flex: 1 1 100%; min-width: 0; }
   .sq-param-group :is(.sq-contagion__f, .sq-drone__f, .sq-hexop__f, .sq-sub__f, .sq-vox__f, .sq-lancet__f, .sq-halo__f, .sq-siege__f, .sq-oracle__f, .sq-aurora__f, .sq-hellsine__f, .sq-manifold__f, .sq-trellis__f, .sq-breath__f, .sq-ladder__freq) { flex: 0 0 calc((100% - 18px) / 4); min-width: 0; justify-content: flex-start; }
   .sq-param-group :is(.sq-contagion__f, .sq-drone__f, .sq-hexop__f, .sq-sub__f, .sq-vox__f, .sq-lancet__f, .sq-halo__f, .sq-siege__f, .sq-oracle__f, .sq-aurora__f, .sq-hellsine__f, .sq-manifold__f, .sq-trellis__f, .sq-breath__f, .sq-ladder__freq) > span:not(.sq-knob) { color: var(--fg-dim); font-size: 10px; }
-  /* The ladder's noise level and colour sit between its rows, as a card of
-     their own. */
-  .sq-param-group--ladder > .sq-ladder__noise {
-    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 6px;
-    padding: 10px; border-radius: 8px; background: var(--bg-2); border: 1px solid var(--border);
-  }
-  .sq-param-group--ladder > .sq-ladder__noise,
-  .sq-param-group--ladder > .sq-ladder__noise[data-knob] { flex-direction: row; align-items: flex-end; justify-content: flex-start; text-align: left; }
-  .sq-param-group--ladder > .sq-ladder__noise > label { text-align: left; flex: 0 0 100%; color: var(--fg); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; }
-  .sq-param-group--ladder > .sq-ladder__noise > select { flex: 1 1 50%; min-width: 0; }
 
   /* The filter, envelope and compressor as modals: the title a heading on
      its own line, the controls shared out across the width under it. As one

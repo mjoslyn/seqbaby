@@ -504,10 +504,10 @@ note says "see the X section", X is a heading in one of these files.
   sine under a pitch envelope, with a drive (a two-stage wavefolder or a
   clipper) AFTER the amplitude envelope, a 3-pole 30Hz low cut, gate mode
   and pitch lock, in one AudioWorklet. See the siege section.
-- `ladder.js` — **ladder**, the transistor-ladder monosynth after the
-  Minimoog: six-wave oscillators, a mixer that overloads the filter, the
-  4-pole feedback ladder with the saturator in its loop, two contours, the
-  mod wheel, mono low-note priority, in one AudioWorklet. See the ladder
+- `ladder.js` — **ladder**, the two-oscillator semi-modular after the Moog
+  Grandmother: hard sync and linear FM, a mixer that overloads, the 4-pole
+  feedback ladder with the saturator in its loop, one ADSR, a modulation
+  section on a wheel, a highpass and a spring reverb, in one AudioWorklet. See the ladder
   section.
 - `oracle.js` — **oracle**, the poly analog after the Prophet-6: two
   morphing VCOs with slop, a sub, noise, an ADSR, a drive on the summed

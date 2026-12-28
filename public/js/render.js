@@ -226,9 +226,9 @@ export function syncTrackSoundUI(t) {
   set(".p-morph", t.params.morph);
   set(".p-decay", t.params.decay);
   for (const k of ["osc1", "osc2", "osc3", "osc4", "ultra", "fm", "metal",
-                   "osc1range", "osc2range", "osc3range",
-                   "osc1wave", "osc2wave", "osc3wave",
-                   "osc2freq", "osc3freq", "noise", "noisetype",
+                   "osc1range", "osc2range",
+                   "osc1wave", "osc2wave",
+                   "osc2freq", "noise",
                    "sbwave", "sbaccent", "sbtune",
                    ...GRAN_NUM_KEYS, ...GRAN_SEL_KEYS,
                    ...CONTAGION_NUM_KEYS, ...CONTAGION_SEL_KEYS,
@@ -600,20 +600,20 @@ export function syncSiegePanel(t) {
 
 /**
  * The same, for the ladder's panel: the oscillator bank, the mixer, the
- * contours and the switches, plus the four track sliders.
+ * front plate and the switches, plus the four track sliders.
  * @param {Track} t
  */
 export function syncLadderPanel(t) {
   const root = t._ladderOscGroupEl || t.el?.querySelector(".sq-param-group--ladder");
   if (root) {
-    for (const k of ["osc1range", "osc2range", "osc3range", "osc1wave", "osc2wave", "osc3wave",
-                     "osc2freq", "osc3freq", "noise", "noisetype", ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS]) {
+    for (const k of ["osc1range", "osc2range", "osc1wave", "osc2wave",
+                     "osc2freq", "noise", ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS]) {
       const el = root.querySelector(`.p-${k}`);
       if (el && t.params[k] != null) el.value = t.params[k];
     }
   }
   const mix = t._oscMixGroupEl || t.el;
-  for (const k of ["osc1", "osc2", "osc3"]) {
+  for (const k of ["osc1", "osc2"]) {
     const el = mix?.querySelector(`.p-${k}`);
     if (el && t.params[k] != null) el.value = t.params[k];
   }
@@ -838,9 +838,9 @@ export function renderTrack(t) {
   node.querySelector(".p-morph").value = t.params.morph;
   node.querySelector(".p-decay").value = t.params.decay;
   for (const k of ["osc1", "osc2", "osc3", "osc4", "ultra", "fm", "metal",
-                   "osc1range", "osc2range", "osc3range",
-                   "osc1wave",  "osc2wave",  "osc3wave",
-                   "osc2freq",  "osc3freq",  "noise", "noisetype",
+                   "osc1range", "osc2range",
+                   "osc1wave", "osc2wave",
+                   "osc2freq", "noise",
                    "sbwave",   "sbaccent", "sbtune",
                    ...CONTAGION_NUM_KEYS, ...CONTAGION_SEL_KEYS]) {
     const el = node.querySelector(`.p-${k}`);
@@ -1156,16 +1156,16 @@ export function renderTrack(t) {
   node.querySelector(".p-morph").addEventListener("input", e => setParam(t, "morph", Number(e.target.value)));
   node.querySelector(".p-decay").addEventListener("input", e => setParam(t, "decay", Number(e.target.value)));
   for (const k of ["osc1", "osc2", "osc3", "osc4", "ultra", "fm", "metal",
-                   "osc2freq", "osc3freq", "noise", "sbaccent", "sbtune",
+                   "osc2freq", "noise", "sbaccent", "sbtune",
                    ...CONTAGION_NUM_KEYS]) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.addEventListener("input", e => setParam(t, k, Number(e.target.value)));
   }
-  for (const k of ["osc1range", "osc2range", "osc3range"]) {
+  for (const k of ["osc1range", "osc2range"]) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.addEventListener("change", e => setParam(t, k, Number(e.target.value)));
   }
-  for (const k of ["osc1wave", "osc2wave", "osc3wave", "noisetype", "sbwave", ...CONTAGION_SEL_KEYS]) {
+  for (const k of ["osc1wave", "osc2wave", "sbwave", ...CONTAGION_SEL_KEYS]) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.addEventListener("change", e => setParam(t, k, e.target.value));
   }
@@ -1521,7 +1521,7 @@ export function renderTrack(t) {
       setStatus(`manifold "${name}": ${manifoldToneDescription(name)}`);
     });
   }
-  // The ladder: the contours, the wheel, drift and tune, the switches, and
+  // The ladder: the envelope, the modulation, the patch knobs, the switches, and
   // the patches. (The oscillator bank's own controls are wired above with
   // the osc1range / osc1wave / osc2freq / noise keys.)
   for (const k of LADDER_NUM_KEYS) {
