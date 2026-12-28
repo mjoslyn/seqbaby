@@ -563,7 +563,7 @@ export const PARAM_DESCRIPTIONS = {
   "p-ldrsync":   "hard sync: oscillator 2 starts again every time oscillator 1 does, so its tuning becomes a tone colour",
   "p-ldrkbd":    "how much of the keyboard the cutoff follows: off, half, all. At full, a whistling filter plays in tune",
   "p-ldrenvpol": "whether the envelope opens the filter or shuts it",
-  "p-ldrvca":    "what works the volume. Env is the envelope; kb rls holds the note flat while it lasts and leaves the envelope to the filter",
+  "p-ldrvca":    "what works the volume. Env is the envelope; kb rls holds the note flat while it lasts and leaves the envelope to the filter; drone never closes, so each note only moves the pitch, until stop or mute",
   "p-ldrmodwave": "the modulation oscillator's wave, or sample and hold",
   "p-ldrmoddest": "whether the pitch modulation reaches both oscillators or osc 2 alone, which is the one to pick with sync on",
   "p-ldrprio":   "in mono, which held note plays: the last, the lowest or the highest",

@@ -393,13 +393,51 @@ test("ladder: a stop lets go, and a finished note is digital silence", () => {
   assert.ok(db(rms(hard, 0.2, 0.5)) - db(rms(soft, 0.2, 0.5)) > 4);
 });
 
+test("ladder: drone holds past the step, moves with the next note, and is let go", () => {
+  const D = { ...CLEAN, rel: 0.2 };
+  const lvl = (L, a, b) => db(rms(L, a, b));
+  const step = (L, a, b) => { let m = 0; for (let i = Math.round(a * SR); i < b * SR; i++) m = Math.max(m, Math.abs(L[i] - L[i - 1])); return m; };
+  const drone = { drone: true };
+  // One short step, and it is still there at the same level seconds later.
+  let L = render({ secs: 4, set: drone, params: D, notes: [[0.01, 48, 0.1, 1]] }).L;
+  assert.ok(Math.abs(lvl(L, 3.5, 4) - lvl(L, 0.3, 0.8)) < 0.5, "holds");
+  // The envelope still lets go of the filter when the step ends.
+  const F = { ...D, cutoff: 0.25, contour: 0.8 };
+  L = render({ secs: 2, set: drone, params: F, notes: [[0.01, 48, 0.4, 1]] }).L;
+  assert.ok(db(tone(L, 8 * hz(48), 0.2, 0.4)) - db(tone(L, 8 * hz(48), 1.2, 2)) > 25, "the filter closes");
+  // Poly is ignored: a new note moves the one voice, with no click, soft or hard.
+  const soft = { ...D, cutoff: 0.35 };
+  const r = render({ secs: 2, set: { ...drone, mono: false }, params: soft, notes: [[0.01, 48, 0.1, 1], [0.8, 52, 0.1, 0.2]] });
+  assert.equal(r.inst.voices.filter(v => v.on).length, 1);
+  assert.ok(Math.abs(cents(pitchOf(r.L, 1.2, 1.9), hz(52))) < 3, "on the new pitch");
+  assert.ok(step(r.L, 0.79, 0.85) < step(r.L, 0.4, 0.7) * 1.3, "no step where the note changes");
+  // A chord ends together and leaves the drone where the priority had it.
+  for (const [prio, want] of [["last", 55], ["low", 48], ["high", 55]]) {
+    L = render({ secs: 2, set: { ...drone, prio }, params: D, notes: [[0.01, 48, 0.3, 1], [0.01, 52, 0.3, 1], [0.01, 55, 0.3, 1]] }).L;
+    assert.ok(Math.abs(cents(pitchOf(L, 1, 1.9), hz(want))) < 3, `${prio}: ${pitchOf(L, 1, 1.9).toFixed(1)}`);
+  }
+  // Every way out ends in silence, without a click: a stop, a mute, another mode.
+  for (const m of [{ type: "off", when: 1 }, { type: "letgo", when: 1 }, { type: "set", drone: false }, { type: "set", drone: false, gate: true }]) {
+    L = render({ secs: 3, set: drone, params: soft, notes: [[0.01, 48, 0.1, 1]], events: [[1, m]] }).L;
+    assert.ok(lvl(L, 0.7, 0.95) > -30, "sounding until then");
+    assert.ok(step(L, 0.99, 1.1) < step(L, 0.5, 0.9) * 1.3, `${JSON.stringify(m)} clicks`);
+    assert.ok(L.subarray(Math.round(2.5 * SR)).every(x => x === 0), `${JSON.stringify(m)} leaves something`);
+  }
+  // Let go ahead of time: a note due before it plays, one due after does not.
+  L = render({ secs: 3, set: drone, params: D, notes: [[0.3, 48, 0.1, 1], [1.2, 60, 0.1, 1]], events: [[0, { type: "letgo", when: 1 }]] }).L;
+  assert.ok(lvl(L, 0.5, 0.9) > -30 && L.subarray(Math.round(2.5 * SR)).every(x => x === 0));
+  // A note over a drone still fading into the envelope mode has no step in it.
+  L = render({ secs: 2, set: drone, params: { ...soft, rel: 0.6, atk: 0.5 }, notes: [[0.01, 48, 0.1, 1], [1.05, 48, 0.5, 1]], events: [[1, { type: "set", drone: false }]] }).L;
+  assert.ok(step(L, 1.04, 1.08) < step(L, 0.5, 0.9) * 1.3, "taken over without a click");
+});
+
 test("ladder: every patch plays at a sane level and under full scale", () => {
   const w = (name) => W[name] ?? W.sawtooth;
   for (const name of LADDER_TONE_NAMES) {
     const t = ladderTone(name);
     const set = {
       waves: [w(t.osc1wave), w(t.osc2wave)], ranges: [t.osc1range, t.osc2range],
-      kbd: t.ldrkbd, sync: t.ldrsync === "on", envneg: t.ldrenvpol === "-", gate: t.ldrvca === "gate", modwave: M[t.ldrmodwave],
+      kbd: t.ldrkbd, sync: t.ldrsync === "on", envneg: t.ldrenvpol === "-", gate: t.ldrvca === "gate", drone: t.ldrvca === "drone", modwave: M[t.ldrmodwave],
       osc2only: t.ldrmoddest === "osc2", prio: t.ldrprio, multi: t.ldrtrig === "multi", mono: t.ldrmode === "mono",
     };
     const params = { cutoff: t.harm, emphasis: t.timb, contour: t.morph, decay: t.decay, osc1: t.osc1, osc2: t.osc2, noise: t.noise, osc2freq: t.osc2freq };

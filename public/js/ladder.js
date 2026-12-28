@@ -25,7 +25,11 @@
 // - **One envelope.** The ADSR moves the filter (envelope amount, up to five
 //   octaves, either way) and opens the VCA. The VCA switch on "gate" (KB RLS
 //   on the panel) has the VCA follow the key instead, letting go at the
-//   release time, which leaves the envelope to the filter alone.
+//   release time, which leaves the envelope to the filter alone. On "drone" a
+//   note opens the VCA and it stays open: the next note only moves the pitch
+//   and fires the envelope at the filter. Always mono, whatever the mode says
+//   (six latched voices would never come back), and let go by a stop, a mute,
+//   a section with no notes in it, or leaving drone.
 // - **The modulation section is one free-running oscillator** for the whole
 //   machine, up to audio rates, and nothing of it is heard until the wheel is
 //   up: each amount knob is the most the wheel can reach. The pitch, the
@@ -138,6 +142,17 @@ class EventQueue {
     this.len = w - h;
     if (this.len === 0) this.head = 0;
   }
+  // Everything but the notes due from limit on: what is already on its way
+  // before then still sounds.
+  dropNotesFrom(limit) {
+    const h = this.head, end = h + this.len;
+    let w = h;
+    for (let r = h; r < end; r++) {
+      if (this.off[r] === 1 || this.at[r] < limit) { if (w !== r) this._move(w, r); w++; }
+    }
+    this.len = w - h;
+    if (this.len === 0) this.head = 0;
+  }
   dropOldest() {
     if (this.len === 0) return;
     this.head++; this.len--;
@@ -210,8 +225,10 @@ class Voice {
     this.fb = 0;
     this.env = 0; this.stage = 0;         // the ADSR: 0 idle 1 atk 2 dec 3 rel
     this.vca = 0; this.on = false;        // the amplifier's own gain
+    this.latched = false;                 // drone: the VCA is open, key or no key
+    this.tail = false;                    // a drone let go, fading on its own VCA
     this.note = 60; this.logF = Math.log2(261.63); this.logT = this.logF; this.glideC = 1;
-    this.id = 0; this.held = false; this.vel = 1;
+    this.id = 0; this.held = false; this.vel = 1; this.lvl = 1;
   }
   active() { return this.on; }
   reset() {
@@ -247,7 +264,8 @@ class LadderProcessor extends AudioWorkletProcessor {
     for (let i = 0; i < NV; i++) this.voices.push(new Voice());
     this.waves = [W_SAW, W_SAW];
     this.ranges = [0, 0];
-    this.kbd = 0.5; this.sync = 0; this.envneg = 0; this.gate = 0; this.osc2only = 0;
+    this.kbd = 0.5; this.sync = 0; this.envneg = 0; this.gate = 0; this.drone = 0; this.osc2only = 0;
+    this.repick = false;
     this.mono = 0; this.prio = 0; this.multi = 0;
     this.modwave = M_SINE;
     this.glideSec = 0;
@@ -284,6 +302,11 @@ class LadderProcessor extends AudioWorkletProcessor {
       const at = Math.max(0, Math.round(m.when * this.sr));
       this.queue.keepOffsBefore(at);
       this.allOff = at;
+    } else if (m.type === "letgo") {
+      // The drone ends here (a mute, a section it is not in).
+      const at = Math.max(0, Math.round(m.when * this.sr));
+      this.queue.dropNotesFrom(at);
+      this.allOff = at;
     } else if (m.type === "set") {
       if (m.waves) for (let i = 0; i < 2; i++) if (m.waves[i] != null) this.waves[i] = m.waves[i] | 0;
       if (m.ranges) for (let i = 0; i < 2; i++) if (m.ranges[i] != null) this.ranges[i] = +m.ranges[i];
@@ -291,6 +314,13 @@ class LadderProcessor extends AudioWorkletProcessor {
       if (m.sync !== undefined) this.sync = m.sync ? 1 : 0;
       if (m.envneg !== undefined) this.envneg = m.envneg ? 1 : 0;
       if (m.gate !== undefined) this.gate = m.gate ? 1 : 0;
+      if (m.drone !== undefined) {
+        // Out of drone a latched note has no end coming, and into it a chord
+        // has five voices too many: either way what is held is let go.
+        const drone = m.drone ? 1 : 0;
+        if (drone !== this.drone) this.releaseAll();
+        this.drone = drone;
+      }
       if (m.osc2only !== undefined) this.osc2only = m.osc2only ? 1 : 0;
       if (m.modwave !== undefined) this.modwave = m.modwave | 0;
       if (m.prio !== undefined) this.prio = PRIO[m.prio] ?? 0;
@@ -300,7 +330,7 @@ class LadderProcessor extends AudioWorkletProcessor {
         const mono = m.mono ? 1 : 0;
         // Changing the keyboard lets everything go: a held note is the other
         // mode's.
-        if (mono !== this.mono) this.releaseAll();
+        if (mono !== this.mono && !this.drone) this.releaseAll();
         this.mono = mono;
       }
     } else if (m.type === "dispose") {
@@ -319,7 +349,11 @@ class LadderProcessor extends AudioWorkletProcessor {
     const was = v.on;
     this.glideTo(v, ev.freq, was ? glide : 0);
     v.note = ev.note; v.id = ev.id; v.held = true; v.vel = ev.vel;
-    if (!was) v.reset();
+    if (!was) { v.reset(); v.lvl = 0.45 + 0.55 * v.vel; }
+    // Taking over a drone that is still fading, with the envelope on the VCA:
+    // it starts from the level that is sounding, or there is a step in it.
+    if (v.tail && !this.gate && !this.drone) v.env = v.vca;
+    v.tail = false; v.latched = !!this.drone;
     // An analog envelope retriggers from where it is: no reset to zero, so a
     // note landing on a ringing one has no step in it.
     v.on = true; v.stage = 1;
@@ -336,7 +370,7 @@ class LadderProcessor extends AudioWorkletProcessor {
 
   noteOn(ev) {
     const glide = ev.glide > 0 ? ev.glide : this.glideSec;
-    if (this.mono) {
+    if (this.mono || this.drone) {
       const v = this.voices[0];
       if (this.nHeld < 16) { this.heldN[this.nHeld] = ev.note; this.heldId[this.nHeld] = ev.id; this.heldF[this.nHeld] = ev.freq; this.nHeld++; }
       const b = this.pickHeld();
@@ -365,27 +399,36 @@ class LadderProcessor extends AudioWorkletProcessor {
   }
 
   noteOff(id) {
-    if (this.mono) {
+    if (this.mono || this.drone) {
       let i = 0;
       while (i < this.nHeld && this.heldId[i] !== id) i++;
       if (i === this.nHeld) return;
       this.nHeld--;
       for (; i < this.nHeld; i++) { this.heldN[i] = this.heldN[i + 1]; this.heldId[i] = this.heldId[i + 1]; this.heldF[i] = this.heldF[i + 1]; }
-      const v = this.voices[0];
-      if (this.nHeld === 0) { v.held = false; return; }
-      // Another key is still down: the pitch goes to the one with priority.
-      const b = this.pickHeld();
-      if (this.heldId[b] !== v.id) {
-        this.glideTo(v, this.heldF[b], this.glideSec);
-        v.note = this.heldN[b]; v.id = this.heldId[b];
-      }
+      if (this.nHeld === 0) this.voices[0].held = false;
+      else this.repick = true;
       return;
     }
     for (const v of this.voices) if (v.held && v.id === id) v.held = false;
   }
 
+  // Another key is still down: the pitch goes to the one with priority. Run
+  // once every event of the block is in, so a chord let go together does not
+  // walk down its own notes on the way out, which a drone would be left on.
+  toHeld() {
+    this.repick = false;
+    if (!this.nHeld) return;
+    const v = this.voices[0], b = this.pickHeld();
+    if (this.heldId[b] === v.id) return;
+    this.glideTo(v, this.heldF[b], this.glideSec);
+    v.note = this.heldN[b]; v.id = this.heldId[b];
+  }
+
   releaseAll() {
-    for (const v of this.voices) v.held = false;
+    for (const v of this.voices) {
+      v.held = false;
+      if (v.latched) { v.latched = false; v.tail = true; }
+    }
     this.nHeld = 0;
   }
 
@@ -405,11 +448,13 @@ class LadderProcessor extends AudioWorkletProcessor {
       const blk = Math.min(BLK, n128 - base);
       const n2 = blk * 2;
       const at = startFrame + base;
-      if (this.allOff !== undefined && at >= this.allOff) { this.releaseAll(); this.allOff = undefined; }
       while (this.queue.len && this.queue.headAt() <= at) {
+        if (this.queue.headAt() >= this.allOff) { this.releaseAll(); this.allOff = undefined; }
         const ev = this.queue.shift();
         if (ev.off) this.noteOff(ev.id); else this.noteOn(ev);
       }
+      if (at >= this.allOff) { this.releaseAll(); this.allOff = undefined; }   // undefined: never
+      if (this.repick) this.toHeld();
 
       const cut = P.cutoff.length > 1 ? P.cutoff[base] : P.cutoff[0];
       const res = P.emphasis.length > 1 ? P.emphasis[base] : P.emphasis[0];
@@ -470,7 +515,8 @@ class LadderProcessor extends AudioWorkletProcessor {
         // The cutoff is worked out every fourth 2x sample, or every other one
         // while the modulation is on it, which may be at audio rate.
         const mask = cutMod > 0 ? 1 : 3;
-        const sync = this.sync, only2 = this.osc2only, gate = this.gate;
+        const sync = this.sync, only2 = this.osc2only;
+        const lvlC = 1 - Math.exp(-1 / (0.003 * sr2));    // a new velocity on a ringing note
 
         for (let vi = 0; vi < NV; vi++) {
           const v = this.voices[vi];
@@ -491,16 +537,17 @@ class LadderProcessor extends AudioWorkletProcessor {
           // Keyboard tracking around middle C.
           const oct0 = Math.log2(30) + cut * 9.4 + this.kbd * (v.note - 60) / 12;
           const velLvl = 0.45 + 0.55 * v.vel;
+          const open = v.latched, gate = this.gate || open || v.tail;
           const s = v.s;
           if (!v.held) v.stage = 3;
-          let env = v.env, vca = v.vca, stage = v.stage, g = 0, e2 = 1;
+          let env = v.env, vca = v.vca, stage = v.stage, lvl = v.lvl, g = 0, e2 = 1;
 
           for (let i = 0; i < n2; i++) {
             // ---- the envelope, and the VCA it does or does not drive ----
             if (stage === 1) { env += (1.25 - env) * attC; if (env >= 1) { env = 1; stage = 2; } }
             else if (stage === 2) env = sus + (env - sus) * decC;
             else env *= relC;
-            if (gate) { if (stage === 3) vca *= relC; else vca += (1 - vca) * gateC; }
+            if (gate) { if (stage === 3 && !open) vca *= relC; else vca += (1 - vca) * gateC; }
             else vca = env;
 
             const m = md[i];
@@ -555,10 +602,12 @@ class LadderProcessor extends AudioWorkletProcessor {
             t = (y - s[3]) * g; yo = t + s[3]; s[3] = yo + t; y = yo;
             v.fb = y;
 
-            bus[i] += y * mk * vca * velLvl;
+            lvl += (velLvl - lvl) * lvlC;
+            bus[i] += y * mk * vca * lvl;
           }
-          v.env = env; v.vca = vca; v.stage = stage;
-          if (stage === 3 && vca < 1e-5) { v.on = false; v.stage = 0; v.env = 0; v.vca = 0; }
+          // Under a drone the envelope can be let go for minutes: not into denormals.
+          v.env = env < 1e-9 ? 0 : env; v.vca = vca; v.stage = stage; v.lvl = lvl;
+          if (stage === 3 && vca < 1e-5) { v.on = false; v.stage = 0; v.env = 0; v.vca = 0; v.tail = false; }
         }
       }
 
@@ -693,6 +742,7 @@ export function buildLadderWorkletVoice(output) {
   const ranges = [0, 0];
   let noteId = 0;
   let glide = 0;
+  let drone = false;
   const paramFor = (key) => P[PARAM_OF[key]] ?? null;
 
   return {
@@ -717,7 +767,7 @@ export function buildLadderWorkletVoice(output) {
         case "ldrkbd":     post({ type: "set", kbd: String(val) }); return;
         case "ldrsync":    post({ type: "set", sync: val === "on" }); return;
         case "ldrenvpol":  post({ type: "set", envneg: val === "-" }); return;
-        case "ldrvca":     post({ type: "set", gate: val === "gate" }); return;
+        case "ldrvca":     drone = val === "drone"; post({ type: "set", gate: val === "gate", drone }); return;
         case "ldrmodwave": post({ type: "set", modwave: Math.max(0, LADDER_MODWAVES.indexOf(String(val))) }); return;
         case "ldrmoddest": post({ type: "set", osc2only: val === "osc2" }); return;
         case "ldrprio":    post({ type: "set", prio: String(val) }); return;
@@ -742,5 +792,8 @@ export function buildLadderWorkletVoice(output) {
       });
     },
     release: (time) => post({ type: "off", when: Math.max(Number(time) || 0, ctx.currentTime) }),
+    // A drone waits for a note that a muted track never gets
+    // (releaseSilencedTracks, signal.js). Off drone, notes end by themselves.
+    releaseHeld: (time) => { if (drone) post({ type: "letgo", when: Math.max(Number(time) || 0, ctx.currentTime) }); },
   };
 }

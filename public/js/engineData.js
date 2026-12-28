@@ -2633,7 +2633,7 @@ export const LADDER_SEL_CTLS = [
   ["sync",    "off",    ["off", "on"]],
   ["kbd",     "1/2",    ["off", "1/2", "full"]],
   ["envpol",  "+",      ["+", "-"]],
-  ["vca",     "env",    ["env", "gate"]],
+  ["vca",     "env",    ["env", "gate", "drone"]],
   ["modwave", "sine",   LADDER_MODWAVES],
   ["moddest", "both",   ["both", "osc2"]],
 ];
@@ -2782,6 +2782,13 @@ const LADDER_TONES = {
     cutoff: 0.62, emph: 0.3, amt: 0, decay: 0.4,
     p: { atk: 0.05, sus: 1, rel: 0.45, mod: 0.8, rate: 0.33, pitchamt: 0.45, cutamt: 0, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0.5, drift: 0.3, tune: 0,
          kbd: "1/2", sync: "off", envpol: "+", vca: "env", modwave: "square", moddest: "both", mode: "mono", prio: "last", trig: "single" },
+  },
+  "slow drone": {
+    d: "the amplifier left open: two saws an octave apart that never stop, the filter breathing over them. A note only moves the pitch",
+    osc: { osc1wave: "sawtooth", osc1range: -1, osc2wave: "sawtooth", osc2range: 0, osc2freq: 0.06, osc1: 0.65, osc2: 0.4, noise: 0.05 },
+    cutoff: 0.42, emph: 0.4, amt: 0.15, decay: 0.7,
+    p: { atk: 0.45, sus: 0.6, rel: 0.6, mod: 0.8, rate: 0.06, pitchamt: 0, cutamt: 0.28, pwamt: 0, env2: 0, fm: 0, hpf: 0, spring: 0.3, drift: 0.4, tune: 0,
+         kbd: "1/2", sync: "off", envpol: "+", vca: "drone", modwave: "sine", moddest: "both", mode: "mono", prio: "last", trig: "single" },
   },
   "noise wind": {
     d: "noise through a resonant filter with the modulation slowly on the cutoff: weather",

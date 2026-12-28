@@ -1653,6 +1653,13 @@ export default function ManualPage() {
               filter rather than open it.
             </li>
             <li>
+              <strong>Drone</strong>, <span className={styles.ui}>vca drone</span>,
+              leaves the volume open. The first note starts it and it sounds
+              until you stop or mute the track, or reach a section where the
+              track has no notes. Each new note moves the pitch, at the
+              track&apos;s glide, and works the filter. It always plays one note.
+            </li>
+            <li>
               <strong>Modulation</strong> goes through the{" "}
               <span className={styles.ui}>wheel</span>. The{" "}
               <span className={styles.ui}>pitch</span>,{" "}
@@ -1672,7 +1679,7 @@ export default function ManualPage() {
               is the glide knob. Poly plays six notes at once, for chords.
             </li>
             <li>
-              <strong>Fourteen patches</strong> in the panel&apos;s dropdown,
+              <strong>Fifteen patches</strong> in the panel&apos;s dropdown,
               from a bass and a sync lead to the filter whistling by itself.
             </li>
           </ul>

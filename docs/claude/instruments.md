@@ -166,7 +166,8 @@ manual's tip puts it between the filter and the VCA, which for a linear filter
 is where it is here). Poly mode, velocity as a level, drift as a knob, all five
 footages on both oscillators, and sample and hold on the wave switch (a jack on
 the machine) are not on the machine.
-The VCA's drone position is left out: a track that never stops needs a stop.
+The VCA's drone position is there, but it starts at the first note rather than at
+power-up, and it has ways to stop.
 
 - **The pulse is 17%**, which is what Sound On Sound measured (as quoted in a search
   excerpt), not the manual's 25.
@@ -185,6 +186,19 @@ The VCA's drone position is left out: a track that never stops needs a stop.
   any engine) with `ldrenvpol` for the direction. **`ldrvca` "gate"** is the
   panel's KB RLS: the VCA follows the key and lets go at the release time, the
   envelope left to the filter.
+- **`ldrvca` "drone" latches.** The first note opens the VCA and it stays open:
+  the step's end releases the envelope (the filter closes) and not the volume,
+  and the next note glides the pitch and fires the envelope. It plays mono
+  whatever `ldrmode` says, or six latched voices would never come back. What
+  ends it: a stop, a live key let go, mute / solo / a clip off and a section
+  with no notes (`releaseHeld`, as the drone engine), and leaving drone, all
+  at the release time. `releaseHeld` posts `letgo`, which drops only the notes
+  due from that moment on: `off` drops every queued note, including one due
+  before a section change. A drone let go keeps its own VCA for the fade
+  (`tail`), so switching to `env` in the middle of it has no step. In mono, the
+  keys let go in one block are all taken before the pitch looks for the next
+  held one (`toHeld`), or a chord walked down its notes as it ended and the
+  drone was left on the wrong one. Velocity slews over 3ms on a ringing voice.
 - **The modulation section is one free-running oscillator** for all voices.
   The amount knobs do nothing until the wheel (`ldrmod`) is up. At the top:
   pitch an octave either way, cutoff four, width 0.45. The default pitch amount
@@ -212,7 +226,7 @@ The VCA's drone position is left out: a track that never stops needs a stop.
   keeps its old unprefixed keys (`osc1wave`, `osc1range`, `osc2freq`,
   `noise`); the rest is `ldr` + short key -> `ladder_<short>` /
   `ladder.<short>` from `LADDER_NUM_CTLS` / `LADDER_SEL_CTLS` in
-  engineData.js. The mixer row hides its third and fourth sliders. Fourteen
+  engineData.js. The mixer row hides its third and fourth sliders. Fifteen
   patches via `ladderTone(name)`, complete. The markup is `LADDER_PANEL` in
   `app/studioMarkup.ts`.
 - **Songs from before** (sessionFormat.js) are keyed on `ldrv`. No marker is

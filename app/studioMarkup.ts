@@ -297,7 +297,7 @@ const LADDER_PANEL = `
             <label class="sq-ladder__freq"><span>attack</span><input class="p-ldratk" type="range" min="0" max="1" step="0.01" value="0.05" title="the envelope's attack, 1ms to 10s" /></label>
             <label class="sq-ladder__freq"><span>sustain</span><input class="p-ldrsus" type="range" min="0" max="1" step="0.01" value="0.6" title="where the envelope settles while the note is held. Its decay is the track's decay slider" /></label>
             <label class="sq-ladder__freq"><span>release</span><input class="p-ldrrel" type="range" min="0" max="1" step="0.01" value="0.35" title="how long the envelope takes to fall once the note ends, 6ms to 12s" /></label>
-            <select class="p-ldrvca" title="what works the volume. Env: the envelope. Kb rls: the note itself, flat while it is held and gone at the release time, with the envelope left to the filter"><option value="env" selected>vca env</option><option value="gate">vca kb rls</option></select>
+            <select class="p-ldrvca" title="what works the volume. Env: the envelope. Kb rls: the note itself, flat while it is held and gone at the release time, with the envelope left to the filter. Drone: open from the first note until stop or mute, and each note only moves the pitch"><option value="env" selected>vca env</option><option value="gate">vca kb rls</option><option value="drone">vca drone</option></select>
           </div>
           <div class="sq-ladder__osc-row">
             <span class="sq-ladder__osc-lbl">filter</span>
