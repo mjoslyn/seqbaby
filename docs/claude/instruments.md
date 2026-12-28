@@ -452,10 +452,12 @@ OSC 3 (one wave) ───────────────────┤   
 RING (1 x 2), NOISE ────────────────┘
 ```
 
-- **The waves** are formulas for their harmonics (`spectrum`), six banks
-  (analog, drawbar, glass, vowel, shard, sweep) of eight frames, built by
-  inverse FFT when the module is added (about 40ms, on the audio thread, at
-  init when nothing plays). Ten tables a wave, 512 harmonics down to 1. All
+- **The waves** are formulas for their harmonics (`spectrum`), eleven banks
+  (analog, drawbar, glass, vowel, shard, sweep, brass, reed, strings, tine,
+  chip) of eight frames, built by
+  inverse FFT when the module is added (about 45ms, on the audio thread, at
+  init when nothing plays). Ten tables a wave, 512 harmonics down to 1,
+  a wave with few harmonics sharing the ones that would be the same. All
   partials start at sine phase with a positive fundamental, so neighbouring
   frames crossfade without cancelling, and each is held to one RMS.
 - **A mutator is a function of phase** (`warp`), so two chain by calling one
@@ -481,7 +483,7 @@ RING (1 x 2), NOISE ────────────────┘
 - **Width** seats the voices, the first in the middle, so a line stays put and
   a chord spreads.
 - Keys are `mfd` + short key -> `manifold_<short>` / `manifold.<short>`, from
-  `MANIFOLD_NUM_CTLS` / `MANIFOLD_SEL_CTLS` in engineData.js; eight patches
+  `MANIFOLD_NUM_CTLS` / `MANIFOLD_SEL_CTLS` in engineData.js; eighteen patches
   via `manifoldTone(name)`, complete; panel markup `MANIFOLD_PANEL` in
   `app/studioMarkup.ts`. Strudel: `s("manifold")`; the portable export is
   `sawtooth`.

@@ -214,7 +214,7 @@ test("manifold: the scan runs through real waves, evenly loud and band-limited",
   // Halfway between a sine and a triangle is half of the triangle's 3rd.
   const mid = harms(held({ scan1: 0.5 / 7 }), [3])[0], tri = harms(held({ scan1: 1 / 7 }), [3])[0];
   assert.ok(Math.abs(mid - tri + 6) < 1, `the frames crossfade: ${mid.toFixed(1)} against ${tri.toFixed(1)}`);
-  for (const bank of ["analog", "drawbar", "glass", "vowel", "shard", "sweep"]) {
+  for (const bank of MANIFOLD_SEL_CTLS.find(c => c[0] === "bank1")[2]) {
     const lv = [];
     for (let i = 0; i <= 14; i++) lv.push(db(rms(held({ scan1: i / 14 }, { bank1: bank }, 45, 0.6), 0.2, 0.5)));
     const span = Math.max(...lv) - Math.min(...lv);
@@ -223,6 +223,20 @@ test("manifold: the scan runs through real waves, evenly loud and band-limited",
     // What is left is the ladder's own saturation at 2x, not the tables.
     assert.ok(floor < -45, `${bank} at E5: worst alias ${floor.toFixed(1)}dB`);
   }
+});
+
+test("manifold: the added banks are what they say", () => {
+  const at = (bank1, scan1, ks) => harms(held({ scan1 }, { bank1 }), ks);
+  assert.ok(at("brass", 1, [8])[0] > at("brass", 0, [8])[0] + 25, "brass opens up");
+  const cl = at("reed", 0, [2, 3]);
+  assert.ok(cl[1] > cl[0] + 20, "a low clarinet has no evens");
+  const tn = at("tine", 1, [10, 14]);
+  assert.ok(tn[1] > tn[0] + 25, "the tine's chime stands clear");
+  // Four steps a cycle: the 3rd and 5th at 1/n, and no 4th.
+  const ch = at("chip", 6 / 7, [3, 4, 5]);
+  assert.ok(Math.abs(ch[0] + 9.5) < 1.2 && ch[1] < -40 && Math.abs(ch[2] + 14) < 1.5, `chip: ${ch.map(x => x.toFixed(1))}`);
+  const st = [0, 0.5, 1].map(x => at("strings", x, [2, 3, 4, 5, 6]));
+  assert.ok(Math.hypot(...st[0].map((x, i) => x - st[1][i])) > 6 && Math.hypot(...st[1].map((x, i) => x - st[2][i])) > 6, "the strings' notches move");
 });
 
 test("manifold: every mutator changes the wave, none at zero, and the pitch holds", () => {

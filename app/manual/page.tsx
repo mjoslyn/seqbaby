@@ -1586,6 +1586,12 @@ export default function ManualPage() {
               mutate and the sound keeps changing.
             </li>
             <li>
+              <strong>The banks</strong>: analog, drawbar, glass, vowel, shard
+              (jagged), sweep (a resonance climbing), brass, reed (clarinet to
+              oboe to squeezebox), strings, tine (electric piano) and chip (a
+              sine in fewer and fewer steps).
+            </li>
+            <li>
               <strong>The mutators</strong>: three kinds of fm, fm from oscillator
               3, <span className={styles.ui}>stack</span> (five detuned copies),{" "}
               <span className={styles.ui}>phase</span> (hollow),{" "}

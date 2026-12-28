@@ -260,7 +260,9 @@ most; the kit comes from the bundled samples and the drum engines.
 - `dm:manifold`: a wave-scanning polysynth, for pads that evolve, glassy
   plucks, vocal textures and sync leads. Start from a preset (`slow prism`,
   `wire choir`, `tin rain`, `torn edge`, `undertow`, `static bloom`, `hollow
-  reed`, `split tide`), then make it move: an LFO or a lane on harm (the
+  reed`, `split tide`, `brass engine`, `paper reeds`, `winter section`, `soft
+  hammer` (electric piano), `pocket arcade` (chip lead), `knuckle` (bass),
+  `hornet`, `ghost mallet`, `worn cassette` (lo-fi pad), `ice lattice`), then make it move: an LFO or a lane on harm (the
   scan) or morph (the mutate amount), or `mfdescan` so each note travels.
   Parked still it is only a digital synth.
 - `dm:ladder`: the Moog Grandmother bass and lead, easy to build from its knobs.

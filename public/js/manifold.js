@@ -9,8 +9,8 @@
 //   OSC 3 (one wave) ───────────────────┤            (series, parallel or split)
 //   RING (1 x 2), NOISE ────────────────┘
 //
-// - **The waves are made here**, from formulas for their harmonics (six banks
-//   of eight, spectrum()), by an inverse FFT when the module loads, one table
+// - **The waves are made here**, from formulas for their harmonics (eleven
+//   banks of eight, spectrum()), by an inverse FFT when the module loads, one table
 //   per octave of harmonics so none reaches past the top of the band. Every
 //   partial is a sine at phase zero with the fundamental positive, so two
 //   neighbours crossfade without cancelling and every wave starts at zero.
@@ -134,7 +134,7 @@ class EventQueue {
 const TN = 2048;              // samples a cycle
 const MIPS = 10;              // 512 harmonics down to 1
 const FRAMES = 8;
-const BANKS = ["analog", "drawbar", "glass", "vowel", "shard", "sweep"];
+const BANKS = ["analog", "drawbar", "glass", "vowel", "shard", "sweep", "brass", "reed", "strings", "tine", "chip"];
 
 // The amplitude of harmonic n in frame i of a bank. The fundamental is always
 // positive; the rest may carry a sign.
@@ -144,6 +144,8 @@ const BARS = [
   [0.7, 1, 0.5, 0.8], [0.6, 0.5, 1, 0.9], [0.5, 0.9, 0.9, 1], [0.35, 0.6, 0.8, 1],
 ];
 const BARN = [[1], [2, 3], [4, 6], [8, 10, 12, 16]];
+// The chip bank's steps to a cycle.
+const STEPS = [32, 16, 12, 8, 6, 5, 4, 3];
 function spectrum(bank, i, n) {
   const odd = n & 1;
   if (bank === 0) {
@@ -187,6 +189,46 @@ function spectrum(bank, i, n) {
     if (n > 8 + i * 12 || r < 0.35) return 0;
     return ((h & 1) ? 1 : -1) * r * Math.pow(n, -0.95 + 0.07 * i);
   }
+  if (bank === 6) {
+    // A horn, blown harder with the frame: level to a corner, then steep.
+    return Math.pow(n, -0.35) / (1 + Math.pow(n / (1.6 * Math.pow(1.5, i)), 4));
+  }
+  if (bank === 7) {
+    // Clarinet low to high, then the double reeds, then a squeezebox.
+    const p = (c, w) => Math.exp(-((n - c) * (n - c)) / (2 * w * w));
+    switch (i) {
+      case 0: return odd ? Math.pow(n, -1.6) : 0;
+      case 1: return Math.pow(n, -1.2) * (odd ? 1 : 0.05);
+      case 2: return Math.pow(n, -0.8) * (odd ? 1 : 0.25) / (1 + Math.pow(n / 11, 4));
+      case 3: return 0.5 / n + 0.6 * p(3, 1) + 0.35 * p(8, 2);
+      case 4: return 0.4 / n + 0.8 * p(4, 1.4) + 0.3 * p(11, 2.6);
+      case 5: return 0.3 / n + 0.8 * p(5, 1.6) + 0.45 * p(14, 3);
+      case 6: return Math.pow(n, -0.7) / (1 + Math.pow(n / 14, 4));
+      default: return Math.pow(n, -0.5) / (1 + Math.pow(n / 26, 4));
+    }
+  }
+  if (bank === 8) {
+    // A bowed saw under a comb of notches that slides from frame to frame.
+    const c = Math.cos(n * (0.42 + 0.07 * i) + i * 0.8);
+    return Math.pow(n, -1.3 + 0.06 * i) * (0.12 + 0.88 * c * c);
+  }
+  if (bank === 9) {
+    // A struck tine: the note, and the chime of the strike rising over it.
+    if (n === 1) return 1;
+    if (n === 2) return 0.04 + 0.05 * i;
+    if (n === 3 || n === 5) return 0.03 * Math.max(0, i - 3);
+    if (n === 7) return 0.07 * Math.min(i, 5);
+    if (n === 14) return 0.08 * Math.max(0, i - 1);
+    if (n === 13 || n === 15) return 0.04 * Math.max(0, i - 1);
+    return n === 21 || n === 27 ? 0.08 * Math.max(0, i - 4) : 0;
+  }
+  if (bank === 10) {
+    // A sine held in fewer and fewer steps: what the steps add sits either
+    // side of every multiple of their number.
+    if (n === 1) return 1;
+    const k = Math.round(n / STEPS[i]), off = Math.abs(n - k * STEPS[i]);
+    return k > 0 && off === 1 ? ((k & 1) ? -1 : 1) / n : 0;
+  }
   // A saw under a resonant peak that climbs from frame to frame.
   const c = 2 * Math.pow(1.52, i), w = 0.6 + c * 0.09;
   const body = 1 / n / (1 + Math.pow(n / c, 4));
@@ -229,7 +271,12 @@ function buildTables() {
       const g = 0.5 / Math.sqrt(e / 2);
       for (let n = 1; n <= 512; n++) amp[k][n] *= g;
     }
+    // The pair's highest harmonic: a table that would hold no less than the
+    // one before it is that one.
+    let last = 512;
+    while (last > 1 && amp[0][last] === 0 && amp[1][last] === 0) last--;
     for (let m = 0; m < MIPS; m++) {
+      if (m > 0 && 512 >> m >= last) { out[0].push(out[0][m - 1]); out[1].push(out[1][m - 1]); continue; }
       re.fill(0); im.fill(0);
       for (let n = 1, top = 512 >> m; n <= top; n++) {
         // sin(n x) has the spectrum -i/2 at n and +i/2 at -n; the second wave

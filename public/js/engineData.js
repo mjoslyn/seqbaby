@@ -3288,7 +3288,7 @@ export const MANIFOLD_NUM_CTLS = [
   ["width",  0, 1, 0.4,    "width"],
 ];
 
-const MANIFOLD_BANKS = ["analog", "drawbar", "glass", "vowel", "shard", "sweep"];
+const MANIFOLD_BANKS = ["analog", "drawbar", "glass", "vowel", "shard", "sweep", "brass", "reed", "strings", "tine", "chip"];
 
 /** What each mutator does, for the status line and the builder. */
 export const MANIFOLD_MUT_TIPS = {
@@ -3391,6 +3391,66 @@ const MANIFOLD_TONES = {
     mix: { osc1: 0.6, osc2: 0.5, osc3: 0.3, osc4: 0 }, scan: 0.45, cutoff: 0.5, mutate: 0.55, decay: 0.5,
     p: { scan2: 0.6, tune2: 12, fine2: -6, mut1: 0.45, mut3: 0.5, drive: 0.2, reso: 0.2, fenv: 0.35, cut2: 0.62, reso2: 0.2, morph2: 0.95, fatk: 0, fdec: 0.5, fsus: 0.3, atk: 0.02, sus: 0.7, rel: 0.45, width: 0.9 },
     s: { bank1: "analog", bank2: "sweep", type1: "stack", type3: "stack", route: "split" },
+  },
+  "brass engine": {
+    d: "a section of horns that opens as each note is leaned on: the big synth brass chord",
+    mix: { osc1: 0.6, osc2: 0.45, osc3: 0.2, osc4: 0.03 }, scan: 0.35, cutoff: 0.52, mutate: 0.5, decay: 0.6,
+    p: { scan2: 0.3, fine2: 8, mut1: 0.35, mut3: 0.3, drive: 0.25, reso: 0.1, fenv: 0.35, fatk: 0.42, fdec: 0.6, fsus: 0.6, escan: 0.35, atk: 0.28, sus: 0.85, rel: 0.4, width: 0.7 },
+    s: { bank1: "brass", bank2: "brass", type1: "stack", type3: "stack" },
+  },
+  "paper reeds": {
+    d: "a clarinet and an oboe leaning on each other, a little breath between them: a woody lead or a small chord",
+    mix: { osc1: 0.65, osc2: 0.35, osc3: 0.1, osc4: 0.18 }, scan: 0.15, cutoff: 0.6, mutate: 0.5, decay: 0.5,
+    p: { scan2: 0.55, fine2: 4, mut1: 0.12, mut3: 0.15, reso: 0.1, fenv: 0.15, track: 0.6, fatk: 0.35, fsus: 0.7, escan: 0.15, atk: 0.3, sus: 0.9, rel: 0.32, width: 0.35 },
+    s: { bank1: "reed", bank2: "reed", type1: "width", type3: "phase", ftype: "lp12" },
+  },
+  "winter section": {
+    d: "bowed waves in two crowds an octave apart, the notches sliding as they swell: strings with frost on them",
+    mix: { osc1: 0.6, osc2: 0.4, osc3: 0.15, osc4: 0.08 }, scan: 0.25, cutoff: 0.56, mutate: 0.5, decay: 0.8,
+    p: { scan2: 0.5, tune2: 12, fine2: -9, mut1: 0.4, mut3: 0.45, reso: 0.05, fenv: 0.2, fatk: 0.65, fdec: 0.7, fsus: 0.7, frel: 0.6, escan: 0.45, atk: 0.55, sus: 0.95, rel: 0.62, width: 0.95 },
+    s: { bank1: "strings", bank2: "strings", type1: "stack", type3: "stack", ftype: "lp12" },
+  },
+  "soft hammer": {
+    d: "tines struck and let ring, the chime gone before the note is: electric piano chords",
+    mix: { osc1: 0.7, osc2: 0.3, osc3: 0.15, osc4: 0 }, scan: 0.25, cutoff: 0.6, mutate: 0.5, decay: 0.75,
+    p: { scan2: 0.1, fine2: 5, mut1: 0.15, mut3: 0.25, drive: 0.25, reso: 0.05, fenv: 0.3, track: 0.5, fatk: 0, fdec: 0.5, fsus: 0.1, escan: 0.55, atk: 0, sus: 0.25, rel: 0.45, width: 0.6 },
+    s: { bank1: "tine", bank2: "tine", type1: "fm", type3: "stack", ftype: "lp12" },
+  },
+  "pocket arcade": {
+    d: "a sine in a handful of steps, the steps falling away under the note: the handheld console lead, mono and quick",
+    mix: { osc1: 0.65, osc2: 0.3, osc3: 0, osc4: 0 }, scan: 0.55, cutoff: 0.78, mutate: 0.5, decay: 0.4,
+    p: { scan2: 0.7, tune2: 12, fine2: 3, mut1: 0.25, mut3: 0.2, drive: 0.1, reso: 0.05, fenv: 0.1, fatk: 0, fdec: 0.4, fsus: 0.3, escan: 0.4, atk: 0, sus: 0.6, rel: 0.15, width: 0 },
+    s: { mode: "mono", bank1: "chip", bank2: "chip", type1: "width", type3: "width", ftype: "lp12" },
+  },
+  "knuckle": {
+    d: "a stepped wave synced and driven over a square an octave down, all in the first tenth of a second: the mono bass that knocks",
+    mix: { osc1: 0.6, osc2: 0.3, osc3: 0.65, osc4: 0 }, scan: 0.7, cutoff: 0.32, mutate: 0.5, decay: 0.4,
+    p: { scan2: 0.3, fine2: -5, mut1: 0.3, mut3: 0.3, drive: 0.5, reso: 0.35, fenv: 0.5, track: 0.4, fatk: 0, fdec: 0.35, fsus: 0.15, frel: 0.25, emut: 0.35, atk: 0, sus: 0.7, rel: 0.18, width: 0 },
+    s: { mode: "mono", bank1: "chip", bank2: "brass", wave3: "square", type1: "sync", type3: "squeeze" },
+  },
+  "hornet": {
+    d: "a reed torn by oscillator 3 and doubled: a thin, angry mono lead that cuts through a full mix",
+    mix: { osc1: 0.65, osc2: 0.4, osc3: 0.1, osc4: 0.03 }, scan: 0.6, cutoff: 0.6, mutate: 0.45, decay: 0.6,
+    p: { scan2: 0.4, fine2: -11, tune3: 7, mut1: 0.45, mut2: 0.25, mut3: 0.35, drive: 0.45, reso: 0.3, fenv: 0.3, fatk: 0.05, fdec: 0.55, fsus: 0.5, emut: 0.25, atk: 0.04, sus: 0.9, rel: 0.25, width: 0 },
+    s: { mode: "mono", bank1: "reed", bank2: "brass", type1: "cross", type2: "stack", type3: "stack" },
+  },
+  "ghost mallet": {
+    d: "a tine with nothing after the strike but its bell: a soft marimba for arps and offbeats",
+    mix: { osc1: 0.75, osc2: 0.25, osc3: 0, osc4: 0.05 }, scan: 0.1, cutoff: 0.6, mutate: 0.3, decay: 0.3,
+    p: { scan2: 0.3, tune2: 12, fine2: 2, mut1: 0.25, mut3: 0.2, reso: 0.1, fenv: 0.3, track: 0.6, fatk: 0, fdec: 0.35, fsus: 0, escan: 0.5, emut: 0.6, atk: 0, sus: 0, rel: 0.5, width: 0.6 },
+    s: { bank1: "tine", bank2: "glass", type1: "bell", type3: "fm2" },
+  },
+  "worn cassette": {
+    d: "coarse steps and bowed waves under a lowpass, never quite in tune: the lo-fi pad",
+    mix: { osc1: 0.5, osc2: 0.5, osc3: 0.3, osc4: 0.22 }, scan: 0.4, cutoff: 0.44, mutate: 0.5, decay: 0.7,
+    p: { scan2: 0.35, fine2: 16, mut1: 0.5, mut3: 0.4, drive: 0.35, reso: 0.15, fenv: 0.2, fatk: 0.4, fdec: 0.6, fsus: 0.6, frel: 0.5, atk: 0.35, sus: 0.85, rel: 0.55, width: 0.7 },
+    s: { bank1: "chip", bank2: "strings", type1: "stack", type3: "stack" },
+  },
+  "ice lattice": {
+    d: "glass and jagged waves ring modulated a fifth apart, high and brittle: arps and sparse single notes",
+    mix: { osc1: 0.85, osc2: 0.7, osc3: 0, osc4: 0 }, scan: 0.55, cutoff: 0.6, mutate: 0.45, decay: 0.5,
+    p: { scan2: 0.25, tune2: 19, fine2: 0, mut1: 0.35, mut3: 0.3, ring: 0.45, reso: 0.2, fenv: 0.25, track: 0.5, fatk: 0, fdec: 0.5, fsus: 0.1, escan: -0.4, atk: 0, sus: 0.1, rel: 0.65, width: 0.9 },
+    s: { bank1: "glass", bank2: "shard", type1: "phase", type3: "mirror", ftype: "bp" },
   },
 };
 
