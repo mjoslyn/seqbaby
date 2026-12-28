@@ -37,6 +37,7 @@
 import { VOICE_AUTO_KEYS } from "./automation.js";
 import { fxLanePath } from "./constants.js";
 import { setStatus } from "./dom.js";
+import { chanceSansThrows } from "./chanceGen.js";
 import { HistoryStack, sameTree, shareStructure } from "./historyStore.js";
 import { ICON_REDO, ICON_UNDO } from "./icons.js";
 // Putting a session onto a running engine is liveSet.js's whole job, shared
@@ -108,6 +109,9 @@ export function pinAutomated(prev, snap) {
   state.tracks.forEach((t, i) => {
     const a = prev.tracks?.[i], b = snap.tracks?.[i];
     if (!a || !b) return;
+    // A chance section that throws by itself fills its history as it plays.
+    // Saved with the song, but nobody's edit, so it waits for one that is.
+    if (a.chance && b.chance && sameTree(chanceSansThrows(a.chance), chanceSansThrows(b.chance))) b.chance = a.chance;
     const ap = trackSlot(t);                       // the pattern THIS track is on
     for (const [key, lane] of Object.entries(t.automation || {})) {
       if (!lane?.enabled) continue;

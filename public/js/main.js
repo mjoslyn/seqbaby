@@ -832,11 +832,18 @@ export function init() {
     const label = btn.querySelector(".sq-dl__label") || btn;
     const prev = label.textContent;
     label.textContent = "rendering…";
+    // once: a server render closed early gives the button back before it ends,
+    // and another may be using it by then
+    let released = false;
+    const release = () => { if (released) return; released = true; btn.disabled = false; label.textContent = prev; };
     setStatus(`rendering ${opts.bars} bar${opts.bars === 1 ? "" : "s"} to ${opts.format}…`);
     const song = mode === "track" ? "song" : "pattern";
     try {
       if (opts.server) {
-        const url = await bounceOnServer({ mode: song, filename: opts.filename, stems: opts.stems, tail: opts.tail });
+        const url = await bounceOnServer({ mode: song, filename: opts.filename, stems: opts.stems, tail: opts.tail, onDismiss: () => {
+          release();
+          setStatus("still rendering on the server: the link comes up here when it is ready");
+        } });
         setStatus(url ? "rendered on the server: the link is ready" : "render ready");
       } else {
         await bounceAudio({
@@ -855,8 +862,7 @@ export function init() {
       console.error(err);
       setStatus(`render failed: ${err?.message || "see console"}`, true);
     } finally {
-      btn.disabled = false;
-      label.textContent = prev;
+      release();
     }
   };
   document.getElementById("bounce-audio")?.addEventListener("click", () => runBounce("bounce-audio", "pattern"));

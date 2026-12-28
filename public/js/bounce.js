@@ -235,9 +235,10 @@ export async function bounceAudio({ mode = "pattern", bars = 1, format = "wav", 
 // ---- rendered on the server, for a link (workers/bounceJob.ts) -------------
 // The same render in the Worker's own browser: the file is kept a day behind
 // a link, and mailed to the account. Signed in only.
-export async function bounceOnServer({ mode = "pattern", filename = null, stems = false, tail = false } = {}) {
+export async function bounceOnServer({ mode = "pattern", filename = null, stems = false, tail = false, onDismiss } = {}) {
   const plan = planBounce(mode);
-  const progress = openBounceProgressDialog({ bars: plan.bars, format: "a link" });
+  // Closing it leaves the render going: the link still comes up when it is done.
+  const progress = openBounceProgressDialog({ bars: plan.bars, format: "a link", onDismiss: () => onDismiss?.() });
   progress.setStatus("sending the song…", 0.05);
   try {
     const res = await fetch("/api/bounce", {
@@ -283,7 +284,9 @@ function showBounceLink(url, st) {
     document.body.appendChild(overlay);
     const input = overlay.querySelector(".b-link");
     input.addEventListener("focus", () => input.select());
-    const close = () => { overlay.remove(); resolve(url); };
+    const close = () => { overlay.remove(); document.removeEventListener("keydown", onKey); resolve(url); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
     overlay.querySelector(".sq-modal__ok").addEventListener("click", async (e) => {
       try { await navigator.clipboard.writeText(url); e.target.textContent = "copied"; } catch { input.focus(); input.select(); }
     });
@@ -366,10 +369,11 @@ async function bounceRealtime({ bars = 1, format = "wav", chainWhole = false, fi
   downloadBlob(out, finalName);
 }
 
-// A non-interactive modal that shows a progress bar + label while a bounce is
-// running. Returns { setStatus(text), close() }. Drives the bar via rAF so it
+// A modal that shows a progress bar + label while a bounce is running. With
+// `onDismiss` it can be closed (button, Escape, the backdrop) while the work
+// goes on; without, only the caller closes it. Returns { setStatus(text), close() }. Drives the bar via rAF so it
 // reads the wall-clock elapsed time rather than audio-thread state.
-export function openBounceProgressDialog({ totalSec = 0, bars, format }) {
+export function openBounceProgressDialog({ totalSec = 0, bars, format, onDismiss = null }) {
   const overlay = document.createElement("div");
   overlay.className = "sq-modal-overlay";
   overlay.innerHTML = `
@@ -378,6 +382,7 @@ export function openBounceProgressDialog({ totalSec = 0, bars, format }) {
       <div class="sq-bounce__progress-label">${bars} bar${bars === 1 ? "" : "s"} → ${format}</div>
       <div class="sq-bounce__progress-bar"><div class="sq-bounce__progress-fill"></div></div>
       <div class="sq-bounce__progress-status">${totalSec ? "capturing…" : "rendering…"}</div>
+      ${onDismiss ? `<div class="sq-modal__actions"><button class="modal-cancel sq-btn--ghost">close</button></div>` : ""}
     </div>
   `;
   document.body.appendChild(overlay);
@@ -385,6 +390,14 @@ export function openBounceProgressDialog({ totalSec = 0, bars, format }) {
   const statusEl = overlay.querySelector(".sq-bounce__progress-status");
   const startedAt = performance.now();
   let closed = false;
+  const close = () => { closed = true; overlay.remove(); document.removeEventListener("keydown", onKey); };
+  const dismiss = () => { if (!closed) { close(); onDismiss(); } };
+  const onKey = (e) => { if (e.key === "Escape") dismiss(); };
+  if (onDismiss) {
+    document.addEventListener("keydown", onKey);
+    overlay.querySelector(".modal-cancel").addEventListener("click", dismiss);
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) dismiss(); });
+  }
   const tick = () => {
     if (closed) return;
     const elapsed = (performance.now() - startedAt) / 1000;
@@ -397,7 +410,7 @@ export function openBounceProgressDialog({ totalSec = 0, bars, format }) {
   return {
     setProgress: (d) => { fill.style.width = (Math.max(0, Math.min(1, d)) * 100).toFixed(1) + "%"; },
     setStatus: (msg, at = 1) => { statusEl.textContent = msg; fill.style.width = (at * 100).toFixed(1) + "%"; },
-    close: () => { closed = true; overlay.remove(); },
+    close,
   };
 }
 

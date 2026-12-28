@@ -57,7 +57,7 @@ import {
   CHANCE_DEFAULTS, CHANCE_MOD_INT, CHANCE_MOD_KEYS, CHANCE_MOD_RANGE, CHANCE_NOTE_MAX,
   CHANCE_NOTE_MIN, CHANCE_NOTE_VALUES, CHANCE_REPEAT_MAX, CHANCE_SPAN_MAX, buildChancePlan,
   chanceCandidates, chanceDiceDead, chanceThrowIndex, chanceWindow, cloneChance,
-  normalizeChance, throwChanceDice, recordThrow, stepThrow, throwPosition,
+  normalizeChance, throwChanceDice, recordThrow, recordAutoThrow, playingSeed, CHANCE_SECTIONS, stepThrow, throwPosition,
 } from "./chanceGen.js";
 import { setStatus } from "./dom.js";
 import { refreshPanelBadges } from "./paramTargets.js";
@@ -246,6 +246,26 @@ function planOpts(t, c) {
 }
 
 /**
+ * Put the throws a section has moved on to by itself in its history, as they
+ * play. A section with nothing to decide moves on to the same part every time,
+ * so it is left out, as its dice refuses to roll.
+ * This writes the song without being an edit of it: history.js's
+ * `pinAutomated` keeps it off the undo stack, the unsaved check and a jam.
+ * @param {Track} t @param {ChanceConfig} c
+ */
+function noteAutoThrows(t, c) {
+  const opts = planOpts(t, c);
+  for (const [which, s] of Object.entries(CHANCE_SECTIONS)) {
+    if (!c[s.rep]) continue;
+    const next = recordAutoThrow(t.chance[s.hist], t.chance[s.auto], playingSeed(c, which, opts.rpass));
+    if (!next || chanceDiceDead(c, which, opts)) continue;
+    t.chance[s.hist] = next.hist;
+    t.chance[s.auto] = next.autos;
+    requestChanceRepaint(t);                       // the panel's count
+  }
+}
+
+/**
  * The current throw, built and cached — the transport asks once per step per
  * track, and the answer only changes when a control moves or the throw does.
  * @param {Track} t
@@ -253,6 +273,10 @@ function planOpts(t, c) {
 export function chancePlan(t) {
   const c = liveChance(t);
   const key = planKey(t, c);
+  if (t.chance?.on && state.playing && t._chanceHeardKey !== key) {
+    t._chanceHeardKey = key;
+    noteAutoThrows(t, c);
+  }
   if (t._chancePlan?.key === key) return t._chancePlan.plan;
   // A plan replaced while live is a part the grid is now drawing wrongly. Mostly
   // whatever moved the control has already asked for a repaint; a throw rolling
@@ -509,14 +533,6 @@ function syncChanceControls(t, panelEl) {
   setRepeat(panel.querySelector(".sq-chance__rrep"), c.rrep);
   setRepeat(panel.querySelector(".sq-chance__mrep"), c.mrep);
   set(".sq-chance__on", "checked", c.on);
-  // where each section is in its throws: "3/5", and the arrows only where there is somewhere to go
-  for (const [sfx, key, hk] of [["r", "rseed", "rhist"], ["m", "mseed", "mhist"]]) {
-    const hist = t.chance?.[hk];
-    const { i, n } = throwPosition(hist, c[key]);
-    set(`.sq-chance__pos-${sfx}`, "textContent", n > 1 && i >= 0 ? `${i + 1}/${n}` : "");
-    set(`.sq-chance__prev-${sfx}`, "disabled", stepThrow(hist, c[key], -1) == null);
-    set(`.sq-chance__next-${sfx}`, "disabled", stepThrow(hist, c[key], 1) == null);
-  }
 }
 
 /**
@@ -625,6 +641,17 @@ function drawChanceViz(t, panelEl) {
         + `${hit.hits > 1 ? ` · ${hit.hits}× ratchet` : ""}"></span>`;
     }).join("");
   }
+  // where each section is in its throws: "3/5", and the arrows only where there is somewhere to go
+  for (const [which, sfx] of [["rhythm", "r"], ["melody", "m"]]) {
+    const hist = t.chance?.[CHANCE_SECTIONS[which].hist];
+    const cur = playingSeed(c, which, planOpts(t, c).rpass);
+    const { i, n } = throwPosition(hist, cur);
+    text(`.sq-chance__pos-${sfx}`, n > 1 && i >= 0 ? `${i + 1}/${n}` : "");
+    for (const [dir, name] of [[-1, "prev"], [1, "next"]]) {
+      const btn = panel.querySelector(`.sq-chance__${name}-${sfx}`);
+      if (btn) btn.disabled = stepThrow(hist, cur, dir) == null;
+    }
+  }
   t._chancePaintedKey = planKey(t, c);
 }
 
@@ -694,50 +721,64 @@ export function wireChancePanel(t, panel) {
   flag(".sq-chance__trips", "trips");
   flag(".sq-chance__x32", "x32");
 
-  const repeat = (sel, key) => panel.querySelector(sel)?.addEventListener("change", (e) => {
-    ensureChance(t)[key] = clampInt(e.target.value, 0, CHANCE_REPEAT_MAX);
+  const playing = (which) => { const live = liveChance(t); return playingSeed(live, which, planOpts(t, live).rpass); };
+
+  const repeat = (sel, which) => panel.querySelector(sel)?.addEventListener("change", (e) => {
+    const c = ensureChance(t), s = CHANCE_SECTIONS[which];
+    const was = trackChance(t)[s.rep], cur = playing(which);
+    const now = clampInt(e.target.value, 0, CHANCE_REPEAT_MAX);
+    // Hold keeps the throw that is playing, not the one the passes started
+    // from; letting go puts the held one in the history to come back to.
+    if (was && !now) c[s.seed] = cur;
+    else if (!was && now) c[s.hist] = recordThrow(c[s.hist], cur, cur, c[s.auto]);
+    c[s.rep] = now;
     changed();
   });
-  repeat(".sq-chance__rrep", "rrep");
-  repeat(".sq-chance__mrep", "mrep");
+  repeat(".sq-chance__rrep", "rhythm");
+  repeat(".sq-chance__mrep", "melody");
 
-  const dice = (sel, key, which) => panel.querySelector(sel)?.addEventListener("click", () => {
-    const c = ensureChance(t);
+  const dice = (sel, which) => panel.querySelector(sel)?.addEventListener("click", () => {
+    const c = ensureChance(t), s = CHANCE_SECTIONS[which];
     // Throw against the config the part is actually generated from, not the
     // stored one: with a lane or a pad driving `rest`, a throw that changes the
     // unmodulated part but not the one being played is no throw at all.
-    const live = liveChance(t);
-    const { seed, why } = throwChanceDice(live, which, planOpts(t, live));
+    const live = liveChance(t), opts = planOpts(t, live);
+    const { seed, why } = throwChanceDice(live, which, opts);
     if (seed == null) {
       setStatus(`"${t.name}" — ${DEAD_DICE[why] || DEAD_DICE.same}`);
       return;
     }
-    const hk = key === "rseed" ? "rhist" : "mhist";
-    c[hk] = recordThrow(c[hk], trackChance(t)[key], seed);
-    c[key] = seed;
+    // What goes in the history is what is HEARD, which on a section that moves
+    // on by itself is not the number rolled.
+    const heard = playingSeed({ ...live, [s.seed]: seed }, which, opts.rpass);
+    c[s.hist] = recordThrow(c[s.hist], playingSeed(live, which, opts.rpass), heard, c[s.auto]);
+    c[s.seed] = seed;
     changed();
-    const { i, n } = throwPosition(c[hk], seed);
+    const { i, n } = throwPosition(c[s.hist], heard);
     setStatus(`"${t.name}" — new ${which} throw (${i + 1} of ${n})`);
   });
-  dice(".sq-chance__dice-r", "rseed", "rhythm");
-  dice(".sq-chance__dice-m", "mseed", "melody");
+  dice(".sq-chance__dice-r", "rhythm");
+  dice(".sq-chance__dice-m", "melody");
 
-  // Back and forward through the throws a section has rolled. A throw is a
-  // seed, so going back is one number and the part comes back note for note.
-  const step = (sel, key, which, dir) => panel.querySelector(sel)?.addEventListener("click", () => {
-    const c = ensureChance(t);
-    const hk = key === "rseed" ? "rhist" : "mhist";
-    const seed = stepThrow(c[hk], trackChance(t)[key], dir);
+  // Back and forward through the throws a section has played, rolled or moved
+  // on to. A throw is a seed, so going back is one number and the part comes
+  // back note for note. It is held there: left moving on, the section would
+  // play something else made from it.
+  const step = (sel, which, dir) => panel.querySelector(sel)?.addEventListener("click", () => {
+    const c = ensureChance(t), s = CHANCE_SECTIONS[which];
+    const seed = stepThrow(c[s.hist], playing(which), dir);
     if (seed == null) return;
-    c[key] = seed;
+    const moving = trackChance(t)[s.rep] > 0;
+    c[s.seed] = seed;
+    c[s.rep] = 0;
     changed();
-    const { i, n } = throwPosition(c[hk], seed);
-    setStatus(`"${t.name}" — ${which} throw ${i + 1} of ${n}`);
+    const { i, n } = throwPosition(c[s.hist], seed);
+    setStatus(`"${t.name}" — ${which} throw ${i + 1} of ${n}${moving ? ", held" : ""}`);
   });
-  step(".sq-chance__prev-r", "rseed", "rhythm", -1);
-  step(".sq-chance__next-r", "rseed", "rhythm", 1);
-  step(".sq-chance__prev-m", "mseed", "melody", -1);
-  step(".sq-chance__next-m", "mseed", "melody", 1);
+  step(".sq-chance__prev-r", "rhythm", -1);
+  step(".sq-chance__next-r", "rhythm", 1);
+  step(".sq-chance__prev-m", "melody", -1);
+  step(".sq-chance__next-m", "melody", 1);
 
   panel.querySelector(".sq-chance__scale")?.addEventListener("click", () => {
     if (loadScaleIntoChance(t)) {

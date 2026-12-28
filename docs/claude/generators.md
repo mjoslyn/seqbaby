@@ -139,6 +139,19 @@ WINDOW   first step · last step
   so nothing rolled is lost; `stepThrow` / `throwPosition` walk it. Saved
   with the song (`cloneChance` copies the arrays), and a step is an edit
   like a roll, so undo and a jam see it.
+- **Throws a section moves on to by itself are in it too.** `playingSeed` is the
+  seed a pass sounds; held as the section's own seed it plays the same part, so
+  that is what the history holds. `noteAutoThrows` adds it as the transport
+  first asks for a throw (live and playing only, not when `chanceDiceDead`), and
+  `rauto` / `mauto` name which seeds were not rolled by hand: 32 of each kind
+  are kept, so throwing every pass cannot push out a roll. Stepping to a
+  throw sets the section to hold, or it would play something made FROM that
+  seed; choosing hold keeps the throw playing.
+- **Filling the history is not an edit.** `pinAutomated` (history.js, shared with
+  jam and the set recorder) puts back the old `chance` when only the histories
+  moved (`chanceSansThrows`), so playing makes no undo entry, no unsaved mark
+  and no patch; `sessionDiff` ignores them too. The other way, `mergeSet` keeps
+  what the track has thrown since (`keepThrows`), so an undo loses none.
 - **A throw is only accepted if it changes the part.** A seed only matters where
   a decision is left to make with it, so on a fresh track — variation, legato and
   rest all at zero, which is the panel's default — the rhythm dice rolled a new

@@ -609,6 +609,17 @@ export default function ManualPage() {
             a fresh throw every time the window comes round, so that section never
             repeats, and <span className={styles.ui}>every 4 passes</span> lets a
             phrase play four times and then move on.
+          </p>
+          <p>
+            <span className={styles.ui}>‹</span> and{" "}
+            <span className={styles.ui}>›</span> go back and forward through the
+            throws a section has played, the ones you rolled and the ones it moved on
+            to by itself. Heard a good one go past? Press{" "}
+            <span className={styles.ui}>‹</span> and it comes back note for note, and
+            stays: the section goes to <span className={styles.ui}>hold</span>. The
+            last 32 of each kind are saved with the song.
+          </p>
+          <p>
             Rolling a section always changes something. If a throw can&apos;t change
             anything, the button says which knob to turn instead.
           </p>
