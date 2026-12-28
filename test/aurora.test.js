@@ -116,6 +116,33 @@ test("every source has five spectra at about one level", () => {
   }
 });
 
+test("the added sources are what they say", () => {
+  const at = (aursrca, harm, midi = 48) => { const { L } = render({ ...BARE, aursrca, harm }, [[0, midi, 1.4]], 1.5); return (x) => db(tone(L, hz(midi) * x, 0.3, 1.3)); };
+  // Brass played harder has more top; an even harmonic comes and goes in the reed.
+  assert.ok(at("brass", 1)(10) - at("brass", 1)(1) > at("brass", 0)(10) - at("brass", 0)(1) + 25);
+  assert.ok(at("reed", 0)(3) - at("reed", 0)(2) > 12, "the clarinet's odd harmonics");
+  // A drawbar organ has no seventh; a tine's chime stands clear of what is under it.
+  const org = at("organ", 1), tine = at("tine", 0.5);
+  assert.ok(org(8) - org(7) > 25);
+  assert.ok(tine(14) - tine(10) > 25);
+  // The bell: on the note, with partials between the harmonics and a hum below.
+  const bell = at("bell", 0.5);
+  assert.ok(bell(1) > bell(1.2) && bell(1) > bell(0.5));
+  for (const x of [0.5, 1.2, 1.5, 2]) assert.ok(bell(x) - bell(1.35) > 25, `partial ${x}`);
+});
+
+test("no source aliases, high up and at its brightest", () => {
+  for (const aursrca of AURORA_SEL_CTLS.find(c => c[0] === "srca")[2]) {
+    const { L } = render({ ...BARE, aursrca, harm: 1 }, [[0, 95, 1.4]], 1.5);
+    // Halfway between a bell's tenths and everyone else's harmonics.
+    const f = hz(95);
+    let worst = -200;
+    for (let x = 0.25; x < 8; x += 0.1) worst = Math.max(worst, db(tone(L, f * x, 0.3, 1.3)));
+    const top = Math.max(...[1, 2, 3, 4].map(h => db(tone(L, f * h, 0.3, 1.3))));
+    assert.ok(worst - top < -50, `${aursrca}: ${(worst - top).toFixed(1)}dB`);
+  }
+});
+
 test("hold arrives inside its note however long the attack is", () => {
   // A ten second attack on a half second step.
   const { L } = render({ ...BARE, auratk: 1, aurbloom: 1 }, [[0, 60, 0.5]], 0.6);

@@ -22,11 +22,12 @@
 //   time stands in.
 // - **The swell slider is one contour on three things**: the filter (up to four
 //   octaves), the wave position, and in `breathe` the level.
-// - **The wavetables are additive**: five sources of five frames, every
+// - **The wavetables are additive**: eleven sources of five frames, every
 //   harmonic at the same phase in every frame, so a crossfade between two
 //   frames is exactly the spectrum between them and nothing cancels. Sixteen
 //   band-limited copies of each, half an octave apart, so nothing aliases.
-//   Built once per context, when the module loads.
+//   Built once per context, when the module loads. The bell's cycle is ten
+//   periods of its note, which is where its in-between partials fit.
 // - **Motion is per voice**: three slow random curves each (wave, filter,
 //   place and balance), so a held chord shimmers from the inside where one
 //   LFO would move it as a block.
@@ -48,7 +49,9 @@ const NA = 7;                 // layer A's oscillators
 const NB = 3;                 // layer B's
 const NO = NA + NB;
 const TAU = 6.283185307179586;
-const SOURCES = ["analog", "strings", "vocal", "glass", "sweep"];
+const SOURCES = ["analog", "strings", "vocal", "glass", "sweep", "brass", "organ", "reed", "tine", "digital", "bell"];
+// How many periods of the note one cycle of a source's table holds.
+const CYCLES = SOURCES.map((s) => s === "bell" ? 10 : 1);
 const SHAPES = ["hold", "hairpin", "reverse", "breathe"];
 const FILTERS = ["lp24", "lp12", "band"];
 const INTERVALS = { unison: 0, fifth: 7, octave: 12, "two octaves": 24, under: -12 };
@@ -76,6 +79,21 @@ const bump = (h, c, w) => { const d = Math.log2(h / c) / w; return Math.exp(-d *
 const GLASS = [[1, 2], [1, 3, 6], [1, 4, 7, 10], [1, 5, 9, 14, 19], [1, 6, 11, 17, 23, 31]];
 // oo, oh, ah, eh, ee, as harmonics of a note near C4.
 const VOWELS = [[1.1, 3.1, 0.35], [1.8, 3.4, 0.5], [2.8, 4.6, 0.8], [2.1, 7, 0.7], [1.1, 8.8, 0.6]];
+// The sources that are a short list of partials: harmonic -> level, by frame.
+const LISTS = {
+  // Drawbars: a stopped flute, the first three, gospel, a principal, full.
+  6: [{ 1: 1, 2: 0.15 }, { 1: 1, 2: 0.8, 3: 0.6 }, { 1: 1, 2: 0.9, 3: 0.6, 4: 0.4, 8: 0.5 },
+    { 1: 0.8, 2: 1, 4: 0.8, 6: 0.5, 8: 0.7 }, { 1: 1, 2: 1, 3: 0.8, 4: 0.9, 5: 0.5, 6: 0.7, 8: 0.8, 10: 0.4, 12: 0.5, 16: 0.6 }],
+  // A struck tine: the note, and further up the chime of the strike.
+  8: [{ 1: 1, 2: 0.06 }, { 1: 1, 2: 0.2, 7: 0.15 }, { 1: 1, 2: 0.3, 3: 0.1, 13: 0.12, 14: 0.25, 15: 0.12 },
+    { 1: 0.9, 2: 0.35, 4: 0.2, 7: 0.35, 14: 0.35, 21: 0.15 },
+    { 1: 0.7, 2: 0.3, 3: 0.3, 5: 0.3, 9: 0.35, 14: 0.4, 19: 0.3, 27: 0.2 }],
+  // Tenths of the note: hum 0.5, prime 1, tierce 1.2, quint 1.5, nominal 2, and
+  // the stretched ones over them.
+  10: [{ 10: 1, 20: 0.25 }, { 5: 0.4, 10: 1, 12: 0.25, 20: 0.5 }, { 5: 0.5, 10: 1, 12: 0.4, 15: 0.3, 20: 0.8, 30: 0.35 },
+    { 5: 0.4, 10: 0.9, 12: 0.4, 15: 0.35, 20: 1, 25: 0.3, 30: 0.5, 41: 0.4 },
+    { 5: 0.3, 10: 0.7, 12: 0.35, 20: 0.9, 27: 0.4, 30: 0.5, 41: 0.55, 53: 0.45, 68: 0.35, 82: 0.25 }],
+};
 // Harmonic h's level in frame f (0..4) of a source.
 function partial(src, f, h) {
   const odd = h & 1;
@@ -98,6 +116,22 @@ function partial(src, f, h) {
     const i = GLASS[f].indexOf(h);
     return i < 0 ? 0 : Math.pow(i + 1, -0.8);
   }
+  if (LISTS[src]) return LISTS[src][f][h] || 0;
+  if (src === 5) {            // brass: level to a corner, then steep; louder is brighter
+    return Math.pow(h, -0.35) / (1 + Math.pow(h / [2, 3.5, 6, 10, 16][f], 4));
+  }
+  if (src === 7) {            // clarinet low, clarinet high, oboe, bassoon, free reeds
+    if (f === 0) return Math.pow(h, -1.3) * (odd ? 1 : 0.05);
+    if (f === 1) return Math.pow(h, -0.8) * (odd ? 1 : 0.25) / (1 + Math.pow(h / 11, 4));
+    if (f === 2) return 0.35 / h + bump(h, 4, 0.55) + 0.3 * bump(h, 11, 0.35);
+    if (f === 3) return 0.5 / h + bump(h, 2.4, 0.5) + 0.35 * bump(h, 7, 0.4);
+    return Math.pow(h, -0.55) / (1 + Math.pow(h / 24, 4));
+  }
+  if (src === 9) {            // an early digital table: harmonics on and off by no rule
+    if (h === 1) return 1;
+    const x = Math.sin(h * 12.9898 + f * 78.233) * 43758.5453, r = x - Math.floor(x);
+    return Math.pow(h, -0.9 + 0.1 * f) * (r < 0.5 ? 0.04 : r) / (1 + Math.pow(h / (12 + 9 * f), 4));
+  }
   const c = Math.pow(2, 0.5 + f * 1.1);   // a resonance climbing the series
   return Math.pow(h, -1.5) + 0.7 * bump(h, c, 0.3);
 }
@@ -115,11 +149,15 @@ function buildTables() {
     const levels = [];
     let h = 1;
     for (const top of LEVELS) {
+      let more = false;
       for (; h <= top; h++) {
         const a = amp[h] * norm;
         if (a < 1e-6) continue;
+        more = true;
         for (let i = 0, p = 0; i < half; i++, p = (p + h) & TM) acc[i] += a * sine[p];
       }
+      // Nothing new in this half octave: the table under it is this one.
+      if (!more && levels.length) { levels.push(levels[levels.length - 1]); continue; }
       const t = new Float32Array(TN + 1);
       for (let i = 1; i < half; i++) { t[i] = acc[i]; t[TN - i] = -acc[i]; }
       levels.push(t);
@@ -531,11 +569,12 @@ class AuroraProcessor extends AudioWorkletProcessor {
         v.walk[o] += (v.walkT[o] - v.walk[o]) * 0.003;
         const oct = v.logF + (isB ? v.bint / 12 : 0) + DET[o] * cents
           + (v.cal[o] * 7 + v.walk[o] * 6) * drift / 1200;
-        const inc = Math.pow(2, oct) / sr;
+        const src = isB ? v.srcB : v.srcA;
+        const inc = Math.pow(2, oct) / sr / CYCLES[src];
         v.inc[o] = inc;
         let lv = LEVELS.length - 1;
         while (lv > 0 && LEVELS[lv] * inc > 0.47) lv--;
-        const row = (isB ? v.srcB : v.srcA) * NF + fi;
+        const row = src * NF + fi;
         v.tA[o] = TABLES[row][lv]; v.tB[o] = TABLES[row + 1][lv];
         const lvl = (isB ? lB : lA) * (o === 0 || o === NA ? 1 : side);
         const a = (Math.max(-1, Math.min(1, PAN[o] * width + card)) + 1) * 0.25 * Math.PI;

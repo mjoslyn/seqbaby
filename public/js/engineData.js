@@ -3085,7 +3085,7 @@ export const AURORA_NUM_CTLS = [
   ["shim",   0, 1, 0,    "shimmer"],
 ];
 
-const AURORA_SOURCES = ["analog", "strings", "vocal", "glass", "sweep"];
+const AURORA_SOURCES = ["analog", "strings", "vocal", "glass", "sweep", "brass", "organ", "reed", "tine", "digital", "bell"];
 
 /** Select controls: [short key, default, [values]]. */
 export const AURORA_SEL_CTLS = [
@@ -3197,6 +3197,36 @@ const AURORA_TONES = {
     d: "a quick soft attack falling to a low sustain: the pad you can play chords and arps on",
     m: [0.8, 0.6, 0.4, 0.1], s: [0.25, 0.5, 0.15, 0.55],
     p: { srca: "analog", srcb: "glass", bint: "octave", shape: "hold", filt: "lp12", swarm: 0.3, drift: 0.35, width: 0.75, res: 0.1, airq: 0.5, atk: 0.15, bloom: 0.3, sus: 0.35, motion: 0.3, rate: 0.4, ens: 0.5, space: 0.4, tail: 0.5, shim: 0.1 },
+  },
+  "slow horns": {
+    d: "a horn section leaning in, brighter as it gets louder, a string layer under it: the big held chord",
+    m: [0.65, 0.35, 0.35, 0.1], s: [0.25, 0.55, 0.7, 0.5],
+    p: { srca: "brass", srcb: "strings", bint: "under", shape: "hold", filt: "lp12", swarm: 0.35, drift: 0.5, width: 0.75, res: 0.05, airq: 0.3, atk: 0.45, bloom: 0.5, sus: 0.9, motion: 0.3, rate: 0.35, ens: 0.35, space: 0.4, tail: 0.5, shim: 0 },
+  },
+  "chapel organ": {
+    d: "drawbars pulled out one by one by the swell, a flute stop over them, in a stone room: steady where the others move",
+    m: [0.65, 0.4, 0.4, 0.12], s: [0.35, 0.7, 0.3, 0.35],
+    p: { srca: "organ", srcb: "organ", bint: "octave", shape: "hold", filt: "lp12", swarm: 0.15, drift: 0.25, width: 0.7, res: 0, airq: 0.3, atk: 0.25, bloom: 0.55, sus: 1, motion: 0.2, rate: 0.4, ens: 0.5, space: 0.55, tail: 0.65, shim: 0 },
+  },
+  "reed garden": {
+    d: "clarinets turning into oboes over a soft saw, close and woody: the pad that sits behind an acoustic part",
+    m: [0.65, 0.3, 0.25, 0.3], s: [0.25, 0.55, 0.35, 0.45],
+    p: { srca: "reed", srcb: "analog", bint: "unison", shape: "hold", filt: "lp12", swarm: 0.3, drift: 0.5, width: 0.7, res: 0.05, airq: 0.2, atk: 0.4, bloom: 0.5, sus: 0.9, motion: 0.5, rate: 0.35, ens: 0.35, space: 0.3, tail: 0.4, shim: 0 },
+  },
+  "tine drift": {
+    d: "electric piano tines with the strike smoothed off, a warm saw beneath: soul chords, held",
+    m: [0.7, 0.4, 0.35, 0.08], s: [0.4, 0.55, 0.2, 0.6],
+    p: { srca: "tine", srcb: "analog", bint: "unison", shape: "hold", filt: "lp12", swarm: 0.25, drift: 0.4, width: 0.8, res: 0.05, airq: 0.5, atk: 0.12, bloom: 0.45, sus: 0.5, motion: 0.4, rate: 0.4, ens: 0.6, space: 0.4, tail: 0.5, shim: 0.1 },
+  },
+  "data haze": {
+    d: "an early digital wavetable stepping through its rough frames, wide and a little cold: the eighties film pad",
+    m: [0.65, 0.4, 0.4, 0.15], s: [0.45, 0.5, 0.5, 0.6],
+    p: { srca: "digital", srcb: "digital", bint: "octave", shape: "hold", filt: "lp24", swarm: 0.4, drift: 0.2, width: 1, res: 0.25, airq: 0.5, atk: 0.5, bloom: 0.6, sus: 0.9, motion: 0.8, rate: 0.35, ens: 0.5, space: 0.45, tail: 0.55, shim: 0.1 },
+  },
+  "drowned bells": {
+    d: "bells with no strike, only the ring swelling up out of a long tail: uneasy, and best on two or three notes",
+    m: [0.7, 0.35, 0.15, 0.3], s: [0.45, 0.55, 0.35, 0.75],
+    p: { srca: "bell", srcb: "glass", bint: "octave", shape: "hairpin", filt: "lp12", swarm: 0.2, drift: 0.3, width: 0.95, res: 0.05, airq: 0.7, atk: 0.5, bloom: 0.6, sus: 0.8, motion: 0.6, rate: 0.3, ens: 0.3, space: 0.65, tail: 0.75, shim: 0.2 },
   },
 };
 

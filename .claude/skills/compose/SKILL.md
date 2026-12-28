@@ -309,7 +309,11 @@ most; the kit comes from the bundled samples and the drum engines.
   dies inside each note, "reverse" grows into the next downbeat (put it on
   the last bar of a section), "breathe" pulses a held chord. The attack and
   bloom are fitted to the note, so it always arrives. It has its own hall:
-  `aurspace` down when the song has a reverb bus. One at a time.
+  `aurspace` down when the song has a reverb bus. One at a time. The layers
+  (`aursrca`, `aursrcb`) are analog, strings, vocal, glass, sweep, brass,
+  organ, reed, tine, digital and bell: pick one for the genre (organ for
+  gospel and house, tine for soul, digital for synthwave, brass for film).
+  Bell carries a minor third, so keep it off major chords.
 
 ### Played instruments
 
