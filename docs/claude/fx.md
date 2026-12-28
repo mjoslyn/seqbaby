@@ -57,7 +57,7 @@ voice → filterNode → eqNode → compressor → fxRack → masterGain → mas
   from any track's `voice.getOutputNode()`).
 - `fxRack` — `FXRack`, serial chain in this order: **gain → vinyl → cassette → fuzz →
   ring mod → wave shaper → crush → auto-wah → chorus → phaser → flanger →
-  pitch shift → harmonizer → talk box → vocoder → repeat → tape stop → fuzz gun → resonator → rotary → prism → nam → ott → granulator → pan → delay → shimmer → reverb → pump**. `defaultFxConfig()` keys match. That is
+  pitch shift → harmonizer → talk box → vocoder → repeat → tape stop → fuzz gun → resonator → rotary → prism → nam → ott → granulator → pan → delay → tape echo → shimmer → reverb → pump**. `defaultFxConfig()` keys match. That is
   the order of a song with no `fxConfig.order`; see the fx chain section below
   for a track's own order and a stage added more than once.
 - **gain and pan are stages like any other** (one GainNode, one
@@ -487,7 +487,7 @@ in ─▶ FUZZ (asymmetric + rectified octave, 2x) ─▶ ZAP (svf lowpass, fall
 
 ## The worklet stages (`fxStageSpecs.js` + `stageSources.js` + `workletStages.js`)
 
-Ten rack stages that share one path through the app, so an eleventh is a table
+Eleven rack stages that share one path through the app, so a twelfth is a table
 entry and a processor rather than fifteen files of wiring:
 
 | stage | what it does | clock / notes |
@@ -500,6 +500,7 @@ entry and a processor rather than fifteen files of wiring:
 | `flanger` | two analog delay lines swept against the track, regeneration, a long delay for doubling | |
 | `granulator` | a cloud of up to 40 grains read from the last five seconds of the track, free or on the grid, with a freeze | clock |
 | `rotary` | a horn and a drum spinning with a rotor's inertia, level and doppler per mic | |
+| `tapeecho` | a tape loop, three playback heads at 1, 2 and 3 times the time, wear and saturation inside the loop | clock |
 | `shimmer` | a four-line FDN with a pitch shifter in a second feedback path: the tail climbs | |
 | `talkbox` | three formants on a vowel knob, or a new vowel each step (`seq`), gliding | clock |
 
@@ -520,7 +521,7 @@ entry and a processor rather than fifteen files of wiring:
   ones, `notes` the note ones, with the song's scale as a 12-bit mask
   (`setStageScaleSource`, transport.js). LFO (`<key>` / `<key>_<knob>`) and
   lane (`fx.<key>` / `fx.<key>.<knob>`) lookups are generic over `rack.ws`.
-- **One Blob URL registers all ten** (`loadWorkletStages`, from
+- **One Blob URL registers all of them** (`loadWorkletStages`, from
   `loadWorklet()`); each processor is wrapped in its own block so their
   helpers cannot collide, after a shared prelude (`STAGE_PRELUDE`: the step
   clock, a notes queue, the selects, `tick()`).
@@ -567,6 +568,19 @@ entry and a processor rather than fifteen files of wiring:
   allocated on the first sound that reaches the stage: every rack has the
   node, few use it. Pitched-up grains are not band-limited, so bright material
   two octaves up aliases.
+- **The tape echo's time is a motor.** The delay runs to a new length at a
+  limited speed (half to double on the farthest head that is on), so the tape
+  is heard bending, and then sits exactly on the note value; wow is added on
+  top. With no clock it keeps the last tempo heard, 120 before any. A time that
+  would run off the tape (6.2s for head 3) is halved until it fits.
+- **Its loop**: heads summed and divided by how many are on, 2-pole lowpass,
+  1-pole highpass, `repeats` (x1.22: past the filters' losses near 0.87), tanh.
+  `drive` turns the track up into the tape and never the loop, so the trail's
+  length is `repeats`' alone. Once the input has been quiet for 4s the loop gain
+  is capped at 0.8, so a howl always dies: mute, stop and an empty section need
+  nothing told. `feed` scales only what goes on the tape. `ping` puts the input
+  mostly on the left line and crosses the feedback. Hiss follows the level on
+  the tape. After the Space Echo's layout; no figure is measured from one.
 - **The shimmer's climb is highpassed and lowpassed** inside its loop, and
   fed into the tank along a vector that is not a mode of the Hadamard mix: a
   uniform vector only ever visits two lines, and DC went round and locked up.
@@ -576,7 +590,8 @@ entry and a processor rather than fifteen files of wiring:
   brake, the duck and the gate, the strings' pitch, a fixed fifth and a
   scale third, OTT up / down / flat, the rotor's tremolo, the shimmer's climb
   and death, the vowels and the step sequence, the flanger's notches, sweep,
-  polarity, width, howl and range change, the granulator's latency, level, pitch, grid, freeze and tail).
+  polarity, width, howl and range change, the granulator's latency, level, pitch, grid, freeze and tail, the tape echo's
+  heads, bend, darkening, runaway and its end, throw and ping).
 
 ## NAM (`nam.js`) — a Neural Amp Modeler capture as a rack stage
 

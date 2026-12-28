@@ -1,8 +1,8 @@
-// ---- The worklet stages: one path into the rack for ten effects -------------
-// tape stop, pump, resonator, harmonizer, ott, flanger, granulator, rotary, shimmer, talk box. What
+// ---- The worklet stages: one path into the rack for eleven effects -------------
+// tape stop, pump, resonator, harmonizer, ott, flanger, granulator, rotary, tape echo, shimmer, talk box. What
 // each one is (knobs, selects, clock, notes) is fxStageSpecs.js; their DSP is
 // stageSources.js. This is the browser half: registering the processors (one
-// Blob URL for all ten), building a stage's node, the select messages, the
+// Blob URL for all of them), building a stage's node, the select messages, the
 // knobs' readouts, and putting their rows into the track template.
 //
 // In the rack each stage is the shape crush and prism have: an input gain into
@@ -11,8 +11,8 @@
 // the input wired to the wet bus, so the stage passes its signal.
 
 import {
-  GRANULATOR_DIVS, GRANULATOR_DIV_LABELS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATE_LABELS, PUMP_RATES, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
-  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, flangerHz, granulatorRate, granulatorSize, pickFrom, workletStageKnobs, workletStageRowHtml, workletStageSelects,
+  GRANULATOR_DIVS, GRANULATOR_DIV_LABELS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATE_LABELS, PUMP_RATES, SHIMMER_INTERVALS, TAPEECHO_STEPS, TAPEECHO_STEP_LABELS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
+  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, flangerHz, granulatorRate, granulatorSize, pickFrom, tapeechoSec, workletStageKnobs, workletStageRowHtml, workletStageSelects,
 } from "./fxStageSpecs.js";
 import { allStagesSource } from "./stageSources.js";
 
@@ -100,6 +100,11 @@ export const STAGE_READOUTS = {
     freeze: (v) => (Number(v) > 0.5 ? "held" : "live"),
   },
   rotary: { speed: (v) => (Number(v) < 0.02 ? "stopped" : Number(v) < 0.5 ? "slow-" : Number(v) < 0.52 ? "slow" : Number(v) > 0.98 ? "fast" : "fast-") },
+  tapeecho: {
+    time: (v, cfg) => (cfg?.sync === "free" ? `${Math.round(tapeechoSec(v) * 1000)} ms` : TAPEECHO_STEP_LABELS[TAPEECHO_STEPS.indexOf(pickFrom(TAPEECHO_STEPS, v))]),
+    repeats: (v) => (Number(v) > 0.9 ? "runaway" : pct(v)),
+    lowcut: (v) => `${Math.round(30 * Math.pow(20, Number(v)))} hz`,
+  },
   shimmer: {
     decay: (v) => `${(0.5 * Math.pow(30, Number(v))).toFixed(1)} s`,
     interval: (v) => ({ 5: "+4th", 7: "+5th", 12: "+oct", 19: "+oct 5th", 24: "+2 oct" })[pickFrom(SHIMMER_INTERVALS, v)],

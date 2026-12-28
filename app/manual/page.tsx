@@ -1861,6 +1861,21 @@ export default function ManualPage() {
             <span className={styles.ui}>spray</span> shuffles the beat by whole steps.
           </p>
           <p>
+            The <span className={styles.ui}>tape echo</span> is a loop of tape with
+            three playback heads. <span className={styles.ui}>time</span> sets how far
+            off the first one is, as a note value or, on free, in milliseconds; the
+            other two are twice and three times as far, and{" "}
+            <span className={styles.ui}>heads</span> picks which are on. Turn the time
+            while it plays and the echoes bend in pitch. Each repeat loses some top (
+            <span className={styles.ui}>tone</span>), loses some bottom (
+            <span className={styles.ui}>low cut</span>) and picks up some dirt (
+            <span className={styles.ui}>drive</span>). Push{" "}
+            <span className={styles.ui}>repeats</span> past ninety percent and it runs
+            away, until the track has been quiet for a few seconds. To throw single notes
+            into it, set <span className={styles.ui}>feed</span> to zero and open it on
+            a step with a lane.
+          </p>
+          <p>
             <span className={styles.ui}>glide</span> lives here too. It slides the
             pitch between notes instead of jumping, for portamento leads and basses.
           </p>

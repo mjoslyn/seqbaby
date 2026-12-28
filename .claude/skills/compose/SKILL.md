@@ -377,7 +377,7 @@ rhythm, or leave it out.
 - The rack's default order: gain, vinyl, cassette, fuzz, ringmod, shaper,
   crush, autowah, chorus, phaser, flanger, pitchshift, harmonizer, talkbox,
   vocoder, repeat, tapestop, fuzzgun, resonator, rotary, prism, nam, ott,
-  granulator, pan, delay, shimmer, reverb, pump. A stage is on when its wet (or amount) is
+  granulator, pan, delay, tapeecho, shimmer, reverb, pump. A stage is on when its wet (or amount) is
   above 0; gain and pan are neutral at 0.5. `set_fx_chain` reorders it, and
   a stage can be on twice ("delay#2").
 - Delay: `sync: true` with `div` 0.75 a dotted eighth, 0.5 an eighth, 0.333 a
@@ -424,6 +424,11 @@ rhythm, or leave it out.
   glitch on drums: `sync` "sync", `density` 0.57 (1/16), `spray` 0.4 shuffles
   whole steps, `shape` "pluck" or "flat". A lane on `freeze` (above 0.5
   holds) turns a section's last bar into a pad; `pitch` 0.75 is an octave up.
+- `tapeecho`: the dub delay, darker and dirtier each repeat. wet 0.25..0.4 as
+  an insert, 1 on a send bus. `time` on sync: 0.25 1/16, 0.625 1/8, 0.875 a
+  dotted eighth, 1 a quarter; `heads` "1+3" or "all" is a rhythm. `repeats`
+  0.45, 0.75 long, over 0.9 howls. `feed` 0 with a lane at 1 on one step throws
+  that note; a lane on `time` bends the pitch. One echo a track: not with delay.
 - `rotary`: organ, tines, oracle; `speed` 0.5 slow, 1 fast, a lane between
   them for the ramp.
 - `shimmer`: a climbing reverb for pads and drones, wet 0.3..0.5, `interval`

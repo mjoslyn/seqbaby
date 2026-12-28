@@ -119,8 +119,8 @@ voice → filter → eq → compressor → fx rack → master (or an fx bus) →
 - **FX rack**, default order: gain → vinyl → cassette → fuzz → ring mod → wave
   shaper → crush → auto-wah → chorus → phaser → flanger → pitch shift →
   harmonizer → talk box → vocoder → repeat → tape stop → fuzz gun → resonator →
-  rotary → prism → nam → ott → granulator → pan → delay → shimmer → reverb →
-  pump. The chain is the track's own: stages go on
+  rotary → prism → nam → ott → granulator → pan → delay → tape echo → shimmer →
+  reverb → pump. The chain is the track's own: stages go on
   in the order you add them, can be dragged into a new order, and a stage can
   be added more than once with its own controls, LFOs and lanes.
   - The **crusher** is a converter model (fractional sample-and-hold clock plus

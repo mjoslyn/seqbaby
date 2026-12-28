@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { STAGE_PRELUDE, STAGE_SOURCES } from "../public/js/stageSources.js";
 import {
-  HARMONIZER_SEMIS, PUMP_RATES, TAPESTOP_EVERY, TAPESTOP_LENGTH, WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS,
+  HARMONIZER_SEMIS, PUMP_RATES, TAPEECHO_STEPS, TAPESTOP_EVERY, TAPESTOP_LENGTH, WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS,
   workletStageDefaults, workletStageRowHtml,
 } from "../public/js/fxStageSpecs.js";
 import { defaultFxConfig } from "../public/js/soundDefaults.js";
@@ -12,7 +12,7 @@ import {
 } from "../public/js/constants.js";
 import { addTrack, newSong, setFx } from "../public/js/songBuilder.js";
 
-// The ten worklet stages, rendered in Node with the transport's step clock
+// The worklet stages, rendered in Node with the transport's step clock
 // and the track's notes posted to them the way the rack posts them.
 
 const SR = 48000;
@@ -382,4 +382,78 @@ test("granulator: the feedback always dies", () => {
     const at = (t) => db(rms(L, t * SR, (t + 1) * SR) / rms(L, 0, SR));
     assert.ok(at(8) < -15 && at(8) < Math.max(-80, at(4) - 5), `${sync} size ${size} density ${density} spray ${spray}: ${at(4).toFixed(0)} then ${at(8).toFixed(0)}dB`);
   }
+});
+
+// The tape echo with nothing worn and the tone open, for reading its timing.
+const CLEAN_TAPE = { wow: 0, age: 0, drive: 0, tone: 1, lowcut: 0 };
+const blip = (len = 480, amp = 0.5) => (i) => (i < len ? amp * Math.sin(2 * Math.PI * 800 * i / SR) : 0);
+const onStep = (L, s) => rms(L, Math.round(s * SPS), Math.round(s * SPS) + 600);
+
+test("tape echo: each head lands on its own multiple of the time", () => {
+  for (const [heads, want] of Object.entries({ 1: [2], 2: [4], 3: [6], "1+3": [2, 6], all: [2, 4, 6] })) {
+    const p = make("tapeecho", { heads });
+    const { L } = render("tapeecho", p, 1.2, blip(), { ...CLEAN_TAPE, repeats: 0, time: at(TAPEECHO_STEPS, 2) });
+    for (const s of [1, 2, 3, 4, 5, 6, 7]) {
+      const v = onStep(L, s);
+      assert.ok(want.includes(s) ? v > 0.05 : v < 0.002, `heads ${heads}, step ${s}: ${v.toFixed(4)}`);
+    }
+  }
+  // Free, in milliseconds, whatever the clock says.
+  const { L } = render("tapeecho", make("tapeecho", { sync: "free" }), 1, blip(), { ...CLEAN_TAPE, repeats: 0, time: 0 });
+  assert.ok(rms(L, 0.04 * SR, 0.05 * SR) > 0.1 && rms(L, 0.02 * SR, 0.039 * SR) < 0.001, "40ms");
+});
+
+test("tape echo: every repeat is quieter, darker and thinner than the last", () => {
+  const burst = (i) => (i < 2400 ? 0.4 * (Math.sin(2 * Math.PI * 120 * i / SR) + Math.sin(2 * Math.PI * 900 * i / SR) + Math.sin(2 * Math.PI * 4500 * i / SR)) / 3 : 0);
+  const { L } = render("tapeecho", make("tapeecho"), 2.5, burst, { ...CLEAN_TAPE, tone: 0.5, lowcut: 0.5, repeats: 0.7, time: 1 });
+  const rep = (k) => [120, 900, 4500].map((f) => tone(L, f, k * 4 * SPS, k * 4 * SPS + 2400));
+  const a = rep(1), c = rep(3);
+  assert.ok(c[1] < a[1] && c[1] > a[1] * 0.1, "it carries on, quieter");
+  assert.ok(c[2] / c[1] < a[2] / a[1] * 0.4, "darker");
+  assert.ok(c[0] / c[1] < a[0] / a[1] * 0.7, "thinner");
+});
+
+test("tape echo: moving the time bends the pitch, then it is back on it", () => {
+  const { L } = render("tapeecho", make("tapeecho", { sync: "free" }), 3, sine(440), { ...CLEAN_TAPE, repeats: 0, time: 0.9 }, {
+    at: (now, _p, prm) => { prm.time[0] = now > 1.5 ? 0.6 : 0.9; },
+  });
+  const hz = (t0, t1) => zc(L, Math.round(t0 * SR), Math.round(t1 * SR)) / 2 / (t1 - t0);
+  assert.ok(Math.abs(hz(1.2, 1.45) - 440) < 6, `still: ${hz(1.2, 1.45)}`);
+  assert.ok(hz(1.52, 1.6) > 600 && hz(1.52, 1.6) < 900, `shorter is a speeding tape: ${hz(1.52, 1.6)}`);
+  assert.ok(Math.abs(hz(2.6, 2.95) - 440) < 6, `settled: ${hz(2.6, 2.95)}`);
+  let jump = 0;
+  for (let i = SR; i < L.length; i++) jump = Math.max(jump, Math.abs(L[i] - L[i - 1]));
+  assert.ok(jump < 0.3 * 2 * Math.PI * 900 / SR * 1.5, `no click: ${jump.toFixed(4)}`);
+  // Wow moves a held note; without it the note is still.
+  const wob = (wow) => { const { L: x } = render("tapeecho", make("tapeecho"), 4, sine(1000), { ...CLEAN_TAPE, repeats: 0, wow }); const v = []; for (let t = 1; t < 3.8; t += 0.2) v.push(zc(x, Math.round(t * SR), Math.round((t + 0.2) * SR))); return Math.max(...v) - Math.min(...v); };
+  assert.ok(wob(0) <= 1 && wob(1) >= 6, `wow: ${wob(0)} ${wob(1)}`);
+});
+
+test("tape echo: it runs away while it is fed, and always dies once the track is quiet", () => {
+  for (const [heads, age] of [["1", 0.2], ["all", 1]]) {
+    const feed = (i) => (i < 4 * SR && i % (4 * SPS) < 2400 ? 0.3 * Math.sin(2 * Math.PI * 500 * i / SR) : 0);
+    const { L, R } = render("tapeecho", make("tapeecho", { heads }), 30, feed, { repeats: 1, time: 0.625, age });
+    assert.ok(bounded(L, R));
+    if (heads === "1") {
+      const early = rms(L, 4.5 * SR, 5.5 * SR), late = rms(L, 6.5 * SR, 7.5 * SR);
+      assert.ok(late > 0.08 && Math.abs(db(late / early)) < 3, `howling on its own: ${early.toFixed(3)} ${late.toFixed(3)}`);
+    }
+    assert.ok(rms(L, 29 * SR, 30 * SR) < 1e-4, `heads ${heads}, gone: ${db(rms(L, 29 * SR, 30 * SR)).toFixed(0)}dB`);
+  }
+  // The same trail however hard it is driven.
+  const fall = (drive) => { const { L } = render("tapeecho", make("tapeecho"), 2.6, blip(2400, 0.02), { ...CLEAN_TAPE, drive, repeats: 0.6, time: 1 }); return db(onStep(L, 12) / onStep(L, 8)); };
+  assert.ok(Math.abs(fall(0) - fall(1)) < 1.5, `${fall(0).toFixed(1)} ${fall(1).toFixed(1)}`);
+});
+
+test("tape echo: feed throws one note, ping crosses the sides, hiss needs something on the tape", () => {
+  const notes = (i) => (i % (4 * SPS) < 1200 ? 0.4 * Math.sin(2 * Math.PI * 800 * i / SR) : 0);
+  const { L } = render("tapeecho", make("tapeecho"), 2.4, notes, { ...CLEAN_TAPE, repeats: 0, time: at(TAPEECHO_STEPS, 2) }, {
+    at: (now, _p, prm) => { const s = now / STEP; prm.feed[0] = s >= 3.5 && s < 5.5 ? 1 : 0; },
+  });
+  assert.ok(onStep(L, 6) > 0.1 && onStep(L, 2) < 0.01 && onStep(L, 10) < 0.002, "only the note at step 4");
+  const pp = render("tapeecho", make("tapeecho"), 1.4, blip(), { ...CLEAN_TAPE, repeats: 0.8, ping: 1, time: at(TAPEECHO_STEPS, 2) });
+  assert.ok(onStep(pp.L, 2) > 10 * onStep(pp.R, 2) && onStep(pp.R, 4) > 10 * onStep(pp.L, 4), "left, then right");
+  const age = render("tapeecho", make("tapeecho"), 20, blip(4800), { repeats: 0.3, age: 1 }).L;
+  assert.ok(rms(age, 1 * SR, 1.5 * SR) > 1e-4, "hiss behind the echoes");
+  assert.ok(rms(age, 19 * SR, 20 * SR) < 1e-5, "and none after them");
 });

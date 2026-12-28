@@ -85,6 +85,7 @@ const FX = [
   ["pan", "a panner. put an lfo on it and it sweeps."],
   ["nam amp", "a neural amp modeler capture of a real amp or pedal, from a .nam file, with a speaker cab or an IR of your own, mic position and a noise gate."],
   ["delay", "a delay with feedback, free or synced to the tempo."],
+  ["tape echo", "a tape loop with three playback heads. every repeat is darker and rougher than the last, the pitch bends when you move the time, and past the top it runs away."],
   ["reverb", "a reverb built as a delay network rather than an impulse, so the decay knob turns while it plays."],
 ] as const;
 

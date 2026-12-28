@@ -1,5 +1,5 @@
 // ---- The worklet stages, as data ---------------------------------------------
-// Ten rack stages share one path through the app (workletStages.js): each is
+// Eleven rack stages share one path through the app (workletStages.js): each is
 // an AudioWorklet node inside the rack's linear wet/dry crossfade, every knob a
 // 0..1 k-rate AudioParam, every select a message. What each one IS lives here,
 // once: its knobs (default, label, what it does), its selects, whether it takes
@@ -137,6 +137,25 @@ export const WORKLET_STAGE_SPECS = {
     },
     selects: {},
   },
+  tapeecho: {
+    label: "tape echo", color: "#d9a066", clock: true,
+    tip: "a tape loop with three playback heads: echoes that get darker and rougher each time round, and bend in pitch when the time moves",
+    knobs: {
+      time:    [0.875, "time",    "how far head 1 is from the record head: a note value on sync, 40 to 600ms free. Heads 2 and 3 are twice and three times as far. Turn it while it plays and the pitch bends, as the motor changes speed"],
+      repeats: [0.45,  "repeats", "how much goes round again: one echo at zero, a long trail in the middle, and past nine tenths it runs away and howls until the track goes quiet"],
+      drive:   [0.25,  "drive",   "how hot the tape is recorded: warmer, then squashed and crunchy, a little more on every pass"],
+      tone:    [0.55,  "tone",    "how much top each pass keeps: low is dark and distant, high is nearly clean"],
+      lowcut:  [0.3,   "low cut", "how much bottom each pass loses, 30 to 600hz: up keeps a long trail out of the bass"],
+      wow:     [0.3,   "wow",     "the tape's speed wandering, slow wow and quick flutter"],
+      age:     [0.2,   "age",     "worn tape: hiss behind the echoes, and moments where the level drops out"],
+      ping:    [0,     "ping",    "the echoes thrown from side to side; zero keeps the track's own stereo"],
+      feed:    [1,     "feed",    "how much of the track goes onto the tape. A lane that opens it on one step throws that note into the echo; the trail carries on when it shuts"],
+    },
+    selects: {
+      sync:  [["sync", "free"], "sync", "timing", "sync: the time is a note value at the song's tempo. free: in milliseconds"],
+      heads: [["1", "2", "3", "1+2", "1+3", "2+3", "all"], "1", "heads", "which playback heads are on. More than one makes a rhythm: with time at 1/8, 1+3 answers on the eighth and the dotted quarter"],
+    },
+  },
   shimmer: {
     label: "shimmer", color: "#e1bee7",
     tip: "a reverb that climbs: its tail pitched up as it feeds back",
@@ -201,6 +220,15 @@ export const GRANULATOR_JUMPS = [12, 12, -12, 7, 19];
 export const SHIMMER_INTERVALS = [5, 7, 12, 19, 24];
 export const RESONATOR_CHORDS = {
   unison: [0], octaves: [0, 12], fifths: [0, 7, 12], major: [0, 4, 7], minor: [0, 3, 7], sus: [0, 5, 7],
+};
+/** The tape echo: head 1's distance in steps on sync, in seconds free, and
+ *  which of the three heads each select value turns on. */
+export const TAPEECHO_STEPS = [1 / 2, 2 / 3, 1, 4 / 3, 3 / 2, 2, 8 / 3, 3, 4];
+export const TAPEECHO_STEP_LABELS = ["1/32", "1/16t", "1/16", "1/8t", "1/16d", "1/8", "1/4t", "1/8d", "1/4"];
+export const TAPEECHO_FREE = [0.04, 15];
+export const tapeechoSec = (v) => TAPEECHO_FREE[0] * Math.pow(TAPEECHO_FREE[1], Math.min(1, Math.max(0, Number(v) || 0)));
+export const TAPEECHO_HEADS = {
+  1: [1, 0, 0], 2: [0, 1, 0], 3: [0, 0, 1], "1+2": [1, 1, 0], "1+3": [1, 0, 1], "2+3": [0, 1, 1], all: [1, 1, 1],
 };
 /** The flanger's two delay ranges, in seconds, and how much of each a full
  *  sweep covers (a doubler that swept its whole range would be a siren). */

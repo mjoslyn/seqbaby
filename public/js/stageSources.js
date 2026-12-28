@@ -1,5 +1,5 @@
 // ---- The worklet stages' processors, as source text --------------------------
-// Ten AudioWorklet processors (fxStageSpecs.js says what each one is), one
+// Eleven AudioWorklet processors (fxStageSpecs.js says what each one is), one
 // shared prelude, all registered from one Blob URL by workletStages.js. Each
 // processor is wrapped in its own block, so their helpers cannot collide.
 // No imports but data, so the tests render them in Node.
@@ -8,7 +8,7 @@
 // dollar-brace inside them, comments included (CLAUDE.md's gotchas).
 
 import {
-  FLANGER_RANGES, GRANULATOR_DIVS, GRANULATOR_JUMPS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
+  FLANGER_RANGES, GRANULATOR_DIVS, GRANULATOR_JUMPS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPEECHO_FREE, TAPEECHO_HEADS, TAPEECHO_STEPS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
   WORKLET_STAGE_SPECS,
 } from "./fxStageSpecs.js";
 
@@ -1006,9 +1006,148 @@ class Granulator extends StageBase {
 registerProcessor("sq-ws-granulator", Granulator);
 }`;
 
+// ---- tape echo -------------------------------------------------------------------
+// A loop of tape past one record head and three playback heads, after the
+// machines dub was made on (the Roland Space Echo is the best known). The
+// panel's idea is theirs; every figure here is by ear and measurement.
+//
+// - The heads sit at one, two and three times TIME, and the sum of the ones
+//   that are on goes back to the record head, so two heads are a rhythm.
+// - TIME is the motor. The delay runs to its new length at a limited speed, so
+//   what is on the tape is heard up to an octave up or down on the way, and
+//   lands exactly on the note value.
+// - The saturation and both filters are inside the loop, so each repeat has
+//   been through them once more. DRIVE turns the track up into the tape, not
+//   the loop, so it never changes how long the trail is.
+// - REPEATS goes past unity. The tape's saturation holds the howl, and once the
+//   track has been quiet for four seconds the loop is let down under unity, so
+//   it always dies, on a muted track or after a stop too.
+// - Hiss follows what is on the tape: silence in is silence out.
+const TAPEECHO = `{
+const KNOBS = ${knobsOf("tapeecho")};
+const STEPS = ${J(TAPEECHO_STEPS)};
+const FREE = ${J(TAPEECHO_FREE)};
+const HEADS = ${J(TAPEECHO_HEADS)};
+class TapeEcho extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.N = Math.round(6.2 * sampleRate); this.bL = null; this.bR = null; this.w = 0;
+    this.d = -1; this.g = [0, 0, 0]; this.lp = new Float64Array(6); this.first = true;
+    this.fb = 0; this.dr = 1; this.pg = 0; this.fd = 1;
+    this.wp = 0; this.fp = 0; this.walk = 0; this.walkT = 0; this.wowV = 0;
+    this.drop = 1; this.dropT = 1; this.dropN = 0; this.nd = 0;
+    this.env = 0; this.quiet = 0; this.empty = 0; this.idle = true; this.cap = 2;
+  }
+  // Four-point Hermite, behind the write head by p samples.
+  read(b, p) {
+    const N = this.N; let x = this.w - p; if (x < 0) x += N;
+    const i = x | 0, f = x - i;
+    const y0 = b[i === 0 ? N - 1 : i - 1], y1 = b[i], y2 = b[i + 1 >= N ? i + 1 - N : i + 1], y3 = b[i + 2 >= N ? i + 2 - N : i + 2];
+    const c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+    return ((c3 * f + c2) * f + c1) * f + y1;
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const f0 = this.tick(n), sr = sampleRate, N = this.N;
+    this.clock.at(f0);
+    const P = this.params(parameters, KNOBS);
+    let pk = 0;
+    if (iL) for (let i = 0; i < n; i++) { const a = Math.abs(iL[i]), b = Math.abs(iR[i]); if (a > pk) pk = a; if (b > pk) pk = b; }
+    if (this.idle) {
+      if (pk < 1e-6) { oL.fill(0); if (oR !== oL) oR.fill(0); return true; }
+      if (!this.bL) { this.bL = new Float32Array(N); this.bR = new Float32Array(N); }
+      this.idle = false; this.empty = 0;
+    }
+    // ---- where the motor is headed ----
+    const on = HEADS[this.sel.heads] || HEADS["1"];
+    const far = on[2] ? 3 : on[1] ? 2 : 1, count = on[0] + on[1] + on[2];
+    let D = this.sel.sync === "free" ? FREE[0] * Math.pow(FREE[1], clamp(P.time, 0, 1)) * sr
+      : STEPS[pickI(STEPS.length, P.time)] / this.clock.sps;
+    // Past the end of the tape: half as far, which is still on the grid.
+    while (D * 3 > N - 2000) D *= 0.5;
+    if (this.d < 0 || this.first) this.d = D;
+    const slewC = 1 / (0.1 * sr), up = 0.5 / far, down = 1 / far;
+    // ---- this block's knobs ----
+    if (pk > 1e-4) this.quiet = 0; else this.quiet += n;
+    const capT = this.quiet > 4 * sr ? 0.8 : 2;
+    this.cap += (capT - this.cap) * (1 - Math.exp(-n / (0.5 * sr)));
+    const fbT = Math.min(P.repeats * 1.22, this.cap);
+    const drT = Math.pow(8, P.drive), mk = Math.pow(drT, -0.65);
+    if (this.first) { this.fb = fbT; this.dr = drT; this.pg = P.ping; this.fd = P.feed; for (let h = 0; h < 3; h++) this.g[h] = on[h]; }
+    this.first = false;
+    const kc = onePole(0.01), hd = onePole(0.012);
+    const lc = 1 - Math.exp(-TAU * Math.min(0.45 * sr, 1200 * Math.pow(12, P.tone)) / sr);
+    const hc = 1 - Math.exp(-TAU * 30 * Math.pow(20, P.lowcut) / sr);
+    // ---- the wobble: slow wow, quick flutter, a walk; per block, ramped ----
+    this.wp += 0.63 * n / sr; this.fp += 6.7 * n / sr;
+    this.wp -= Math.floor(this.wp); this.fp -= Math.floor(this.fp);
+    this.walkT += (Math.random() * 2 - 1 - this.walkT * 0.3) * 0.12; this.walk += (this.walkT - this.walk) * 0.02;
+    const ww = P.wow * P.wow, was = this.wowV;
+    this.wowV = ww * sr * (0.0042 * Math.sin(TAU * this.wp) + 0.00016 * Math.sin(TAU * this.fp) + 0.003 * this.walk);
+    const dw = (this.wowV - was) / n;
+    // ---- the wear ----
+    this.dropN -= n;
+    if (this.dropN <= 0) {
+      const r = hash(this.nd++, 11);
+      this.dropT = r < 0.45 ? 1 - P.age * (0.25 + 0.65 * hash(this.nd, 12)) : 1;
+      this.dropN = (this.dropT < 1 ? 0.03 + 0.09 * hash(this.nd, 13) : 0.15 + 0.9 * hash(this.nd, 14)) * sr;
+    }
+    const dropC = onePole(0.012), hiss = P.age * P.age * 0.02;
+    const envR = Math.exp(-1 / (0.8 * sr));
+    const bL = this.bL, bR = this.bR, lp = this.lp, g = this.g, norm = 1 / Math.sqrt(count);
+    let wow = was, loud = 0;
+    for (let i = 0; i < n; i++) {
+      const e = (D - this.d) * slewC;
+      this.d += e > up ? up : e < -down ? -down : (Math.abs(D - this.d) < 0.01 ? D - this.d : e);
+      wow += dw;
+      this.fb += (fbT - this.fb) * kc; this.dr += (drT - this.dr) * kc;
+      this.pg += (P.ping - this.pg) * kc; this.fd += (P.feed - this.fd) * kc;
+      this.drop += (this.dropT - this.drop) * dropC;
+      let sl = 0, sr2 = 0;
+      for (let h = 0; h < 3; h++) {
+        g[h] += (on[h] - g[h]) * hd;
+        if (g[h] < 1e-4) continue;
+        let p = this.d * (h + 1) + wow; if (p < 3) p = 3;
+        sl += this.read(bL, p) * g[h]; sr2 += this.read(bR, p) * g[h];
+      }
+      // ---- the playback side: the top and the bottom each pass loses ----
+      lp[0] += (sl - lp[0]) * lc; lp[1] += (lp[0] - lp[1]) * lc; lp[2] += (lp[1] - lp[2]) * hc;
+      lp[3] += (sr2 - lp[3]) * lc; lp[4] += (lp[3] - lp[4]) * lc; lp[5] += (lp[4] - lp[5]) * hc;
+      let l = lp[1] - lp[2], r = lp[4] - lp[5];
+      const a = Math.max(Math.abs(l), Math.abs(r));
+      this.env = a > this.env ? a : this.env * envR;
+      if (hiss > 0) {
+        const hz = hiss * Math.min(1, this.env * 8);
+        l = l * this.drop + (Math.random() * 2 - 1) * hz; r = r * this.drop + (Math.random() * 2 - 1) * hz;
+      }
+      // ---- the record head ----
+      const xl = iL ? iL[i] * this.fd * this.dr : 0, xr = iR ? iR[i] * this.fd * this.dr : 0;
+      const pg = this.pg, k = this.fb / count;
+      let wl = tanhA(xl * (1 - pg * 0.5) + xr * pg * 0.5 + (l * (1 - pg) + r * pg) * k);
+      let wr = tanhA(xr * (1 - pg) + (r * (1 - pg) + l * pg) * k);
+      if (wl < 1e-9 && wl > -1e-9) wl = 0;
+      if (wr < 1e-9 && wr > -1e-9) wr = 0;
+      bL[this.w] = wl; bR[this.w] = wr;
+      this.w = this.w + 1 === N ? 0 : this.w + 1;
+      if (a > loud) loud = a;
+      const yl = knee(l * mk * norm), yr = knee(r * mk * norm);
+      if (oR !== oL) { oL[i] = yl; oR[i] = yr; } else oL[i] = 0.5 * (yl + yr);
+    }
+    // Nothing going on or coming off for a whole tape: stop the motor.
+    this.empty = pk < 1e-6 && loud < 1e-6 ? this.empty + n : 0;
+    if (this.empty > N) { this.idle = true; this.first = true; this.env = 0; bL.fill(0); bR.fill(0); lp.fill(0); }
+    return true;
+  }
+}
+registerProcessor("sq-ws-tapeecho", TapeEcho);
+}`;
+
 export const STAGE_SOURCES = {
   tapestop: TAPESTOP, pump: PUMP, resonator: RESONATOR, harmonizer: HARMONIZER,
-  ott: OTT, flanger: FLANGER, granulator: GRANULATOR, rotary: ROTARY, shimmer: SHIMMER, talkbox: TALKBOX,
+  ott: OTT, flanger: FLANGER, granulator: GRANULATOR, rotary: ROTARY, tapeecho: TAPEECHO, shimmer: SHIMMER, talkbox: TALKBOX,
 };
 
 /** One module registering every stage's processor. */
