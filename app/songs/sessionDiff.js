@@ -76,6 +76,13 @@ function fxStages(a, b) {
   return out;
 }
 
+/** A chance generator without its throw histories, which fill as it plays. */
+function sansThrows(c) {
+  if (!c || typeof c !== "object") return c ?? null;
+  const { rhist, mhist, rauto, mauto, ...rest } = c;
+  return rest;
+}
+
 function trackParts(a, b) {
   const parts = [];
   if (a.name !== b.name) parts.push(`renamed from ${a.name || "unnamed"}`);
@@ -105,7 +112,7 @@ function trackParts(a, b) {
   if (fx.length) parts.push(`fx: ${fx.slice(0, 4).join(", ")}${fx.length > 4 ? "…" : ""}`);
   if (!same(enabledLfos(a.lfoConfig), enabledLfos(b.lfoConfig))) parts.push("modulation");
   if (lanes.length) parts.push(`automation in pattern ${slotList(lanes)}`);
-  if (!same(a.euclid, b.euclid) || !same(a.chance, b.chance)) parts.push("generator");
+  if (!same(a.euclid, b.euclid) || !same(sansThrows(a.chance), sansThrows(b.chance))) parts.push("generator");
   if ((a.outIndex ?? -1) !== (b.outIndex ?? -1) || (a.compSourceIndex ?? -1) !== (b.compSourceIndex ?? -1) || (a.vocSourceIndex ?? -1) !== (b.vocSourceIndex ?? -1) || !!a.vocHide !== !!b.vocHide) parts.push("routing");
   if (!!a.muted !== !!b.muted) parts.push(b.muted ? "muted" : "unmuted");
   if (!same(a.arrangement ?? [], b.arrangement ?? [])) parts.push("timeline");

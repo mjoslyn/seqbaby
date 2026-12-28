@@ -66,7 +66,7 @@ export function defaultFxConfig() {
     delay:      { time: 0.375, fbk: 0.35, wet: 0, sync: false, div: 0.5 },
     reverb:     { decay: 2, wet: 0 },
     // The worklet stages (fxStageSpecs.js): tape stop, pump, resonator,
-    // harmonizer, ott, flanger, rotary, shimmer, talk box. Off, every knob at rest.
+    // harmonizer, ott, flanger, granulator, rotary, shimmer, talk box. Off, every knob at rest.
     ...workletStageDefaults(),
   };
 }

@@ -57,7 +57,7 @@ voice → filterNode → eqNode → compressor → fxRack → masterGain → mas
   from any track's `voice.getOutputNode()`).
 - `fxRack` — `FXRack`, serial chain in this order: **gain → vinyl → cassette → fuzz →
   ring mod → wave shaper → crush → auto-wah → chorus → phaser → flanger →
-  pitch shift → harmonizer → talk box → vocoder → repeat → tape stop → fuzz gun → resonator → rotary → prism → nam → ott → pan → delay → shimmer → reverb → pump**. `defaultFxConfig()` keys match. That is
+  pitch shift → harmonizer → talk box → vocoder → repeat → tape stop → fuzz gun → resonator → rotary → prism → nam → ott → granulator → pan → delay → shimmer → reverb → pump**. `defaultFxConfig()` keys match. That is
   the order of a song with no `fxConfig.order`; see the fx chain section below
   for a track's own order and a stage added more than once.
 - **gain and pan are stages like any other** (one GainNode, one
@@ -487,7 +487,7 @@ in ─▶ FUZZ (asymmetric + rectified octave, 2x) ─▶ ZAP (svf lowpass, fall
 
 ## The worklet stages (`fxStageSpecs.js` + `stageSources.js` + `workletStages.js`)
 
-Nine rack stages that share one path through the app, so a tenth is a table
+Ten rack stages that share one path through the app, so an eleventh is a table
 entry and a processor rather than fifteen files of wiring:
 
 | stage | what it does | clock / notes |
@@ -498,6 +498,7 @@ entry and a processor rather than fifteen files of wiring:
 | `harmonizer` | two pitch-shifted voices, in the song's key on the track's notes, or fixed semitones | notes + scale |
 | `ott` | three bands (split so they always sum back) compressed down above -20dB and up below -32dB | |
 | `flanger` | two analog delay lines swept against the track, regeneration, a long delay for doubling | |
+| `granulator` | a cloud of up to 40 grains read from the last five seconds of the track, free or on the grid, with a freeze | clock |
 | `rotary` | a horn and a drum spinning with a rotor's inertia, level and doppler per mic | |
 | `shimmer` | a four-line FDN with a pitch shifter in a second feedback path: the tail climbs | |
 | `talkbox` | three formants on a vowel knob, or a new vowel each step (`seq`), gliding | clock |
@@ -519,7 +520,7 @@ entry and a processor rather than fifteen files of wiring:
   ones, `notes` the note ones, with the song's scale as a 12-bit mask
   (`setStageScaleSource`, transport.js). LFO (`<key>` / `<key>_<knob>`) and
   lane (`fx.<key>` / `fx.<key>.<knob>`) lookups are generic over `rack.ws`.
-- **One Blob URL registers all nine** (`loadWorkletStages`, from
+- **One Blob URL registers all ten** (`loadWorkletStages`, from
   `loadWorklet()`); each processor is wrapped in its own block so their
   helpers cannot collide, after a shared prelude (`STAGE_PRELUDE`: the step
   clock, a notes queue, the selects, `tick()`).
@@ -545,6 +546,27 @@ entry and a processor rather than fifteen files of wiring:
   being absent) gives a sound that used the old one its range and mono sweep,
   and an unused one the new defaults (`NEW_FLANGER`, held to the spec by a
   test).
+- **The granulator's grains are fixed when they start** (place, speed,
+  direction, pan, window, level): a knob move is heard from the next grain
+  on, so nothing zips. Free, they start `density` times a second, jittered
+  by `spray`; on `sync`, one per note value, `position` and `spray` in whole
+  steps, and the grain's random numbers are hashed from the grid, so the same
+  song shuffles the same way.
+- **Its freeze waits for the grains already running.** They read against a
+  moving write head, so the ring goes on being written until the last ends,
+  then fades out over 5ms; frozen grains read back from the head's place at
+  the freeze. On from the start, it holds after the first second it hears.
+  With the transport stopped a frozen cloud starts no more grains until play
+  (`onStop`), or it would never end.
+- **Its level**: grains reading the same audio add as amplitudes, scattered
+  ones as power, and each grain's gain is a blend of the two (`same`). `fbk`
+  tops out at 0.8, under the most a lone grain is turned up (1.2), and `loop` turns it down
+  further where grains share a delay (sync, a small spray) and would add up in
+  phase round it: without that a synced cloud at full `fbk` never died.
+  Sparse short grains are quieter than the track, by design. The ring is
+  allocated on the first sound that reaches the stage: every rack has the
+  node, few use it. Pitched-up grains are not band-limited, so bright material
+  two octaves up aliases.
 - **The shimmer's climb is highpassed and lowpassed** inside its loop, and
   fed into the tank along a vector that is not a mode of the Hadamard mix: a
   uniform vector only ever visits two lines, and DC went round and locked up.
@@ -554,7 +576,7 @@ entry and a processor rather than fifteen files of wiring:
   brake, the duck and the gate, the strings' pitch, a fixed fifth and a
   scale third, OTT up / down / flat, the rotor's tremolo, the shimmer's climb
   and death, the vowels and the step sequence, the flanger's notches, sweep,
-  polarity, width, howl and range change).
+  polarity, width, howl and range change, the granulator's latency, level, pitch, grid, freeze and tail).
 
 ## NAM (`nam.js`) — a Neural Amp Modeler capture as a rack stage
 

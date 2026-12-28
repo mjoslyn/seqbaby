@@ -509,7 +509,7 @@ export const FX_STAGE_LEVEL_KEY = {
   vinyl: "amount", cassette: "amount", fuzz: "amount",
   ringmod: "wet", shaper: "wet", crush: "wet", autowah: "wet", chorus: "wet",
   phaser: "wet", flanger: "wet", pitchshift: "wet", harmonizer: "wet", talkbox: "wet", vocoder: "wet", repeat: "wet", tapestop: "wet",
-  fuzzgun: "wet", resonator: "wet", rotary: "wet", prism: "wet", nam: "wet", ott: "wet", pan: "pos", delay: "wet", shimmer: "wet", reverb: "wet", pump: "wet",
+  fuzzgun: "wet", resonator: "wet", rotary: "wet", prism: "wet", nam: "wet", ott: "wet", granulator: "wet", pan: "pos", delay: "wet", shimmer: "wet", reverb: "wet", pump: "wet",
 };
 export const FX_STAGE_LABELS = {
   gain: "gain",

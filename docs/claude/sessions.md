@@ -531,6 +531,8 @@ GET /api/bounce/file/<id>?t   ─▶ the file          (worker.ts, streamed out)
 
 - One `BounceJob` Durable Object per job (migration tag `v2`); the object
   named `u:<account>` is that account's allowance (`BOUNCE_PER_HOUR`, 10).
+- The progress dialog can be closed (`onDismiss`): the poll goes on, the bounce
+  button comes back, and the link dialog opens when the file is ready.
 - Two tokens: the one in the link (poll and download), and an upload token
   that never leaves the server, so a link's holder cannot replace the file.
 - The upload and download are in `worker.ts`, not Next routes, because both

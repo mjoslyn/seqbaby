@@ -609,6 +609,17 @@ export default function ManualPage() {
             a fresh throw every time the window comes round, so that section never
             repeats, and <span className={styles.ui}>every 4 passes</span> lets a
             phrase play four times and then move on.
+          </p>
+          <p>
+            <span className={styles.ui}>‹</span> and{" "}
+            <span className={styles.ui}>›</span> go back and forward through the
+            throws a section has played, the ones you rolled and the ones it moved on
+            to by itself. Heard a good one go past? Press{" "}
+            <span className={styles.ui}>‹</span> and it comes back note for note, and
+            stays: the section goes to <span className={styles.ui}>hold</span>. The
+            last 32 of each kind are saved with the song.
+          </p>
+          <p>
             Rolling a section always changes something. If a throw can&apos;t change
             anything, the button says which knob to turn instead.
           </p>
@@ -1792,7 +1803,7 @@ export default function ManualPage() {
             notches.
           </p>
           <p>
-            Eight more stages sit in the same rack.{" "}
+            Nine more stages sit in the same rack.{" "}
             <span className={styles.ui}>tape stop</span> slows the track to a halt and
             spins it back up, every few bars on the bar line or when you pull{" "}
             <span className={styles.ui}>brake</span>.{" "}
@@ -1808,6 +1819,21 @@ export default function ManualPage() {
             reverb whose tail climbs in pitch.{" "}
             <span className={styles.ui}>talk box</span> puts the track through a mouth,
             and can say a new vowel on every step.
+          </p>
+          <p>
+            The <span className={styles.ui}>granulator</span> keeps the last few
+            seconds of the track and plays them back as a cloud of short grains.{" "}
+            <span className={styles.ui}>size</span> and{" "}
+            <span className={styles.ui}>density</span> go from a crackle to a smear,{" "}
+            <span className={styles.ui}>position</span> and{" "}
+            <span className={styles.ui}>spray</span> choose where in the past the
+            grains come from, and <span className={styles.ui}>pitch</span>,{" "}
+            <span className={styles.ui}>scatter</span> and{" "}
+            <span className={styles.ui}>reverse</span> change how each one plays. Pull{" "}
+            <span className={styles.ui}>freeze</span> past halfway to hold the sound and
+            turn it into a pad. Set <span className={styles.ui}>timing</span> to sync
+            and the grains land on the sequencer&apos;s grid, where{" "}
+            <span className={styles.ui}>spray</span> shuffles the beat by whole steps.
           </p>
           <p>
             <span className={styles.ui}>glide</span> lives here too. It slides the

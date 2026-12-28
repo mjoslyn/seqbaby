@@ -37,6 +37,7 @@
 import { PATTERN_COUNT } from "./constants.js";
 import { normalizeBlocks } from "./arrangement.js";
 import { announceClips, seedFromTransport } from "./clips.js";
+import { chanceSansThrows, keepThrows } from "./chanceGen.js";
 import { cloneChance, refreshChanceScale, refreshChanceUI, renderChancePanel } from "./chance.js";
 import { setStatus } from "./dom.js";
 import { refreshEuclidUI, renderEuclidPanel } from "./euclid.js";
@@ -250,13 +251,17 @@ export function applyTrackInPlace(t, a, b, resolveTrack = (i) => state.tracks[i]
     refreshEuclidUI(t);
     grid = true;
   }
-  if (!sameTree(a.chance, b.chance)) {
-    t.chance = cloneChance(b.chance);
+  if (!sameTree(chanceSansThrows(a.chance), chanceSansThrows(b.chance))) {
+    // what this track has thrown since stays in its history (keepThrows)
+    t.chance = keepThrows(cloneChance(b.chance), t.chance);
     t._chanceMod = null;
     t._chancePlan = null;                 // rebuilt on demand from the seed
     renderChancePanel(t);
     refreshChanceUI(t);
     grid = true;
+  } else if (t.chance && !sameTree(a.chance, b.chance)) {
+    keepThrows(t.chance, b.chance);
+    renderChancePanel(t);
   }
   if (!sameTree(a.baseSound, b.baseSound)) t.baseSound = deepCopy(b.baseSound);
   // The arrangement is plain data: no voice, graph or DOM hangs off it. In

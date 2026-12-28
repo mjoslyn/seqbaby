@@ -1,5 +1,5 @@
 // ---- The worklet stages, as data ---------------------------------------------
-// Nine rack stages share one path through the app (workletStages.js): each is
+// Ten rack stages share one path through the app (workletStages.js): each is
 // an AudioWorklet node inside the rack's linear wet/dry crossfade, every knob a
 // 0..1 k-rate AudioParam, every select a message. What each one IS lives here,
 // once: its knobs (default, label, what it does), its selects, whether it takes
@@ -103,6 +103,27 @@ export const WORKLET_STAGE_SPECS = {
     },
     selects: {},
   },
+  granulator: {
+    label: "granulator", color: "#64dfdf", clock: true,
+    tip: "the last few seconds of the track played back as a cloud of short grains: smears, stutters, frozen pads",
+    knobs: {
+      size:     [0.6,  "size",     "how long each grain is, 15 to 500ms: short buzzes and crackles, long smears"],
+      density:  [0.65, "density",  "how many grains: 2 to 100 a second. On sync, the note value they land on"],
+      position: [0.1,  "position", "how far back in the track the grains are read, up to two seconds. On sync, up to 16 steps"],
+      spray:    [0.25, "spray",    "how far each grain strays from the position, and from an even spacing. On sync, it jumps back whole steps and shuffles the beat"],
+      pitch:    [0.5,  "pitch",    "the grains moved up or down, two octaves either way, without changing speed; the middle is no change"],
+      scatter:  [0.15, "scatter",  "how often a grain jumps by an octave or a fifth"],
+      reverse:  [0.15, "reverse",  "how often a grain plays backwards"],
+      width:    [0.6,  "width",    "the grains scattered across the stereo field"],
+      fbk:      [0.2,  "fbk",      "the cloud recorded back over the track, so it builds up and pitched grains keep climbing"],
+      freeze:   [0,    "freeze",   "pull it past halfway to hold the sound it has and play the cloud from that. For a lane, a pad or a hand"],
+    },
+    selects: {
+      sync:  [["free", "sync"], "free", "timing", "free: a cloud at its own pace. sync: a grain on every note value, on the sequencer's grid"],
+      shape: [["smooth", "pluck", "swell", "flat"], "smooth", "shape",
+        "each grain's envelope: smooth fades both ends, pluck starts hard, swell ends hard, flat is a clean slice"],
+    },
+  },
   rotary: {
     label: "rotary", color: "#a1887f",
     tip: "a rotating speaker: a horn and a drum spinning, with the speed's ramp in between",
@@ -170,6 +191,13 @@ export const PUMP_RATES = [1, 2, 4, 8, 16];                 // steps
 export const PUMP_RATE_LABELS = ["1/16", "1/8", "1/4", "1/2", "1 bar"];
 export const HARMONIZER_DEGREES = [-7, -5, -4, -2, 0, 2, 4, 5, 7];        // scale steps; 0 is off
 export const HARMONIZER_SEMIS = [-12, -7, -5, -4, -3, 0, 3, 4, 5, 7, 12];  // semitones; 0 is off
+/** The granulator: seconds a grain, grains a second, steps between synced
+ *  grains, and the jumps a scattered one makes (semitones). */
+export const granulatorSize = (v) => 0.015 * Math.pow(500 / 15, Math.min(1, Math.max(0, Number(v) || 0)));
+export const granulatorRate = (v) => 2 * Math.pow(50, Math.min(1, Math.max(0, Number(v) || 0)));
+export const GRANULATOR_DIVS = [8, 4, 2, 4 / 3, 1, 2 / 3, 1 / 2, 1 / 4];
+export const GRANULATOR_DIV_LABELS = ["1/2", "1/4", "1/8", "1/8t", "1/16", "1/16t", "1/32", "1/64"];
+export const GRANULATOR_JUMPS = [12, 12, -12, 7, 19];
 export const SHIMMER_INTERVALS = [5, 7, 12, 19, 24];
 export const RESONATOR_CHORDS = {
   unison: [0], octaves: [0, 12], fifths: [0, 7, 12], major: [0, 4, 7], minor: [0, 3, 7], sus: [0, 5, 7],

@@ -388,7 +388,7 @@ export class FXRack {
     this.fuzzgunDryBus.connect(this.fuzzgunSum);
     this.fuzzgunWetBus.connect(this.fuzzgunSum);
 
-    // ── the worklet stages (workletStages.js): one shape for all nine ──
+    // ── the worklet stages (workletStages.js): one shape for all ten ──
     // in → node → wet, beside a dry bus, both into a sum; `wet` the linear
     // crossfade. With no node (not registered yet) the input goes straight
     // to the wet bus and the stage passes its signal.

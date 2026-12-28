@@ -20,11 +20,17 @@
 // (`t._nowIdx`, written by paintTrackNow) picks which.
 
 import { state, trackSlot } from "./state.js";
+import { CHANCE_SECTIONS } from "./chanceGen.js";
 import { serializeSet } from "./session.js";
 import { mergeSet } from "./liveSet.js";
 import { markExternalEdit } from "./history.js";
 import { stopPlayback } from "./transport.js";
 import { setStatus } from "./dom.js";
+
+// The song as text, to tell whether it is still the one a draft was left on.
+// Without the chance generator's throw histories, which fill as it plays.
+const THROWS = new Set(Object.values(CHANCE_SECTIONS).flatMap((s) => [s.hist, s.auto]));
+const songText = () => JSON.stringify(serializeSet(), (k, v) => (THROWS.has(k) ? undefined : v));
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -276,7 +282,7 @@ function openPanel() {
     say("ctrl+enter runs it", "ok");
   });
   const close = () => {
-    _draft = { code: input.value, song: JSON.stringify(serializeSet()) };
+    _draft = { code: input.value, song: songText() };
     el.remove();
     document.body.classList.remove("has-code-drawer");
     btn?.setAttribute("aria-pressed", "false");
@@ -296,7 +302,7 @@ function openPanel() {
   // Reopened onto the song it was closed on, the editor is as it was left
   // (code that does not round-trip, like an every(), survives a close);
   // otherwise it opens on the song as it is now.
-  if (_draft && _draft.song === JSON.stringify(serializeSet())) {
+  if (_draft && _draft.song === songText()) {
     input.value = _draft.code;
     renderHl();
     refreshLink();

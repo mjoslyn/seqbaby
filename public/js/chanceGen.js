@@ -186,10 +186,33 @@ export function cloneChance(c) {
   const out = { ...c, pcs: Array.isArray(c.pcs) ? c.pcs.slice() : null };
   if (Array.isArray(c.rhist)) out.rhist = c.rhist.slice();
   if (Array.isArray(c.mhist)) out.mhist = c.mhist.slice();
+  if (Array.isArray(c.rauto)) out.rauto = c.rauto.slice();
+  if (Array.isArray(c.mauto)) out.mauto = c.mauto.slice();
   return out;
 }
 
-/** How many throws a section remembers; the oldest drop off past it. */
+/** Where each section keeps its throw, its hold, its history (`hist`) and
+ *  which of the history moved on by themselves (`auto`). */
+export const CHANCE_SECTIONS = {
+  rhythm: { seed: "rseed", rep: "rrep", hist: "rhist", auto: "rauto", salt: 0x27d4eb2d },
+  melody: { seed: "mseed", rep: "mrep", hist: "mhist", auto: "mauto", salt: 0x165667b1 },
+};
+
+/**
+ * The seed a section is sounding on a pass of the window: its own when held,
+ * or the one its count of passes has moved on to. Held as the section's own
+ * seed it plays the identical part, which is what lets a throw nobody rolled
+ * be put in the history and gone back to.
+ * @param {ChanceConfig} c @param {"rhythm"|"melody"} which @param {number} [pass]
+ */
+export function playingSeed(c, which, pass = 0) {
+  const s = CHANCE_SECTIONS[which];
+  return (c[s.rep] ? passSeed(c[s.seed], chanceThrowIndex(c[s.rep], pass), s.salt) | 0 : c[s.seed] | 0) || 1;
+}
+
+/** How many throws a section remembers, of each kind: this many rolled by hand
+ *  and this many that moved on by themselves. Counted apart, so a section
+ *  throwing every pass cannot push out what somebody rolled. */
 export const CHANCE_HISTORY_MAX = 32;
 
 // Seeds are int32, as normalizeChance reads them (`| 0`). newThrow makes a
@@ -208,12 +231,65 @@ const seedsOf = (hist) => (Array.isArray(hist) ? hist.filter((v) => Number.isInt
  * @param {number[]|undefined} hist @param {number} cur @param {number} seed
  * @returns {number[]}
  */
-export function recordThrow(hist, cur, seed) {
+export function recordThrow(hist, cur, seed, autos) {
   const h = seedsOf(hist);
   cur |= 0; seed |= 0;
   if (cur && !h.includes(cur)) h.push(cur);
-  h.push(seed);
-  return h.slice(-CHANCE_HISTORY_MAX);
+  if (seed && seed !== h[h.length - 1]) h.push(seed);
+  return trimThrows(h, autos).hist;
+}
+
+/** A history cut to CHANCE_HISTORY_MAX of each kind, oldest out, and `autos`
+ *  cut to the seeds still in it. */
+function trimThrows(h, autos) {
+  const auto = new Set(seedsOf(autos));
+  let over = { a: 0, h: 0 };
+  for (const s of h) over[auto.has(s) ? "a" : "h"]++;
+  over = { a: over.a - CHANCE_HISTORY_MAX, h: over.h - CHANCE_HISTORY_MAX };
+  const hist = h.filter((s) => over[auto.has(s) ? "a" : "h"]-- <= 0);
+  return { hist, autos: [...auto].filter((s) => hist.includes(s)) };
+}
+
+/**
+ * A history with a throw that moved on by itself put on the end, or null when
+ * it is there already (the same passes come round again on every play).
+ * @param {number[]|undefined} hist @param {number[]|undefined} autos @param {number} seed
+ * @returns {{hist: number[], autos: number[]}|null}
+ */
+export function recordAutoThrow(hist, autos, seed) {
+  const h = seedsOf(hist);
+  seed |= 0;
+  if (!seed || h.includes(seed)) return null;
+  return trimThrows([...h, seed], [...seedsOf(autos), seed]);
+}
+
+/** A chance config without its histories: what the part is made from. The
+ *  histories fill up as it plays, which is not an edit. */
+export function chanceSansThrows(c) {
+  if (!c) return null;
+  const { rhist, mhist, rauto, mauto, ...rest } = c;
+  return rest;
+}
+
+/**
+ * `next` with the throws `mine` remembers kept in its histories: a settings
+ * object arriving on a running track (an undo, a jam peer's roll) does not
+ * take back what the track has played since. A throw either side rolled by
+ * hand counts as rolled by hand. Writes onto `next` and returns it.
+ */
+export function keepThrows(next, mine) {
+  if (!next || !mine) return next;
+  for (const { hist, auto } of Object.values(CHANCE_SECTIONS)) {
+    const a = seedsOf(mine[hist]), b = seedsOf(next[hist]);
+    if (!a.length) continue;
+    const aAuto = seedsOf(mine[auto]), bAuto = seedsOf(next[auto]);
+    const byHand = (s) => (a.includes(s) && !aAuto.includes(s)) || (b.includes(s) && !bAuto.includes(s));
+    const all = [...a, ...b.filter((s) => !a.includes(s))];
+    const r = trimThrows(all, [...aAuto, ...bAuto].filter((s) => !byHand(s)));
+    next[hist] = r.hist;
+    if (r.autos.length) next[auto] = r.autos; else delete next[auto];
+  }
+  return next;
 }
 
 /**
@@ -413,8 +489,8 @@ export function buildChancePlan(c, opts = {}) {
   const cand = chanceCandidates(c);
   // A repeat count moves the throw on every so many passes; held (0), the dice
   // decide it, which is the whole point of the dice.
-  const rseed = c.rrep ? passSeed(c.rseed, chanceThrowIndex(c.rrep, opts.rpass), 0x27d4eb2d) : c.rseed;
-  const mseed = c.mrep ? passSeed(c.mseed, chanceThrowIndex(c.mrep, opts.mpass), 0x165667b1) : c.mseed;
+  const rseed = playingSeed(c, "rhythm", opts.rpass);
+  const mseed = playingSeed(c, "melody", opts.mpass);
 
   const plan = new Array(win).fill(null);
   let prev = -1;                       // window position of the last note placed

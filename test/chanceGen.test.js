@@ -5,7 +5,7 @@ import {
   CHANCE_DEFAULT_PCS, CHANCE_DEFAULTS, CHANCE_MOD_KEYS, CHANCE_MOD_RANGE, CHANCE_NOTE_VALUES, CHANCE_REPEATS,
   CHANCE_REPEAT_MAX, buildChancePlan, chanceCandidates, chanceDiceDead, chanceFromUnit,
   chancePlanSignature, chanceThrowIndex, chanceToUnit, chanceWindow, cloneChance,
-  normalizeChance, throwChanceDice, recordThrow, stepThrow, throwPosition, CHANCE_HISTORY_MAX,
+  normalizeChance, throwChanceDice, recordThrow, recordAutoThrow, playingSeed, keepThrows, chanceSansThrows, stepThrow, throwPosition, CHANCE_HISTORY_MAX,
 } from "../public/js/chanceGen.js";
 
 // The chance generator is the one part of this app whose output is *random*, and
@@ -548,4 +548,36 @@ test("real throws step back and forth: seeds over 2^31 are found in the history"
   // A history saved with the unsigned spelling reads back the same.
   const unsigned = stored.mhist.map((s) => s >>> 0);
   assert.deepEqual(throwPosition(unsigned, cur), { i: 12, n: 13 });
+});
+
+test("a throw a section moved on to by itself comes back note for note, held", () => {
+  const c = cfg({ var: 0.6, rest: 0.3, rrep: 2, mrep: 1, rseed: 77, mseed: -9 });
+  for (const pass of [0, 1, 2, 5, 40]) {
+    const held = { ...c, rrep: 0, mrep: 0, rseed: playingSeed(c, "rhythm", pass), mseed: playingSeed(c, "melody", pass) };
+    assert.deepEqual(buildChancePlan(held), buildChancePlan(c, { rpass: pass, mpass: pass }), `pass ${pass}`);
+  }
+  assert.equal(playingSeed({ ...c, rrep: 0 }, "rhythm", 9), 77, "held, it is the section's own");
+});
+
+test("auto throws are kept once each, and never push out one rolled by hand", () => {
+  let hist = recordThrow(undefined, 1, 111), autos;
+  for (let k = 0; k < 100; k++) ({ hist, autos } = recordAutoThrow(hist, autos, 1000 + k));
+  assert.deepEqual(hist.slice(0, 2), [1, 111]);
+  assert.equal(hist.length, 2 + CHANCE_HISTORY_MAX);
+  assert.equal(hist[hist.length - 1], 1099);
+  assert.deepEqual(autos, hist.slice(2));
+  assert.equal(recordAutoThrow(hist, autos, 1099), null, "the same pass again");
+  // a roll by hand on top of them keeps them
+  assert.equal(recordThrow(hist, 1099, 222, autos).length, 3 + CHANCE_HISTORY_MAX);
+});
+
+test("an undo or a peer's change keeps what the track has thrown since", () => {
+  const mine = { rseed: 5, rhist: [1, 5, 8, 9], rauto: [8, 9] };
+  const next = keepThrows(cloneChance({ rseed: 1, rhist: [1, 5, 7] }), mine);
+  assert.deepEqual(next.rhist, [1, 5, 8, 9, 7]);
+  assert.deepEqual(next.rauto, [8, 9]);
+  assert.equal(next.rseed, 1);
+  assert.deepEqual(mine.rhist, [1, 5, 8, 9], "and leaves the other alone");
+  assert.equal(keepThrows(null, mine), null);
+  assert.deepEqual(chanceSansThrows(next), { rseed: 1, pcs: null });
 });

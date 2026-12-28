@@ -81,6 +81,7 @@ const FX = [
   ["pitch shift", "a pitch shifter, in semitones."],
   ["beat repeat", "a beat repeat and a slicer, clocked by the sequencer, so repeats and swapped slices land on the grid."],
   ["prism", "four modules in one stage: a character, a movement, a diffusion and a texture, each with five modes."],
+  ["granulator", "the last few seconds of the track played back as a cloud of grains: smears, stutters on the grid, and a freeze that turns anything into a pad."],
   ["pan", "a panner. put an lfo on it and it sweeps."],
   ["nam amp", "a neural amp modeler capture of a real amp or pedal, from a .nam file, with a speaker cab or an IR of your own, mic position and a noise gate."],
   ["delay", "a delay with feedback, free or synced to the tempo."],
