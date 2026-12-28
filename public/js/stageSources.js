@@ -1,5 +1,5 @@
 // ---- The worklet stages' processors, as source text --------------------------
-// Nine AudioWorklet processors (fxStageSpecs.js says what each one is), one
+// Ten AudioWorklet processors (fxStageSpecs.js says what each one is), one
 // shared prelude, all registered from one Blob URL by workletStages.js. Each
 // processor is wrapped in its own block, so their helpers cannot collide.
 // No imports but data, so the tests render them in Node.
@@ -8,7 +8,7 @@
 // dollar-brace inside them, comments included (CLAUDE.md's gotchas).
 
 import {
-  FLANGER_RANGES, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
+  FLANGER_RANGES, GRANULATOR_DIVS, GRANULATOR_JUMPS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
   WORKLET_STAGE_SPECS,
 } from "./fxStageSpecs.js";
 
@@ -851,9 +851,164 @@ class TalkBox extends StageBase {
 registerProcessor("sq-ws-talkbox", TalkBox);
 }`;
 
+// ---- granulator -------------------------------------------------------------------
+// The track goes round a ring of about five seconds, and grains are read out
+// of it: each a windowed read head with its own place, speed, direction and
+// pan, all fixed when it starts. FREEZE stops the writing. Grains started
+// before the freeze still run against the moving write head, so the writing
+// goes on until the last of them ends, and then fades out; the frozen grains
+// read from where the head was at the freeze. It fades back in on release, so
+// the seam in the ring never clicks. A grain never starts where its read head
+// would cross the write head.
+const GRANULATOR = `{
+const KNOBS = ${knobsOf("granulator")};
+const DIVS = ${J(GRANULATOR_DIVS)};
+const JUMPS = ${J(GRANULATOR_JUMPS)};
+const VOICES = 40, MAX_OVER = 32, WN = 1024;
+const WINDOWS = {};
+function makeWindow(fn) {
+  const w = new Float32Array(WN + 2);
+  let m1 = 0, m2 = 0, top = 0;
+  for (let i = 0; i <= WN; i++) top = Math.max(top, fn(i / WN));
+  for (let i = 0; i <= WN; i++) { w[i] = fn(i / WN) / top; m1 += w[i]; m2 += w[i] * w[i]; }
+  return { w, m1: m1 / WN, m2: m2 / WN };
+}
+function ease(x) { return 0.5 - 0.5 * Math.cos(Math.PI * clamp(x, 0, 1)); }
+const pluck = (p) => ease(p / 0.04) * Math.exp(-4 * p) * ease((1 - p) / 0.2);
+WINDOWS.smooth = makeWindow((p) => ease(2 * p) * ease(2 - 2 * p));
+WINDOWS.pluck = makeWindow(pluck);
+WINDOWS.swell = makeWindow((p) => pluck(1 - p));
+WINDOWS.flat = makeWindow((p) => ease(p / 0.08) * ease((1 - p) / 0.08));
+class Granulator extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.N = 1; while (this.N < 5 * sampleRate) this.N *= 2;
+    this.bL = null; this.bR = null;        // made on the first sound: most racks never use one
+    this.w = 0; this.wg = 1; this.filled = 0; this.held = false; this.anchor = 0; this.heldFill = 0;
+    this.g = []; for (let i = 0; i < VOICES; i++) this.g.push({ on: false, live: false, pos: 0, inc: 1, ph: 0, dph: 0, win: null, gl: 1, gr: 1 });
+    this.loop = 1; this.wait = 0; this.n = 0; this.last = null; this.halted = false;
+    this.fL = 0; this.fR = 0; this.xL = 0; this.xR = 0; this.yL = 0; this.yR = 0;
+  }
+  // The transport stopped: a frozen cloud would go on for ever, so it waits
+  // for the next play.
+  onStop() { this.halted = true; this.n = 0; this.last = null; }
+  launch(P, id, step) {
+    let v = null;
+    for (let i = 0; i < VOICES; i++) if (!this.g[i].on) { v = this.g[i]; break; }
+    if (!v) return;
+    const sync = this.sel.sync === "sync", h = (k) => hash(id, k);
+    const size = this.size * sampleRate, spray = clamp(P.spray, 0, 1);
+    let semi = Math.round((clamp(P.pitch, 0, 1) - 0.5) * 48);
+    if (h(1) < P.scatter) semi += JUMPS[Math.floor(h(2) * JUMPS.length)];
+    const inc = Math.pow(2, semi / 12), back = h(3) < P.reverse, span = size * inc;
+    let d;
+    if (sync) {
+      const hi = Math.floor(this.N * 0.55 / step);
+      d = (Math.round(clamp(P.position, 0, 1) * 16) + Math.round(h(4) * spray * 8));
+      if (d > hi) d %= Math.max(1, hi + 1);
+      d *= step;
+    } else {
+      d = (2 * P.position * P.position + h(4) * spray * spray) * sampleRate;
+    }
+    // where it may start: clear of the write head, inside what was recorded
+    const lo = 4 + (back ? 0 : this.held ? span : Math.max(0, span - size));
+    let top = this.N - 8 - 0.6 * sampleRate - (back ? span + size : 0);
+    if (this.held) top = Math.min(top, this.heldFill - (back ? span : 0));
+    d = Math.max(lo, Math.min(d, top));
+    const win = WINDOWS[this.sel.shape] || WINDOWS.smooth;
+    // Level: grains that line up add as amplitudes, scattered ones as power.
+    const over = this.rate * this.size;
+    const same = semi === 0 ? (1 - clamp(P.reverse, 0, 1)) * (1 - clamp(P.scatter, 0, 1)) * Math.exp(-(sync ? 20 * spray : 200 * spray * spray)) : 0;
+    const norm = Math.min(1.2, 1 / (same * over * win.m1 + (1 - same) * Math.sqrt(over * win.m2)));
+    // Round the feedback loop, grains on the same few delays (sync's whole
+    // steps, a small spray) add up in phase whatever the level above assumed:
+    // the loop is turned down by what they could come to, so it always dies.
+    const inPhase = sync ? 1 : 1 - ease((spray - 0.15) / 0.25);
+    this.loop = Math.pow(Math.max(1, over * win.m1 * norm), -inPhase);
+    const a = (0.5 + (h(5) - 0.5) * clamp(P.width, 0, 1)) * Math.PI / 2;
+    v.on = true; v.live = !this.held; v.win = win.w; v.ph = 0; v.dph = 1 / size;
+    v.pos = (this.held ? this.anchor : this.w) - d; v.inc = back ? -inc : inc;
+    v.gl = Math.SQRT2 * Math.cos(a) * norm; v.gr = Math.SQRT2 * Math.sin(a) * norm;
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const P = this.params(parameters, KNOBS);
+    const f0 = this.tick(n), c = this.clock;
+    c.at(f0);
+    if (!this.bL) {
+      let any = false;
+      if (iL) for (let i = 0; i < n; i++) if (iL[i] !== 0 || iR[i] !== 0) { any = true; break; }
+      if (!any) { c.pos += c.sps * n; return true; }
+      this.bL = new Float32Array(this.N); this.bR = new Float32Array(this.N);
+    }
+    const sync = this.sel.sync === "sync", M = this.N - 1, bL = this.bL, bR = this.bR;
+    const div = DIVS[pickI(DIVS.length, P.density)];
+    this.size = 0.015 * Math.pow(500 / 15, clamp(P.size, 0, 1));
+    this.rate = Math.min(MAX_OVER / this.size, sync ? c.sps * sampleRate / div : 2 * Math.pow(50, clamp(P.density, 0, 1)));
+    const spray = clamp(P.spray, 0, 1), fbk = 0.8 * clamp(P.fbk, 0, 1);
+    const hpa = Math.exp(-TAU * 40 / sampleRate), fade = 1 / (0.005 * sampleRate);
+    // Freeze, once there is something to hold: on from the start, it takes
+    // the first second it hears.
+    const want = P.freeze > 0.5;
+    if (want && !this.held && this.filled >= sampleRate) { this.held = true; this.anchor = this.w; this.heldFill = Math.min(this.filled, this.N); }
+    else if (!want) this.held = false;
+    if (c.running || !this.held) this.halted = false;
+    for (let i = 0; i < n; i++) {
+      c.at(f0 + i);
+      if (sync) {
+        const at = Math.floor(c.pos / div + 1e-6);
+        // the clock snapping back a hair must not fire the same grain twice
+        if (this.last === null || at > this.last || at < this.last - 1) {
+          this.last = at;
+          if (!(this.held && this.halted)) this.launch(P, at, 1 / c.sps);
+        }
+      } else if (--this.wait <= 0) {
+        const id = this.n++;
+        this.wait = sampleRate / this.rate * (1 + 0.9 * spray * (2 * hash(id, 9) - 1));
+        if (!(this.held && this.halted)) this.launch(P, id, 1 / c.sps);
+      }
+      let yl = 0, yr = 0, live = false;
+      for (let k = 0; k < VOICES; k++) {
+        const v = this.g[k];
+        if (!v.on) continue;
+        if (v.live) live = true;
+        const wp = v.ph * WN, wi = wp | 0, wn = v.win[wi] + (v.win[wi + 1] - v.win[wi]) * (wp - wi);
+        const ip = Math.floor(v.pos), f = v.pos - ip;
+        const a = (ip - 1) & M, b = ip & M, d = (ip + 1) & M, e = (ip + 2) & M;
+        // Catmull-Rom weights, one set for both sides
+        const w0 = f * (-0.5 + f * (1 - 0.5 * f)), w1 = 1 + f * f * (-2.5 + 1.5 * f);
+        const w2 = f * (0.5 + f * (2 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+        yl += (bL[a] * w0 + bL[b] * w1 + bL[d] * w2 + bL[e] * w3) * wn * v.gl;
+        yr += (bR[a] * w0 + bR[b] * w1 + bR[d] * w2 + bR[e] * w3) * wn * v.gr;
+        v.pos += v.inc; v.ph += v.dph;
+        if (v.ph >= 1) v.on = false;
+      }
+      yl = 1.4 * knee(yl / 1.4); yr = 1.4 * knee(yr / 1.4);
+      // the cloud back into the ring, without its rumble
+      this.yL = yl - this.xL + hpa * this.yL; this.xL = yl;
+      this.yR = yr - this.xR + hpa * this.yR; this.xR = yr;
+      this.wg = this.held && !live ? Math.max(0, this.wg - fade) : Math.min(1, this.wg + fade);
+      if (this.wg > 0) {
+        const at = this.w & M;
+        bL[at] = this.wg * ((iL ? iL[i] : 0) + tanhA(this.yL * fbk * this.loop));
+        bR[at] = this.wg * ((iR ? iR[i] : 0) + tanhA(this.yR * fbk * this.loop));
+        this.w++; this.filled++;
+      }
+      if (oR !== oL) { oL[i] = yl; oR[i] = yr; } else oL[i] = 0.5 * (yl + yr);
+      c.pos += c.sps;
+    }
+    return true;
+  }
+}
+registerProcessor("sq-ws-granulator", Granulator);
+}`;
+
 export const STAGE_SOURCES = {
   tapestop: TAPESTOP, pump: PUMP, resonator: RESONATOR, harmonizer: HARMONIZER,
-  ott: OTT, flanger: FLANGER, rotary: ROTARY, shimmer: SHIMMER, talkbox: TALKBOX,
+  ott: OTT, flanger: FLANGER, granulator: GRANULATOR, rotary: ROTARY, shimmer: SHIMMER, talkbox: TALKBOX,
 };
 
 /** One module registering every stage's processor. */

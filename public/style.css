@@ -1726,6 +1726,7 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-fx__row[data-fx="resonator"] .sq-fx__title { color: #b388ff; }
 .sq-fx__row[data-fx="harmonizer"] .sq-fx__title { color: #81c784; }
 .sq-fx__row[data-fx="ott"] .sq-fx__title { color: #ff7043; }
+.sq-fx__row[data-fx="granulator"] .sq-fx__title { color: #64dfdf; }
 .sq-fx__row[data-fx="rotary"] .sq-fx__title { color: #a1887f; }
 .sq-fx__row[data-fx="shimmer"] .sq-fx__title { color: #e1bee7; }
 .sq-fx__row[data-fx="talkbox"] .sq-fx__title { color: #ffd54f; }

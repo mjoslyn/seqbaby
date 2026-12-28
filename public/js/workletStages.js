@@ -1,8 +1,8 @@
-// ---- The worklet stages: one path into the rack for nine effects -------------
-// tape stop, pump, resonator, harmonizer, ott, flanger, rotary, shimmer, talk box. What
+// ---- The worklet stages: one path into the rack for ten effects -------------
+// tape stop, pump, resonator, harmonizer, ott, flanger, granulator, rotary, shimmer, talk box. What
 // each one is (knobs, selects, clock, notes) is fxStageSpecs.js; their DSP is
 // stageSources.js. This is the browser half: registering the processors (one
-// Blob URL for all nine), building a stage's node, the select messages, the
+// Blob URL for all ten), building a stage's node, the select messages, the
 // knobs' readouts, and putting their rows into the track template.
 //
 // In the rack each stage is the shape crush and prism have: an input gain into
@@ -11,8 +11,8 @@
 // the input wired to the wet bus, so the stage passes its signal.
 
 import {
-  HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATE_LABELS, PUMP_RATES, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
-  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, flangerHz, pickFrom, workletStageKnobs, workletStageRowHtml, workletStageSelects,
+  GRANULATOR_DIVS, GRANULATOR_DIV_LABELS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATE_LABELS, PUMP_RATES, SHIMMER_INTERVALS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
+  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, flangerHz, granulatorRate, granulatorSize, pickFrom, workletStageKnobs, workletStageRowHtml, workletStageSelects,
 } from "./fxStageSpecs.js";
 import { allStagesSource } from "./stageSources.js";
 
@@ -92,6 +92,13 @@ export const STAGE_READOUTS = {
   },
   ott: { low: (v) => db(v, 12), mid: (v) => db(v, 12), high: (v) => db(v, 12), out: (v) => db(v, 24) },
   flanger: { rate: (v) => { const hz = flangerHz(v); return hz < 1 ? `${(1 / hz).toFixed(1)} s` : `${hz.toFixed(1)} hz`; } },
+  granulator: {
+    size: (v) => `${Math.round(granulatorSize(v) * 1000)} ms`,
+    density: (v, cfg) => (cfg?.sync === "sync" ? GRANULATOR_DIV_LABELS[GRANULATOR_DIVS.indexOf(pickFrom(GRANULATOR_DIVS, v))] : `${Math.round(granulatorRate(v))}/s`),
+    position: (v, cfg) => (cfg?.sync === "sync" ? steps(Math.round(Number(v) * 16)) : `${(2 * v * v).toFixed(2)} s`),
+    pitch: (v) => semiName(Math.round((Number(v) - 0.5) * 48)),
+    freeze: (v) => (Number(v) > 0.5 ? "held" : "live"),
+  },
   rotary: { speed: (v) => (Number(v) < 0.02 ? "stopped" : Number(v) < 0.5 ? "slow-" : Number(v) < 0.52 ? "slow" : Number(v) > 0.98 ? "fast" : "fast-") },
   shimmer: {
     decay: (v) => `${(0.5 * Math.pow(30, Number(v))).toFixed(1)} s`,

@@ -7,7 +7,7 @@ description: Write a song for seqbaby through its MCP server (mcp/server.mjs). W
 
 seqbaby is a 32-pattern step sequencer with a deep per-track chain: any of
 ~55 engines, then a filter with an envelope, a five-band eq, a compressor
-with sidechain, a twenty-eight-stage fx rack, an LFO matrix and per-step
+with sidechain, a twenty-nine-stage fx rack, an LFO matrix and per-step
 automation lanes. The MCP tools write a song as the JSON the studio loads.
 The tools validate every value against the engine's own tables, so a refused
 call names what was wrong and what the choices are: read the error and fix
@@ -367,7 +367,7 @@ rhythm, or leave it out.
 - The rack's default order: gain, vinyl, cassette, fuzz, ringmod, shaper,
   crush, autowah, chorus, phaser, flanger, pitchshift, harmonizer, talkbox,
   vocoder, repeat, tapestop, fuzzgun, resonator, rotary, prism, nam, ott,
-  pan, delay, shimmer, reverb, pump. A stage is on when its wet (or amount) is
+  granulator, pan, delay, shimmer, reverb, pump. A stage is on when its wet (or amount) is
   above 0; gain and pan are neutral at 0.5. `set_fx_chain` reorders it, and
   a stage can be on twice ("delay#2").
 - Delay: `sync: true` with `div` 0.75 a dotted eighth, 0.5 an eighth, 0.333 a
@@ -409,6 +409,11 @@ rhythm, or leave it out.
   jet on drums, pads, guitars; `fbk` 0.55, 0.85+ howls; `phase` "minus" is
   hollow, so not on a bass; `mode` "double" with depth 0.5, fbk 0 thickens a
   lead. A lane on `fx.flanger.manual` with `depth` 0 is a hand sweep.
+- `granulator`: the track's last seconds as a cloud of grains. A wash on a pad,
+  vocal or guitar: wet 0.3..0.6, `size` 0.6, `density` 0.65, `spray` 0.3. A
+  glitch on drums: `sync` "sync", `density` 0.57 (1/16), `spray` 0.4 shuffles
+  whole steps, `shape` "pluck" or "flat". A lane on `freeze` (above 0.5
+  holds) turns a section's last bar into a pad; `pitch` 0.75 is an octave up.
 - `rotary`: organ, tines, oracle; `speed` 0.5 slow, 1 fast, a lane between
   them for the ramp.
 - `shimmer`: a climbing reverb for pads and drones, wet 0.3..0.5, `interval`

@@ -12,7 +12,7 @@ import {
 } from "../public/js/constants.js";
 import { addTrack, newSong, setFx } from "../public/js/songBuilder.js";
 
-// The nine worklet stages, rendered in Node with the transport's step clock
+// The ten worklet stages, rendered in Node with the transport's step clock
 // and the track's notes posted to them the way the rack posts them.
 
 const SR = 48000;
@@ -322,4 +322,64 @@ test("flanger: follow lets a louder track push the delay shorter", () => {
   };
   const quiet = lag(0.01), loud = lag(0.35);
   assert.ok(loud < quiet * 0.6, `quiet ${quiet.toFixed(2)}ms, loud ${loud.toFixed(2)}ms`);
+});
+
+// One steady cloud with nothing random in it.
+const still = { size: 0.6, density: 0.65, position: 0, spray: 0, pitch: 0.5, scatter: 0, reverse: 0, width: 0, fbk: 0, freeze: 0 };
+const worstStep = (a, from) => { let w = 0; for (let i = from; i < a.length; i++) w = Math.max(w, Math.abs(a[i] - a[i - 1])); return w; };
+
+test("granulator: still, it is the track at its own level; the level holds across size and density", () => {
+  const { L } = render("granulator", make("granulator"), 2, sine(220, 0.2), still);
+  assert.ok(Math.abs(db(rms(L, SR) / (0.2 / Math.SQRT2))) < 2, `${db(rms(L, SR) / (0.2 / Math.SQRT2)).toFixed(1)}dB`);
+  for (const shape of ["smooth", "pluck", "swell", "flat"]) for (const size of [0.6, 0.8, 1]) for (const density of [0.7, 1]) {
+    const o = render("granulator", make("granulator", { shape }), 3, noise(0.2), { ...still, size, density, spray: 0.6, width: 0.6 });
+    const lvl = db(Math.hypot(rms(o.L, SR), rms(o.R, SR)) / Math.SQRT2 / (0.2 / Math.sqrt(3)));
+    assert.ok(Math.abs(lvl) < 4, `${shape} size ${size} density ${density}: ${lvl.toFixed(1)}dB`);
+  }
+});
+
+test("granulator: pitch moves the grains, and the width spreads them", () => {
+  const { L } = render("granulator", make("granulator"), 2, sine(300, 0.2), { ...still, pitch: 0.75 });
+  assert.ok(band(L, 580, 620, SR, 2 * SR) > 8 * band(L, 280, 320, SR, 2 * SR), "an octave up");
+  const diff = (width) => { const { L: a, R: b } = render("granulator", make("granulator"), 2, noise(0.2), { ...still, spray: 0.5, width }); return rms(a.map((x, i) => x - b[i]), SR) / rms(a, SR); };
+  assert.ok(diff(0) < 1e-6 && diff(1) > 0.3, `width ${diff(1).toFixed(2)}`);
+});
+
+test("granulator: on sync a grain starts on each note value, reading whole steps back", () => {
+  // A click on every fourth step, read back two steps later by a grain a step.
+  const click = (i) => (i % (4 * SPS) >= 200 && i % (4 * SPS) < 260 ? 0.8 : 0);
+  const { L } = render("granulator", make("granulator", { sync: "sync", shape: "flat" }), 3, click, { ...still, size: 0.4, density: 4 / 7, position: 2 / 16 });
+  for (const s of [2, 6, 10, 14]) assert.ok(rms(L, s * SPS + 150, s * SPS + 350) > 0.1, `step ${s}`);
+  for (const s of [4, 5, 7, 8, 9, 11]) assert.ok(rms(L, s * SPS, (s + 1) * SPS) < 0.005, `step ${s} is quiet`);
+  const go = () => render("granulator", make("granulator", { sync: "sync" }), 2, sine(200), { spray: 1, reverse: 0.5, scatter: 0.5 }).L;
+  assert.deepEqual(go(), go(), "the same song shuffles the same way");
+});
+
+test("granulator: freeze holds the sound, without a click, until the transport stops", () => {
+  const feed = (i) => (i < 1.5 * SR ? 0.3 * Math.sin(2 * Math.PI * 220 * i / SR) : 0);
+  let stopped = false;
+  const { L } = render("granulator", make("granulator"), 7, feed, { ...still, spray: 0.3 }, { clock: false, at: (t, p, prm) => {
+    prm.freeze[0] = t > 1.3 ? 1 : 0;
+    if (t > 5 && !stopped) { stopped = true; send(p, { type: "stop" }); }
+  } });
+  assert.ok(rms(L, 4 * SR, 5 * SR) > 0.1, "still sounding 3s after the track went quiet");
+  assert.ok(rms(L, 6 * SR) < 1e-6, "and quiet once stopped");
+  assert.ok(worstStep(L, 100) < 0.05, `largest step ${worstStep(L, 100).toFixed(3)}`);
+  // let go and pulled again over a running track
+  const { L: M } = render("granulator", make("granulator"), 5, sine(220), { ...still, spray: 0.3, reverse: 0.4 }, { at: (t, _p, prm) => { prm.freeze[0] = Math.floor(t / 0.7) % 2; } });
+  assert.ok(worstStep(M, 100) < 0.06, `largest step ${worstStep(M, 100).toFixed(3)}`);
+  // on from the start it still finds something to hold
+  const { L: S } = render("granulator", make("granulator"), 4, feed, { ...still, freeze: 1 });
+  assert.ok(rms(S, 3 * SR) > 0.05);
+});
+
+test("granulator: the feedback always dies", () => {
+  for (const sync of ["free", "sync"]) for (const size of [0, 0.5, 1]) for (const density of [0.2, 0.6, 1]) for (const spray of [0, 0.05, 0.2, 0.5]) {
+    const { L, R } = render("granulator", make("granulator", { sync }), 9, (i) => (i < SR * 0.5 ? 0.6 * Math.sin(2 * Math.PI * 110 * i / SR) : 0), { ...still, sync, size, density, spray, position: 0.2, fbk: 1 });
+    assert.ok(bounded(L, R));
+    // Grains too short to overlap make a slow echo, so what is held is that it
+    // keeps falling, not how far it has got.
+    const at = (t) => db(rms(L, t * SR, (t + 1) * SR) / rms(L, 0, SR));
+    assert.ok(at(8) < -15 && at(8) < Math.max(-80, at(4) - 5), `${sync} size ${size} density ${density} spray ${spray}: ${at(4).toFixed(0)} then ${at(8).toFixed(0)}dB`);
+  }
 });
