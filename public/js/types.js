@@ -204,7 +204,8 @@
  *   shares. A p-locked pattern keeps its own on the pattern.
  * @property {boolean} isDrumKit
  * @property {number} glide
- * @property {number} density
+ * @property {number} density      How full the dice rolls, 0..1.
+ * @property {number} noteLength   How long the notes it rolls are, 0..1.
  * @property {?{on: boolean, pulses: number, steps: number, rotate: number,
  *            gate: "short"|"legato", accent: boolean}} [euclid]
  *   The euclid generator (euclid.js). `on` is live mode: the transport

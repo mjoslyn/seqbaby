@@ -680,17 +680,21 @@ button.sq-btn--danger { color: var(--danger); }
 /* At the end of the note row on desktop (studioMarkup.ts). */
 .sq-transport__kbd-row > .sq-history { margin-left: auto; }
 #undo:disabled, #redo:disabled { opacity: 0.3; cursor: not-allowed; }
-/* The dice button doubles as the density control: it fills from the bottom to
-   show how full the next roll will be, and drags up/down to set it. */
+/* The dice button doubles as two controls: it fills from the bottom to show how
+   full the next roll will be (drag up/down), with a line along the bottom for
+   how long its notes are (drag left/right). Both on ::before: the phone's
+   captions are the ::after. */
 .track-dice { position: relative; overflow: hidden; touch-action: none; }
 .track-dice::before {
   content: "";
   position: absolute;
-  left: 0; right: 0; bottom: 0;
-  height: var(--dice-level, 50%);
-  background: color-mix(in oklab, var(--accent) 26%, transparent);
+  inset: 0;
+  --dice-fill: color-mix(in oklab, var(--accent) 26%, transparent);
+  background:
+    linear-gradient(var(--accent), var(--accent)) left bottom / var(--dice-length, 50%) 3px no-repeat,
+    linear-gradient(var(--dice-fill), var(--dice-fill)) left bottom / 100% var(--dice-level, 50%) no-repeat;
   pointer-events: none;
-  transition: height 60ms linear;
+  transition: background-size 60ms linear;
 }
 .track-dice .sq-btn-icon { position: relative; }
 .track-euclid[aria-pressed="true"] { background: var(--accent); color: #0b0d10; border-color: var(--accent); }

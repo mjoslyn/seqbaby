@@ -402,19 +402,21 @@ function shapePages(t) {
   ].filter(Boolean);
 }
 
-/** The dice's fill level: a value on the track, not an input, so a cell of its own. */
-function densityCell(t) {
-  let cell = t._fm1Density;
+/** One of the dice's two levels (`density`, `noteLength`): a value on the
+ *  track, not an input, so a cell of its own. */
+function diceCell(t, key, name) {
+  const cells = (t._fm1Dice ??= {});
+  let cell = cells[key];
   if (!cell) {
-    cell = t._fm1Density = {
-      virt: true, name: "density",
-      unit: () => Math.max(0, Math.min(1, t.density ?? 0.5)),
+    cell = cells[key] = {
+      virt: true, name,
+      unit: () => Math.max(0, Math.min(1, t[key] ?? 0.5)),
       text: () => `${Math.round(cell.unit() * 100)}%`,
       turn: (delta, fine) => {
         flushHistory();
-        t.density = Math.max(0, Math.min(1, cell.unit() + delta / (fine ? 400 : 100)));
+        t[key] = Math.max(0, Math.min(1, cell.unit() + delta / (fine ? 400 : 100)));
         paintDiceDensity(t);
-        markExternalEdit("fm-1 dice density");
+        markExternalEdit(`fm-1 dice ${name}`);
       },
     };
   }
@@ -461,7 +463,7 @@ const cueCells = [
 function generatorPages(t) {
   if (!t || t.engineKey === "bus") return [];
   return [
-    pickedPage(t, "DICE", [[densityCell(t)], [".track-dice", "roll"]]),
+    pickedPage(t, "DICE", [[diceCell(t, "density", "density")], [".track-dice", "roll"], [diceCell(t, "noteLength", "length")]]),
     pickedPage(t, "EUCLID", [
       [".p-eucpulses"], [".p-eucsteps"], [".p-eucrotate"], [".sq-euclid__on", "live"],
       [".sq-euclid__gate", "gate"]]),

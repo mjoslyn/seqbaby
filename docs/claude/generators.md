@@ -1,6 +1,32 @@
 # Rhythm and melody generators
 
-Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: euclid, chance, trig conditions and step probability.
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: the dice, euclid, chance, trig conditions and step probability.
+
+## The dice (`generate.js` + `melodyGen.js`)
+
+One roll, written into the step grid. A drum track gets a downbeat-weighted
+rhythm on C2. A melodic track gets a phrase from `generateMelody`, which has no
+imports and takes its `rng`, so `test/melodyGen.test.js` can hold it. It
+replaced a random walk, which stayed in key but never repeated anything.
+
+- **A motif comes back.** It is a bar long, or half a bar on a track of a bar
+  or less. Up to four units make a form (AABA, ABAC ...); a repeat may move
+  along the scale, and B usually keeps A's rhythm.
+- **Pitches are weighted, in semitones**, not scale degrees, so the pentatonic,
+  chromatic and quarter-tone scales all work: mostly steps and thirds, chord
+  tones on the beat, a step back after a leap, a contour to follow.
+- **The end is a cadence**: the root about two times in three, else the third
+  or fifth.
+- **A motif may hold one note**, for one to three beats, with nothing else
+  starting inside it; the emptier the roll the likelier. The last note may ring
+  to the end of the pattern.
+- **Density sets the note count** (0 empty, 1 every step); the meter sets where.
+- **Length** (`t.noteLength`, the same button dragged left / right) runs from
+  all single steps, through a mix at the default 0.5, to long tied notes. A
+  drag locks to the axis it set off along (`attachLevelDrag`'s `x`). A note
+  still ends where the next begins, so a full density leaves no room for it.
+- `lastEditedNote` is left on the root the phrase was built around, not on its
+  last note, or repeated rolls would drift out of the register.
 
 ## Euclidean rhythms (`euclid.js`)
 

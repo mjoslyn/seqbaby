@@ -463,7 +463,7 @@ export function addTrack(song, { engine, name, length = STEPS_PER_BAR, sample, t
     muted: false, soloed: false,
     outIndex: -1, compSourceIndex: -1,
     isDrumKit: false,
-    glide: 0, speed: 1, sampleSpeedMode: "native", pitchLock: true, density: 0.5,
+    glide: 0, speed: 1, sampleSpeedMode: "native", pitchLock: true, density: 0.5, noteLength: 0.5,
     euclid: null, chance: null,
     patterns: [],
     arrangement: [],

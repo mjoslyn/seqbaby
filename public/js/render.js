@@ -122,8 +122,8 @@ export function refreshMuteSoloUI(t) {
 }
 
 /**
- * Paint the dice button's fill level from the track's density, so the icon
- * shows how full the next roll will be.
+ * Paint the dice button from the track: the fill is the density (how full the
+ * next roll will be), the line along the bottom its note length.
  * @param {Track} t
  */
 export function paintDiceDensity(t) {
@@ -131,7 +131,9 @@ export function paintDiceDensity(t) {
   if (!btn) return;
   const d = Math.max(0, Math.min(1, t.density ?? 0.5));
   btn.style.setProperty("--dice-level", `${Math.round(d * 100)}%`);
-  btn.title = `random pattern, ${Math.round(d * 100)}% dense. Drag up and down to set it`;
+  const l = Math.max(0, Math.min(1, t.noteLength ?? 0.5));
+  btn.style.setProperty("--dice-length", `${Math.round(l * 100)}%`);
+  btn.title = `random pattern, ${Math.round(d * 100)}% dense, note length ${Math.round(l * 100)}%. Drag up and down for density, left and right for length`;
   btn.setAttribute("aria-valuenow", String(Math.round(d * 100)));
 }
 
@@ -143,8 +145,11 @@ export function paintDiceDensity(t) {
  * (`btn._levelDragged`) so the click handler can swallow it.
  * `enabled` (optional) says whether a press may start a drag at all; when it
  * answers false the press is an ordinary click.
+ * `x` (optional) is a second value, dragged left/right. A drag sets one or the
+ * other, whichever way it set off, so one cannot be nudged by the other.
  * @param {HTMLElement} btn
- * @param {{ get: () => number, set: (v: number) => void, enabled?: () => boolean }} level
+ * @param {{ get: () => number, set: (v: number) => void, enabled?: () => boolean,
+ *           x?: { get: () => number, set: (v: number) => void } }} level
  */
 export function attachLevelDrag(btn, level) {
   const PX_FULL_TRAVEL = 90;    // px from empty to full
@@ -156,7 +161,7 @@ export function attachLevelDrag(btn, level) {
   btn.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (level.enabled && !level.enabled()) return;
-    drag = { id: e.pointerId, startY: e.clientY, startVal: level.get(), moved: false };
+    drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, startVal: 0, on: level, moved: false };
     // Capture straight away: the button is only ~28px tall, so a drag leaves it
     // almost immediately and without capture the moves would go elsewhere.
     try { btn.setPointerCapture(e.pointerId); } catch {}
@@ -167,12 +172,17 @@ export function attachLevelDrag(btn, level) {
     // and Chrome emits a synthetic move after a scroll. If no button is down,
     // the drag is over (a pointerup we never saw), so drop it.
     if (e.pointerType === "mouse" && e.buttons === 0) { drag = null; return; }
+    const dx = e.clientX - drag.startX;
     const dy = e.clientY - drag.startY;
     if (!drag.moved) {
-      if (Math.abs(dy) < PX_THRESH) return;
+      const across = level.x ? Math.abs(dx) : 0;
+      if (Math.max(Math.abs(dy), across) < PX_THRESH) return;
       drag.moved = true;
+      if (level.x && across > Math.abs(dy)) drag.on = level.x;
+      drag.startVal = drag.on.get();
     }
-    level.set(Math.max(0, Math.min(1, drag.startVal - dy / PX_FULL_TRAVEL)));
+    const travel = drag.on === level ? -dy : dx;
+    drag.on.set(Math.max(0, Math.min(1, drag.startVal + travel / PX_FULL_TRAVEL)));
     e.preventDefault();
   });
   const end = (e) => {
@@ -187,14 +197,19 @@ export function attachLevelDrag(btn, level) {
   btn.addEventListener("lostpointercapture", end);
 }
 
-// The dice is also the density control: click rolls a new pattern, dragging it
-// up/down sets how full that roll comes out (drawn as the fill behind the icon).
+// The dice is also two controls: click rolls a new pattern, dragging it up/down
+// sets how full that roll comes out (the fill behind the icon), and left/right
+// how long its notes are (the line along the bottom).
 function attachDiceDensity(t, btn) {
   btn.setAttribute("role", "button");
   paintDiceDensity(t);
   attachLevelDrag(btn, {
     get: () => t.density ?? 0.5,
     set: (v) => { t.density = v; paintDiceDensity(t); },
+    x: {
+      get: () => t.noteLength ?? 0.5,
+      set: (v) => { t.noteLength = v; paintDiceDensity(t); },
+    },
   });
   // Kept as a click handler so the keyboard (Enter / Space) still rolls.
   btn.addEventListener("click", () => {

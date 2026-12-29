@@ -111,6 +111,7 @@ export const ENGINE_MODULES = [
   "trackSwitch.js",
   "trackBar.js",
   "measure.js",
+  "melodyGen.js",
   "meter.js",
   "meters.js",
   "mix.js",
