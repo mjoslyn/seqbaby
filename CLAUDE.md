@@ -551,6 +551,9 @@ note says "see the X section", X is a heading in one of these files.
   manner of Vermona's meloDICER. `chanceGen.js` is the generator proper and has
   **no imports**, for `sessionFormat.js`'s reasons; `chance.js` is the track and
   DOM half. See the chance section below.
+- `melodyGen.js` — the phrase a melodic track's dice rolls (`generate.js`
+  writes it): a motif, repeated, sequenced or answered, then a cadence. **No
+  imports**; tested in `test/melodyGen.test.js`. See generators.md.
 - `stepSource.js` — `stepGateAt(t, idx)`: what a step plays, and which of the
   three things decided it — the written pattern, the euclid ring, or the chance
   generator. Also the exclusivity: a track has ONE rhythm source, so switching
@@ -684,9 +687,9 @@ Switching patterns = re-aliasing + re-render.
 `id, name, engineKey, length, accents(Set)`, flags `muted/soloed/isDrumKit`,
 `out` (`"master"` or an fx bus track's id — where the rack's output goes),
 `baseSound` (the sound every unlocked pattern shares),
-`glide, swing, density, speed` (`density` is the
+`glide, swing, density, noteLength, speed` (`density` is the
 dice button's fill level — how full `randomizeMelody` rolls; drag the dice
-up/down, painted by `paintDiceDensity`),
+up/down, or left/right for `noteLength`, painted by `paintDiceDensity`),
 `euclid {on, pulses, steps, rotate, gate, accent}` (the euclid generator; `on`
 is live mode — see below),
 `sampleSpeedMode ("native"|"1xbpm"), sampleDefaults, sampleSource, slices,
@@ -774,7 +777,7 @@ saved)` — plus runtime slots added by the unlock architecture
   `stepGateAt`, which used to live in euclid.js — a generator must not be the
   place the dispatch lives, or the second one has to import the first.
 - **`engineData.js`, `soundDefaults.js`, `theoryData.js`, `constants.js`,
-  `chanceGen.js`, `sessionFormat.js`, `historyStore.js`, `songBuilder.js`,
+  `chanceGen.js`, `melodyGen.js`, `sessionFormat.js`, `historyStore.js`, `songBuilder.js`,
   `miniNotation.js`, `strudel.js`, `arrangement.js`, `mixPlan.js`, `songThumb.js`, `patternPicture.js`, `rollNotes.js`, `eqDraw.js` and `voxPhonetic.js` must stay importable from Node** — no DOM, no Tone, no `window`. The tests
   and the MCP server run them; an import of state.js or catalog.js in any of
   them breaks `npm test` at load, which is the guard.
@@ -926,7 +929,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 128 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 129 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.

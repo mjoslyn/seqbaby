@@ -60,6 +60,7 @@ export function createTrack({ name, engineKey, length = totalSteps(), params = n
     // the note transpose the sample (classic melodic sampler behavior).
     pitchLock: true,
     density: 0.5,
+    noteLength: 0.5,
     // The euclid generator's settings, live mode included (euclid.js). Null
     // until the panel is touched; trackEuclid() defaults and clamps it to the
     // track length, which the length buttons can shrink underneath it. The

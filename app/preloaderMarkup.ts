@@ -54,6 +54,7 @@ const TIPS: Array<[scope: "any" | "touch" | "desktop", text: string]> = [
   ["any", "each track can keep its own sound per pattern: hit p-lock to pin it"],
   ["any", "the ring button beside the dice builds euclidean rhythms"],
   ["any", "drag the dice up or down to set how full it rolls"],
+  ["any", "drag the dice left or right for shorter or longer notes"],
   ["any", "32 pattern slots per song: loop one, chain them, or arrange them"],
   ["desktop", "tab: the groove, clips and arrangement views of one song"],
   ["any", "add an fx bus and route several tracks through one reverb"],

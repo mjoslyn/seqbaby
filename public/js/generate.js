@@ -1,10 +1,11 @@
 import { setStatus } from "./dom.js";
-import { patternMeter, stepsPerBeatForMeter } from "./meter.js";
+import { generateMelody } from "./melodyGen.js";
+import { patternMeter, stepsPerBarForMeter, stepsPerBeatForMeter } from "./meter.js";
 import { setParam } from "./params.js";
 import { trackControl } from "./paramTargets.js";
 import { state } from "./state.js";
 import { renderStepGrid } from "./stepGrid.js";
-import { SCALES, midiToScaleIndex, quantizeToScale, scaleIndexToMidi } from "./theory.js";
+import { SCALES } from "./theory.js";
 import { lastUsedNote, maxLengthAt } from "./track.js";
 
 
@@ -19,29 +20,18 @@ export function randomizeTimbre(t) {
   }
 }
 
-// Pick a weighted note length capped at cap (in sixteenth-note steps). Drum
-// hits skew very short; melodic notes get more sustained variation.
-export function pickRandomNoteLength(cap, drum) {
-  const r = Math.random();
-  let len;
-  if (drum) {
-    if      (r < 0.82) len = 1;
-    else if (r < 0.95) len = 2;
-    else               len = 3;
-  } else {
-    if      (r < 0.55) len = 1;
-    else if (r < 0.80) len = 2;
-    else if (r < 0.92) len = 3;
-    else if (r < 0.98) len = 4;
-    else               len = 6;
-  }
+// Pick a weighted drum hit length capped at cap (in sixteenth-note steps),
+// skewed very short. `long` is the dice's length level: 0 is all single steps,
+// 1 holds every hit to the longest.
+function pickDrumLength(cap, long) {
+  const r = Math.pow(Math.random(), Math.min(1, 2 - long * 2)) * Math.min(1, long * 2);
+  const len = r < 0.82 ? 1 : r < 0.95 ? 2 : long > 0.75 ? 4 : 3;
   return Math.max(1, Math.min(len, cap | 0));
 }
 
-// Replace the active pattern with a random melody. Drum-kit tracks get a
-// random rhythm pinned to C2; melodic tracks walk a random scale-aware path
-// around lastUsedNote(). Strong beats are weighted slightly heavier so the
-// phrasing reads as musical rather than uniformly noisy.
+// Replace the active pattern with a random one. Drum-kit tracks get a random
+// rhythm pinned to C2; melodic tracks get a phrase from melodyGen.js, in the
+// register of lastUsedNote().
 /**
  * Fill a track's active pattern with a scale-aware random melody.
  * @param {Track} t
@@ -54,6 +44,10 @@ export function randomizeMelody(t) {
   t.velocities.fill(0.7);
   t.chords.fill("");
   t.offsets?.fill(0);
+  // Stacked notes would otherwise sound on under the new line.
+  t.extraNotes?.fill(null);
+  t.extraLengths?.fill(null);
+  t.strums?.fill(0);
   if (t.arps)         t.arps.fill(false);
   if (t.ratchets)     t.ratchets.fill(1);
   if (t.probs)        t.probs.fill(1);
@@ -68,6 +62,8 @@ export function randomizeMelody(t) {
   // up/down). Downbeats stay weighted heavier, but proportionally, so a level of
   // 0 really is empty and 1 really is every step.
   const density = Math.max(0, Math.min(1, t.density ?? 0.5));
+  // How long the notes come out: the same button, dragged left/right.
+  const long = Math.max(0, Math.min(1, t.noteLength ?? 0.5));
   const onBeatP = Math.min(0.98, density * 1.5);
 
   if (t.isDrumKit) {
@@ -77,7 +73,7 @@ export function randomizeMelody(t) {
       const onBeat = (i % spb) === 0;
       const p = onBeat ? onBeatP : density;
       if (Math.random() > p) { i++; continue; }
-      const dur = pickRandomNoteLength(maxLengthAt(t, i), /*drum*/ true);
+      const dur = pickDrumLength(maxLengthAt(t, i), long);
       t.steps[i] = 1;
       t.lengths[i] = dur;
       t.notes[i] = 36;
@@ -89,46 +85,24 @@ export function randomizeMelody(t) {
     return;
   }
 
-  // Melodic walk. Step size mostly ±1..3 scale degrees with occasional
-  // octave leaps; clamp to MIDI 36..84 by folding wrapped notes back inward.
-  // Always constrain to the selected scale (root + mode), even when the
-  // global scale-quantize toggle is off — the dice is a deliberate musical
-  // act and should follow the chosen key.
-  const intervals = SCALES[state.scale.mode] || SCALES.minor;
-  const rootPc = state.scale.root | 0;
-  let current = lastUsedNote(t);
-  // Snap the starting note onto the selected scale so the walk begins
-  // in-key even if state.scale.active is false or the prior note was chromatic.
-  current = quantizeToScale(current, rootPc, intervals);
-
-  let i = 0;
-  while (i < len) {
-    const onBeat = (i % spb) === 0;
-    const p = onBeat ? onBeatP : density;
-    if (Math.random() > p) { i++; continue; }
-
-    if (i > 0) {
-      const bigJump = Math.random() < 0.08;
-      const stepSize = bigJump
-        ? (Math.random() < 0.5 ? -7 : 7)
-        : Math.round((Math.random() * 2 - 1) * 3);
-      const idx = midiToScaleIndex(current, rootPc, intervals);
-      if (idx != null) current = scaleIndexToMidi(idx + stepSize, rootPc, intervals);
-      else             current = quantizeToScale(current + stepSize, rootPc, intervals);
-    }
-    // Octave-fold back into a sensible range while staying on scale.
-    while (current < 36) current += 12;
-    while (current > 84) current -= 12;
-
-    const dur = pickRandomNoteLength(maxLengthAt(t, i), /*drum*/ false);
-    t.steps[i] = 1;
-    t.lengths[i] = dur;
-    t.notes[i] = current;
-    t.velocities[i] = onBeat ? 0.7 + Math.random() * 0.3 : 0.5 + Math.random() * 0.35;
-    i += dur;
+  // Always in the selected scale (root + mode), even when the global
+  // scale-quantize toggle is off: the dice is a deliberate musical act and
+  // should follow the chosen key.
+  const { notes, tonic } = generateMelody({
+    len, density, length: long, stepsPerBeat: spb, stepsPerBar: stepsPerBarForMeter(meter),
+    intervals: SCALES[state.scale.mode] || SCALES.minor,
+    root: state.scale.root | 0,
+    near: lastUsedNote(t),
+  });
+  for (const n of notes) {
+    t.steps[n.step] = 1;
+    t.lengths[n.step] = n.len;
+    t.notes[n.step] = n.pitch;
+    t.velocities[n.step] = n.vel;
   }
 
-  t.lastEditedNote = current;
+  // Home, not the last note, so roll after roll stays in the same register.
+  t.lastEditedNote = tonic;
   renderStepGrid(t);
   setStatus(`"${t.name}" — random melody`);
 }

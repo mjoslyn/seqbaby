@@ -293,7 +293,7 @@ on Android and iOS Safari does not.
   b, CHANCE c). A cell
   there can be a BUTTON (`isAct`: roll, write; a turn to the right clicks
   the track's own button, one undo step, a disabled one reads `-`) or a
-  value with no input behind it (`virt`: the dice's density, `densityCell`);
+  value with no input behind it (`virt`: the dice's density and note length, `diceCell`);
   `CELL_NAMES` names a cell its markup does not. A knob of a few whole steps
   moves a step every two detents. (A CUE page sits after ROUTE while a cue
   output is on, below.) Then ROUTE once the

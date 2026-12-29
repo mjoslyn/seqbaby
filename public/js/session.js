@@ -195,6 +195,7 @@ function serializeTrackFields(t) {
     glide: t.glide, speed: t.speed ?? 1, sampleSpeedMode: t.sampleSpeedMode ?? "native",
     pitchLock: t.pitchLock ?? true,
     density: t.density ?? 0.5,          // the dice button's fill level
+    noteLength: t.noteLength ?? 0.5,    // and how long the notes it rolls are
     euclid: t.euclid ? { ...t.euclid } : null,   // the euclid generator, live mode included
     // The chance generator, live mode and both throws included — a throw is a
     // seed, so a saved song replays note for note without the notes being in
@@ -575,6 +576,7 @@ export function loadTrackFromData(t, td) {
   t.sampleSpeedMode = td.sampleSpeedMode ?? "native";
   t.pitchLock = td.pitchLock ?? true;
   t.density = Math.max(0, Math.min(1, td.density ?? 0.5));
+  t.noteLength = Math.max(0, Math.min(1, td.noteLength ?? 0.5));
   t.euclid = td.euclid ? { ...td.euclid } : null;
   t._euclidMod = null;                // live overrides are never saved
   t.chance = cloneChance(td.chance);

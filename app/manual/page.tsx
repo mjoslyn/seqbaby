@@ -392,7 +392,7 @@ export default function ManualPage() {
                 <tr><td>solo / mute</td><td>Hear only this track, or silence it.</td></tr>
                 <tr><td>p-lock</td><td>Gives this track a sound of its own on the pattern you are on. See <a href="#lock">p-lock</a>.</td></tr>
                 <tr><td>clear</td><td>Empties this pattern on this track.</td></tr>
-                <tr><td>dice</td><td>Rolls a new pattern. Keep pressing until you like one. Drag it up or down to set how full the rolls come out. See <a href="#generators">the three generators</a>.</td></tr>
+                <tr><td>dice</td><td>Rolls a new pattern. Keep pressing until you like one. Drag it up or down to set how full the rolls come out, left or right for shorter or longer notes. See <a href="#generators">the three generators</a>.</td></tr>
                 <tr><td>ring</td><td>Euclidean rhythms. See <a href="#generators">the three generators</a>.</td></tr>
                 <tr><td>die</td><td>Chance: a whole part, rhythm and pitches, from probabilities. See <a href="#generators">the three generators</a>.</td></tr>
                 <tr><td>dup / remove</td><td>Copy the whole track, sound and all, or delete it.</td></tr>
@@ -546,10 +546,16 @@ export default function ManualPage() {
             step, and downbeats stay likelier than the steps between them.
           </p>
           <p>
+            Drag it left or right to set how long the notes are, drawn as the line along
+            the bottom. All the way left is single steps, all the way right is long notes
+            tied into each other. A note still stops where the next one starts, so a full
+            roll leaves little room for long ones.
+          </p>
+          <p>
             On a drum-kit track every hit sits on C2 and only the rhythm changes.
-            Anywhere else it walks a melody in the session&apos;s key, mostly a step or
-            two at a time with the occasional octave leap, starting from the last note
-            you used on that track. It follows the root and mode even when scale
+            Anywhere else it writes a short phrase in the session&apos;s key: a motif that
+            repeats, moves or gets an answer, then settles at the end. It stays near the
+            last note you used on that track. It follows the root and mode even when scale
             quantize is off. It leaves the sound alone. To roll the sound, use{" "}
             <span className={styles.ui}>rand</span> beside the four knobs.
           </p>

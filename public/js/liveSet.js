@@ -217,8 +217,9 @@ export function applyTrackInPlace(t, a, b, resolveTrack = (i) => state.tracks[i]
     const s = t.el?.querySelector(".sq-track__speed");
     if (s) s.value = String(t.speed);
   }
-  if (a.density !== b.density) {
+  if (a.density !== b.density || a.noteLength !== b.noteLength) {
     t.density = b.density ?? 0.5;
+    t.noteLength = b.noteLength ?? 0.5;
     paintDiceDensity(t);
   }
   if (a.isDrumKit !== b.isDrumKit) t.isDrumKit = !!b.isDrumKit;
