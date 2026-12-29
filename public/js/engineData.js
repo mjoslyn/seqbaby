@@ -247,6 +247,18 @@ export const ENGINE_MACRO_TIPS = {
       osc4: "level of noise into the chain",
     },
   },
+  "dm:cartridge": {
+    harm: "pulse 1's width, in the chip's eight steps: a thin 1/16 buzz, a quarter in the middle, a full hollow square at the top",
+    timb: "the tone: a gentle lowpass, from a small speaker (1kHz) to wide open",
+    morph: "vibrato depth, up to a semitone either way. How fast and how soon are the panel's",
+    decay: "how long each note falls to its sustain, 20ms to 2s, in sixteen steps of volume. The attack, sustain and release are the panel's",
+    osc: {
+      osc1: "level of pulse 1, the one shape sets",
+      osc2: "level of pulse 2, at the interval and width the panel picks",
+      osc3: "level of the wave channel: 32 steps of 4 bits, the wave and its octave the panel's",
+      osc4: "level of the noise channel. Its length is the panel's, its colour the note",
+    },
+  },
   "wt:akwf": {
     harm: "position across the table, morphing between frames",
     timb: "a lowpass on each voice, on top of the track filter",
@@ -331,6 +343,9 @@ export const ANALOG_ENGINES = [
   // A sine torn through a pedal chain: fold, fuzz, crush, feedback, gate.
   // Six voices into one drive, or mono with glide (hellsine.js).
   { key: "dm:hellsine",  label: "hellsine",        defaultNote: 48, poly: true, melodic: true },
+  // The chiptune voice: a console's sound chip, two pulses, a 4-bit wave and
+  // a noise register, with the arps, sweeps and echo (cartridge.js).
+  { key: "dm:cartridge", label: "cartridge",       defaultNote: 60, poly: true, melodic: true },
   // The wave-scanning polysynth: two oscillators scanning banks of waves
   // through chained mutators, a third, two filters, eight voices (manifold.js).
   { key: "dm:manifold",  label: "manifold",        defaultNote: 60, poly: true, melodic: true },
@@ -567,6 +582,7 @@ export function engineSliderLabels(engineKey) {
     case "dm:oracle":    return { harm: "detune",   timb: "shape",  morph: "drive",     decay: "decay" };
     case "dm:manifold":  return { harm: "scan",     timb: "cutoff", morph: "mutate",    decay: "decay" };
     case "dm:hellsine":  return { harm: "drive",    timb: "tone",   morph: "fold",      decay: "decay" };
+    case "dm:cartridge": return { harm: "shape",    timb: "tone",   morph: "vibrato",   decay: "decay" };
     case "dm:trellis":   return { harm: "voicing",  timb: "tone",   morph: "ensemble",  decay: "decay" };
     case "dm:granular":  return { harm: "grain",    timb: "dense",  morph: "pos",       decay: "spray" };
     case "inst:guitar-acoustic": case "inst:guitar-nylon": case "inst:guitar-electric": case "inst:bass-electric":
@@ -3059,6 +3075,178 @@ export function hellsineTone(name) {
   return out;
 }
 
+// ---- cartridge (cartridge.js) -----------------------------------------------
+// The chiptune voice: a console's sound chip. The four track sliders are pulse
+// 1's width, the tone, the vibrato and the decay; the osc-mix row is the
+// mixer (pulse 1, pulse 2, the wave, the noise); the panel is the rest: what
+// each channel is, the arp, the sweep, the vibrato's timing, the echo and the
+// envelope. Keys are `crt` + short key -> `cartridge_<short>` /
+// `cartridge.<short>`.
+
+/** Numeric panel controls: [short key, min, max, default, label]. */
+export const CARTRIDGE_NUM_CTLS = [
+  ["duty2", 0, 1, 1,    "pulse 2 width"],
+  ["det",   0, 1, 0.12, "detune"],
+  ["pwm",   0, 1, 0,    "width walk"],
+  ["nlen",  0, 1, 0.15, "noise length"],
+  ["arpr",  0, 1, 0.8,  "arp speed"],
+  ["sweep", -1, 1, 0,   "sweep"],
+  ["swt",   0, 1, 0.4,  "sweep time"],
+  ["vibr",  0, 1, 0.4,  "vibrato rate"],
+  ["vibw",  0, 1, 0.3,  "vibrato wait"],
+  ["echo",  0, 1, 0,    "echo"],
+  ["echot", 0, 1, 0.4,  "echo time"],
+  ["width", 0, 1, 0.3,  "stereo width"],
+  ["atk",   0, 1, 0,    "attack"],
+  ["sus",   0, 1, 0.7,  "sustain"],
+  ["rel",   0, 1, 0.2,  "release"],
+];
+
+/** Select controls: [short key, default, [values]]. */
+export const CARTRIDGE_SEL_CTLS = [
+  ["mode",  "poly",     ["poly", "mono"]],
+  ["arp",   "off",      ["off", "chord", "octave", "fifth", "major", "minor", "sus4", "dim", "maj7", "min7"]],
+  ["int2",  "unison",   ["sub", "unison", "fifth", "octave"]],
+  ["wave",  "triangle", ["triangle", "saw", "sine", "organ", "bell", "growl"]],
+  ["oct3",  "sub",      ["sub", "unison", "octave"]],
+  ["noise", "long",     ["long", "short"]],
+];
+
+/** What each arp does, for the status line. */
+export const CARTRIDGE_ARP_TIPS = {
+  off: "each note plays as written",
+  chord: "one voice races through every note held: write a chord on the step",
+  octave: "the note and its octave", fifth: "root, fifth, octave",
+  major: "a major triad from one note", minor: "a minor triad from one note",
+  sus4: "a suspended triad from one note", dim: "a diminished triad from one note",
+  maj7: "a major seventh from one note", min7: "a minor seventh from one note",
+};
+
+export const CARTRIDGE_MOD_KEYS = CARTRIDGE_NUM_CTLS.map(c => c[0]);
+export const CARTRIDGE_NUM_KEYS = CARTRIDGE_MOD_KEYS.map(k => `crt${k}`);
+export const CARTRIDGE_SEL_KEYS = CARTRIDGE_SEL_CTLS.map(c => `crt${c[0]}`);
+
+export const CARTRIDGE_MOD_RANGE = Object.fromEntries(CARTRIDGE_NUM_CTLS.map(c => [c[0], [c[1], c[2]]]));
+
+export const CARTRIDGE_MOD_LABELS = Object.fromEntries(
+  CARTRIDGE_NUM_CTLS.map(([k, , , , label]) => [k, `cartridge ${label}`]));
+
+export const CARTRIDGE_DEFAULTS = {
+  ...Object.fromEntries(CARTRIDGE_NUM_CTLS.map(c => [`crt${c[0]}`, c[3]])),
+  ...Object.fromEntries(CARTRIDGE_SEL_CTLS.map(c => [`crt${c[0]}`, c[1]])),
+};
+
+/** A 0..1 lane value in this control's own units. @param {string} k short key */
+export function cartridgeFromUnit(k, u) {
+  const [lo, hi] = CARTRIDGE_MOD_RANGE[k] ?? [0, 1];
+  return lo + Math.max(0, Math.min(1, u)) * (hi - lo);
+}
+
+// ---- the patches ------------------------------------------------------------
+// Complete patches: the mixer, every panel control and the four track
+// sliders, so nothing of the last one survives a load.
+const CARTRIDGE_TONES = {
+  "hero lead": {
+    d: "two pulses a hair apart, a vibrato that arrives late and an echo behind: the melody you hum after the game is off",
+    mix: { osc1: 0.6, osc2: 0.45, osc3: 0.15, osc4: 0 }, shape: 0.5, tone: 0.65, vib: 0.5, decay: 0.5,
+    p: { duty2: 1, det: 0.12, pwm: 0, nlen: 0.15, arpr: 0.8, sweep: 0, swt: 0.4, vibr: 0.4, vibw: 0.3, echo: 0.45, echot: 0.45, width: 0.3, atk: 0, sus: 0.75, rel: 0.2 },
+    s: { mode: "mono", arp: "off", int2: "unison", wave: "triangle", oct3: "unison", noise: "long" },
+  },
+  "chord racer": {
+    d: "one voice racing through whatever chord the step holds, three frames a note: three notes from one channel",
+    mix: { osc1: 0.65, osc2: 0.25, osc3: 0, osc4: 0 }, shape: 0.4, tone: 0.65, vib: 0, decay: 0.6,
+    p: { duty2: 1, det: 0.12, pwm: 0, nlen: 0.15, arpr: 0.8, sweep: 0, swt: 0.4, vibr: 0.4, vibw: 0.3, echo: 0.3, echot: 0.3, width: 0.3, atk: 0, sus: 0.6, rel: 0.25 },
+    s: { mode: "poly", arp: "chord", int2: "unison", wave: "triangle", oct3: "sub", noise: "long" },
+  },
+  "power up": {
+    d: "a major arp climbing into place from below, thin and quick: the sound of picking something up",
+    mix: { osc1: 0.65, osc2: 0.35, osc3: 0, osc4: 0 }, shape: 0.3, tone: 0.75, vib: 0, decay: 0.55,
+    p: { duty2: 1, det: 0.12, pwm: 0, nlen: 0.15, arpr: 1, sweep: -0.25, swt: 0.5, vibr: 0.4, vibw: 0.3, echo: 0.35, echot: 0.2, width: 0.3, atk: 0, sus: 0.3, rel: 0.3 },
+    s: { mode: "poly", arp: "major", int2: "octave", wave: "triangle", oct3: "sub", noise: "long" },
+  },
+  "pixel bass": {
+    d: "the stepped triangle, an octave down, with a short tick of noise on the front: round, plain and out of the way",
+    mix: { osc1: 0.12, osc2: 0, osc3: 1, osc4: 0.25 }, shape: 0.6, tone: 0.4, vib: 0, decay: 0.5,
+    p: { duty2: 1, det: 0.12, pwm: 0, nlen: 0.05, arpr: 0.8, sweep: 0, swt: 0.4, vibr: 0.4, vibw: 0.3, echo: 0, echot: 0.4, width: 0, atk: 0, sus: 0.85, rel: 0.08 },
+    s: { mode: "mono", arp: "off", int2: "unison", wave: "triangle", oct3: "sub", noise: "long" },
+  },
+  "buzz bass": {
+    d: "a growling drawn wave under a thin pulse, mono and sliding: the bass with teeth",
+    mix: { osc1: 0.35, osc2: 0.2, osc3: 0.75, osc4: 0 }, shape: 0.15, tone: 0.5, vib: 0.15, decay: 0.45,
+    p: { duty2: 0.45, det: 0.3, pwm: 0, nlen: 0.15, arpr: 0.8, sweep: 0, swt: 0.4, vibr: 0.4, vibw: 0.3, echo: 0, echot: 0.4, width: 0.15, atk: 0, sus: 0.7, rel: 0.1 },
+    s: { mode: "mono", arp: "off", int2: "unison", wave: "growl", oct3: "sub", noise: "long" },
+  },
+  "final boss": {
+    d: "thin pulses well out of tune with their widths walking, over a low saw: menace in four bits",
+    mix: { osc1: 0.5, osc2: 0.5, osc3: 0.5, osc4: 0 }, shape: 0.1, tone: 0.55, vib: 0.3, decay: 0.6,
+    p: { duty2: 0.25, det: 0.6, pwm: 0.45, nlen: 0.15, arpr: 0.8, sweep: 0, swt: 0.4, vibr: 0.6, vibw: 0.2, echo: 0.15, echot: 0.25, width: 0.6, atk: 0, sus: 0.85, rel: 0.15 },
+    s: { mode: "mono", arp: "off", int2: "unison", wave: "saw", oct3: "sub", noise: "long" },
+  },
+  "title screen": {
+    d: "a soft attack, the widths walking slowly and a long echo: chords that glow behind the menu",
+    mix: { osc1: 0.4, osc2: 0.4, osc3: 0.35, osc4: 0 }, shape: 0.45, tone: 0.45, vib: 0.3, decay: 0.7,
+    p: { duty2: 0.7, det: 0.35, pwm: 0.2, nlen: 0.15, arpr: 0.8, sweep: 0, swt: 0.4, vibr: 0.4, vibw: 0.6, echo: 0.4, echot: 0.8, width: 0.8, atk: 0.55, sus: 0.8, rel: 0.65 },
+    s: { mode: "poly", arp: "off", int2: "unison", wave: "sine", oct3: "sub", noise: "long" },
+  },
+  "ice cave": {
+    d: "the bell wave an octave up with a thin pulse, plucked, with echoes answering from the other side",
+    mix: { osc1: 0.2, osc2: 0, osc3: 0.8, osc4: 0 }, shape: 0.2, tone: 0.65, vib: 0.2, decay: 0.6,
+    p: { duty2: 1, det: 0.12, pwm: 0, nlen: 0.15, arpr: 0.8, sweep: 0, swt: 0.4, vibr: 0.4, vibw: 0.4, echo: 0.65, echot: 0.55, width: 0.3, atk: 0, sus: 0.15, rel: 0.55 },
+    s: { mode: "poly", arp: "off", int2: "unison", wave: "bell", oct3: "octave", noise: "long" },
+  },
+  "coin": {
+    d: "a fifth and an octave flicked through in a blink, bright and gone: a pickup, or a pluck for a fast line",
+    mix: { osc1: 0.6, osc2: 0.3, osc3: 0, osc4: 0 }, shape: 0.9, tone: 0.85, vib: 0, decay: 0.5,
+    p: { duty2: 1, det: 0.12, pwm: 0, nlen: 0.15, arpr: 0.6, sweep: 0, swt: 0.4, vibr: 0.4, vibw: 0.3, echo: 0.25, echot: 0.15, width: 0.3, atk: 0, sus: 0, rel: 0.35 },
+    s: { mode: "poly", arp: "fifth", int2: "octave", wave: "triangle", oct3: "sub", noise: "long" },
+  },
+  "laser": {
+    d: "each note falls four octaves onto its pitch in a tenth of a second: a zap that lands in tune",
+    mix: { osc1: 0.7, osc2: 0.3, osc3: 0, osc4: 0.1 }, shape: 0.5, tone: 0.8, vib: 0, decay: 0.45,
+    p: { duty2: 1, det: 0.12, pwm: 0, nlen: 0.15, arpr: 0.8, sweep: 1, swt: 0.55, vibr: 0.4, vibw: 0.3, echo: 0.2, echot: 0.2, width: 0.3, atk: 0, sus: 0.25, rel: 0.2 },
+    s: { mode: "poly", arp: "off", int2: "unison", wave: "triangle", oct3: "sub", noise: "long" },
+  },
+  "chip kick": {
+    d: "the triangle dropped three octaves in a few milliseconds with a tick of noise: a kick from a wave channel. play it around C2",
+    mix: { osc1: 0, osc2: 0, osc3: 1, osc4: 0.35 }, shape: 0.5, tone: 0.5, vib: 0, decay: 0.45,
+    p: { duty2: 1, det: 0.12, pwm: 0, nlen: 0.05, arpr: 0.8, sweep: 0.7, swt: 0.38, vibr: 0.4, vibw: 0.3, echo: 0, echot: 0.4, width: 0, atk: 0, sus: 0, rel: 0.3 },
+    s: { mode: "mono", arp: "off", int2: "unison", wave: "triangle", oct3: "unison", noise: "long" },
+  },
+  "noise snare": {
+    d: "long noise over a triangle that drops: the snare every console had. play it around C4",
+    mix: { osc1: 0, osc2: 0, osc3: 0.55, osc4: 0.95 }, shape: 0.5, tone: 0.75, vib: 0, decay: 0.42,
+    p: { duty2: 1, det: 0.12, pwm: 0, nlen: 0.62, arpr: 0.8, sweep: 0.35, swt: 0.25, vibr: 0.4, vibw: 0.3, echo: 0, echot: 0.4, width: 0, atk: 0, sus: 0, rel: 0.4 },
+    s: { mode: "mono", arp: "off", int2: "unison", wave: "triangle", oct3: "sub", noise: "long" },
+  },
+  "tin hat": {
+    d: "the short noise loop, clipped to a tick: a metal hat with a pitch. play it high, C6 or so; tie a step to open it",
+    mix: { osc1: 0, osc2: 0, osc3: 0, osc4: 1 }, shape: 0.5, tone: 1, vib: 0, decay: 0.3,
+    p: { duty2: 1, det: 0.12, pwm: 0, nlen: 0.99, arpr: 0.8, sweep: 0, swt: 0.4, vibr: 0.4, vibw: 0.3, echo: 0, echot: 0.4, width: 0, atk: 0, sus: 0.25, rel: 0.1 },
+    s: { mode: "poly", arp: "off", int2: "unison", wave: "triangle", oct3: "sub", noise: "short" },
+  },
+};
+
+export const CARTRIDGE_TONE_NAMES = Object.keys(CARTRIDGE_TONES);
+
+/** One line saying what a patch is reaching for. @param {string} name */
+export function cartridgeToneDescription(name) { return CARTRIDGE_TONES[name]?.d ?? ""; }
+
+/**
+ * A patch as a complete set of track params: the mixer, every panel control
+ * and the four track sliders.
+ * @param {string} name
+ * @returns {Record<string, number|string>|null}
+ */
+export function cartridgeTone(name) {
+  const v = CARTRIDGE_TONES[name];
+  if (!v) return null;
+  const out = { ...CARTRIDGE_DEFAULTS, ...v.mix };
+  for (const [k, val] of Object.entries(v.p)) out[`crt${k}`] = val;
+  for (const [k, val] of Object.entries(v.s)) out[`crt${k}`] = val;
+  out.harm = v.shape; out.timb = v.tone; out.morph = v.vib; out.decay = v.decay;
+  return out;
+}
+
 // ---- aurora (aurora.js) -----------------------------------------------------
 // The pad synth. The four track sliders are the wave position, the
 // brightness, the swell and the release; the osc-mix row is the mixer (layer
@@ -4024,6 +4212,7 @@ export const ENGINE_CHARACTER = {
   "dm:lancet": { kind: "drum", sound: "a snare synthesizer with seven models, from analog to physical to a granular rattle: tight, crushed, metallic or distorted hits", use: "the snare in any electronic kit, claps, rims, industrial metal hits", human: "lncdyn up so ghost notes are quieter and softer, lncrtimbre and lncrlevel around 0.2 so no two hits match", cheap: "one velocity and the randomizer off" },
   "dm:manifold": { kind: "digital", basedOn: "ASM Hydrasynth: the plan only (wave scanning, chained mutators, two filters); its waves, patches and names are our own, with no internal LFOs or effects", sound: "a wave-scanning polysynth: two oscillators moving through banks of waves, each bent by two chained mutators, ring mod and two filters, eight voices", use: "evolving pads, glassy plucks and bells, vocal textures, sync leads, modern digital basses and keys; ambient, synthwave, electronica, film score", human: "a preset first, then movement: an LFO or lane on the scan (harm) or mutate (morph), mfdescan so each note travels through the waves, velocity varied (it opens the filter envelope), chorus or reverb", cheap: "a scan that never moves, or mutate parked at full with fm and sync both on: a static buzz" },
   "dm:trellis": { kind: "analog", basedOn: "the idea of the Orchid ORC-1: chords from single notes, a voicing dial, performance modes; the sounds are our own", sound: "a chord synth: one note becomes a whole voiced chord with a bass under it, on one of nine engines (analog, fm, reed piano, pulse, supersaw, organ, sync, plucked string, choir), held, strummed, harped, arpeggiated or stabbed", use: "pads, keys, strums, arps and stabs from a line of roots; a whole harmony on one track", human: "write ROOTS only, long, one per chord, and set the song's scale; a lane on harm to move the voicing between chords; trlext 7 or 9; slop or strum for hands", cheap: "a chord written on the step as well as on the panel; the same voicing for every chord; its bass on while another bass plays the same roots (set trlbmode off)" },
+  "dm:cartridge": { kind: "digital", sound: "a game console's sound chip: two pulse waves, a stepped 4-bit wave, shift-register noise, sixteen steps of volume, and the arps, sweeps and echo that go with them", use: "chiptune, game soundtracks, bitpop, hyperpop and electro hooks: leads, chord arps, basses and whole chip drum kits", human: "a preset first; crtarp chord with the chord written on the step, so one voice races through it; delayed vibrato on long notes; crtecho in place of a reverb; a lane on harm to change the pulse width by section", cheap: "in a genre that is not after a game sound; a chord held in poly mode with no arp, where three square waves just buzz; vibrato on from the first instant of every short note" },
   "dm:hellsine": { kind: "digital", sound: "a sine wave torn through a pedal chain: folded, fuzzed, crushed, fed back and gated; from a clean sub to a screaming wall", use: "industrial and metal synth bass, djent-style chugs under guitars, aggressive game and film score riffs, dives into a drop", human: "a preset first, hsnmode mono with the track glide on tied notes, the gate up so stops are silent, hsndive on the first note of a phrase, velocity varied (it drives the chain harder)", cheap: "drive and fold at zero (a bare sine), or everything at full on every track at once: one wall of mush" },
   "dm:aurora": { kind: "digital", sound: "the pad synth: two morphing wavetable layers (analog, strings, vocal, glass, sweep) in a drifting swarm, tuned air, a warm stereo filter, swells drawn to the length of the note, its own ensemble and shimmering space", use: "lush pads, swells into a drop, reverse chords before a downbeat, cinematic and ambient beds, string and choir pads", human: "a preset first; long tied notes, a bar or more, chords spread between C3 and C5; aurshape hairpin or reverse for a swell that lands on the bar; slow lanes on the wave and the brightness; aurspace lower when the rack or a bus already has a reverb", cheap: "short steps with a long release (everything smears); space, shimmer and air all high under a busy mix; close triads in octave 5" },
   "dm:oracle": { kind: "analog", basedOn: "Sequential Prophet-6: no filter inside the voice (use the track's), no sync, poly mod or unison", sound: "a poly analog after the prophet: two morphing VCOs with slop, a sub, drive and chorus", use: "warm pads, strings, brass, keys, chords in almost any genre", human: "orcslop up for analog drift, orcchorus for width, a preset, chords voiced between C3 and C5 with notes spread rather than stacked tight", cheap: "slop and chorus at zero; close triads up in octave 5, which sound like a toy organ" },

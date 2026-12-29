@@ -137,12 +137,12 @@ is for, what makes it sound played and what makes it sound cheap) and a
 - **analog**: `dm:oracle`, `dm:trellis`, `dm:ladder`, `dm:contagion`, `dm:drift`,
   `dm:silverbox`, `dm:sub`, `dm:snarl`. Synths with drift, filters and
   envelopes of their own: the default for any synth part.
-- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:aurora`, `dm:manifold`,
+- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:cartridge`, `dm:aurora`, `dm:manifold`,
   plaits 1..10 and 12.
   Clean and exact; give them velocity, chorus and space.
 - **raw**: `plaits:0`, `dm:poly-saw`, `dm:pad`, `dm:fm-bell`, `wt:akwf`.
   Bare oscillators. As they come they sound like a video game. Reach for
-  them only when that is the point (chiptune), or set the filter, an
+  them only when that is the point (for chiptune, `dm:cartridge` first), or set the filter, an
   envelope and the rack on them first.
 
 Some engines are modelled on a real instrument, named in `basedOn`. Use what
@@ -178,8 +178,10 @@ with its patches, patterns and form, not by trading one for a weaker engine:
 - **ambient, drone, cinematic**: `dm:drone`, `dm:granular`, `dm:oracle`,
   `plaits:8`, long reverb, little or no drums. Bells and mallets belong here
   and in pop, as a colour.
-- **chiptune**: the raw engines, dry, on the grid. The one genre that wants
-  them.
+- **chiptune**: `dm:cartridge` for every part, dry, on the grid: `hero lead`,
+  `chord racer` for the harmony, `pixel bass` or `buzz bass`, and its own kit
+  (`chip kick` at C2, `noise snare` at C4, `tin hat` at C6). The one genre
+  that wants the raw engines beside it.
 
 ### Drums
 
@@ -265,6 +267,13 @@ most; the kit comes from the bundled samples and the drum engines.
   `hornet`, `ghost mallet`, `worn cassette` (lo-fi pad), `ice lattice`), then make it move: an LFO or a lane on harm (the
   scan) or morph (the mutate amount), or `mfdescan` so each note travels.
   Parked still it is only a digital synth.
+- `dm:cartridge`: a game console's sound chip, for chiptune, bitpop, game
+  scores and a hook in hyperpop or electro. A preset first. `crtarp` "chord"
+  races one voice through the chord written on the step, which is how a chip
+  plays harmony: give it held chords. A lane on harm steps the pulse width.
+  `crtecho` 0.3..0.5 in place of a reverb. `crtsweep` up on a low note is a
+  kick, on a high one a laser. Real chips had about four voices, so four or
+  five tracks of it, each one line, sound right; ten do not.
 - `dm:ladder`: the Moog Grandmother bass and lead, easy to build from its knobs.
   harm the cutoff (0.3..0.5 for bass), timb the emphasis (it whistles past
   0.75), morph the envelope amount, decay the envelope's decay, `ldrrel` the

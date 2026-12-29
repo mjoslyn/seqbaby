@@ -51,6 +51,7 @@ const EMULATORS = [
   ["breath", "wind instruments. a reed, lips or a jet of air into a tube with a body of its own: saxes, clarinets, trumpets, trombones, tubas, flutes. blow harder and it gets brighter. scoops, falls, growl, and a section of four players if one is not enough."],
   ["aurora", "pads and swells. two layers of morphing waves in a drifting crowd, air tuned to the chord, and a hall it carries with it. a swell knows how long its note is, so it lands on the bar: up, up and down, backwards, or breathing."],
   ["hellsine", "a sine wave torn through a pedal chain. folded, fuzzed, crushed and fed back, gated so every stop is silent. a clean sub at one end, a screaming wall at the other."],
+  ["cartridge", "the sound chip out of a game console. two pulse waves, a wave drawn in 32 steps, and noise, with chords raced through one note at a time, zaps, coins and an echo. a whole game soundtrack, drums included."],
   ["manifold", "a polysynth that scans through banks of waves, with two mutators on each oscillator to bend them: fm, sync, a stack of five, a squeeze. two filters after that. pads that keep moving, glass bells, torn leads."],
   ["trellis", "a chord synth. play one note and get the whole chord, in key, with a bass under it. a dial moves the voicing, and it strums, rakes, arpeggiates or stabs."],
   ["oracle", "a polyphonic analog synth. two oscillators that morph from triangle to pulse, a little out of tune with each other the way six voice cards are, a sub, noise, a drive on the summed voices, and a chorus."],

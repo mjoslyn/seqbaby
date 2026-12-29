@@ -18,6 +18,7 @@ import { LADDER_DEFAULTS, LADDER_NUM_KEYS, LADDER_SEL_KEYS, LADDER_TONE_NAMES, l
 import { BREATH_DEFAULTS, BREATH_KIND_TIPS, BREATH_NUM_KEYS, BREATH_SEL_KEYS, BREATH_TONE_NAMES, breathTone, breathToneDescription } from "./engineData.js";
 import { AURORA_DEFAULTS, AURORA_NUM_KEYS, AURORA_SEL_KEYS, AURORA_SHAPE_TIPS, AURORA_TONE_NAMES, auroraTone, auroraToneDescription } from "./engineData.js";
 import { ORACLE_DEFAULTS, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS, ORACLE_TONE_NAMES, oracleTone, oracleToneDescription } from "./oracle.js";
+import { CARTRIDGE_DEFAULTS, CARTRIDGE_NUM_KEYS, CARTRIDGE_SEL_KEYS, CARTRIDGE_ARP_TIPS, CARTRIDGE_TONE_NAMES, cartridgeTone, cartridgeToneDescription } from "./cartridge.js";
 import { HELLSINE_DEFAULTS, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS, HELLSINE_STAGE_TIPS, HELLSINE_TONE_NAMES, hellsineTone, hellsineToneDescription } from "./hellsine.js";
 import { MANIFOLD_DEFAULTS, MANIFOLD_NUM_KEYS, MANIFOLD_SEL_KEYS, MANIFOLD_MUT_TIPS, MANIFOLD_TONE_NAMES, manifoldTone, manifoldToneDescription } from "./manifold.js";
 import { TRELLIS_DEFAULTS, TRELLIS_ENGINE_TIPS, TRELLIS_NUM_KEYS, TRELLIS_PLAY_TIPS, TRELLIS_SEL_KEYS, TRELLIS_TONE_NAMES, trellisTone, trellisToneDescription } from "./trellis.js";
@@ -243,6 +244,7 @@ export function syncTrackSoundUI(t) {
                    ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
                    ...AURORA_NUM_KEYS, ...AURORA_SEL_KEYS,
                    ...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS,
+                   ...CARTRIDGE_NUM_KEYS, ...CARTRIDGE_SEL_KEYS,
                    ...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS,
                    ...TRELLIS_NUM_KEYS, ...TRELLIS_SEL_KEYS,
                    ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
@@ -491,6 +493,30 @@ export function syncHellsinePanel(t) {
   const root = t._hellsineGroupEl || t.el?.querySelector(".sq-param-group--hellsine");
   if (root) {
     for (const k of [...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS]) {
+      const el = root.querySelector(`.p-${k}`);
+      if (el && t.params[k] != null) el.value = t.params[k];
+    }
+  }
+  const timbre = t._timbreGroupEl || t.el;
+  for (const k of ["harm", "timb", "morph", "decay"]) {
+    const el = timbre?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+  const mix = t._oscMixGroupEl || t.el;
+  for (const k of ["osc1", "osc2", "osc3", "osc4"]) {
+    const el = mix?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+}
+
+/**
+ * The same, for the cartridge's panel.
+ * @param {Track} t
+ */
+export function syncCartridgePanel(t) {
+  const root = t._cartridgeGroupEl || t.el?.querySelector(".sq-param-group--cartridge");
+  if (root) {
+    for (const k of [...CARTRIDGE_NUM_KEYS, ...CARTRIDGE_SEL_KEYS]) {
       const el = root.querySelector(`.p-${k}`);
       if (el && t.params[k] != null) el.value = t.params[k];
     }
@@ -1061,6 +1087,20 @@ export function renderTrack(t) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.value = t.params[k] ?? HELLSINE_DEFAULTS[k];
   }
+  const cartridgeToneSel = node.querySelector(".sq-cartridge__tone");
+  if (cartridgeToneSel && !cartridgeToneSel.options.length) {
+    for (const name of ["", ...CARTRIDGE_TONE_NAMES]) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = name || "—";
+      o.title = cartridgeToneDescription(name);
+      cartridgeToneSel.appendChild(o);
+    }
+  }
+  for (const k of [...CARTRIDGE_NUM_KEYS, ...CARTRIDGE_SEL_KEYS]) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.value = t.params[k] ?? CARTRIDGE_DEFAULTS[k];
+  }
   const manifoldToneSel = node.querySelector(".sq-manifold__tone");
   if (manifoldToneSel && !manifoldToneSel.options.length) {
     for (const name of ["", ...MANIFOLD_TONE_NAMES]) {
@@ -1498,6 +1538,30 @@ export function renderTrack(t) {
       setStatus(`hellsine "${name}" — ${hellsineToneDescription(name)}`);
     });
   }
+  // The cartridge: the channels, the arp, the sweep, the vibrato,
+  // the echo, the envelope, and the patches.
+  for (const k of CARTRIDGE_NUM_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("input", e => setParam(t, k, Number(e.target.value)));
+  }
+  for (const k of CARTRIDGE_SEL_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("change", e => {
+      setParam(t, k, e.target.value);
+      if (k === "crtarp") setStatus(`cartridge arp ${e.target.value}: ${CARTRIDGE_ARP_TIPS[e.target.value] ?? ""}`);
+    });
+  }
+  if (cartridgeToneSel) {
+    cartridgeToneSel.addEventListener("change", e => {
+      const name = e.target.value;
+      const tone = cartridgeTone(name);
+      if (!tone) return;
+      for (const [key, val] of Object.entries(tone)) setParam(t, key, val);
+      syncCartridgePanel(t);
+      refreshParamIndicators(t);
+      setStatus(`cartridge "${name}": ${cartridgeToneDescription(name)}`);
+    });
+  }
   // The manifold: the banks, the mutators, both filters, the envelopes, and
   // the patches.
   for (const k of MANIFOLD_NUM_KEYS) {
@@ -1826,6 +1890,7 @@ export function renderTrack(t) {
   t._oracleGroupEl    = node.querySelector(".sq-param-group--oracle");
   t._auroraGroupEl    = node.querySelector(".sq-param-group--aurora");
   t._hellsineGroupEl  = node.querySelector(".sq-param-group--hellsine");
+  t._cartridgeGroupEl  = node.querySelector(".sq-param-group--cartridge");
   t._manifoldGroupEl  = node.querySelector(".sq-param-group--manifold");
   t._trellisGroupEl   = node.querySelector(".sq-param-group--trellis");
   t._breathGroupEl    = node.querySelector(".sq-param-group--breath");
@@ -1842,7 +1907,7 @@ export function renderTrack(t) {
                     t._ladderOscGroupEl, t._silverboxGroupEl, t._contagionGroupEl,
                     ...Object.values(t._patchGroupEls),
                     t._hexopGroupEl, t._guitarGroupEl, t._bassGroupEl, t._subGroupEl,
-                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._oracleGroupEl, t._auroraGroupEl, t._hellsineGroupEl, t._manifoldGroupEl, t._trellisGroupEl, t._breathGroupEl, t._granGroupEl]) {
+                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._oracleGroupEl, t._auroraGroupEl, t._hellsineGroupEl, t._cartridgeGroupEl, t._manifoldGroupEl, t._trellisGroupEl, t._breathGroupEl, t._granGroupEl]) {
     if (el) el.dataset.trackId = String(t.id);
   }
 

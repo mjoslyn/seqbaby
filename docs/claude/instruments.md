@@ -1,6 +1,6 @@
 # Voices and instruments
 
-Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
 
 ## Voice types (`buildVoiceForEngine`, voices.js)
 
@@ -25,7 +25,7 @@ Voice interface: `hit(midi, time, dur, vel, opts?)`, `setParam`,
 
 All engine type `drum-synth`. The three Tone.js analog-mono presets are each
 wrapped in `makePolyPool(size, buildOne)`; the silverbox, the contagion, the hexop, the
-guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the manifold and the trellis are the odd ones out — AudioWorklet models that handle
+guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the cartridge, the manifold and the trellis are the odd ones out — AudioWorklet models that handle
 their own voicing (the silverbox, subby and the siege are mono, deliberately; the rest
 polyphonic, the ladder by a switch). See their
 sections below. The guitar, bass, ladder and oracle keep their old Tone builders in voices.js
@@ -52,6 +52,7 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:oracle`    | `buildOracleWorkletVoice` | 6 (internal) | the poly analog: morphing VCOs with slop, drive on the sum, chorus, AudioWorklet (`oracle.js`) |
 | `dm:aurora`    | `buildAuroraVoice`    | 8 (internal) | the pad synth: two wavetable layers, tuned air, swells fitted to the note, ensemble and space, AudioWorklet (`aurora.js`) |
 | `dm:hellsine`  | `buildHellsineVoice`  | 6 (internal), or mono | a sine through fold, fuzz, crush, feedback and a gate, AudioWorklet (`hellsine.js`) |
+| `dm:cartridge` | `buildCartridgeVoice` | 8 (internal), or mono | a console's sound chip: two pulses, a 4-bit wave, a noise register, chord arps, sweeps, echo, AudioWorklet (`cartridge.js`) |
 | `dm:manifold`  | `buildManifoldVoice`  | 8 (internal), or mono | wave-scanning oscillators through chained mutators and two filters, AudioWorklet (`manifold.js`) |
 | `dm:trellis`   | `buildTrellisVoice`   | 16 (internal) + a bass | a chord synth: one note in, a voiced, performed chord out, AudioWorklet (`trellis.js`) |
 
@@ -437,6 +438,54 @@ SINE / SUB (-1 oct) / OCT (+1 oct) / NOISE ─ FOLD ─ VCA (ADSR) ─┐  x6, o
 - `test/hellsine.test.js` renders the processor in Node.
 - **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
   back to a sine PolySynth into a Tone distortion.
+
+## Cartridge (`dm:cartridge`, `public/js/cartridge.js`)
+
+The chiptune voice: a game console's sound chip and the tricks played on it.
+Not a model of any one chip. The four channels are the console's, the drawn
+wave the handheld's.
+
+```
+PULSE 1 / PULSE 2 (interval, detune) / WAVE (32 x 4 bit) / NOISE (15-bit register)
+   ─ x VOLUME (16 steps) ─▶ Σ ─ 2x decimate ─ WIDTH ─ TONE ─ ECHO ─ knee ─ L/R    x8, or one
+   ▲ pitch = note + ARP + VIBRATO (60Hz frames) + SWEEP
+```
+
+- **No aliasing by averaging, not by BLEPs.** Every channel is piecewise
+  constant, so each 2x sample is the exact average of the wave over it: the
+  difference of its integral (`pulseInt`, `waveInt`, both with the mean off,
+  so there is no DC at a thin width either), over the phase step. The noise
+  averages its register the same way. Then a 4-pole decimator. A wave added
+  to `WAVE_FNS` gets this for nothing.
+- **Widths are sixteenths, 1/16 to 8/16**; past half is the same sound
+  upside down. `pwm` walks both pulses up the eight and back.
+- **The noise is clocked at 93 x the note**, because the short loop is 93
+  steps long: short, it is a tone at the note. The register also has 31-step
+  side orbits at the wrong pitch, so a change of loop restarts it from 1.
+- **`arp: chord` is one voice**: every held note goes on one stack and is
+  cycled low to high (`gather`), whatever `mode` says. Notes within 40ms of
+  the start join the chord (a strum); a later one starts a new note. The
+  chord is gathered once a block, after the events, and not when the last
+  note goes, so a release tail keeps cycling the chord it had.
+- **The volume is rounded to 15ths**, each step smoothed over 0.3ms: a step,
+  not a click. The noise has a decay of its own (`nlen`) under the envelope.
+- **The sweep** starts up to 48 semitones off (either way) and runs to the
+  note in a straight line, so it always ends in tune: the chip kick is a low
+  triangle with it, the laser a high pulse.
+- **The width** is pulse 1 against pulse 2, scaled by the quieter of the two,
+  so a lone pulse stays in the middle. The sum is the mono signal (tested).
+- The echo is a plain delay in seconds, not tempo synced; the rack has the
+  synced one.
+- Keys are `crt` + short key -> `cartridge_<short>` / `cartridge.<short>`,
+  from `CARTRIDGE_NUM_CTLS` / `CARTRIDGE_SEL_CTLS` in engineData.js. The
+  sliders are SHAPE / TONE / VIBRATO / DECAY, the osc-mix row the four
+  channels. Thirteen patches (`cartridgeTone`), three of them a drum kit;
+  panel markup `CARTRIDGE_PANEL` in `app/studioMarkup.ts`. Strudel:
+  `s("cartridge")` (also `chiptune`, `chip`, `nes`, `gameboy`, `8bit`); the
+  portable export is `square`.
+- `test/cartridge.test.js` renders the processor in Node.
+- **Loading**: Blob-URL registration from `loadWorklet()`; a failure falls
+  back to a quarter-width pulse PolySynth.
 
 ## Manifold (`dm:manifold`, `public/js/manifold.js`)
 
@@ -1743,7 +1792,7 @@ gpattern, gsync, grate` in `t.params`.
 ## Engines catalog (`buildEngineCatalog`)
 
 Groups in order: `plaits` (16) · `drum / synth` (808/909 kit + poly-saw /
-fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + manifold + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
+fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + cartridge + manifold + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
 `wavetable` (`wt:akwf`) · `sampler` (single unified entry) · `saved patches`
 (`saved:<name>`) · `midi` · `bus` (the fx bus — not an instrument, see below).
 The engine key string is the source of truth.
