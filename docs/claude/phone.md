@@ -131,6 +131,10 @@ session load lands while the instrument modal is open. `openPanelAsModal`
 puts a panel's `hidden` back as it found it, not `true`: the synth row is
 never hidden on the track.
 
+**The track bar ends in a heavy rule and a shadow** on a phone, not the 1px
+border the other pinned rows have: its chips and the track cards sliding under
+it are the same boxes on the same grey.
+
 **Compact is the phone's default too** (trackBar.js, `body.sq-compact`; see
 performance.md for the desktop half). Every card but the open one is a line
 of fold, name, vol, solo, mute with the step grid under it: 126px against

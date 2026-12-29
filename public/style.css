@@ -5846,9 +5846,12 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
   .sq-track-bar__compact span { display: none; }
   body:not(.view-clips):not(.view-arrange):not(.view-piano):not(.view-mix) .sq-track-bar {
     display: flex; align-items: center;
-    padding: 4px 6px;
+    padding: 4px 6px 6px;
     background: var(--bg-2);
-    border-bottom: 1px solid var(--border);
+    /* A heavy rule and a shadow: the chips and the track card under them
+       are the same boxes on the same grey, and read as one block without. */
+    border-bottom: 3px solid color-mix(in oklab, var(--fg-dim) 60%, var(--bg-2));
+    box-shadow: 0 6px 10px rgb(0 0 0 / 0.45);
     position: sticky;
     top: calc(var(--sq-topbar-h, 0px) + var(--sq-transport-h, 0px));
     z-index: 8;
