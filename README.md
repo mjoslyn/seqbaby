@@ -91,6 +91,9 @@ site, sharing, the compose panel and the jam room. The two meet only through
     oscillators moving through banks of waves, each bent by two chained mutators
     (fm, sync, stack, squeeze and six more), ring mod, two filters in series,
     parallel or split, eight voices.
+  - **cartridge**: the chiptune voice, a game console's sound chip: two pulse
+    waves, a 32-step 4-bit wave and a noise register, with chord arps, pitch
+    sweeps, sixteen steps of volume and a spare-channel echo.
   - **trellis**: a chord synth, after the idea of the Orchid ORC-1: one note
     becomes a chord in the song's key, with a voicing dial, strum / harp / arp /
     stab playing, a bass that follows the root, and nine engines

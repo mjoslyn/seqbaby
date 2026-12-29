@@ -410,6 +410,7 @@ const MELODIC_RULES = [
   [/^(siege|kickdrum|kicksynth)$/, "dm:siege"],
   [/^(aurora|gm_pad_choir)$/, "dm:aurora"],
   [/^(hellsine|distsine|sinefuzz)$/, "dm:hellsine"],
+  [/^(cartridge|chiptune|chip|8bit|nes|gameboy)$/, "dm:cartridge"],
   [/^(manifold|wavescan)$/, "dm:manifold"],
   [/^(trellis|chordsynth)$/, "dm:trellis"],
   [/(choir|voice|vox|vocal|aahs|oohs|sing)/, "dm:vox"],
@@ -1635,6 +1636,8 @@ function soundForTrack(t, native = false) {
   if (t.engineKey === "dm:manifold") return { s: "sawtooth", drum: false };
   // The hellsine's source is a sine: the chain is seqbaby's own.
   if (t.engineKey === "dm:hellsine") return { s: "sine", drum: false };
+  // The cartridge's first channel is a pulse; the other three are its own.
+  if (t.engineKey === "dm:cartridge") return { s: "square", drum: false };
   if (EXPORT_SOUND[t.engineKey]) return { s: EXPORT_SOUND[t.engineKey], drum: false };
   if (t.engineKey === "plaits:9") return { s: "white", drum: false };
   if (String(t.engineKey).startsWith("plaits:")) return { s: "triangle", drum: false };

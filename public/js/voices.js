@@ -22,6 +22,7 @@ import { buildBreathVoice, BREATH_NUM_KEYS, BREATH_SEL_KEYS } from "./breath.js"
 import { buildAuroraVoice, AURORA_NUM_KEYS, AURORA_SEL_KEYS } from "./aurora.js";
 import { buildOracleWorkletVoice, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS } from "./oracle.js";
 import { buildHellsineVoice, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS } from "./hellsine.js";
+import { buildCartridgeVoice, CARTRIDGE_NUM_KEYS, CARTRIDGE_SEL_KEYS } from "./cartridge.js";
 import { buildManifoldVoice, MANIFOLD_NUM_KEYS, MANIFOLD_SEL_KEYS } from "./manifold.js";
 import { buildVoiceFilter } from "./voiceFilter.js";
 import { VOICE_FILTER_NUM_KEYS, VOICE_FILTER_SEL_KEYS } from "./engineData.js";
@@ -893,6 +894,22 @@ export function buildDrumSynthNode(kind, output) {
         release: (time) => s.releaseAll(time),
       };
     }
+    // Cartridge: a console's sound chip in one AudioWorklet (cartridge.js).
+    // The fallback is a quarter-width pulse PolySynth.
+    case "cartridge": {
+      const v = buildCartridgeVoice(output);
+      if (v) return v;
+      const s = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "pulse", width: 0.5 },
+        envelope: { attack: 0.001, decay: 0.15, sustain: 0.7, release: 0.03 },
+      }).connect(output);
+      s.volume.value = -14;
+      return {
+        nodes: [s],
+        trigger: (note, time, dur, vel) => s.triggerAttackRelease(Tone.Frequency(note, "midi"), dur, time, vel),
+        release: (time) => s.releaseAll(time),
+      };
+    }
     // Hellsine: sines through a fold, a drive, a crusher, feedback and a gate,
     // in one AudioWorklet — see hellsine.js. The fallback is a sine PolySynth
     // into a Tone distortion: the idea, without the chain.
@@ -1538,6 +1555,7 @@ export class DrumSynthVoice {
                      ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
                      ...AURORA_NUM_KEYS, ...AURORA_SEL_KEYS,
                      ...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS,
+                     ...CARTRIDGE_NUM_KEYS, ...CARTRIDGE_SEL_KEYS,
                      ...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS,
                      ...TRELLIS_NUM_KEYS, ...TRELLIS_SEL_KEYS,
                      ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,

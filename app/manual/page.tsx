@@ -893,7 +893,7 @@ export default function ManualPage() {
               <tbody>
                 <tr><td>plaits</td><td>Sixteen synthesis models from the Mutable Instruments Plaits oscillator: virtual analogue, FM, wavetable, granular, noise and physical models.</td></tr>
                 <tr><td>drum / synth</td><td>An 808 and 909 kit, a poly saw, an FM bell and a pad.</td></tr>
-                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, <a href="#manifold">manifold</a>, a wave-scanning polysynth, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
+                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, <a href="#cartridge">cartridge</a>, a game console's sound chip, <a href="#manifold">manifold</a>, a wave-scanning polysynth, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
                 <tr><td>texture</td><td>A granular engine that plays a sample as a cloud of tiny grains. Load your own, or pick from the bundled library of pads and drones.</td></tr>
                 <tr><td>wavetable</td><td>A wavetable synth with its own <a href="#wavetable">editor</a>.</td></tr>
                 <tr><td>instruments</td><td>Recorded instruments, a real note every few semitones: acoustic guitar, nylon guitar, sampled electric guitar and sampled electric bass. See <a href="#sampler">samples</a>.</td></tr>
@@ -1567,6 +1567,47 @@ export default function ManualPage() {
             <li>
               <strong>Patches</strong>: sine bass, power chug, ripsaw, octave snarl,
               dive bomb, glitch grind, feedback howl, clean sub.
+            </li>
+          </ul>
+        </section>
+
+        <section className={styles.section} id="cartridge">
+          <h2>Cartridge</h2>
+          <p>
+            The chiptune voice: a game console&apos;s sound chip, and the tricks
+            people used to get whole songs out of one. Eight voices, each with a
+            chip of its own, or one.
+          </p>
+          <ul>
+            <li>
+              <strong>Four channels</strong> on the mixer row: two pulse waves, a
+              wave drawn in 32 steps of 4 bits (triangle, saw, sine, organ, bell,
+              growl) and noise. <span className={styles.ui}>shape</span> sets the
+              first pulse&apos;s width in eight steps; the second has its own width,
+              an interval and a detune. <span className={styles.ui}>walk</span>{" "}
+              steps through the widths by itself.
+            </li>
+            <li>
+              <strong>The arp.</strong> On <span className={styles.ui}>chord</span>,
+              write a chord on a step and one voice races through its notes. The
+              others (octave, major, minor and so on) do it from a single note.
+            </li>
+            <li>
+              <strong>Pitch</strong>: <span className={styles.ui}>sweep</span>{" "}
+              starts a note up to four octaves above or below and runs to it, which
+              is a kick on a low note and a laser on a high one.{" "}
+              <span className={styles.ui}>vibrato</span> comes in after{" "}
+              <span className={styles.ui}>vib wait</span>.
+            </li>
+            <li>
+              <strong>Noise</strong> follows the note: low is a rumble, high is
+              hiss. On <span className={styles.ui}>short</span> it is a metallic tone
+              at the note.
+            </li>
+            <li>
+              <strong>Patches</strong>: hero lead, chord racer, power up, pixel bass,
+              buzz bass, final boss, title screen, ice cave, coin, laser, and a drum
+              kit of chip kick (play it around C2), noise snare (C4) and tin hat (C6).
             </li>
           </ul>
         </section>

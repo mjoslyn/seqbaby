@@ -590,6 +590,91 @@ const HELLSINE_PANEL = `
           </div>
         </div>`;
 
+// The cartridge's panel: everything past the four sliders (shape / tone /
+// vibrato / decay) and the mixer row. The patch dropdown ships empty and is
+// filled at runtime from CARTRIDGE_TONE_NAMES; the ranges, defaults and option
+// values must match CARTRIDGE_NUM_CTLS / CARTRIDGE_SEL_CTLS in engineData.js
+// (test/cartridge.test.js holds them to it). Classes are `p-crt*`.
+const CARTRIDGE_PANEL = `
+        <div class="sq-param-group sq-param-group--cartridge" hidden>
+          <div class="sq-cartridge__row">
+            <span class="sq-cartridge__lbl">patch</span>
+            <select class="sq-cartridge__tone" title="load a patch: the mixer, the four sliders and the whole chip"></select>
+            <select class="p-crtmode" title="poly: eight voices, a whole chip each. Mono: one voice, last note wins, a note arriving while another is held slides there (the track's glide)">
+              <option value="poly" selected>poly</option>
+              <option value="mono">mono</option>
+            </select>
+          </div>
+          <div class="sq-cartridge__row">
+            <span class="sq-cartridge__lbl">pulse 2</span>
+            <select class="p-crtint2" title="where pulse 2 sits against pulse 1">
+              <option value="sub">octave down</option>
+              <option value="unison" selected>unison</option>
+              <option value="fifth">fifth up</option>
+              <option value="octave">octave up</option>
+            </select>
+            <label class="sq-cartridge__f"><span>width</span><input class="p-crtduty2" type="range" min="0" max="1" step="0.01" value="1" title="pulse 2's width, in the same eight steps as shape: thin to a full square" /></label>
+            <label class="sq-cartridge__f"><span>detune</span><input class="p-crtdet" type="range" min="0" max="1" step="0.01" value="0.12" title="pulse 2 tuned sharp, up to half a semitone: the two beat against each other" /></label>
+            <label class="sq-cartridge__f"><span>walk</span><input class="p-crtpwm" type="range" min="0" max="1" step="0.01" value="0" title="walks both widths through the eight steps, 2 to 60 steps a second. Zero holds them still" /></label>
+          </div>
+          <div class="sq-cartridge__row">
+            <span class="sq-cartridge__lbl">wave</span>
+            <select class="p-crtwave" title="the wave channel: 32 steps of 4 bits">
+              <option value="triangle" selected>triangle</option>
+              <option value="saw">saw</option>
+              <option value="sine">sine</option>
+              <option value="organ">organ</option>
+              <option value="bell">bell</option>
+              <option value="growl">growl</option>
+            </select>
+            <select class="p-crtoct3" title="the wave channel's octave against the note">
+              <option value="sub" selected>octave down</option>
+              <option value="unison">unison</option>
+              <option value="octave">octave up</option>
+            </select>
+            <select class="p-crtnoise" title="the noise channel's loop. Long is hiss, its colour following the note. Short repeats fast enough to be a metallic tone at the note">
+              <option value="long" selected>noise: long</option>
+              <option value="short">noise: short</option>
+            </select>
+            <label class="sq-cartridge__f"><span>noise len</span><input class="p-crtnlen" type="range" min="0" max="1" step="0.01" value="0.15" title="how long the noise lasts, from a 10ms tick on the front of the note to as long as the note" /></label>
+          </div>
+          <div class="sq-cartridge__row">
+            <span class="sq-cartridge__lbl">arp</span>
+            <select class="p-crtarp" title="chord: one voice races through every note the step holds. The others build it from a single note">
+              <option value="off" selected>off</option>
+              <option value="chord">chord (held notes)</option>
+              <option value="octave">octave</option>
+              <option value="fifth">fifth</option>
+              <option value="major">major</option>
+              <option value="minor">minor</option>
+              <option value="sus4">sus4</option>
+              <option value="dim">dim</option>
+              <option value="maj7">maj7</option>
+              <option value="min7">min7</option>
+            </select>
+            <label class="sq-cartridge__f"><span>speed</span><input class="p-crtarpr" type="range" min="0" max="1" step="0.01" value="0.8" title="how fast the arp moves: ten frames a note to one, at 60 frames a second" /></label>
+          </div>
+          <div class="sq-cartridge__row">
+            <span class="sq-cartridge__lbl">pitch</span>
+            <label class="sq-cartridge__f"><span>sweep</span><input class="p-crtsweep" type="range" min="-1" max="1" step="0.01" value="0" title="each note starts up to four octaves above (right) or below (left) and runs to its pitch. A low note falling is a kick, a high one a laser, one rising a jump" /></label>
+            <label class="sq-cartridge__f"><span>time</span><input class="p-crtswt" type="range" min="0" max="1" step="0.01" value="0.4" title="how long the sweep takes to land, 10ms to a second" /></label>
+            <label class="sq-cartridge__f"><span>vib rate</span><input class="p-crtvibr" type="range" min="0" max="1" step="0.01" value="0.4" title="how fast the vibrato goes, 3 to 12 times a second" /></label>
+            <label class="sq-cartridge__f"><span>vib wait</span><input class="p-crtvibw" type="range" min="0" max="1" step="0.01" value="0.3" title="how long a note is held before the vibrato comes in, up to a second" /></label>
+          </div>
+          <div class="sq-cartridge__row">
+            <span class="sq-cartridge__lbl">out</span>
+            <label class="sq-cartridge__f"><span>echo</span><input class="p-crtecho" type="range" min="0" max="1" step="0.01" value="0" title="quieter repeats of the note, swapping sides: what a spare channel was used for. Zero is off" /></label>
+            <label class="sq-cartridge__f"><span>time</span><input class="p-crtechot" type="range" min="0" max="1" step="0.01" value="0.4" title="the time between repeats, 40ms to half a second" /></label>
+            <label class="sq-cartridge__f"><span>stereo</span><input class="p-crtwidth" type="range" min="0" max="1" step="0.01" value="0.3" title="pulse 1 leans left as far as pulse 2 leans right. Mono-safe, and it needs both pulses up" /></label>
+          </div>
+          <div class="sq-cartridge__row">
+            <span class="sq-cartridge__lbl">env</span>
+            <label class="sq-cartridge__f"><span>attack</span><input class="p-crtatk" type="range" min="0" max="1" step="0.01" value="0" title="how long a note takes to reach full, half a millisecond to a second" /></label>
+            <label class="sq-cartridge__f"><span>sustain</span><input class="p-crtsus" type="range" min="0" max="1" step="0.01" value="0.7" title="the level a held note settles to after the decay" /></label>
+            <label class="sq-cartridge__f"><span>release</span><input class="p-crtrel" type="range" min="0" max="1" step="0.01" value="0.2" title="how long a note takes to go once the step ends, 10ms to 2s" /></label>
+          </div>
+        </div>`;
+
 // The manifold's panel: everything past the four sliders (scan / cutoff /
 // mutate / decay) and the mixer row. The patch dropdown ships empty and is
 // filled at runtime from MANIFOLD_TONE_NAMES; the ranges, defaults and option
@@ -1192,6 +1277,7 @@ ${SIEGE_PANEL}
 ${ORACLE_PANEL}
 ${AURORA_PANEL}
 ${HELLSINE_PANEL}
+${CARTRIDGE_PANEL}
 ${MANIFOLD_PANEL}
 ${TRELLIS_PANEL}
 ${BREATH_PANEL}
