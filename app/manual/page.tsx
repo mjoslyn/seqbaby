@@ -1511,7 +1511,11 @@ export default function ManualPage() {
               off.
             </li>
             <li>
-              <strong>Three engines:</strong> analog, fm and a reed piano.
+              <strong>Nine engines:</strong> analog, fm, a reed piano, wandering
+              pulses, a wall of detuned saws, a drawbar organ, hard sync, a plucked
+              string and a choir. <span className={styles.ui}>tone</span> means
+              something different on each: on the organ it pulls out drawbars, on the
+              choir it moves the vowel.
             </li>
           </ul>
         </section>

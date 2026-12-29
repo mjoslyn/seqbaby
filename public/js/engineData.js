@@ -231,7 +231,7 @@ export const ENGINE_MACRO_TIPS = {
   },
   "dm:trellis": {
     harm: "the voicing: root position in the middle, inverted down to the left and up to the right, up to eight steps. Read as each chord starts, so a lane here walks the inversions",
-    timb: "the tone: the filter on analog, the modulation on fm, the bite of the pickup on reed. The bass follows it",
+    timb: "the tone: the filter on analog, the modulation on fm, the bite of the pickup on reed, the drawbars on organ, the tear on sync, the pick on pluck, the vowel on choir. The bass follows it",
     morph: "the ensemble: a stereo chorus on the chord, not on the bass. Zero is none",
     decay: "how long each note falls to its sustain, 50ms to 4s. The attack, sustain and release are the panel's",
   },
@@ -3478,7 +3478,7 @@ export function manifoldTone(name) {
 // ---- trellis (trellis.js) ---------------------------------------------------
 // A chord synth: one note in, a chord out. The four track sliders are the
 // voicing dial, the tone, the ensemble and the decay; the panel picks which
-// of three engines sounds, what chord a lone note becomes, how the chord is
+// of nine engines sounds, what chord a lone note becomes, how the chord is
 // played (at once, strummed, arpeggiated...) and what the bass under it does.
 // Keys are `trl` + short key -> `trellis_<short>` / `trellis.<short>`.
 
@@ -3494,7 +3494,7 @@ export const TRELLIS_NUM_CTLS = [
 
 /** Select controls: [short key, default, [values]]. */
 export const TRELLIS_SEL_CTLS = [
-  ["engine", "analog", ["analog", "fm", "reed"]],
+  ["engine", "analog", ["analog", "fm", "reed", "pulse", "super", "organ", "sync", "pluck", "choir"]],
   ["chord",  "key",    ["key", "major", "minor", "sus", "dim", "off"]],
   ["ext",    "none",   ["none", "6", "7", "maj7", "9", "7+9", "maj7+9", "6+9"]],
   ["play",   "block",  ["block", "strum", "slop", "harp", "arp", "stabs"]],
@@ -3503,6 +3503,19 @@ export const TRELLIS_SEL_CTLS = [
   ["rate",   "1/16",   ["1/4", "1/8", "1/8t", "1/16", "1/16t", "1/32"]],
   ["bmode",  "hold",   ["off", "hold", "pulse", "only"]],
 ];
+
+/** What each engine is, for the status line. */
+export const TRELLIS_ENGINE_TIPS = {
+  analog: "two detuned saws through a filter",
+  fm: "a two-operator fm voice with a bell in its attack",
+  reed: "a struck reed over a pickup, an electric piano",
+  pulse: "two pulse waves whose widths wander, through the filter: string machines and hollow pads",
+  super: "five detuned saws through the filter: wide trance and house chords",
+  organ: "drawbars, pulled out one after another by tone, with a knock on the front",
+  sync: "a saw torn by hard sync, its bite falling as each note decays",
+  pluck: "a plucked string: tone is how bright the pick is, decay how long it rings",
+  choir: "a sung vowel, oo to oh to ah to eh as tone goes up",
+};
 
 /** What each way of playing the chord does, for the status line. */
 export const TRELLIS_PLAY_TIPS = {
@@ -3584,6 +3597,54 @@ const TRELLIS_TONES = {
     voicing: 0.44, tone: 0.85, ensemble: 0.15, decay: 0.6,
     p: { time: 0.2, bass: 0.5, width: 0.3, atk: 0, sus: 0.4, rel: 0.3 },
     s: { engine: "reed", ext: "7", play: "strum", bmode: "hold" },
+  },
+  "paper strings": {
+    d: "a string machine: wandering pulses, a slow edge and a lot of ensemble",
+    voicing: 0.56, tone: 0.5, ensemble: 0.85, decay: 0.7,
+    p: { time: 0.3, bass: 0.35, width: 0.8, atk: 0.5, sus: 0.85, rel: 0.62 },
+    s: { engine: "pulse", ext: "none", play: "block", bmode: "hold" },
+  },
+  "wide open": {
+    d: "a wall of detuned saws, bright and held: the big chords of a trance or future house drop",
+    voicing: 0.56, tone: 0.72, ensemble: 0.4, decay: 0.7,
+    p: { time: 0.3, bass: 0.5, width: 1, atk: 0.05, sus: 0.85, rel: 0.4 },
+    s: { engine: "super", ext: "9", play: "block", bmode: "hold" },
+  },
+  "side door": {
+    d: "drawbars knocked in a 3-3-2 rhythm over a pulsing root: organ house",
+    voicing: 0.5, tone: 0.5, ensemble: 0.2, decay: 0.3,
+    p: { time: 0.3, bass: 0.55, width: 0.4, atk: 0, sus: 0.7, rel: 0.15 },
+    s: { engine: "organ", ext: "7", play: "stabs", rate: "1/16", bmode: "pulse" },
+  },
+  "sunday pipes": {
+    d: "an organ held, most of its drawbars out, turning slowly",
+    voicing: 0.44, tone: 0.75, ensemble: 0.65, decay: 0.5,
+    p: { time: 0.3, bass: 0.5, width: 0.5, atk: 0.12, sus: 0.95, rel: 0.4 },
+    s: { engine: "organ", ext: "none", play: "block", bmode: "hold" },
+  },
+  "torn arp": {
+    d: "a hard sync arpeggio, each note tearing down as it falls",
+    voicing: 0.5, tone: 0.6, ensemble: 0.25, decay: 0.3,
+    p: { time: 0.3, bass: 0.5, width: 0.6, atk: 0, sus: 0.25, rel: 0.3 },
+    s: { engine: "sync", ext: "7", play: "arp", dir: "up", range: "2", rate: "1/16", bmode: "pulse" },
+  },
+  "nylon rake": {
+    d: "plucked strings raked upwards and left to ring",
+    voicing: 0.44, tone: 0.45, ensemble: 0.15, decay: 0.75,
+    p: { time: 0.35, bass: 0.35, width: 0.6, atk: 0, sus: 1, rel: 0.6 },
+    s: { engine: "pluck", ext: "7", play: "strum", dir: "up", range: "2", bmode: "hold" },
+  },
+  "wire harp": {
+    d: "bright strings one at a time, up and down over two octaves",
+    voicing: 0.56, tone: 0.8, ensemble: 0.3, decay: 0.55,
+    p: { time: 0.3, bass: 0.35, width: 0.9, atk: 0, sus: 1, rel: 0.6 },
+    s: { engine: "pluck", ext: "9", play: "arp", dir: "updown", range: "2", rate: "1/16", bmode: "hold" },
+  },
+  "back pew": {
+    d: "a choir on ah, breathing in slowly with a ninth on top",
+    voicing: 0.5, tone: 0.55, ensemble: 0.6, decay: 0.7,
+    p: { time: 0.3, bass: 0.3, width: 0.8, atk: 0.55, sus: 0.9, rel: 0.65 },
+    s: { engine: "choir", ext: "9", play: "slop", bmode: "hold" },
   },
   "root only": {
     d: "just the bass, round and dry: the same steps play the bassline",
@@ -3962,7 +4023,7 @@ export const ENGINE_CHARACTER = {
   "dm:ladder": { kind: "analog", basedOn: "Moog Grandmother: but it can also play chords (ldrmode)", sound: "a two-oscillator semi-modular after the moog grandmother: hard sync, linear fm, a mixer that overloads, the 24dB ladder, one ADSR, a modulation section on a wheel, a spring reverb", use: "fat basses, singing glide leads, sync leads, g-funk whines, pulse strings, analog brass, sample and hold burble", human: "a preset first (grand bass, funk lead, vibrato lead, sync lead), leads between C3 and C5, ldrmode mono with the track glide on tied notes, the filter half shut with the envelope opening it a little (morph 0.2..0.4, timb under 0.4, ldrsus 0.5 or more), vibrato as ldrmod 0.5 with ldrpitchamt about 0.06, ldrspring 0.1..0.3 on a lead", cheap: "a lead in octave 5 or above with the filter open, which beeps like a toy; the modulation deep on the pitch (ldrmod x ldrpitchamt over 0.1 swings notes by more than a semitone, a siren); poly mode with no glide; a bare square; a deep envelope onto a resonant filter (morph and timb both 0.5 or more with ldrsus low), which twangs on every long note and goes pew on every short one; the track glide up on a line of untied notes, which slides into each of them" },
   "dm:lancet": { kind: "drum", sound: "a snare synthesizer with seven models, from analog to physical to a granular rattle: tight, crushed, metallic or distorted hits", use: "the snare in any electronic kit, claps, rims, industrial metal hits", human: "lncdyn up so ghost notes are quieter and softer, lncrtimbre and lncrlevel around 0.2 so no two hits match", cheap: "one velocity and the randomizer off" },
   "dm:manifold": { kind: "digital", basedOn: "ASM Hydrasynth: the plan only (wave scanning, chained mutators, two filters); its waves, patches and names are our own, with no internal LFOs or effects", sound: "a wave-scanning polysynth: two oscillators moving through banks of waves, each bent by two chained mutators, ring mod and two filters, eight voices", use: "evolving pads, glassy plucks and bells, vocal textures, sync leads, modern digital basses and keys; ambient, synthwave, electronica, film score", human: "a preset first, then movement: an LFO or lane on the scan (harm) or mutate (morph), mfdescan so each note travels through the waves, velocity varied (it opens the filter envelope), chorus or reverb", cheap: "a scan that never moves, or mutate parked at full with fm and sync both on: a static buzz" },
-  "dm:trellis": { kind: "analog", basedOn: "the idea of the Orchid ORC-1: chords from single notes, a voicing dial, performance modes; the sounds are our own", sound: "a chord synth: one note becomes a whole voiced chord with a bass under it, on an analog, fm or reed piano engine, held, strummed, harped, arpeggiated or stabbed", use: "pads, keys, strums, arps and stabs from a line of roots; a whole harmony on one track", human: "write ROOTS only, long, one per chord, and set the song's scale; a lane on harm to move the voicing between chords; trlext 7 or 9; slop or strum for hands", cheap: "a chord written on the step as well as on the panel; the same voicing for every chord; its bass on while another bass plays the same roots (set trlbmode off)" },
+  "dm:trellis": { kind: "analog", basedOn: "the idea of the Orchid ORC-1: chords from single notes, a voicing dial, performance modes; the sounds are our own", sound: "a chord synth: one note becomes a whole voiced chord with a bass under it, on one of nine engines (analog, fm, reed piano, pulse, supersaw, organ, sync, plucked string, choir), held, strummed, harped, arpeggiated or stabbed", use: "pads, keys, strums, arps and stabs from a line of roots; a whole harmony on one track", human: "write ROOTS only, long, one per chord, and set the song's scale; a lane on harm to move the voicing between chords; trlext 7 or 9; slop or strum for hands", cheap: "a chord written on the step as well as on the panel; the same voicing for every chord; its bass on while another bass plays the same roots (set trlbmode off)" },
   "dm:hellsine": { kind: "digital", sound: "a sine wave torn through a pedal chain: folded, fuzzed, crushed, fed back and gated; from a clean sub to a screaming wall", use: "industrial and metal synth bass, djent-style chugs under guitars, aggressive game and film score riffs, dives into a drop", human: "a preset first, hsnmode mono with the track glide on tied notes, the gate up so stops are silent, hsndive on the first note of a phrase, velocity varied (it drives the chain harder)", cheap: "drive and fold at zero (a bare sine), or everything at full on every track at once: one wall of mush" },
   "dm:aurora": { kind: "digital", sound: "the pad synth: two morphing wavetable layers (analog, strings, vocal, glass, sweep) in a drifting swarm, tuned air, a warm stereo filter, swells drawn to the length of the note, its own ensemble and shimmering space", use: "lush pads, swells into a drop, reverse chords before a downbeat, cinematic and ambient beds, string and choir pads", human: "a preset first; long tied notes, a bar or more, chords spread between C3 and C5; aurshape hairpin or reverse for a swell that lands on the bar; slow lanes on the wave and the brightness; aurspace lower when the rack or a bus already has a reverb", cheap: "short steps with a long release (everything smears); space, shimmer and air all high under a busy mix; close triads in octave 5" },
   "dm:oracle": { kind: "analog", basedOn: "Sequential Prophet-6: no filter inside the voice (use the track's), no sync, poly mod or unison", sound: "a poly analog after the prophet: two morphing VCOs with slop, a sub, drive and chorus", use: "warm pads, strings, brass, keys, chords in almost any genre", human: "orcslop up for analog drift, orcchorus for width, a preset, chords voiced between C3 and C5 with notes spread rather than stacked tight", cheap: "slop and chorus at zero; close triads up in octave 5, which sound like a toy organ" },

@@ -20,7 +20,7 @@ import { AURORA_DEFAULTS, AURORA_NUM_KEYS, AURORA_SEL_KEYS, AURORA_SHAPE_TIPS, A
 import { ORACLE_DEFAULTS, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS, ORACLE_TONE_NAMES, oracleTone, oracleToneDescription } from "./oracle.js";
 import { HELLSINE_DEFAULTS, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS, HELLSINE_STAGE_TIPS, HELLSINE_TONE_NAMES, hellsineTone, hellsineToneDescription } from "./hellsine.js";
 import { MANIFOLD_DEFAULTS, MANIFOLD_NUM_KEYS, MANIFOLD_SEL_KEYS, MANIFOLD_MUT_TIPS, MANIFOLD_TONE_NAMES, manifoldTone, manifoldToneDescription } from "./manifold.js";
-import { TRELLIS_DEFAULTS, TRELLIS_NUM_KEYS, TRELLIS_PLAY_TIPS, TRELLIS_SEL_KEYS, TRELLIS_TONE_NAMES, trellisTone, trellisToneDescription } from "./trellis.js";
+import { TRELLIS_DEFAULTS, TRELLIS_ENGINE_TIPS, TRELLIS_NUM_KEYS, TRELLIS_PLAY_TIPS, TRELLIS_SEL_KEYS, TRELLIS_TONE_NAMES, trellisTone, trellisToneDescription } from "./trellis.js";
 import { euclideanRhythm, refreshEuclidUI, renderEuclidPanel, wireEuclidPanel } from "./euclid.js";
 import { refreshChanceUI, renderChancePanel, wireChancePanel } from "./chance.js";
 import { randomizeMelody, randomizeTimbre } from "./generate.js";
@@ -1435,6 +1435,7 @@ export function renderTrack(t) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.addEventListener("change", e => {
       setParam(t, k, e.target.value);
+      if (k === "trlengine") setStatus(`trellis ${e.target.value}: ${TRELLIS_ENGINE_TIPS[e.target.value] ?? ""}`);
       if (k === "trlplay") setStatus(`trellis ${e.target.value}: ${TRELLIS_PLAY_TIPS[e.target.value] ?? ""}`);
     });
   }

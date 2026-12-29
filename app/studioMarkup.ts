@@ -472,7 +472,7 @@ const TRELLIS_PANEL = `
           <div class="sq-trellis__row">
             <span class="sq-trellis__lbl">patch</span>
             <select class="sq-trellis__tone" title="load a patch: the four sliders and the whole panel"></select>
-            <select class="p-trlengine" title="what sounds: two detuned saws through a filter, a two-operator fm voice, or a struck reed over a pickup"><option value="analog" selected>analog</option><option value="fm">fm</option><option value="reed">reed</option></select>
+            <select class="p-trlengine" title="what sounds: two saws through a filter, an fm voice, a struck reed, wandering pulses, five detuned saws, drawbars, hard sync, a plucked string or a sung vowel. Tone means something different on each"><option value="analog" selected>analog</option><option value="fm">fm</option><option value="reed">reed</option><option value="pulse">pulse</option><option value="super">super</option><option value="organ">organ</option><option value="sync">sync</option><option value="pluck">pluck</option><option value="choir">choir</option></select>
           </div>
           <div class="sq-trellis__row">
             <span class="sq-trellis__lbl">chord</span>

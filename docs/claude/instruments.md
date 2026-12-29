@@ -501,7 +501,7 @@ machine: the sounds, patches, names and figures are our own.
 
 ```
 NOTE ─ CHORD (key / major / minor / sus / dim, + 6 7 9) ─ VOICING ─ PLAY
-     ├▶ x16 (analog / fm / reed) ─ VCA ─ PAN ─ Σ ─ ENSEMBLE ─┐
+     ├▶ x16 (nine engines) ─ VCA ─ PAN ─ Σ ─ ENSEMBLE ─┐
      └▶ BASS (the root, E1..D#2: hold / pulse / only) ───────┴ knee ─ L/R
 ```
 
@@ -531,10 +531,19 @@ NOTE ─ CHORD (key / major / minor / sus / dim, + 6 7 9) ─ VOICING ─ PLAY
   its own decay; fm a two-operator voice with a tine; reed a sine over a
   charged plate (`x / (1 - bite x)`, its DC taken off exactly), so a hard
   note is lopsided and bright and cleans up as it rings. Reasoned, not
-  measured against any instrument.
+  measured against any instrument. Six more live in `renderMore`, apart from
+  the first three's loop, which is unchanged: pulse (each a saw less the same
+  saw moved along, so no DC while the width wanders), super (five saws), organ
+  (seven drawbars as powers of one rotation, so two trig calls a sample; the
+  percussion is on the strike), sync (one sample late so a reset is rounded on
+  both sides, and its mean taken off, since a saw cut short has one), pluck (a
+  Karplus-Strong loop tuned by an allpass; `decay` is the string's own ring as
+  well as the envelope's, so its patches keep `sus` at 1) and choir (three
+  formants a voice; the first never sits under the note). A new one is a name
+  in `ENGINES`, in `TRELLIS_SEL_CTLS`, a tip and an option in the markup.
 - Keys are `trl` + short key -> `trellis_<short>` / `trellis.<short>`, from
   `TRELLIS_NUM_CTLS` / `TRELLIS_SEL_CTLS` in engineData.js; the four sliders
-  are VOICING / TONE / ENSEMBLE / DECAY. The selects take no lanes. Eight
+  are VOICING / TONE / ENSEMBLE / DECAY. The selects take no lanes. Sixteen
   patches (`trellisTone`), all left on `key` so a patch never changes the
   harmony. Panel markup `TRELLIS_PANEL` in `app/studioMarkup.ts`.
 - **Limits**: the vocoder, the harmonizer and the portable Strudel export see

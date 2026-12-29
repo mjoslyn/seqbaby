@@ -297,6 +297,8 @@ most; the kit comes from the bundled samples and the drum engines.
   block, strum, slop, harp, arp or stabs (hold one step for the bar and it
   plays the rhythm); a lane on `harm` moves the voicing between chords. It has
   its own bass on the roots: `trlbmode` "off" when another track is the bass.
+  `trlengine`: analog, fm, reed, pulse (string machine), super (drop chords),
+  organ (house stabs), sync, pluck (strums, harps; `trlsus` 1), choir.
 - Leads: `dm:ladder` (a singing mono lead, between C3 and C5,
   `ldrpitchamt` under 0.1), `dm:oracle`, `dm:snarl` (aggressive mono),
   `dm:contagion` (its own filter envelope: `vfdec` short, `vfsus` low,

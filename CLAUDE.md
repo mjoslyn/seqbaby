@@ -527,7 +527,7 @@ note says "see the X section", X is a heading in one of these files.
   one AudioWorklet. See the manifold section.
 - `trellis.js` — **trellis**, a chord synth: one note becomes a chord in the
   song's key, voiced by a dial, held / strummed / harped / arpeggiated /
-  stabbed, with a bass on the root and three engines (analog, fm, reed), in
+  stabbed, with a bass on the root and nine engines (analog, fm, reed, pulse, super, organ, sync, pluck, choir), in
   one AudioWorklet. See the trellis section.
 - `hexop.js` — the hexop, same shape again, plus the 32-algorithm
   table, the panel's generated key lists and the preset voices. See the hexop

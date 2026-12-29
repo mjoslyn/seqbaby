@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 import {
-  TRELLIS_DEFAULTS, TRELLIS_NUM_CTLS, TRELLIS_PLAY_TIPS, TRELLIS_RATE_BEATS, TRELLIS_SEL_CTLS, TRELLIS_TONE_NAMES, trellisTone,
+  TRELLIS_DEFAULTS, TRELLIS_ENGINE_TIPS, TRELLIS_NUM_CTLS, TRELLIS_PLAY_TIPS, TRELLIS_RATE_BEATS, TRELLIS_SEL_CTLS, TRELLIS_TONE_NAMES, trellisTone,
 } from "../public/js/engineData.js";
 import { trellisProcessorSource } from "../public/js/trellis.js";
 import { canModulateKey } from "../public/js/constants.js";
@@ -14,7 +14,7 @@ import { readCode, realize, sessionToCode, writeTracks } from "../public/js/stru
 // The trellis, rendered outside a browser, as oracle.test.js renders the
 // oracle. What is pinned: which notes a lone note becomes, in key and out;
 // the voicing dial; that a written chord is not given another; each way of
-// playing it and that nothing hangs after any of them; the bass; the three
+// playing it and that nothing hangs after any of them; the bass; the
 // engines' pitch and level; the markup, the builder and Strudel.
 
 let seed = 0x5eed;
@@ -87,6 +87,7 @@ test("trellis: the tables agree with the processor and the markup", () => {
   for (const [k, def] of TRELLIS_SEL_CTLS) assert.equal(inst.sel[k], def, k);
   for (const k of Object.keys(TRELLIS_DEFAULTS)) assert.equal(D[k], TRELLIS_DEFAULTS[k], k);
   const values = Object.fromEntries(TRELLIS_SEL_CTLS.map(c => [c[0], c[2]]));
+  assert.deepEqual(Object.keys(TRELLIS_ENGINE_TIPS), values.engine);
   assert.deepEqual(Object.keys(TRELLIS_PLAY_TIPS), values.play);
   assert.deepEqual(Object.keys(TRELLIS_RATE_BEATS), values.rate);
   for (const name of TRELLIS_TONE_NAMES) {
@@ -199,15 +200,47 @@ test("trellis: the bass follows the root", () => {
   assert.equal(render({ set: { bmode: "pulse" }, notes: [[0.01, 60, 0.95]], secs: 1.1 }).bass.length, 4);
 });
 
+const ENGINES = TRELLIS_SEL_CTLS.find(c => c[0] === "engine")[2];
+test("trellis: every engine holds its pitch from low to high, with no offset, and ends in silence", () => {
+  for (const engine of ENGINES) for (const n of [36, 48, 60, 84, 100]) {
+    const { L, inst } = render({ secs: 1.4, set: { engine, chord: "off", bmode: "off" }, params: { ensemble: 0, atk: 0, sus: 1, rel: 0.1, decay: 0.8, tone: 0.6 }, notes: [[0.01, n, 1]] });
+    const f = hz(n);
+    // The strongest place within a semitone is the note. The lowest one has
+    // too few cycles here to tell a detuned pair apart from a wrong pitch.
+    let best = 0, at = 0;
+    for (let c = -100; c <= 100; c += 2) { const m = tone(L, f * 2 ** (c / 1200), 0.2, 0.95); if (m > best) { best = m; at = c; } }
+    assert.ok(n === 36 || Math.abs(at) <= (engine === "super" ? 20 : 15), `${engine} at ${n}: ${at} cents`);
+    let mean = 0; for (let i = 0.2 * SR; i < 0.95 * SR; i++) mean += L[i] / (0.75 * SR);
+    assert.ok(Math.abs(mean) < 0.02 * peak(L), `${engine} at ${n}: offset ${mean}`);
+    assert.ok(peak(L) > 0.02 && peak(L) < 1 && inst.voices.every(v => v.stage === 0) && peak(L.subarray(L.length - 2000)) === 0, `${engine} at ${n}`);
+  }
+});
+
+test("trellis: what each newer engine is for", () => {
+  const go = (engine, params, n = 60, dur = 0.9) => render({ secs: 1, set: { engine, chord: "off", bmode: "off" }, params: { ensemble: 0, atk: 0, sus: 1, ...params }, notes: [[0.01, n, dur]] }).L;
+  const f = hz(60);
+  const o = (tn) => { const a = go("organ", { tone: tn }); return [4, 8].map(k => tone(a, f * k, 0.4, 0.9) / tone(a, f, 0.4, 0.9)); };
+  assert.ok(o(0.1)[0] < 0.01 && o(0.65)[0] > 0.2 && o(0.65)[1] < 0.01 && o(1)[1] > 0.1, "the drawbars come out one after another");
+  const p = go("pluck", { decay: 0.2 }), q = go("pluck", { decay: 0.9 });
+  assert.ok(db(rms(p, 0.7, 0.9) / rms(p, 0.02, 0.2)) < db(rms(q, 0.7, 0.9) / rms(q, 0.02, 0.2)) - 6, "a short string and a long one");
+  const y = go("sync", { sus: 1, decay: 0.3, tone: 0.8 });
+  const third = (t) => tone(y, f * 3, t, t + 0.1) / tone(y, f * 2, t, t + 0.1);
+  assert.ok(third(0.02) > 1 && third(0.7) < 0.3, "the tear falls through the harmonics");
+  // On a low note the vowel is there to see: ah has far more at 1.1k than oo.
+  const at = (tn) => { const a = go("choir", { tone: tn }, 45); const g = hz(45); return tone(a, g * 10, 0.3, 0.9) / tone(a, g * 3, 0.3, 0.9); };
+  assert.ok(at(0.667) > 3 * at(0), `${at(0)} ${at(0.667)}`);
+});
+
 test("trellis: the engines are in tune, brighten with tone, and are level with each other", () => {
   const solo = { set: { chord: "off", bmode: "off" }, params: { ensemble: 0, width: 0, atk: 0, sus: 1 } };
   const lvls = [];
-  for (const engine of ["analog", "fm", "reed"]) {
+  for (const engine of ENGINES) {
     const go = (tn) => render({ set: { ...solo.set, engine }, params: { ...solo.params, tone: tn } }).L;
     const a = go(0.5), f = hz(60);
     assert.ok(tone(a, f, 0.1, 0.5) > 8 * tone(a, f * 1.06, 0.1, 0.5), `${engine}: on pitch`);
-    const hi = (x) => [3, 4, 5, 6].reduce((s, k) => s + tone(x, f * k, 0.02, 0.4), 0) / tone(x, f, 0.02, 0.4);
-    assert.ok(hi(go(0.9)) > 1.5 * hi(go(0.2)), `${engine}: tone brightens`);
+    // The mean frequency: how steep the wave is for its level.
+    const hi = (tn) => { const x = go(tn), d = x.map((v, i) => v - (x[i - 1] ?? 0)); return rms(d, 0.02, 0.4) / rms(x, 0.02, 0.4); };
+    assert.ok(hi(0.9) > 1.2 * hi(0.2), `${engine}: tone brightens ${hi(0.2)} ${hi(0.9)}`);
     lvls.push(db(rms(render({ set: { engine }, params: { sus: 1 } }).L, 0.1, 0.5)));
   }
   assert.ok(Math.max(...lvls) - Math.min(...lvls) < 5, lvls.map(x => x.toFixed(1)).join(" "));
