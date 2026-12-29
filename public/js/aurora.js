@@ -22,12 +22,13 @@
 //   time stands in.
 // - **The swell slider is one contour on three things**: the filter (up to four
 //   octaves), the wave position, and in `breathe` the level.
-// - **The wavetables are additive**: eleven sources of five frames, every
+// - **The wavetables are additive**: eighteen sources of five frames, every
 //   harmonic at the same phase in every frame, so a crossfade between two
 //   frames is exactly the spectrum between them and nothing cancels. Sixteen
 //   band-limited copies of each, half an octave apart, so nothing aliases.
-//   Built once per context, when the module loads. The bell's cycle is ten
-//   periods of its note, which is where its in-between partials fit.
+//   Built once per context, when the module loads. The bell's cycle and
+//   the mallet's are ten periods of the note, which is where their in-between
+//   partials fit.
 // - **Motion is per voice**: three slow random curves each (wave, filter,
 //   place and balance), so a held chord shimmers from the inside where one
 //   LFO would move it as a block.
@@ -49,9 +50,10 @@ const NA = 7;                 // layer A's oscillators
 const NB = 3;                 // layer B's
 const NO = NA + NB;
 const TAU = 6.283185307179586;
-const SOURCES = ["analog", "strings", "vocal", "glass", "sweep", "brass", "organ", "reed", "tine", "digital", "bell"];
+const SOURCES = ["analog", "strings", "vocal", "glass", "sweep", "brass", "organ", "reed", "tine", "digital", "bell",
+  "sync", "fm", "fold", "chip", "flute", "mallet", "throat"];
 // How many periods of the note one cycle of a source's table holds.
-const CYCLES = SOURCES.map((s) => s === "bell" ? 10 : 1);
+const CYCLES = SOURCES.map((s) => s === "bell" || s === "mallet" ? 10 : 1);
 const SHAPES = ["hold", "hairpin", "reverse", "breathe"];
 const FILTERS = ["lp24", "lp12", "band"];
 const INTERVALS = { unison: 0, fifth: 7, octave: 12, "two octaves": 24, under: -12 };
@@ -93,7 +95,24 @@ const LISTS = {
   10: [{ 10: 1, 20: 0.25 }, { 5: 0.4, 10: 1, 12: 0.25, 20: 0.5 }, { 5: 0.5, 10: 1, 12: 0.4, 15: 0.3, 20: 0.8, 30: 0.35 },
     { 5: 0.4, 10: 0.9, 12: 0.4, 15: 0.35, 20: 1, 25: 0.3, 30: 0.5, 41: 0.4 },
     { 5: 0.3, 10: 0.7, 12: 0.35, 20: 0.9, 27: 0.4, 30: 0.5, 41: 0.55, 53: 0.45, 68: 0.35, 82: 0.25 }],
+  // Ocarina, stopped pipe, flute, flute blown over to its octave, bamboo.
+  15: [{ 1: 1, 2: 0.03 }, { 1: 1, 3: 0.3, 5: 0.08 }, { 1: 1, 2: 0.45, 3: 0.2, 4: 0.08 },
+    { 1: 0.55, 2: 1, 3: 0.15, 4: 0.4, 6: 0.12 }, { 1: 0.9, 2: 0.6, 3: 0.7, 4: 0.3, 5: 0.4, 6: 0.15, 7: 0.2, 9: 0.1 }],
+  // Struck bars, in tenths: marimba (1 4 10), vibraphone, xylophone (1 3 6),
+  // and bars nobody has tuned (1 2.8 5.4 8.9 13.3), soft and hard.
+  16: [{ 10: 1, 40: 0.1 }, { 10: 1, 40: 0.4, 100: 0.12 }, { 10: 1, 30: 0.55, 60: 0.35, 100: 0.12 },
+    { 10: 1, 28: 0.5, 54: 0.25 }, { 10: 0.8, 28: 0.7, 54: 0.55, 89: 0.4, 133: 0.25 }],
 };
+const SYNC = [1.3, 1.9, 2.7, 3.6, 4.8];     // the slave's pitch over the note's
+const FM = [0.3, 1, 2, 3.3, 5];             // modulation index
+const FOLD = [0.9, 1.8, 2.9, 4.6, 6.2];     // gain into the folder
+const THROAT = [6, 8, 9, 10, 12];           // the harmonic the mouth picks out
+// The Bessel function J_n(x), from its integral.
+function bessel(n, x) {
+  let s = 0;
+  for (let i = 0; i < 96; i++) { const t = Math.PI * (i + 0.5) / 96; s += Math.cos(n * t - x * Math.sin(t)); }
+  return s / 96;
+}
 // Harmonic h's level in frame f (0..4) of a source.
 function partial(src, f, h) {
   const odd = h & 1;
@@ -131,6 +150,28 @@ function partial(src, f, h) {
     if (h === 1) return 1;
     const x = Math.sin(h * 12.9898 + f * 78.233) * 43758.5453, r = x - Math.floor(x);
     return Math.pow(h, -0.9 + 0.1 * f) * (r < 0.5 ? 0.04 : r) / (1 + Math.pow(h / (12 + 9 * f), 4));
+  }
+  if (src === 11) {           // hard sync: a saw cut short by the note, its exact series
+    const r = SYNC[f], w = Math.floor(r);
+    let a = r - w, b = 0;
+    for (let k = 1; k <= w; k++) { a += Math.cos(TAU * h * k / r); b += Math.sin(TAU * h * k / r); }
+    return Math.hypot(a, b) / h;
+  }
+  if (src === 12) {           // fm, one to one: sin(x + I sin x)
+    if (h > 24) return 0;
+    return Math.abs(bessel(h - 1, FM[f]) - (odd ? 1 : -1) * bessel(h + 1, FM[f]));
+  }
+  if (src === 13) {           // a sine into a folder, a little off centre for the evens
+    if (h > 24) return 0;
+    return Math.abs(bessel(h, FOLD[f])) * (odd ? 1 : 0.5);
+  }
+  if (src === 14) {           // a stepped triangle, then pulses: 1/2, 1/4, 1/8, 1/16
+    if (f === 0) { const m = h % 32; return odd ? (h < 16 ? 1 / (h * h) : m === 1 || m === 31 ? 1 / h : 0) : 0; }
+    return Math.abs(Math.sin(Math.PI * h / Math.pow(2, f))) / h;
+  }
+  if (src === 17) {           // overtone singing: a buzz, and one harmonic whistling over it
+    const c = THROAT[f];
+    return 0.4 * Math.pow(h, -0.9) / (1 + Math.pow(h / 16, 4)) + (h === c ? 0.6 : 0) + (Math.abs(h - c) === 1 ? 0.08 : 0);
   }
   const c = Math.pow(2, 0.5 + f * 1.1);   // a resonance climbing the series
   return Math.pow(h, -1.5) + 0.7 * bump(h, c, 0.3);

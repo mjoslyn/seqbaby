@@ -3085,7 +3085,8 @@ export const AURORA_NUM_CTLS = [
   ["shim",   0, 1, 0,    "shimmer"],
 ];
 
-const AURORA_SOURCES = ["analog", "strings", "vocal", "glass", "sweep", "brass", "organ", "reed", "tine", "digital", "bell"];
+const AURORA_SOURCES = ["analog", "strings", "vocal", "glass", "sweep", "brass", "organ", "reed", "tine", "digital", "bell",
+  "sync", "fm", "fold", "chip", "flute", "mallet", "throat"];
 
 /** Select controls: [short key, default, [values]]. */
 export const AURORA_SEL_CTLS = [
@@ -3227,6 +3228,41 @@ const AURORA_TONES = {
     d: "bells with no strike, only the ring swelling up out of a long tail: uneasy, and best on two or three notes",
     m: [0.7, 0.35, 0.15, 0.3], s: [0.45, 0.55, 0.35, 0.75],
     p: { srca: "bell", srcb: "glass", bint: "octave", shape: "hairpin", filt: "lp12", swarm: 0.2, drift: 0.3, width: 0.95, res: 0.05, airq: 0.7, atk: 0.5, bloom: 0.6, sus: 0.8, motion: 0.6, rate: 0.3, ens: 0.3, space: 0.65, tail: 0.75, shim: 0.2 },
+  },
+  "torn silk": {
+    d: "a saw torn slowly open by hard sync over a plain one: bright, tense, and always moving",
+    m: [0.6, 0.35, 0.35, 0.1], s: [0.3, 0.5, 0.6, 0.5],
+    p: { srca: "sync", srcb: "analog", bint: "under", shape: "hold", filt: "lp24", swarm: 0.4, drift: 0.4, width: 0.85, res: 0.15, airq: 0.4, atk: 0.4, bloom: 0.55, sus: 0.9, motion: 0.7, rate: 0.35, ens: 0.4, space: 0.35, tail: 0.5, shim: 0 },
+  },
+  "mirror lake": {
+    d: "glassy fm that ripples brighter and back on its own, wide and clean: the new age pad",
+    m: [0.7, 0.35, 0.35, 0.15], s: [0.3, 0.65, 0.35, 0.6],
+    p: { srca: "fm", srcb: "fm", bint: "octave", shape: "hold", filt: "lp12", swarm: 0.3, drift: 0.25, width: 0.95, res: 0.05, airq: 0.6, atk: 0.35, bloom: 0.55, sus: 0.85, motion: 0.7, rate: 0.35, ens: 0.55, space: 0.5, tail: 0.6, shim: 0.15 },
+  },
+  "slow burn": {
+    d: "a sine folded in on itself as each note swells: starts as nothing much, ends up growling",
+    m: [0.55, 0.25, 0.35, 0.08], s: [0.2, 0.45, 0.9, 0.5],
+    p: { srca: "fold", srcb: "fold", bint: "under", shape: "hold", filt: "lp24", swarm: 0.3, drift: 0.45, width: 0.75, res: 0.2, airq: 0.4, atk: 0.4, bloom: 0.65, sus: 1, motion: 0.45, rate: 0.3, ens: 0.35, space: 0.35, tail: 0.5, shim: 0 },
+  },
+  "save point": {
+    d: "a game console's pulses and stepped triangle, chorused and put in a hall: the quiet room before the boss",
+    m: [0.65, 0.35, 0.3, 0.05], s: [0.3, 0.6, 0.25, 0.5],
+    p: { srca: "chip", srcb: "chip", bint: "octave", shape: "hold", filt: "lp12", swarm: 0.2, drift: 0.1, width: 0.8, res: 0.05, airq: 0.5, atk: 0.15, bloom: 0.4, sus: 0.8, motion: 0.35, rate: 0.45, ens: 0.5, space: 0.45, tail: 0.55, shim: 0.05 },
+  },
+  "mist pipes": {
+    d: "flutes with a lot of breath around them, a bamboo edge as they swell: high, soft and far off",
+    m: [0.62, 0.32, 0.18, 0.48], s: [0.35, 0.6, 0.4, 0.6],
+    p: { srca: "flute", srcb: "flute", bint: "octave", shape: "hold", filt: "lp12", swarm: 0.25, drift: 0.5, width: 0.8, res: 0, airq: 0.55, atk: 0.4, bloom: 0.5, sus: 0.9, motion: 0.5, rate: 0.4, ens: 0.35, space: 0.55, tail: 0.65, shim: 0.1 },
+  },
+  "felt bars": {
+    d: "marimba and vibraphone bars with the strike taken off, only the hum of them: warm, woody, plain",
+    m: [0.8, 0.35, 0.35, 0.1], s: [0.2, 0.6, 0.35, 0.65],
+    p: { srca: "mallet", srcb: "mallet", bint: "octave", shape: "hold", filt: "lp12", swarm: 0.2, drift: 0.3, width: 0.85, res: 0, airq: 0.6, atk: 0.2, bloom: 0.5, sus: 0.7, motion: 0.5, rate: 0.35, ens: 0.45, space: 0.5, tail: 0.6, shim: 0.1 },
+  },
+  "high steppe": {
+    d: "a low buzz with a whistle walking up the harmonics above it: overtone singers in open air. One or two low notes",
+    m: [0.7, 0.3, 0.4, 0.2], s: [0.35, 0.65, 0.4, 0.55],
+    p: { srca: "throat", srcb: "vocal", bint: "unison", shape: "hold", filt: "lp12", swarm: 0.15, drift: 0.35, width: 0.7, res: 0.05, airq: 0.5, atk: 0.4, bloom: 0.6, sus: 1, motion: 0.8, rate: 0.35, ens: 0.25, space: 0.55, tail: 0.65, shim: 0 },
   },
 };
 

@@ -354,16 +354,19 @@ AIR (noise through 3 tuned resonators, L/R) ─────────┘      
   at the top) and the wave position (0.3 of it), and onto the level in
   `breathe`.
 - **The tables are additive and built once per context**, when the module
-  loads (about 75ms of audio thread, at `init()`). Eleven sources x five
+  loads (about 75ms of audio thread, at `init()`). Eighteen sources x five
   frames x sixteen band-limits half an octave apart, a level with nothing new in
   it sharing the one below. Every harmonic is a sine at
   phase 0 in every frame: keep it so, or a crossfade between frames cancels.
 - **The sources**: analog, strings, vocal, glass, sweep, brass, organ, reed,
-  tine, digital, bell, as harmonic levels by frame in `partial()`; the ones
-  that are a few partials are tables in `LISTS`. The bell's table holds ten
-  periods of the note (`CYCLES`), so its partials can fall between harmonics
+  tine, digital, bell, sync, fm, fold, chip, flute, mallet, throat, as harmonic levels by frame in `partial()`; the ones
+  that are a few partials are tables in `LISTS`. The bell's table and the
+  mallet's hold ten periods of the note (`CYCLES`), so its partials can fall between harmonics
   (0.5, 1.2, 1.5, 4.1); its tierce is a minor third, which is what a bell has
-  and what a major chord on it argues with. Append only: the index is the
+  and what a major chord on it argues with. Sync is the
+  exact series of a saw cut short, fm and fold are Bessel functions (`bessel`),
+  all taken as magnitudes, since a sign would cancel in a crossfade. Append
+  only: the index is the
   processor's, and the list is written in three places (`SOURCES`,
   `AURORA_SOURCES`, the two selects), held together by the test.
 - **The selects are read at note on** (a source swapped under a sounding note
@@ -381,7 +384,7 @@ AIR (noise through 3 tuned resonators, L/R) ─────────┘      
   row layer a / layer b / sub / air (squared). Keys are `aur` + short key ->
   `aurora_<short>` / `aurora.<short>`, from `AURORA_NUM_CTLS` /
   `AURORA_SEL_CTLS` in engineData.js. Every number is a k-rate AudioParam,
-  smoothed inside. Twenty patches via `auroraTone(name)`, complete; markup
+  smoothed inside. Twenty-seven patches via `auroraTone(name)`, complete; markup
   `AURORA_PANEL` in `app/studioMarkup.ts`. Strudel: `s("aurora")`; the
   portable export is `gm_pad_choir`.
 - **Loudness**: `phraseFor` (mcp/loudness.mjs) measures it on a whole-bar

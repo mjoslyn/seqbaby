@@ -315,8 +315,10 @@ most; the kit comes from the bundled samples and the drum engines.
   bloom are fitted to the note, so it always arrives. It has its own hall:
   `aurspace` down when the song has a reverb bus. One at a time. The layers
   (`aursrca`, `aursrcb`) are analog, strings, vocal, glass, sweep, brass,
-  organ, reed, tine, digital and bell: pick one for the genre (organ for
-  gospel and house, tine for soul, digital for synthwave, brass for film).
+  organ, reed, tine, digital, bell, sync, fm, fold, chip, flute, mallet and
+  throat: pick one for the genre (organ for
+  gospel and house, tine for soul, digital for synthwave, brass for film,
+  chip for game music, flute and mallet for ambient, fold for dark techno).
   Bell carries a minor third, so keep it off major chords.
 
 ### Played instruments

@@ -131,6 +131,26 @@ test("the added sources are what they say", () => {
   for (const x of [0.5, 1.2, 1.5, 2]) assert.ok(bell(x) - bell(1.35) > 25, `partial ${x}`);
 });
 
+test("the second set of sources are what they say", () => {
+  const at = (aursrca, harm, midi = 48) => { const { L } = render({ ...BARE, aursrca, harm }, [[0, midi, 1.4]], 1.5); return (x) => db(tone(L, hz(midi) * x, 0.3, 1.3)); };
+  // Sync's peak climbs with the slave: the third harmonic, then the fifth.
+  const s2 = at("sync", 0.5), s4 = at("sync", 1);
+  assert.ok(s2(3) > s2(5) + 4 && s4(5) > s4(3) + 12, "sync");
+  // Fm and fold start near a sine and end thick.
+  for (const src of ["fm", "fold"]) {
+    const lo = at(src, 0), hi = at(src, 1);
+    assert.ok(lo(1) - lo(5) > 40 && hi(5) - hi(1) > -6, src);
+  }
+  // A square has no evens, a quarter pulse no fourth, an eighth no eighth.
+  const c = [0.25, 0.5, 0.75].map(h => at("chip", h));
+  assert.ok(c[0](3) - c[0](2) > 25 && c[1](2) - c[1](4) > 25 && c[2](4) - c[2](8) > 25, "chip");
+  assert.ok(at("flute", 0)(1) - at("flute", 0)(2) > 25 && at("flute", 0.75)(2) > at("flute", 0.75)(1), "blown over to the octave");
+  const m = [at("mallet", 0.25), at("mallet", 1)];
+  assert.ok(m[0](4) - m[0](3) > 25 && m[1](2.8) - m[1](3) > 25, "tuned bars, and not");
+  const t = [at("throat", 0), at("throat", 1)];
+  assert.ok(t[0](6) - t[0](8) > 8 && t[1](12) - t[1](10) > 8, "the whistle walks up");
+});
+
 test("no source aliases, high up and at its brightest", () => {
   for (const aursrca of AURORA_SEL_CTLS.find(c => c[0] === "srca")[2]) {
     const { L } = render({ ...BARE, aursrca, harm: 1 }, [[0, 95, 1.4]], 1.5);
