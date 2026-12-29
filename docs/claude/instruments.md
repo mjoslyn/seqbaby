@@ -1,6 +1,6 @@
 # Voices and instruments
 
-Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
 
 ## Voice types (`buildVoiceForEngine`, voices.js)
 
@@ -25,7 +25,7 @@ Voice interface: `hit(midi, time, dur, vel, opts?)`, `setParam`,
 
 All engine type `drum-synth`. The three Tone.js analog-mono presets are each
 wrapped in `makePolyPool(size, buildOne)`; the silverbox, the contagion, the hexop, the
-guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the cartridge, the manifold and the trellis are the odd ones out — AudioWorklet models that handle
+guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the manifold and the trellis are the odd ones out — AudioWorklet models that handle
 their own voicing (the silverbox, subby and the siege are mono, deliberately; the rest
 polyphonic, the ladder by a switch). See their
 sections below. The guitar, bass, ladder and oracle keep their old Tone builders in voices.js
@@ -53,6 +53,7 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:aurora`    | `buildAuroraVoice`    | 8 (internal) | the pad synth: two wavetable layers, tuned air, swells fitted to the note, ensemble and space, AudioWorklet (`aurora.js`) |
 | `dm:hellsine`  | `buildHellsineVoice`  | 6 (internal), or mono | a sine through fold, fuzz, crush, feedback and a gate, AudioWorklet (`hellsine.js`) |
 | `dm:cartridge` | `buildCartridgeVoice` | 8 (internal), or mono | a console's sound chip: two pulses, a 4-bit wave, a noise register, chord arps, sweeps, echo, AudioWorklet (`cartridge.js`) |
+| `dm:gloss` | `buildGlossVoice` | 8 (internal), or mono | the hyperpop synth: supersaw swarm, FM plastic, sub, noise, bends, timed stutters, vowels, a 3-band squash, AudioWorklet (`gloss.js`) |
 | `dm:manifold`  | `buildManifoldVoice`  | 8 (internal), or mono | wave-scanning oscillators through chained mutators and two filters, AudioWorklet (`manifold.js`) |
 | `dm:trellis`   | `buildTrellisVoice`   | 16 (internal) + a bass | a chord synth: one note in, a voiced, performed chord out, AudioWorklet (`trellis.js`) |
 
@@ -441,6 +442,43 @@ SINE / SUB (-1 oct) / OCT (+1 oct) / NOISE ─ FOLD ─ VCA (ADSR) ─┐  x6, o
 - `test/hellsine.test.js` renders the processor in Node.
 - **Loading** — Blob-URL registration from `loadWorklet()`; a failure falls
   back to a sine PolySynth into a Tone distortion.
+
+## Gloss (`dm:gloss`, `public/js/gloss.js`)
+
+The hyperpop synth. Reasoned from how the genre's sounds are made, not
+measured against a record or a plugin.
+
+```
+SAWS (5) + SUB + FIZZ ─▶ LOWPASS ─▶ VCA x STUTTER ─┐  x8, or one gliding
+PLASTIC (2-op FM) ───────────────▶ VCA x STUTTER ──┴▶ Σ ─ TALK ─ SQUASH ─ 2x decimate ─ CRUSH ─ SPARKLE ─ knee ─ L/R
+```
+
+- **The squash holds its loudness**: three bands, each pushed toward one
+  level from above and below (14dB either way at most, so a tail still ends),
+  then a clipper. `norm` takes the drive's and the lift's gain back out; its
+  last factor is measured. Change a band's target and re-run the level test.
+- **The stutter needs the tempo**: the voice builder posts `bpm` with a note
+  when it has moved. A repeat is a fresh hit (envelope, snap, bend), open for
+  two thirds. A note no longer than one repeat is untouched. `climb` starts
+  over after two octaves.
+- **The saws' start phases scatter with the swarm** (`scatter`): undetuned,
+  scattered saws are one random comb a note; lined up they are one saw, at
+  twice the height, which the mixer level takes back.
+- **The plastic goes round the lowpass**, and its FM depth is let out on high
+  notes so the sidebands do not fold.
+- **The bend** eases onto the note, so it always ends in tune. A legato mono
+  note glides and does not bend again.
+- **The talk** is one filter bank on the sum, not one a voice.
+- The width is mono-safe: the sum is the mono signal, but for the clipper.
+- Keys are `gls` + short key -> `gloss_<short>` / `gloss.<short>`, from
+  `GLOSS_NUM_CTLS` / `GLOSS_SEL_CTLS` in engineData.js. The sliders are
+  SWARM / BRIGHT / SQUASH / DECAY, the osc-mix row the four sources. Twelve
+  patches (`glossTone`); panel markup `GLOSS_PANEL` in `app/studioMarkup.ts`.
+  Strudel: `s("gloss")` (also `hyperpop`, `bubblegum`); the portable export
+  is `supersaw`.
+- `test/gloss.test.js` renders the processor in Node.
+- **Loading** and the fallback are the cartridge's (below): a fat saw
+  PolySynth if the worklet cannot load.
 
 ## Cartridge (`dm:cartridge`, `public/js/cartridge.js`)
 
@@ -1795,7 +1833,7 @@ gpattern, gsync, grate` in `t.params`.
 ## Engines catalog (`buildEngineCatalog`)
 
 Groups in order: `plaits` (16) · `drum / synth` (808/909 kit + poly-saw /
-fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + cartridge + manifold + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
+fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + cartridge + gloss + manifold + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
 `wavetable` (`wt:akwf`) · `sampler` (single unified entry) · `saved patches`
 (`saved:<name>`) · `midi` · `bus` (the fx bus — not an instrument, see below).
 The engine key string is the source of truth.

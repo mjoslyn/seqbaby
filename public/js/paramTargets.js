@@ -15,6 +15,7 @@ import { ORACLE_MOD_KEYS, ORACLE_MOD_LABELS } from "./oracle.js";
 import { AURORA_MOD_KEYS, AURORA_MOD_LABELS } from "./engineData.js";
 import { HELLSINE_MOD_KEYS, HELLSINE_MOD_LABELS } from "./engineData.js";
 import { CARTRIDGE_MOD_KEYS, CARTRIDGE_MOD_LABELS } from "./engineData.js";
+import { GLOSS_MOD_KEYS, GLOSS_MOD_LABELS } from "./engineData.js";
 import { MANIFOLD_MOD_KEYS, MANIFOLD_MOD_LABELS } from "./engineData.js";
 import { TRELLIS_MOD_KEYS, TRELLIS_MOD_LABELS } from "./engineData.js";
 import { VOICE_FILTER_MODS, BREATH_MOD_KEYS, BREATH_MOD_LABELS } from "./engineData.js";
@@ -114,6 +115,8 @@ for (const k of AURORA_MOD_KEYS) def(`p-aur${k}`, `aurora_${k}`, `aurora.${k}`);
 for (const k of HELLSINE_MOD_KEYS) def(`p-hsn${k}`, `hellsine_${k}`, `hellsine.${k}`);
 // The cartridge — likewise, `p-crt*`.
 for (const k of CARTRIDGE_MOD_KEYS) def(`p-crt${k}`, `cartridge_${k}`, `cartridge.${k}`);
+// The gloss, likewise, `p-gls*`.
+for (const k of GLOSS_MOD_KEYS) def(`p-gls${k}`, `gloss_${k}`, `gloss.${k}`);
 for (const k of MANIFOLD_MOD_KEYS) def(`p-mfd${k}`, `manifold_${k}`, `manifold.${k}`);
 // The trellis — likewise, `p-trl*`.
 for (const k of TRELLIS_MOD_KEYS) def(`p-trl${k}`, `trellis_${k}`, `trellis.${k}`);
@@ -403,10 +406,12 @@ export const CONTROL_LABELS = {
   "p-aurshape": "swell shape", "p-aurfilt": "aurora filter", "sq-aurora__tone": "aurora patch",
   ...Object.fromEntries(HELLSINE_MOD_KEYS.map(k => [`p-hsn${k}`, HELLSINE_MOD_LABELS[k]])),
   ...Object.fromEntries(CARTRIDGE_MOD_KEYS.map(k => [`p-crt${k}`, CARTRIDGE_MOD_LABELS[k]])),
+  ...Object.fromEntries(GLOSS_MOD_KEYS.map(k => [`p-gls${k}`, GLOSS_MOD_LABELS[k]])),
   ...Object.fromEntries(MANIFOLD_MOD_KEYS.map(k => [`p-mfd${k}`, MANIFOLD_MOD_LABELS[k]])),
   "p-hsnmode": "poly or mono", "p-hsnstage": "drive stage", "sq-hellsine__tone": "hellsine patch",
   "p-crtmode": "poly or mono", "p-crtarp": "arp", "p-crtint2": "pulse 2's interval", "p-crtwave": "the wave channel's wave",
   "p-crtoct3": "the wave channel's octave", "p-crtnoise": "noise loop", "sq-cartridge__tone": "cartridge patch",
+  "p-glsmode": "poly or mono", "p-glsstack": "the top saws' interval", "p-glsstut": "stutter", "sq-gloss__tone": "gloss patch",
   "p-mfdmode": "poly or mono", "p-mfdbank1": "oscillator 1's wave bank", "p-mfdbank2": "oscillator 2's wave bank", "p-mfdwave3": "oscillator 3's wave",
   "p-mfdtype1": "mutator 1", "p-mfdtype2": "mutator 2", "p-mfdtype3": "mutator 3", "p-mfdtype4": "mutator 4",
   "p-mfdftype": "filter 1 type", "p-mfdroute": "filter routing", "sq-manifold__tone": "manifold patch",

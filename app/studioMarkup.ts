@@ -675,6 +675,71 @@ const CARTRIDGE_PANEL = `
           </div>
         </div>`;
 
+// The gloss's panel: everything past the four sliders (swarm / bright /
+// squash / decay) and the mixer row. The patch dropdown ships empty and is
+// filled at runtime from GLOSS_TONE_NAMES; the ranges, defaults and option
+// values must match GLOSS_NUM_CTLS / GLOSS_SEL_CTLS in engineData.js
+// (test/gloss.test.js holds them to it). Classes are `p-gls*`.
+const GLOSS_PANEL = `
+        <div class="sq-param-group sq-param-group--gloss" hidden>
+          <div class="sq-gloss__row">
+            <span class="sq-gloss__lbl">patch</span>
+            <select class="sq-gloss__tone" title="load a patch: the mixer, the four sliders and the whole panel"></select>
+            <select class="p-glsmode" title="poly: eight voices. Mono: one voice, last note wins, a note arriving while another is held slides there (the track's glide)">
+              <option value="poly" selected>poly</option>
+              <option value="mono">mono</option>
+            </select>
+            <select class="p-glsstack" title="where the top two of the five saws sit: with the rest, or an octave or a fifth over them">
+              <option value="unison" selected>saws: unison</option>
+              <option value="octave">saws: + octave</option>
+              <option value="fifth">saws: + fifth</option>
+            </select>
+          </div>
+          <div class="sq-gloss__row">
+            <span class="sq-gloss__lbl">plastic</span>
+            <label class="sq-gloss__f"><span>ratio</span><input class="p-glsratio" type="range" min="0" max="1" step="0.01" value="0.3" title="what the plastic is made of. Whole ratios are rubber and bells, the odd ones between them are metal" /></label>
+            <label class="sq-gloss__f"><span>bend</span><input class="p-glsindex" type="range" min="0" max="1" step="0.01" value="0.4" title="how hard one sine bends the other: a clean tone to a snarl" /></label>
+            <label class="sq-gloss__f"><span>snap</span><input class="p-glssnap" type="range" min="0" max="1" step="0.01" value="0.6" title="how fast the bend lets go: slow is a long wet growl, fast is a pop" /></label>
+          </div>
+          <div class="sq-gloss__row">
+            <span class="sq-gloss__lbl">pitch</span>
+            <label class="sq-gloss__f"><span>slide in</span><input class="p-glsbend" type="range" min="-1" max="1" step="0.01" value="0" title="each note starts up to two octaves above (right) or below (left) and runs into place. From below is a bubble, from above a squeak" /></label>
+            <label class="sq-gloss__f"><span>time</span><input class="p-glsbendt" type="range" min="0" max="1" step="0.01" value="0.4" title="how long the slide takes to land, 10ms to 0.6s" /></label>
+          </div>
+          <div class="sq-gloss__row">
+            <span class="sq-gloss__lbl">stutter</span>
+            <select class="p-glsstut" title="chops a held note into repeats in time with the song, each a fresh hit. A step shorter than one repeat plays once">
+              <option value="off" selected>off</option>
+              <option value="1/8">1/8</option>
+              <option value="1/16">1/16</option>
+              <option value="1/24">1/16 triplet</option>
+              <option value="1/32">1/32</option>
+              <option value="1/48">1/32 triplet</option>
+              <option value="1/64">1/64</option>
+            </select>
+            <label class="sq-gloss__f"><span>climb</span><input class="p-glsclimb" type="range" min="-1" max="1" step="0.01" value="0" title="each repeat moves on by up to four semitones, up or down, starting over after two octaves" /></label>
+          </div>
+          <div class="sq-gloss__row">
+            <span class="sq-gloss__lbl">voice</span>
+            <label class="sq-gloss__f"><span>talk</span><input class="p-glstalk" type="range" min="0" max="1" step="0.01" value="0" title="how much of a mouth the sound goes through. Zero is none" /></label>
+            <label class="sq-gloss__f"><span>vowel</span><input class="p-glsvowel" type="range" min="0" max="1" step="0.01" value="0" title="the vowel: ah, eh, ee, oh, oo. A lane on it says something" /></label>
+            <label class="sq-gloss__f"><span>reso</span><input class="p-glsreso" type="range" min="0" max="1" step="0.01" value="0.2" title="the lowpass's resonance" /></label>
+            <label class="sq-gloss__f"><span>filter env</span><input class="p-glsfenv" type="range" min="0" max="1" step="0.01" value="0.3" title="how far each note opens the lowpass before it falls back, up to five octaves" /></label>
+          </div>
+          <div class="sq-gloss__row">
+            <span class="sq-gloss__lbl">finish</span>
+            <label class="sq-gloss__f"><span>crush</span><input class="p-glscrush" type="range" min="0" max="1" step="0.01" value="0" title="the sample rate and the bits down together. Zero is out of the circuit" /></label>
+            <label class="sq-gloss__f"><span>sparkle</span><input class="p-glsspark" type="range" min="0" max="1" step="0.01" value="0.3" title="new harmonics over 5kHz, made from the ones already there" /></label>
+            <label class="sq-gloss__f"><span>width</span><input class="p-glswidth" type="range" min="0" max="1" step="0.01" value="0.6" title="how far apart the saws sit. Mono-safe" /></label>
+          </div>
+          <div class="sq-gloss__row">
+            <span class="sq-gloss__lbl">env</span>
+            <label class="sq-gloss__f"><span>attack</span><input class="p-glsatk" type="range" min="0" max="1" step="0.01" value="0" title="how long a note takes to reach full, 1ms to a second" /></label>
+            <label class="sq-gloss__f"><span>sustain</span><input class="p-glssus" type="range" min="0" max="1" step="0.01" value="0.7" title="the level a held note settles to after the decay" /></label>
+            <label class="sq-gloss__f"><span>release</span><input class="p-glsrel" type="range" min="0" max="1" step="0.01" value="0.25" title="how long a note takes to go once the step ends, 10ms to 3s" /></label>
+          </div>
+        </div>`;
+
 // The manifold's panel: everything past the four sliders (scan / cutoff /
 // mutate / decay) and the mixer row. The patch dropdown ships empty and is
 // filled at runtime from MANIFOLD_TONE_NAMES; the ranges, defaults and option
@@ -1278,6 +1343,7 @@ ${ORACLE_PANEL}
 ${AURORA_PANEL}
 ${HELLSINE_PANEL}
 ${CARTRIDGE_PANEL}
+${GLOSS_PANEL}
 ${MANIFOLD_PANEL}
 ${TRELLIS_PANEL}
 ${BREATH_PANEL}

@@ -22,7 +22,7 @@
 // and switches the engine to the sampler (or granular) on the way, without the
 // source modal a plain engine pick opens.
 
-import { ANALOG_PATCHES, BUNDLED_SAMPLES, GRANULAR_SAMPLES, SAMPLE_KIT_LABELS, BASS_TONE_NAMES, HELLSINE_TONE_NAMES, CARTRIDGE_TONE_NAMES, MANIFOLD_TONE_NAMES, BREATH_TONE_NAMES, AURORA_TONE_NAMES, DRONE_TONE_NAMES, GUITAR_TONE_NAMES, HEXOP_PRESET_NAMES, HALO_TONE_NAMES, LADDER_TONE_NAMES, LANCET_TONE_NAMES, ORACLE_TONE_NAMES, SIEGE_TONE_NAMES, SUB_TONE_NAMES, TRELLIS_TONE_NAMES, VOX_TONE_NAMES } from "./engineData.js";
+import { ANALOG_PATCHES, BUNDLED_SAMPLES, GRANULAR_SAMPLES, SAMPLE_KIT_LABELS, BASS_TONE_NAMES, HELLSINE_TONE_NAMES, CARTRIDGE_TONE_NAMES, GLOSS_TONE_NAMES, MANIFOLD_TONE_NAMES, BREATH_TONE_NAMES, AURORA_TONE_NAMES, DRONE_TONE_NAMES, GUITAR_TONE_NAMES, HEXOP_PRESET_NAMES, HALO_TONE_NAMES, LADDER_TONE_NAMES, LANCET_TONE_NAMES, ORACLE_TONE_NAMES, SIEGE_TONE_NAMES, SUB_TONE_NAMES, TRELLIS_TONE_NAMES, VOX_TONE_NAMES } from "./engineData.js";
 
 /** Engine key -> its presets, the track dropdown that applies them, and what
  *  the engine calls them. */
@@ -41,6 +41,7 @@ const PRESET_TABLES = {
   "dm:aurora":   { noun: "patches", sel: ".sq-aurora__tone",   names: AURORA_TONE_NAMES },
   "dm:hellsine": { noun: "patches", sel: ".sq-hellsine__tone", names: HELLSINE_TONE_NAMES },
   "dm:cartridge": { noun: "patches", sel: ".sq-cartridge__tone", names: CARTRIDGE_TONE_NAMES },
+  "dm:gloss": { noun: "patches", sel: ".sq-gloss__tone", names: GLOSS_TONE_NAMES },
   "dm:manifold": { noun: "patches", sel: ".sq-manifold__tone", names: MANIFOLD_TONE_NAMES },
   "dm:trellis":  { noun: "patches", sel: ".sq-trellis__tone",  names: TRELLIS_TONE_NAMES },
   "dm:breath":   { noun: "instruments", sel: ".sq-breath__tone", names: BREATH_TONE_NAMES },

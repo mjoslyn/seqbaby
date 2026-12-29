@@ -21,6 +21,7 @@ import { loadAuroraWorklet } from "./aurora.js";
 import { loadOracleWorklet } from "./oracle.js";
 import { loadHellsineWorklet } from "./hellsine.js";
 import { loadCartridgeWorklet } from "./cartridge.js";
+import { loadGlossWorklet } from "./gloss.js";
 import { loadManifoldWorklet } from "./manifold.js";
 import { loadVoiceFilterWorklet } from "./voiceFilter.js";
 import { loadTrellisWorklet, setTrellisScaleSource } from "./trellis.js";
@@ -325,6 +326,7 @@ export function loadWorklet() {
   const oracle = loadOracleWorklet(state.audioCtx).catch(e => { console.warn("oracle worklet load failed", e); });
   const hellsine = loadHellsineWorklet(state.audioCtx).catch(e => { console.warn("hellsine worklet load failed", e); });
   const cartridge = loadCartridgeWorklet(state.audioCtx).catch(e => { console.warn("cartridge worklet load failed", e); });
+  const gloss = loadGlossWorklet(state.audioCtx).catch(e => { console.warn("gloss worklet load failed", e); });
   const manifold = loadManifoldWorklet(state.audioCtx).catch(e => { console.warn("manifold worklet load failed", e); });
   const trellis = loadTrellisWorklet(state.audioCtx).catch(e => { console.warn("trellis worklet load failed", e); });
   const breath = loadBreathWorklet(state.audioCtx).catch(e => { console.warn("breath worklet load failed", e); });
@@ -351,7 +353,7 @@ export function loadWorklet() {
   const vocoder = loadVocoderWorklet(state.audioCtx).catch(e => { console.warn("vocoder worklet load failed", e); });
   // A Neural Amp Modeler capture: a network run per sample, the rack's.
   const nam = loadNamWorklet(state.audioCtx).catch(e => { console.warn("nam worklet load failed", e); });
-  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, aurora, hellsine, cartridge, manifold, trellis, breath, voiceFilter, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
+  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, ladder, oracle, aurora, hellsine, cartridge, gloss, manifold, trellis, breath, voiceFilter, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
 }
 
 /**

@@ -893,7 +893,7 @@ export default function ManualPage() {
               <tbody>
                 <tr><td>plaits</td><td>Sixteen synthesis models from the Mutable Instruments Plaits oscillator: virtual analogue, FM, wavetable, granular, noise and physical models.</td></tr>
                 <tr><td>drum / synth</td><td>An 808 and 909 kit, a poly saw, an FM bell and a pad.</td></tr>
-                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, <a href="#cartridge">cartridge</a>, a game console's sound chip, <a href="#manifold">manifold</a>, a wave-scanning polysynth, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
+                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, <a href="#cartridge">cartridge</a>, a game console's sound chip, <a href="#gloss">gloss</a>, a hyperpop synth, <a href="#manifold">manifold</a>, a wave-scanning polysynth, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
                 <tr><td>texture</td><td>A granular engine that plays a sample as a cloud of tiny grains. Load your own, or pick from the bundled library of pads and drones.</td></tr>
                 <tr><td>wavetable</td><td>A wavetable synth with its own <a href="#wavetable">editor</a>.</td></tr>
                 <tr><td>instruments</td><td>Recorded instruments, a real note every few semitones: acoustic guitar, nylon guitar, sampled electric guitar and sampled electric bass. See <a href="#sampler">samples</a>.</td></tr>
@@ -1608,6 +1608,44 @@ export default function ManualPage() {
               <strong>Patches</strong>: hero lead, chord racer, power up, pixel bass,
               buzz bass, final boss, title screen, ice cave, coin, laser, and a drum
               kit of chip kick (play it around C2), noise snare (C4) and tin hat (C6).
+            </li>
+          </ul>
+        </section>
+
+        <section className={styles.section} id="gloss">
+          <h2>Gloss</h2>
+          <p>
+            The hyperpop synth: bright, elastic and too loud on purpose. Eight
+            voices, or one that slides.
+          </p>
+          <ul>
+            <li>
+              <strong>Four sources</strong> on the mixer row: a swarm of five saws,
+              the plastic (one sine bending another, from rubber to metal), a sub
+              and noise. <span className={styles.ui}>swarm</span> spreads the saws, <span className={styles.ui}>bright</span> opens the
+              filter on everything but the plastic.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>squash</span></strong> levels three bands and clips them. It
+              makes the sound denser, not louder.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>slide in</span></strong> starts each note up to two octaves off
+              and runs it into tune. From below it is a bubble, from above a squeak.
+            </li>
+            <li>
+              <strong>Stutter</strong> chops a held note into repeats in time with the
+              song, and <span className={styles.ui}>climb</span> moves each one up or down. It needs a note longer
+              than one repeat.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>talk</span></strong> puts the sound through a mouth, and{" "}
+              <span className={styles.ui}>vowel</span> moves it through ah, eh, ee, oh and oo.
+            </li>
+            <li>
+              <strong>Patches</strong>: sugar rush, glitter lead, latex pop, plastic
+              bass, blown 808, tin heart, sticker bells, chop shop, zip line, squeak
+              toy, cloud nine, meltdown.
             </li>
           </ul>
         </section>

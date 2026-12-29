@@ -35,7 +35,7 @@ function queueClassOf(module, name) {
 // The worklet engines below carry the identical queue (the trellis with extra fields); the silverbox's is the
 // same shape with its own fields (it is monophonic and has no note-offs, so a
 // note carries its gate length and its accent instead of an id).
-const POLY = ["contagion", "hexop", "guitar", "bass", "subbass", "drone", "siege", "ladder", "oracle", "breath", "trellis", "aurora", "cartridge"];
+const POLY = ["contagion", "hexop", "guitar", "bass", "subbass", "drone", "siege", "ladder", "oracle", "breath", "trellis", "aurora", "cartridge", "gloss"];
 
 /** Drain a queue into plain objects, so an assertion can read what came out. */
 const drain = (q, upTo = Infinity) => {

@@ -137,7 +137,7 @@ is for, what makes it sound played and what makes it sound cheap) and a
 - **analog**: `dm:oracle`, `dm:trellis`, `dm:ladder`, `dm:contagion`, `dm:drift`,
   `dm:silverbox`, `dm:sub`, `dm:snarl`. Synths with drift, filters and
   envelopes of their own: the default for any synth part.
-- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:cartridge`, `dm:aurora`, `dm:manifold`,
+- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:cartridge`, `dm:gloss`, `dm:aurora`, `dm:manifold`,
   plaits 1..10 and 12.
   Clean and exact; give them velocity, chorus and space.
 - **raw**: `plaits:0`, `dm:poly-saw`, `dm:pad`, `dm:fm-bell`, `wt:akwf`.
@@ -178,6 +178,10 @@ with its patches, patterns and form, not by trading one for a weaker engine:
 - **ambient, drone, cinematic**: `dm:drone`, `dm:granular`, `dm:oracle`,
   `plaits:8`, long reverb, little or no drums. Bells and mallets belong here
   and in pop, as a colour.
+- **hyperpop, bubblegum bass, digicore**: `dm:gloss` first: `sugar rush` for
+  the chorus chords, `glitter lead` for the topline, `latex pop` or `tin heart`
+  for the short answers, `blown 808` or `plastic bass` under it. Switch parts
+  on and off abruptly; a thin verse is what makes the chorus huge.
 - **chiptune**: `dm:cartridge` for every part, dry, on the grid: `hero lead`,
   `chord racer` for the harmony, `pixel bass` or `buzz bass`, and its own kit
   (`chip kick` at C2, `noise snare` at C4, `tin hat` at C6). The one genre
@@ -274,6 +278,13 @@ most; the kit comes from the bundled samples and the drum engines.
   `crtecho` 0.3..0.5 in place of a reverb. `crtsweep` up on a low note is a
   kick, on a high one a laser. Real chips had about four voices, so four or
   five tracks of it, each one line, sound right; ten do not.
+- `dm:gloss`: the hyperpop synth. A preset first, several different ones, each
+  doing one short thing. `glsbend` is the slide into each note (-0.7 a bubble,
+  0.8 a yelp), `glsstut` chops a HELD note in time (it does nothing to a step
+  shorter than one repeat), `glsclimb` 0.25 lifts each repeat a semitone: one
+  bar of that into a drop. A lane on `glsvowel` with `glstalk` up says
+  something. Morph (the squash) is density, not volume: 0.6..0.8 for most
+  parts, 1 for one.
 - `dm:ladder`: the Moog Grandmother bass and lead, easy to build from its knobs.
   harm the cutoff (0.3..0.5 for bass), timb the emphasis (it whistles past
   0.75), morph the envelope amount, decay the envelope's decay, `ldrrel` the

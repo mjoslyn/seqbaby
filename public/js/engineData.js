@@ -247,6 +247,18 @@ export const ENGINE_MACRO_TIPS = {
       osc4: "level of noise into the chain",
     },
   },
+  "dm:gloss": {
+    harm: "the swarm: how far the five saws spread, from one solid saw to 60 cents of shimmer",
+    timb: "the brightness: a lowpass on the saws, the sub and the fizz. The plastic goes round it",
+    morph: "the squash: three bands pushed to one level and clipped, from open to a flat bright wall. It is density, not volume",
+    decay: "how long each note, and its filter envelope, falls to the sustain, 30ms to 3s. The rest of the envelope is the panel's",
+    osc: {
+      osc1: "level of the saws: five in a swarm, two of them stacked higher if the panel says so",
+      osc2: "level of the plastic: a sine bent by a sine, rubber to metal",
+      osc3: "level of a sine an octave under",
+      osc4: "level of the fizz: noise, through the same filter as the saws",
+    },
+  },
   "dm:cartridge": {
     harm: "pulse 1's width, in the chip's eight steps: a thin 1/16 buzz, a quarter in the middle, a full hollow square at the top",
     timb: "the tone: a gentle lowpass, from a small speaker (1kHz) to wide open",
@@ -343,6 +355,9 @@ export const ANALOG_ENGINES = [
   // A sine torn through a pedal chain: fold, fuzz, crush, feedback, gate.
   // Six voices into one drive, or mono with glide (hellsine.js).
   { key: "dm:hellsine",  label: "hellsine",        defaultNote: 48, poly: true, melodic: true },
+  // The hyperpop synth: a supersaw swarm and FM plastic, bent, stuttered and
+  // vowelled, squashed flat (gloss.js).
+  { key: "dm:gloss",     label: "gloss",           defaultNote: 60, poly: true, melodic: true },
   // The chiptune voice: a console's sound chip, two pulses, a 4-bit wave and
   // a noise register, with the arps, sweeps and echo (cartridge.js).
   { key: "dm:cartridge", label: "cartridge",       defaultNote: 60, poly: true, melodic: true },
@@ -582,6 +597,7 @@ export function engineSliderLabels(engineKey) {
     case "dm:oracle":    return { harm: "detune",   timb: "shape",  morph: "drive",     decay: "decay" };
     case "dm:manifold":  return { harm: "scan",     timb: "cutoff", morph: "mutate",    decay: "decay" };
     case "dm:hellsine":  return { harm: "drive",    timb: "tone",   morph: "fold",      decay: "decay" };
+    case "dm:gloss":     return { harm: "swarm",    timb: "bright", morph: "squash",    decay: "decay" };
     case "dm:cartridge": return { harm: "shape",    timb: "tone",   morph: "vibrato",   decay: "decay" };
     case "dm:trellis":   return { harm: "voicing",  timb: "tone",   morph: "ensemble",  decay: "decay" };
     case "dm:granular":  return { harm: "grain",    timb: "dense",  morph: "pos",       decay: "spray" };
@@ -3075,6 +3091,168 @@ export function hellsineTone(name) {
   return out;
 }
 
+// ---- gloss (gloss.js) -------------------------------------------------------
+// The hyperpop synth. The four track sliders are the swarm, the brightness,
+// the squash and the decay; the osc-mix row is the mixer (the saws, the
+// plastic, the sub, the fizz); the panel is the rest: what the plastic is
+// made of, the bend, the stutter and its climb, the vowel, the filter, the
+// finish and the envelope. Keys are `gls` + short key -> `gloss_<short>` /
+// `gloss.<short>`.
+
+/** Numeric panel controls: [short key, min, max, default, label]. */
+export const GLOSS_NUM_CTLS = [
+  ["ratio", 0, 1, 0.3, "plastic ratio"],
+  ["index", 0, 1, 0.4, "plastic bend"],
+  ["snap", 0, 1, 0.6, "snap"],
+  ["bend", -1, 1, 0, "pitch bend"],
+  ["bendt", 0, 1, 0.4, "bend time"],
+  ["climb", -1, 1, 0, "climb"],
+  ["talk", 0, 1, 0, "talk"],
+  ["vowel", 0, 1, 0, "vowel"],
+  ["reso", 0, 1, 0.2, "resonance"],
+  ["fenv", 0, 1, 0.3, "filter envelope"],
+  ["crush", 0, 1, 0, "crush"],
+  ["spark", 0, 1, 0.3, "sparkle"],
+  ["width", 0, 1, 0.6, "stereo width"],
+  ["atk", 0, 1, 0, "attack"],
+  ["sus", 0, 1, 0.7, "sustain"],
+  ["rel", 0, 1, 0.25, "release"],
+];
+
+/** Select controls: [short key, default, [values]]. */
+export const GLOSS_SEL_CTLS = [
+  ["mode", "poly", ["poly", "mono"]],
+  ["stack", "unison", ["unison", "octave", "fifth"]],
+  ["stut", "off", ["off", "1/8", "1/16", "1/24", "1/32", "1/48", "1/64"]],
+];
+
+/** What each stutter does, for the status line. */
+export const GLOSS_STUT_TIPS = {
+  off: "each note plays once",
+  "1/8": "a held note repeats every two steps", "1/16": "a held note repeats every step",
+  "1/24": "three repeats in two steps, a triplet", "1/32": "two repeats a step",
+  "1/48": "three repeats a step", "1/64": "four repeats a step, a buzz",
+};
+
+export const GLOSS_MOD_KEYS = GLOSS_NUM_CTLS.map(c => c[0]);
+export const GLOSS_NUM_KEYS = GLOSS_MOD_KEYS.map(k => `gls${k}`);
+export const GLOSS_SEL_KEYS = GLOSS_SEL_CTLS.map(c => `gls${c[0]}`);
+
+export const GLOSS_MOD_RANGE = Object.fromEntries(GLOSS_NUM_CTLS.map(c => [c[0], [c[1], c[2]]]));
+
+export const GLOSS_MOD_LABELS = Object.fromEntries(
+  GLOSS_NUM_CTLS.map(([k, , , , label]) => [k, `gloss ${label}`]));
+
+export const GLOSS_DEFAULTS = {
+  ...Object.fromEntries(GLOSS_NUM_CTLS.map(c => [`gls${c[0]}`, c[3]])),
+  ...Object.fromEntries(GLOSS_SEL_CTLS.map(c => [`gls${c[0]}`, c[1]])),
+};
+
+/** A 0..1 lane value in this control's own units. @param {string} k short key */
+export function glossFromUnit(k, u) {
+  const [lo, hi] = GLOSS_MOD_RANGE[k] ?? [0, 1];
+  return lo + Math.max(0, Math.min(1, u)) * (hi - lo);
+}
+
+// ---- the patches ------------------------------------------------------------
+// Complete patches: the mixer, every panel control and the four track
+// sliders, so nothing of the last one survives a load.
+const GLOSS_TONES = {
+  "sugar rush": {
+    d: "a wide swarm with its octave stacked on, squashed flat and glittering: the chorus chords",
+    mix: { osc1: 0.8, osc2: 0.1, osc3: 0.25, osc4: 0.1 }, swarm: 0.6, bright: 0.75, squash: 0.75, decay: 0.6,
+    p: { ratio: 0.3, index: 0.2, snap: 0.6, bend: 0, bendt: 0.4, climb: 0, talk: 0, vowel: 0, reso: 0.2, fenv: 0.15, crush: 0, spark: 0.6, width: 1, atk: 0, sus: 0.85, rel: 0.3 },
+    s: { mode: "poly", stack: "octave", stut: "off" },
+  },
+  "glitter lead": {
+    d: "a pinched, bright swarm that slides between notes, with a hint of a vowel in it: the topline when nobody is singing",
+    mix: { osc1: 0.75, osc2: 0.3, osc3: 0, osc4: 0 }, swarm: 0.35, bright: 0.7, squash: 0.7, decay: 0.6,
+    p: { ratio: 0.1, index: 0.35, snap: 0.4, bend: -0.12, bendt: 0.35, climb: 0, talk: 0.25, vowel: 0.45, reso: 0.2, fenv: 0.3, crush: 0, spark: 0.55, width: 0.5, atk: 0, sus: 0.9, rel: 0.15 },
+    s: { mode: "mono", stack: "unison", stut: "off" },
+  },
+  "latex pop": {
+    d: "a sine that squeals up into its note and lets go: a bubble bursting, in tune. short steps",
+    mix: { osc1: 0, osc2: 1, osc3: 0.1, osc4: 0 }, swarm: 0.2, bright: 0.6, squash: 0.6, decay: 0.25,
+    p: { ratio: 0.1, index: 0.55, snap: 0.85, bend: -0.7, bendt: 0.45, climb: 0, talk: 0, vowel: 0, reso: 0.2, fenv: 0.3, crush: 0, spark: 0.2, width: 0, atk: 0, sus: 0, rel: 0.25 },
+    s: { mode: "poly", stack: "unison", stut: "off" },
+  },
+  "plastic bass": {
+    d: "rubber over a sub, clipped hard, sliding: a bass that sounds inflatable",
+    mix: { osc1: 0.25, osc2: 0.75, osc3: 0.8, osc4: 0 }, swarm: 0.2, bright: 0.4, squash: 0.85, decay: 0.45,
+    p: { ratio: 0.1, index: 0.6, snap: 0.55, bend: 0.08, bendt: 0.2, climb: 0, talk: 0, vowel: 0, reso: 0.35, fenv: 0.4, crush: 0, spark: 0.2, width: 0.2, atk: 0, sus: 0.7, rel: 0.1 },
+    s: { mode: "mono", stack: "unison", stut: "off" },
+  },
+  "blown 808": {
+    d: "a sub falling into its note and driven until it breaks up: the low end of a song that is too loud on purpose",
+    mix: { osc1: 0, osc2: 0.35, osc3: 1, osc4: 0 }, swarm: 0, bright: 0.35, squash: 1, decay: 0.75,
+    p: { ratio: 0, index: 0.45, snap: 0.7, bend: 0.45, bendt: 0.3, climb: 0, talk: 0, vowel: 0, reso: 0.2, fenv: 0.3, crush: 0, spark: 0.1, width: 0, atk: 0, sus: 0.6, rel: 0.3 },
+    s: { mode: "mono", stack: "unison", stut: "off" },
+  },
+  "tin heart": {
+    d: "two sines at an odd ratio, struck and gone, bright enough to cut: metal plucks for a fast line",
+    mix: { osc1: 0.1, osc2: 0.85, osc3: 0, osc4: 0.1 }, swarm: 0.4, bright: 0.7, squash: 0.65, decay: 0.35,
+    p: { ratio: 0.4, index: 0.6, snap: 0.7, bend: 0, bendt: 0.4, climb: 0, talk: 0, vowel: 0, reso: 0.2, fenv: 0.3, crush: 0, spark: 0.5, width: 0.6, atk: 0, sus: 0, rel: 0.35 },
+    s: { mode: "poly", stack: "unison", stut: "off" },
+  },
+  "sticker bells": {
+    d: "a high clean ratio over a thin swarm, sparkling: toy bells with the plastic still on",
+    mix: { osc1: 0.2, osc2: 0.8, osc3: 0, osc4: 0 }, swarm: 0.3, bright: 0.65, squash: 0.5, decay: 0.6,
+    p: { ratio: 0.8, index: 0.35, snap: 0.5, bend: 0, bendt: 0.4, climb: 0, talk: 0, vowel: 0, reso: 0.2, fenv: 0.3, crush: 0, spark: 0.7, width: 0.8, atk: 0, sus: 0.1, rel: 0.55 },
+    s: { mode: "poly", stack: "unison", stut: "off" },
+  },
+  "chop shop": {
+    d: "a vowel cut into thirty-seconds: hold a chord and it chatters. put a slow lane on the vowel",
+    mix: { osc1: 0.75, osc2: 0.25, osc3: 0, osc4: 0.15 }, swarm: 0.4, bright: 0.75, squash: 0.75, decay: 0.45,
+    p: { ratio: 0.1, index: 0.3, snap: 0.6, bend: -0.1, bendt: 0.1, climb: 0, talk: 0.8, vowel: 0.15, reso: 0.2, fenv: 0.3, crush: 0, spark: 0.5, width: 0.7, atk: 0, sus: 0.8, rel: 0.1 },
+    s: { mode: "poly", stack: "unison", stut: "1/32" },
+  },
+  "zip line": {
+    d: "each repeat a semitone higher, faster than you can count: a held bar climbs into the drop",
+    mix: { osc1: 0.65, osc2: 0.5, osc3: 0, osc4: 0.1 }, swarm: 0.35, bright: 0.75, squash: 0.8, decay: 0.4,
+    p: { ratio: 0.3, index: 0.4, snap: 0.6, bend: -0.15, bendt: 0.1, climb: 0.25, talk: 0, vowel: 0, reso: 0.2, fenv: 0.3, crush: 0, spark: 0.5, width: 0.7, atk: 0, sus: 0.8, rel: 0.15 },
+    s: { mode: "poly", stack: "unison", stut: "1/32" },
+  },
+  "squeak toy": {
+    d: "starts two octaves up and drops onto the note through a closed mouth: a yelp for a fill",
+    mix: { osc1: 0.3, osc2: 0.8, osc3: 0, osc4: 0 }, swarm: 0.2, bright: 0.7, squash: 0.65, decay: 0.35,
+    p: { ratio: 0.1, index: 0.35, snap: 0.4, bend: 0.8, bendt: 0.6, climb: 0, talk: 0.55, vowel: 0.55, reso: 0.2, fenv: 0.3, crush: 0, spark: 0.3, width: 0.3, atk: 0, sus: 0.4, rel: 0.2 },
+    s: { mode: "mono", stack: "unison", stut: "off" },
+  },
+  "cloud nine": {
+    d: "the swarm behind a soft filter with a slow start, breathing out an oo: the quiet verse before it all goes wrong",
+    mix: { osc1: 0.7, osc2: 0.25, osc3: 0.2, osc4: 0.25 }, swarm: 0.55, bright: 0.4, squash: 0.45, decay: 0.7,
+    p: { ratio: 0.3, index: 0.15, snap: 0.2, bend: 0, bendt: 0.4, climb: 0, talk: 0.35, vowel: 0.95, reso: 0.2, fenv: 0.2, crush: 0, spark: 0.4, width: 1, atk: 0.6, sus: 0.85, rel: 0.65 },
+    s: { mode: "poly", stack: "unison", stut: "off" },
+  },
+  "meltdown": {
+    d: "everything up: a fifth stacked on the swarm, metal under it, crushed and flattened. one bar of it is plenty",
+    mix: { osc1: 0.8, osc2: 0.7, osc3: 0.5, osc4: 0.4 }, swarm: 0.85, bright: 0.85, squash: 1, decay: 0.6,
+    p: { ratio: 0.4, index: 0.75, snap: 0.2, bend: 0.3, bendt: 0.4, climb: 0, talk: 0, vowel: 0, reso: 0.4, fenv: 0.3, crush: 0.45, spark: 0.7, width: 0.8, atk: 0, sus: 0.9, rel: 0.2 },
+    s: { mode: "poly", stack: "fifth", stut: "off" },
+  },
+};
+
+export const GLOSS_TONE_NAMES = Object.keys(GLOSS_TONES);
+
+/** One line saying what a patch is reaching for. @param {string} name */
+export function glossToneDescription(name) { return GLOSS_TONES[name]?.d ?? ""; }
+
+/**
+ * A patch as a complete set of track params: the mixer, every panel control
+ * and the four track sliders.
+ * @param {string} name
+ * @returns {Record<string, number|string>|null}
+ */
+export function glossTone(name) {
+  const v = GLOSS_TONES[name];
+  if (!v) return null;
+  const out = { ...GLOSS_DEFAULTS, ...v.mix };
+  for (const [k, val] of Object.entries(v.p)) out[`gls${k}`] = val;
+  for (const [k, val] of Object.entries(v.s)) out[`gls${k}`] = val;
+  out.harm = v.swarm; out.timb = v.bright; out.morph = v.squash; out.decay = v.decay;
+  return out;
+}
+
 // ---- cartridge (cartridge.js) -----------------------------------------------
 // The chiptune voice: a console's sound chip. The four track sliders are pulse
 // 1's width, the tone, the vibrato and the decay; the osc-mix row is the
@@ -4248,6 +4426,7 @@ export const ENGINE_CHARACTER = {
   "dm:lancet": { kind: "drum", sound: "a snare synthesizer with seven models, from analog to physical to a granular rattle: tight, crushed, metallic or distorted hits", use: "the snare in any electronic kit, claps, rims, industrial metal hits", human: "lncdyn up so ghost notes are quieter and softer, lncrtimbre and lncrlevel around 0.2 so no two hits match", cheap: "one velocity and the randomizer off" },
   "dm:manifold": { kind: "digital", basedOn: "ASM Hydrasynth: the plan only (wave scanning, chained mutators, two filters); its waves, patches and names are our own, with no internal LFOs or effects", sound: "a wave-scanning polysynth: two oscillators moving through banks of waves, each bent by two chained mutators, ring mod and two filters, eight voices", use: "evolving pads, glassy plucks and bells, vocal textures, sync leads, modern digital basses and keys; ambient, synthwave, electronica, film score", human: "a preset first, then movement: an LFO or lane on the scan (harm) or mutate (morph), mfdescan so each note travels through the waves, velocity varied (it opens the filter envelope), chorus or reverb", cheap: "a scan that never moves, or mutate parked at full with fm and sync both on: a static buzz" },
   "dm:trellis": { kind: "analog", basedOn: "the idea of the Orchid ORC-1: chords from single notes, a voicing dial, performance modes; the sounds are our own", sound: "a chord synth: one note becomes a whole voiced chord with a bass under it, on one of nine engines (analog, fm, reed piano, pulse, supersaw, organ, sync, plucked string, choir), held, strummed, harped, arpeggiated or stabbed", use: "pads, keys, strums, arps and stabs from a line of roots; a whole harmony on one track", human: "write ROOTS only, long, one per chord, and set the song's scale; a lane on harm to move the voicing between chords; trlext 7 or 9; slop or strum for hands", cheap: "a chord written on the step as well as on the panel; the same voicing for every chord; its bass on while another bass plays the same roots (set trlbmode off)" },
+  "dm:gloss": { kind: "digital", sound: "the hyperpop synth: a detuned supersaw, rubber and metal FM, a sub and noise, with pitch bends, song-timed stutters, vowels and a multiband squash into a clipper", use: "hyperpop, bubblegum bass, digicore, pc music, future bass and hard edm: chorus chords, sliding toplines, bubble pops, blown-out 808s, stuttered chops and risers", human: "a preset first; three or four different ones at once, each doing one short thing; glsstut on a held note before a drop with glsclimb; a lane on glsvowel or harm; velocity, which opens the filter; rests, so the loud parts are loud", cheap: "every track at full squash all the way through; long chords of saws with nothing bending or chopping; a stutter on every note" },
   "dm:cartridge": { kind: "digital", sound: "a game console's sound chip: two pulse waves, a stepped 4-bit wave, shift-register noise, sixteen steps of volume, and the arps, sweeps and echo that go with them", use: "chiptune, game soundtracks, bitpop, hyperpop and electro hooks: leads, chord arps, basses and whole chip drum kits", human: "a preset first; crtarp chord with the chord written on the step, so one voice races through it; delayed vibrato on long notes; crtecho in place of a reverb; a lane on harm to change the pulse width by section", cheap: "in a genre that is not after a game sound; a chord held in poly mode with no arp, where three square waves just buzz; vibrato on from the first instant of every short note" },
   "dm:hellsine": { kind: "digital", sound: "a sine wave torn through a pedal chain: folded, fuzzed, crushed, fed back and gated; from a clean sub to a screaming wall", use: "industrial and metal synth bass, djent-style chugs under guitars, aggressive game and film score riffs, dives into a drop", human: "a preset first, hsnmode mono with the track glide on tied notes, the gate up so stops are silent, hsndive on the first note of a phrase, velocity varied (it drives the chain harder)", cheap: "drive and fold at zero (a bare sine), or everything at full on every track at once: one wall of mush" },
   "dm:aurora": { kind: "digital", sound: "the pad synth: two morphing wavetable layers (analog, strings, vocal, glass, sweep) in a drifting swarm, tuned air, a warm stereo filter, swells drawn to the length of the note, its own ensemble and shimmering space", use: "lush pads, swells into a drop, reverse chords before a downbeat, cinematic and ambient beds, string and choir pads", human: "a preset first; long tied notes, a bar or more, chords spread between C3 and C5; aurshape hairpin or reverse for a swell that lands on the bar; slow lanes on the wave and the brightness; aurspace lower when the rack or a bus already has a reverb", cheap: "short steps with a long release (everything smears); space, shimmer and air all high under a busy mix; close triads in octave 5" },

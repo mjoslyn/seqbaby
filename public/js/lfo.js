@@ -281,6 +281,7 @@ export function getModTarget(t, key) {
   if (key.startsWith("hellsine_")) return t.voice?.getAudioParam?.("hsn" + after(key, "hellsine_")) ?? null;
   // Cartridge: cartridge_sweep is the pitch sweep, crtsweep on the voice.
   if (key.startsWith("cartridge_")) return t.voice?.getAudioParam?.("crt" + after(key, "cartridge_")) ?? null;
+  if (key.startsWith("gloss_")) return t.voice?.getAudioParam?.("gls" + after(key, "gloss_")) ?? null;
   if (key.startsWith("manifold_")) return t.voice?.getAudioParam?.("mfd" + after(key, "manifold_")) ?? null;
   // Trellis: trellis_bass is the bass level, trlbass on the voice.
   if (key.startsWith("trellis_")) return t.voice?.getAudioParam?.("trl" + after(key, "trellis_")) ?? null;

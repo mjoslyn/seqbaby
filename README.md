@@ -94,6 +94,9 @@ site, sharing, the compose panel and the jam room. The two meet only through
   - **cartridge**: the chiptune voice, a game console's sound chip: two pulse
     waves, a 32-step 4-bit wave and a noise register, with chord arps, pitch
     sweeps, sixteen steps of volume and a spare-channel echo.
+  - **gloss**: the hyperpop synth: a supersaw swarm, FM plastic, a sub and
+    noise, with pitch slides into the note, song-timed stutters that climb,
+    vowels, and a three-band squash into a clipper.
   - **trellis**: a chord synth, after the idea of the Orchid ORC-1: one note
     becomes a chord in the song's key, with a voicing dial, strum / harp / arp /
     stab playing, a bass that follows the root, and nine engines
