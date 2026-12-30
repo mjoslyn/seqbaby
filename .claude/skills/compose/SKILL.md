@@ -549,6 +549,7 @@ industrial techno 130-145 intro 16 | A 16 | B 16 | break 8 | B' 16 | outro 8   (
 trance 136-140           intro 16 | build 16 | break 16 | build 8 | drop 16 | outro 16
 drum & bass 170-176      intro 16 | build 8 | drop 16 | break 8 | build 4 | drop 16 | outro 8
 breakbeat / garage 130-140 intro 8 | A 16 | B 16 | break 8 | A' 16 | outro 8
+atmospheric breaks 140-150 beatless 16 | filtered break 8 | groove 16 | motif 16 | beatless 16 | chopped 16 | dissolve 8   (an arc, below)
 pop / indie 100-128      intro 4 | verse 8 | pre 4 | chorus 8 | verse 8 | pre 4 | chorus 8 | bridge 8 | chorus 8 | outro 4
 rock / band 100-150      intro 4 | verse 8 | chorus 8 | verse 8 | chorus 8 | solo 8 | chorus 8 | outro 4
 hip hop / lo-fi 75-95    intro 4 | A 8 | B 8 | A 8 | B 8 | outro 4      (A verse beat, B the hook)
@@ -584,6 +585,29 @@ What each section is:
 - **bridge**: different chords, often thinner drums: contrast before the last
   chorus.
 - **outro**: the intro in reverse, so it loops cleanly back to slot 0.
+
+**An arc instead of a drop**, for hypnotic or atmospheric music, or when asked
+for no big drops. The song is one part (here the break) arriving, changing,
+leaving, coming back different and dissolving:
+
+- **beatless**: pads, tape hiss and distant texture only. No drums at all.
+- **filtered break**: the break alone fades in under a low cutoff that opens.
+- **groove**: it opens into full drums and the sub, which sits in the kick's
+  gaps. No lead yet.
+- **motif**: a short figure enters and repeats, drifting by a note or its
+  timing. The drums mutate under it: a different bar 2 and 4, moved ghosts, a
+  small glitch fill.
+- **beatless again**: drums and sub out, the pads swell. No riser and no
+  snare roll.
+- **chopped**: the break returns heavier and more cut up than it left:
+  ratchets, `fx.repeat.chance`, more drive. The weight is in the drums, not in
+  added layers.
+- **dissolve**: the hits thin out while their reverb send rises and the
+  cutoff closes, until only the tail and the hiss are left.
+
+A pattern is 64 steps at most (4 bars) and its lane restarts with it, so a
+fade over 8 bars is two 4-bar slots, the second lane starting where the first
+one ended.
 
 **Fills.** The last bar of every eight does something else: a snare roll, a
 drum drop-out, an open hat, a tom run, a reverse cymbal. Write the drums 32

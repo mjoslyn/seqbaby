@@ -218,8 +218,8 @@ model stops ─▶ unfinished? ─▶ polish ─▶ production check ─▶ list
   power in 200-500Hz), harsh, dull in every full section, a thin bottom under
   a kick or bass, and a bass or sub with nothing above 200Hz.
 - **Every turn runs at medium effort**, whatever the model (`effortFor`).
-  A whole song (`wantsSong`: the genre picker's prompt, or a song asked for
-  whole or by sections) ran at high for a while, which doubled a Haiku
+  A whole song (`wantsSong`: the genre picker's prompt, a song asked for
+  whole or by sections, or a description with a `Structure:` heading) ran at high for a while, which doubled a Haiku
   build's output tokens and took it from ~3.5 to as long as 9 minutes.
   `ANTHROPIC_EFFORT` sets the ordinary level, `COMPOSE_SONG_EFFORT` a whole
   song's (`high` puts that back).

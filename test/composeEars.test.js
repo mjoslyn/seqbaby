@@ -175,6 +175,9 @@ test("every turn runs at medium effort, a whole song at the deploy's level when 
     assert.equal(effortFor(m, { songEffort: "high" }), "high");
   }
   for (const m of ["open the filter on the bass", "a slow warm house loop", "add a hi-hat", "what key is this song in?"]) assert.equal(effortFor(m), "medium", m);
+  // a described track with a Structure heading is a whole song without the word
+  assert.ok(wantsSong("Atmospheric breakbeat techno, 146 BPM, F minor. No big drops.\n\nStructure: begin with beatless pads, then the main groove."));
+  assert.ok(!wantsSong("keep the structure: only change the hats"));
   assert.equal(effortFor("add a hat", { effort: "low" }), "low");
   assert.equal(effortFor("build a complete song", { songEffort: "medium" }), "medium");
 });
