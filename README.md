@@ -97,6 +97,8 @@ site, sharing, the compose panel and the jam room. The two meet only through
   - **gloss**: the hyperpop synth: a supersaw swarm, FM plastic, a sub and
     noise, with pitch slides into the note, song-timed stutters that climb,
     vowels, and a three-band squash into a clipper.
+  - **creature**: a flock of up to 48 tiny callers a note (pings, chirps, wings,
+    drops) that gather on it or scatter from it, and fall into step.
   - **trellis**: a chord synth, after the idea of the Orchid ORC-1: one note
     becomes a chord in the song's key, with a voicing dial, strum / harp / arp /
     stab playing, a bass that follows the root, and nine engines

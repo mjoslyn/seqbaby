@@ -137,7 +137,7 @@ is for, what makes it sound played and what makes it sound cheap) and a
 - **analog**: `dm:oracle`, `dm:trellis`, `dm:ladder`, `dm:contagion`, `dm:drift`,
   `dm:silverbox`, `dm:sub`, `dm:snarl`. Synths with drift, filters and
   envelopes of their own: the default for any synth part.
-- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:cartridge`, `dm:gloss`, `dm:aurora`, `dm:manifold`,
+- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:cartridge`, `dm:gloss`, `dm:creature`, `dm:aurora`, `dm:manifold`,
   plaits 1..10 and 12.
   Clean and exact; give them velocity, chorus and space.
 - **raw**: `plaits:0`, `dm:poly-saw`, `dm:pad`, `dm:fm-bell`, `wt:akwf`.
@@ -285,6 +285,13 @@ most; the kit comes from the bundled samples and the drum engines.
   bar of that into a drop. A lane on `glsvowel` with `glstalk` up says
   something. Morph (the squash) is density, not volume: 0.6..0.8 for most
   parts, 1 for one.
+- `dm:creature`: a flock of tiny calls on each note. Texture first, tune second:
+  a preset, one track of it, on LONG notes. The big move is a lane on timb
+  (the flock), 0.2 up to 0.95 over a bar: a cloud snapping into the chord.
+  `cretime` with `cresync` at 0.8 or more puts the calls on the grid;
+  `cremode` mono with `cregather` 0.6 flies one flock along a slow line.
+  Short steps want `crearrive` 0 (`hail`, `glass dust`), or most of the flock
+  is still on its way when the note ends.
 - `dm:ladder`: the Moog Grandmother bass and lead, easy to build from its knobs.
   harm the cutoff (0.3..0.5 for bass), timb the emphasis (it whistles past
   0.75), morph the envelope amount, decay the envelope's decay, `ldrrel` the

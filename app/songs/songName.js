@@ -154,7 +154,7 @@ function familyFor(engineKey, isDrumKit) {
   if (key === "dm:lancet") return "drums";
   if (key === "dm:halo") return "drums";
   if (key === "dm:siege") return "drums";
-  if (key === "dm:granular" || key === "wt:akwf" || key === "dm:pad" || key === "dm:aurora") return "texture";
+  if (key === "dm:granular" || key === "wt:akwf" || key === "dm:pad" || key === "dm:aurora" || key === "dm:creature") return "texture";
   if (key.startsWith("plaits:")) return "plaits";
   if (key.startsWith("dm:808-") || key.startsWith("dm:909-")) return "drums";
   if (key.startsWith("dm:")) return "analog";

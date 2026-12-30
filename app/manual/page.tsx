@@ -899,7 +899,7 @@ export default function ManualPage() {
               <tbody>
                 <tr><td>plaits</td><td>Sixteen synthesis models from the Mutable Instruments Plaits oscillator: virtual analogue, FM, wavetable, granular, noise and physical models.</td></tr>
                 <tr><td>drum / synth</td><td>An 808 and 909 kit, a poly saw, an FM bell and a pad.</td></tr>
-                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, <a href="#cartridge">cartridge</a>, a game console's sound chip, <a href="#gloss">gloss</a>, a hyperpop synth, <a href="#manifold">manifold</a>, a wave-scanning polysynth, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
+                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, <a href="#cartridge">cartridge</a>, a game console's sound chip, <a href="#gloss">gloss</a>, a hyperpop synth, <a href="#creature">creature</a>, a flock of tiny sounds, <a href="#manifold">manifold</a>, a wave-scanning polysynth, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
                 <tr><td>texture</td><td>A granular engine that plays a sample as a cloud of tiny grains. Load your own, or pick from the bundled library of pads and drones.</td></tr>
                 <tr><td>wavetable</td><td>A wavetable synth with its own <a href="#wavetable">editor</a>.</td></tr>
                 <tr><td>instruments</td><td>Recorded instruments, a real note every few semitones: acoustic guitar, nylon guitar, sampled electric guitar and sampled electric bass. See <a href="#sampler">samples</a>.</td></tr>
@@ -1652,6 +1652,44 @@ export default function ManualPage() {
               <strong>Patches</strong>: sugar rush, glitter lead, latex pop, plastic
               bass, blown 808, tin heart, sticker bells, chop shop, zip line, squeak
               toy, cloud nine, meltdown.
+            </li>
+          </ul>
+        </section>
+
+        <section className={styles.section} id="creature">
+          <h2>Creature</h2>
+          <p>
+            A note here is a crowd: up to forty-eight creatures, each making a short
+            call over and over. Six notes at once, a flock each, or one flock that
+            flies between them.
+          </p>
+          <ul>
+            <li>
+              <strong>Four kinds of call</strong> on the mixer row: pings, chirps,
+              wings and drops. The levels are how common each one is.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>flock</span></strong> is how near the note they sit, from two
+              octaves either way to in tune. Draw a lane on it and a cloud snaps into a
+              chord. <span className={styles.ui}>count</span> is how many, <span className={styles.ui}>chatter</span> how often each one calls
+              and <span className={styles.ui}>length</span> how long a call is.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>gather</span></strong> is how long they take to reach the note.
+              With one flock, it is how slowly they fly to the next.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>sync</span></strong> makes them listen to each other, like
+              fireflies, until they call together. The menu beside it puts them in time
+              with the song.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>panic</span></strong> startles them now and then. They scatter and
+              come back.
+            </li>
+            <li>
+              <strong>Patches</strong>: into focus, first rain, fireflies, night meadow,
+              hive, starlings, glass dust, murmur, tree frogs, hail, low hum, startled.
             </li>
           </ul>
         </section>

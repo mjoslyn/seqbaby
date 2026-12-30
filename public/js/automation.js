@@ -2,7 +2,7 @@ import { AUTOMATION_TARGETS, VOICE_AUTO_KEYS, afterPrefix as after, baseModKey, 
 import { FX_APPLY, driveGain } from "./fxRack.js";
 import { controlForKey } from "./paramTargets.js";
 import { makeFuzzCurve, shaperPreampGain } from "./curves.js";
-import { VOICE_FILTER_MODS, auroraFromUnit, bassFromUnit, breathFromUnit, droneFromUnit, guitarFromUnit, haloFromUnit, hellsineFromUnit, cartridgeFromUnit, glossFromUnit, manifoldFromUnit, hexopFromUnit, ladderFromUnit, lancetFromUnit, oracleFromUnit, siegeFromUnit, subFromUnit, trellisFromUnit, voxFromUnit } from "./engineData.js";
+import { VOICE_FILTER_MODS, auroraFromUnit, bassFromUnit, breathFromUnit, droneFromUnit, guitarFromUnit, haloFromUnit, hellsineFromUnit, cartridgeFromUnit, glossFromUnit, creatureFromUnit, manifoldFromUnit, hexopFromUnit, ladderFromUnit, lancetFromUnit, oracleFromUnit, siegeFromUnit, subFromUnit, trellisFromUnit, voxFromUnit } from "./engineData.js";
 import { euclidFromUnit, setEuclidLive } from "./euclid.js";
 import { setChanceLive } from "./chance.js";
 import { chanceFromUnit } from "./chanceGen.js";
@@ -260,6 +260,11 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
   if (key.startsWith("gloss.")) {
     const which = after(key, "gloss.");
     ramp(t.voice?.getAudioParam?.("gls" + which), glossFromUnit(which, vv), glossFromUnit(which, vn));
+    return;
+  }
+  if (key.startsWith("creature.")) {
+    const which = after(key, "creature.");
+    ramp(t.voice?.getAudioParam?.("cre" + which), creatureFromUnit(which, vv), creatureFromUnit(which, vn));
     return;
   }
   if (key.startsWith("manifold.")) {

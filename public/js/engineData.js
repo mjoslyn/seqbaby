@@ -247,6 +247,18 @@ export const ENGINE_MACRO_TIPS = {
       osc4: "level of noise into the chain",
     },
   },
+  "dm:creature": {
+    harm: "the count: how many creatures are in the flock, from one to forty-eight. It is density, not volume",
+    timb: "the flock: how near the note they sit, from two octaves either way to dead on it",
+    morph: "the chatter: how often each one calls, from every other second to forty times a second",
+    decay: "how long one call is, 4ms to 2s: a tick, a ping, a cloud",
+    osc: {
+      osc1: "how many of the calls are pings: a small glass bell",
+      osc2: "how many are chirps: a whistle that slides onto its note",
+      osc3: "how many are wings: a buzz",
+      osc4: "how many are drops: a short pitched patter of noise",
+    },
+  },
   "dm:gloss": {
     harm: "the swarm: how far the five saws spread, from one solid saw to 60 cents of shimmer",
     timb: "the brightness: a lowpass on the saws, the sub and the fizz. The plastic goes round it",
@@ -355,6 +367,9 @@ export const ANALOG_ENGINES = [
   // A sine torn through a pedal chain: fold, fuzz, crush, feedback, gate.
   // Six voices into one drive, or mono with glide (hellsine.js).
   { key: "dm:hellsine",  label: "hellsine",        defaultNote: 48, poly: true, melodic: true },
+  // The flock: up to 48 tiny callers a note, gathering on it or scattering
+  // from it (creature.js).
+  { key: "dm:creature",     label: "creature",           defaultNote: 72, poly: true, melodic: true },
   // The hyperpop synth: a supersaw swarm and FM plastic, bent, stuttered and
   // vowelled, squashed flat (gloss.js).
   { key: "dm:gloss",     label: "gloss",           defaultNote: 60, poly: true, melodic: true },
@@ -597,6 +612,7 @@ export function engineSliderLabels(engineKey) {
     case "dm:oracle":    return { harm: "detune",   timb: "shape",  morph: "drive",     decay: "decay" };
     case "dm:manifold":  return { harm: "scan",     timb: "cutoff", morph: "mutate",    decay: "decay" };
     case "dm:hellsine":  return { harm: "drive",    timb: "tone",   morph: "fold",      decay: "decay" };
+    case "dm:creature":     return { harm: "count",    timb: "flock",  morph: "chatter",   decay: "length" };
     case "dm:gloss":     return { harm: "swarm",    timb: "bright", morph: "squash",    decay: "decay" };
     case "dm:cartridge": return { harm: "shape",    timb: "tone",   morph: "vibrato",   decay: "decay" };
     case "dm:trellis":   return { harm: "voicing",  timb: "tone",   morph: "ensemble",  decay: "decay" };
@@ -3253,6 +3269,162 @@ export function glossTone(name) {
   return out;
 }
 
+// ---- creature (creature.js) -------------------------------------------------------
+// The flock. The four track sliders are the count, the flock (how near the
+// note they sit), the chatter (how often each one calls) and the length of a
+// call; the osc-mix row is what they are (pings, chirps, wings, drops); the
+// panel is the rest: how they fly, when they call, how they sound and how
+// they leave. Keys are `cre` + short key -> `creature_<short>` / `creature.<short>`.
+
+/** Numeric panel controls: [short key, min, max, default, label]. */
+export const CREATURE_NUM_CTLS = [
+  ["wander", 0, 1, 0.3, "wander"],
+  ["gather", 0, 1, 0.2, "gather time"],
+  ["panic", 0, 1, 0, "panic"],
+  ["arrive", 0, 1, 0.2, "arrival spread"],
+  ["sync", 0, 1, 0, "sync"],
+  ["chirp", -1, 1, 0.35, "chirp slide"],
+  ["soft", 0, 1, 0.1, "call softness"],
+  ["depth", 0, 1, 0.5, "depth"],
+  ["tone", 0, 1, 0.8, "tone"],
+  ["width", 0, 1, 0.8, "stereo width"],
+  ["rel", 0, 1, 0.35, "release"],
+];
+
+/** Select controls: [short key, default, [values]]. */
+export const CREATURE_SEL_CTLS = [
+  ["mode", "poly", ["poly", "mono"]],
+  ["perch", "unison", ["unison", "octaves", "fifths", "harmonics"]],
+  ["time", "free", ["free", "1/4", "1/8", "1/16", "1/24", "1/32"]],
+  ["exit", "fade", ["fade", "scatter"]],
+];
+
+/** What each time does, for the status line. */
+export const CREATURE_TIME_TIPS = {
+  free: "each creature calls at the chatter slider's pace",
+  "1/4": "a call a beat", "1/8": "a call every two steps", "1/16": "a call a step",
+  "1/24": "three calls in two steps, a triplet", "1/32": "two calls a step",
+};
+
+export const CREATURE_MOD_KEYS = CREATURE_NUM_CTLS.map(c => c[0]);
+export const CREATURE_NUM_KEYS = CREATURE_MOD_KEYS.map(k => `cre${k}`);
+export const CREATURE_SEL_KEYS = CREATURE_SEL_CTLS.map(c => `cre${c[0]}`);
+
+export const CREATURE_MOD_RANGE = Object.fromEntries(CREATURE_NUM_CTLS.map(c => [c[0], [c[1], c[2]]]));
+
+export const CREATURE_MOD_LABELS = Object.fromEntries(
+  CREATURE_NUM_CTLS.map(([k, , , , label]) => [k, `creature ${label}`]));
+
+export const CREATURE_DEFAULTS = {
+  ...Object.fromEntries(CREATURE_NUM_CTLS.map(c => [`cre${c[0]}`, c[3]])),
+  ...Object.fromEntries(CREATURE_SEL_CTLS.map(c => [`cre${c[0]}`, c[1]])),
+};
+
+/** A 0..1 lane value in this control's own units. @param {string} k short key */
+export function creatureFromUnit(k, u) {
+  const [lo, hi] = CREATURE_MOD_RANGE[k] ?? [0, 1];
+  return lo + Math.max(0, Math.min(1, u)) * (hi - lo);
+}
+
+// ---- the patches ------------------------------------------------------------
+// Complete patches: the mixer, every panel control and the four track
+// sliders, so nothing of the last one survives a load.
+const CREATURE_TONES = {
+  "into focus": {
+    d: "a cloud two octaves wide that pulls itself together into the chord: hold it for a bar",
+    mix: { osc1: 0.8, osc2: 0.3, osc3: 0, osc4: 0.1 }, count: 0.9, flock: 0.9, chatter: 0.55, decay: 0.6,
+    p: { wander: 0.25, gather: 0.85, arrive: 0.5, sync: 0, panic: 0, chirp: 0.35, soft: 0.25, depth: 0.5, tone: 0.8, width: 0.8, rel: 0.6 },
+    s: { mode: "poly", perch: "octaves", time: "free", exit: "fade" },
+  },
+  "first rain": {
+    d: "drops on leaves, near and far, with the note somewhere in the middle of them",
+    mix: { osc1: 0.45, osc2: 0, osc3: 0, osc4: 0.9 }, count: 0.75, flock: 0.4, chatter: 0.35, decay: 0.35,
+    p: { wander: 0.3, gather: 0, arrive: 0.6, sync: 0, panic: 0, chirp: 0.35, soft: 0, depth: 0.8, tone: 0.8, width: 1, rel: 0.6 },
+    s: { mode: "poly", perch: "unison", time: "free", exit: "fade" },
+  },
+  "fireflies": {
+    d: "dozens of small bells that find each other and pulse in eighths",
+    mix: { osc1: 1, osc2: 0, osc3: 0, osc4: 0 }, count: 0.6, flock: 0.95, chatter: 0.5, decay: 0.5,
+    p: { wander: 0.15, gather: 0.3, arrive: 0.35, sync: 0.85, panic: 0, chirp: 0.35, soft: 0.1, depth: 0.6, tone: 0.8, width: 0.8, rel: 0.5 },
+    s: { mode: "poly", perch: "octaves", time: "1/8", exit: "fade" },
+  },
+  "night meadow": {
+    d: "crickets: fast little chirps from every side, each at its own pitch",
+    mix: { osc1: 0, osc2: 1, osc3: 0, osc4: 0.25 }, count: 0.6, flock: 0.5, chatter: 0.72, decay: 0.27,
+    p: { wander: 0.2, gather: 0.2, arrive: 0.5, sync: 0, panic: 0, chirp: -0.12, soft: 0.1, depth: 0.75, tone: 0.9, width: 1, rel: 0.5 },
+    s: { mode: "poly", perch: "unison", time: "free", exit: "fade" },
+  },
+  "hive": {
+    d: "wings, all nearly on the note and never still: a buzzing drone you can play",
+    mix: { osc1: 0, osc2: 0, osc3: 1, osc4: 0.1 }, count: 0.7, flock: 0.62, chatter: 0.55, decay: 0.75,
+    p: { wander: 0.55, gather: 0.45, arrive: 0.4, sync: 0, panic: 0, chirp: 0.35, soft: 0.6, depth: 0.4, tone: 0.55, width: 0.8, rel: 0.5 },
+    s: { mode: "poly", perch: "unison", time: "free", exit: "fade" },
+  },
+  "starlings": {
+    d: "one flock for the whole line: each note sends it across the sky, the quick ones first",
+    mix: { osc1: 0.4, osc2: 0.8, osc3: 0, osc4: 0 }, count: 0.75, flock: 0.75, chatter: 0.7, decay: 0.4,
+    p: { wander: 0.35, gather: 0.62, arrive: 0.2, sync: 0, panic: 0, chirp: 0.1, soft: 0.2, depth: 0.5, tone: 0.8, width: 0.8, rel: 0.55 },
+    s: { mode: "mono", perch: "unison", time: "free", exit: "fade" },
+  },
+  "glass dust": {
+    d: "a handful of splinters that land on the step and ring: a pluck with a sparkle after it",
+    mix: { osc1: 1, osc2: 0.15, osc3: 0, osc4: 0.1 }, count: 0.45, flock: 0.9, chatter: 0.25, decay: 0.58,
+    p: { wander: 0.1, gather: 0.1, arrive: 0.15, sync: 0, panic: 0, chirp: 0.35, soft: 0, depth: 0.7, tone: 0.95, width: 1, rel: 0.6 },
+    s: { mode: "poly", perch: "harmonics", time: "free", exit: "fade" },
+  },
+  "murmur": {
+    d: "long soft calls laid over each other until they are a chord breathing",
+    mix: { osc1: 0.9, osc2: 0, osc3: 0.25, osc4: 0 }, count: 0.65, flock: 0.82, chatter: 0.3, decay: 0.92,
+    p: { wander: 0.35, gather: 0.5, arrive: 0.6, sync: 0, panic: 0, chirp: 0.35, soft: 0.8, depth: 0.4, tone: 0.6, width: 1, rel: 0.75 },
+    s: { mode: "poly", perch: "fifths", time: "free", exit: "fade" },
+  },
+  "tree frogs": {
+    d: "short rising croaks in time with the song, a few late every time",
+    mix: { osc1: 0.1, osc2: 0.9, osc3: 0.35, osc4: 0 }, count: 0.3, flock: 0.75, chatter: 0.5, decay: 0.4,
+    p: { wander: 0.2, gather: 0.2, arrive: 0.05, sync: 0.7, panic: 0, chirp: -0.45, soft: 0.1, depth: 0.5, tone: 0.65, width: 0.8, rel: 0.3 },
+    s: { mode: "poly", perch: "fifths", time: "1/16", exit: "fade" },
+  },
+  "hail": {
+    d: "hard and close together, straight onto the step: a roll that has a pitch",
+    mix: { osc1: 0.3, osc2: 0, osc3: 0, osc4: 1 }, count: 0.85, flock: 0.7, chatter: 0.85, decay: 0.18,
+    p: { wander: 0.1, gather: 0, arrive: 0, sync: 0, panic: 0, chirp: 0.35, soft: 0, depth: 0.6, tone: 0.9, width: 0.8, rel: 0.2 },
+    s: { mode: "poly", perch: "unison", time: "free", exit: "fade" },
+  },
+  "low hum": {
+    d: "a few big wings under everything: a bass with legs",
+    mix: { osc1: 0.5, osc2: 0, osc3: 0.8, osc4: 0 }, count: 0.22, flock: 0.93, chatter: 0.6, decay: 0.72,
+    p: { wander: 0.2, gather: 0.15, arrive: 0, sync: 0, panic: 0, chirp: 0.35, soft: 0.15, depth: 0.2, tone: 0.45, width: 0.3, rel: 0.2 },
+    s: { mode: "mono", perch: "unison", time: "free", exit: "fade" },
+  },
+  "startled": {
+    d: "settled one moment and everywhere the next: hold it and wait",
+    mix: { osc1: 0.5, osc2: 0.8, osc3: 0.1, osc4: 0.1 }, count: 0.7, flock: 0.85, chatter: 0.65, decay: 0.4,
+    p: { wander: 0.3, gather: 0.55, arrive: 0.2, sync: 0, panic: 0.45, chirp: 0.5, soft: 0.1, depth: 0.5, tone: 0.8, width: 1, rel: 0.5 },
+    s: { mode: "poly", perch: "octaves", time: "free", exit: "scatter" },
+  },
+};
+
+export const CREATURE_TONE_NAMES = Object.keys(CREATURE_TONES);
+
+/** One line saying what a patch is reaching for. @param {string} name */
+export function creatureToneDescription(name) { return CREATURE_TONES[name]?.d ?? ""; }
+
+/**
+ * A patch as a complete set of track params: the mixer, every panel control
+ * and the four track sliders.
+ * @param {string} name
+ * @returns {Record<string, number|string>|null}
+ */
+export function creatureTone(name) {
+  const v = CREATURE_TONES[name];
+  if (!v) return null;
+  const out = { ...CREATURE_DEFAULTS, ...v.mix };
+  for (const [k, val] of Object.entries(v.p)) out[`cre${k}`] = val;
+  for (const [k, val] of Object.entries(v.s)) out[`cre${k}`] = val;
+  out.harm = v.count; out.timb = v.flock; out.morph = v.chatter; out.decay = v.decay;
+  return out;
+}
+
 // ---- cartridge (cartridge.js) -----------------------------------------------
 // The chiptune voice: a console's sound chip. The four track sliders are pulse
 // 1's width, the tone, the vibrato and the decay; the osc-mix row is the
@@ -4426,6 +4598,7 @@ export const ENGINE_CHARACTER = {
   "dm:lancet": { kind: "drum", sound: "a snare synthesizer with seven models, from analog to physical to a granular rattle: tight, crushed, metallic or distorted hits", use: "the snare in any electronic kit, claps, rims, industrial metal hits", human: "lncdyn up so ghost notes are quieter and softer, lncrtimbre and lncrlevel around 0.2 so no two hits match", cheap: "one velocity and the randomizer off" },
   "dm:manifold": { kind: "digital", basedOn: "ASM Hydrasynth: the plan only (wave scanning, chained mutators, two filters); its waves, patches and names are our own, with no internal LFOs or effects", sound: "a wave-scanning polysynth: two oscillators moving through banks of waves, each bent by two chained mutators, ring mod and two filters, eight voices", use: "evolving pads, glassy plucks and bells, vocal textures, sync leads, modern digital basses and keys; ambient, synthwave, electronica, film score", human: "a preset first, then movement: an LFO or lane on the scan (harm) or mutate (morph), mfdescan so each note travels through the waves, velocity varied (it opens the filter envelope), chorus or reverb", cheap: "a scan that never moves, or mutate parked at full with fm and sync both on: a static buzz" },
   "dm:trellis": { kind: "analog", basedOn: "the idea of the Orchid ORC-1: chords from single notes, a voicing dial, performance modes; the sounds are our own", sound: "a chord synth: one note becomes a whole voiced chord with a bass under it, on one of nine engines (analog, fm, reed piano, pulse, supersaw, organ, sync, plucked string, choir), held, strummed, harped, arpeggiated or stabbed", use: "pads, keys, strums, arps and stabs from a line of roots; a whole harmony on one track", human: "write ROOTS only, long, one per chord, and set the song's scale; a lane on harm to move the voicing between chords; trlext 7 or 9; slop or strum for hands", cheap: "a chord written on the step as well as on the panel; the same voicing for every chord; its bass on while another bass plays the same roots (set trlbmode off)" },
+  "dm:creature": { kind: "digital", sound: "a flock: up to forty-eight tiny creatures a note, each calling over and over (a glass ping, a sliding chirp, a buzz of wings, a patter), gathering on the note or scattering from it", use: "texture with a pitch in it: rain, insects and birds behind a verse, a cloud that snaps into a chord, firefly pulses in time, glittering arps, a buzzing drone; ambient, downtempo, idm, folktronica, film", human: "a preset first; long notes, so they have time to gather; a lane or slow lfo on timb (the flock); cretime with cresync up to put them on the grid; mono and a slow cregather, so the flock flies between notes", cheap: "as the only thing carrying the tune while timb is low; two flocks at once in the same octave; panic left on all the way through" },
   "dm:gloss": { kind: "digital", sound: "the hyperpop synth: a detuned supersaw, rubber and metal FM, a sub and noise, with pitch bends, song-timed stutters, vowels and a multiband squash into a clipper", use: "hyperpop, bubblegum bass, digicore, pc music, future bass and hard edm: chorus chords, sliding toplines, bubble pops, blown-out 808s, stuttered chops and risers", human: "a preset first; three or four different ones at once, each doing one short thing; glsstut on a held note before a drop with glsclimb; a lane on glsvowel or harm; velocity, which opens the filter; rests, so the loud parts are loud", cheap: "every track at full squash all the way through; long chords of saws with nothing bending or chopping; a stutter on every note" },
   "dm:cartridge": { kind: "digital", sound: "a game console's sound chip: two pulse waves, a stepped 4-bit wave, shift-register noise, sixteen steps of volume, and the arps, sweeps and echo that go with them", use: "chiptune, game soundtracks, bitpop, hyperpop and electro hooks: leads, chord arps, basses and whole chip drum kits", human: "a preset first; crtarp chord with the chord written on the step, so one voice races through it; delayed vibrato on long notes; crtecho in place of a reverb; a lane on harm to change the pulse width by section", cheap: "in a genre that is not after a game sound; a chord held in poly mode with no arp, where three square waves just buzz; vibrato on from the first instant of every short note" },
   "dm:hellsine": { kind: "digital", sound: "a sine wave torn through a pedal chain: folded, fuzzed, crushed, fed back and gated; from a clean sub to a screaming wall", use: "industrial and metal synth bass, djent-style chugs under guitars, aggressive game and film score riffs, dives into a drop", human: "a preset first, hsnmode mono with the track glide on tied notes, the gate up so stops are silent, hsndive on the first note of a phrase, velocity varied (it drives the chain harder)", cheap: "drive and fold at zero (a bare sine), or everything at full on every track at once: one wall of mush" },

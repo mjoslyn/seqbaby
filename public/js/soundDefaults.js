@@ -9,7 +9,7 @@
 // The engine modules that owned these (fxRack.js, signal.js, track.js,
 // euclid.js) import and re-export them, so nothing else in the engine changed.
 
-import { VOICE_FILTER_DEFAULTS, BASS_DEFAULTS, CONTAGION_DEFAULTS, DRONE_DEFAULTS, GUITAR_DEFAULTS, HALO_DEFAULTS, HEXOP_DEFAULTS, LADDER_DEFAULTS, LANCET_DEFAULTS, ORACLE_DEFAULTS, AURORA_DEFAULTS, HELLSINE_DEFAULTS, CARTRIDGE_DEFAULTS, GLOSS_DEFAULTS, MANIFOLD_DEFAULTS, BREATH_DEFAULTS, SIEGE_DEFAULTS, SUB_DEFAULTS, TRELLIS_DEFAULTS, VOX_DEFAULTS } from "./engineData.js";
+import { VOICE_FILTER_DEFAULTS, BASS_DEFAULTS, CONTAGION_DEFAULTS, DRONE_DEFAULTS, GUITAR_DEFAULTS, HALO_DEFAULTS, HEXOP_DEFAULTS, LADDER_DEFAULTS, LANCET_DEFAULTS, ORACLE_DEFAULTS, AURORA_DEFAULTS, HELLSINE_DEFAULTS, CARTRIDGE_DEFAULTS, GLOSS_DEFAULTS, CREATURE_DEFAULTS, MANIFOLD_DEFAULTS, BREATH_DEFAULTS, SIEGE_DEFAULTS, SUB_DEFAULTS, TRELLIS_DEFAULTS, VOX_DEFAULTS } from "./engineData.js";
 
 /** The rack's stages, in chain order, and each one's controls at rest. */
 import { workletStageDefaults } from "./fxStageSpecs.js";
@@ -222,6 +222,8 @@ export function defaultTrackParams() {
       ...CARTRIDGE_DEFAULTS,
       // Gloss: the plastic, bend, stutter, vowel, finish, envelope (see gloss.js)
       ...GLOSS_DEFAULTS,
+      // Creature: where they fly, when they call, how they leave (see creature.js)
+      ...CREATURE_DEFAULTS,
       // Manifold: the banks, the mutators, both filters, the envelopes (see manifold.js)
       ...MANIFOLD_DEFAULTS,
       // Trellis: the chord, how it is played, the bass, the envelope (see trellis.js)

@@ -1,6 +1,6 @@
 # Voices and instruments
 
-Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
 
 ## Voice types (`buildVoiceForEngine`, voices.js)
 
@@ -25,7 +25,7 @@ Voice interface: `hit(midi, time, dur, vel, opts?)`, `setParam`,
 
 All engine type `drum-synth`. The three Tone.js analog-mono presets are each
 wrapped in `makePolyPool(size, buildOne)`; the silverbox, the contagion, the hexop, the
-guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the manifold and the trellis are the odd ones out — AudioWorklet models that handle
+guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold and the trellis are the odd ones out — AudioWorklet models that handle
 their own voicing (the silverbox, subby and the siege are mono, deliberately; the rest
 polyphonic, the ladder by a switch). See their
 sections below. The guitar, bass, ladder and oracle keep their old Tone builders in voices.js
@@ -54,6 +54,7 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:hellsine`  | `buildHellsineVoice`  | 6 (internal), or mono | a sine through fold, fuzz, crush, feedback and a gate, AudioWorklet (`hellsine.js`) |
 | `dm:cartridge` | `buildCartridgeVoice` | 8 (internal), or mono | a console's sound chip: two pulses, a 4-bit wave, a noise register, chord arps, sweeps, echo, AudioWorklet (`cartridge.js`) |
 | `dm:gloss` | `buildGlossVoice` | 8 (internal), or mono | the hyperpop synth: supersaw swarm, FM plastic, sub, noise, bends, timed stutters, vowels, a 3-band squash, AudioWorklet (`gloss.js`) |
+| `dm:creature` | `buildCreatureVoice` | 6 flocks (internal), or one | up to 48 tiny callers a note, gathering on it or scattering, coupled clocks, AudioWorklet (`creature.js`) |
 | `dm:manifold`  | `buildManifoldVoice`  | 8 (internal), or mono | wave-scanning oscillators through chained mutators and two filters, AudioWorklet (`manifold.js`) |
 | `dm:trellis`   | `buildTrellisVoice`   | 16 (internal) + a bass | a chord synth: one note in, a voiced, performed chord out, AudioWorklet (`trellis.js`) |
 
@@ -478,6 +479,47 @@ PLASTIC (2-op FM) ───────────────▶ VCA x STUTTER
   is `supersaw`.
 - `test/gloss.test.js` renders the processor in Node.
 - **Loading** and the fallback are the cartridge's (below): a fat saw
+  PolySynth if the worklet cannot load.
+
+## Creature (`dm:creature`, `public/js/creature.js`)
+
+A flock of tiny sounds. Reasoned, not measured against anything alive.
+
+```
+CREATURE x48, x6 flocks (or one)          WHERE: note + perch + home x scatter + wander
+  PING | CHIRP | WING | DROP  ─▶ Σ ─ LEVELLED ─ VCA ─▶ Σ ─ LOWPASS ─ knee ─ L/R
+```
+
+- **Creatures persist, calls do not**: each has a place (`home`), a pan, a
+  distance and a flying speed for the life of a note, and calls again and
+  again. What a call is (ping, chirp, wing, drop) is drawn per call, the osc
+  row being the odds; the row's highest level is the volume. A creature still
+  sounding keeps its kind and its level, or the change would click.
+- **Pitch is a position**, eased to its goal at `gather`'s speed. `flock` 0 is
+  two octaves either way, by a fifth power so the top half of the slider is
+  the in-tune half. Creature 0 has home 0: it is always on the note, in the
+  middle, near, and calls first, on the step.
+- **Mono flies**: a legato note changes the base and gives every creature the
+  opposite offset, so nothing jumps and each flies the rest. With a track
+  glide on, the glide carries them all instead.
+- **Sync is coupled clocks**: each is pulled toward the flock's by how far off
+  it is. `time` sets the flock clock's rate from the tempo (posted with a note
+  when it moves), counted from the note's start; without sync it only sets the
+  average rate.
+- **The level is measured** (`loud`, the sounding creatures' power) and taken
+  back out, quick down and slow up. Count is density, not volume.
+- **Width is mono-safe**: a creature adds to one side what it takes from the
+  other.
+- **Cost**: 288 creatures at most, all looped, but only the sounding ones run
+  an oscillator (a table sine).
+- Keys are `cre` + short key -> `creature_<short>` / `creature.<short>`, from
+  `CREATURE_NUM_CTLS` / `CREATURE_SEL_CTLS` in engineData.js. The sliders are COUNT
+  / FLOCK / CHATTER / LENGTH, the osc-mix row the four calls. Twelve patches
+  (`creatureTone`); panel markup `CREATURE_PANEL` in `app/studioMarkup.ts`.
+  Strudel: `s("creature")` (also `flock`, `insects`); the portable export is
+  `sine`.
+- `test/creature.test.js` renders the processor in Node.
+- **Loading** and the fallback are the cartridge's (below): a short sine
   PolySynth if the worklet cannot load.
 
 ## Cartridge (`dm:cartridge`, `public/js/cartridge.js`)
@@ -1833,7 +1875,7 @@ gpattern, gsync, grate` in `t.params`.
 ## Engines catalog (`buildEngineCatalog`)
 
 Groups in order: `plaits` (16) · `drum / synth` (808/909 kit + poly-saw /
-fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + cartridge + gloss + manifold + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
+fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + cartridge + gloss + creature + manifold + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
 `wavetable` (`wt:akwf`) · `sampler` (single unified entry) · `saved patches`
 (`saved:<name>`) · `midi` · `bus` (the fx bus — not an instrument, see below).
 The engine key string is the source of truth.

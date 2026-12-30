@@ -675,6 +675,64 @@ const CARTRIDGE_PANEL = `
           </div>
         </div>`;
 
+// The creature's panel: everything past the four sliders (count / flock /
+// chatter / length) and the mixer row. The patch dropdown ships empty and is
+// filled at runtime from CREATURE_TONE_NAMES; the ranges, defaults and option
+// values must match CREATURE_NUM_CTLS / CREATURE_SEL_CTLS in engineData.js
+// (test/creature.test.js holds them to it). Classes are `p-cre*`.
+const CREATURE_PANEL = `
+        <div class="sq-param-group sq-param-group--creature" hidden>
+          <div class="sq-creature__row">
+            <span class="sq-creature__lbl">patch</span>
+            <select class="sq-creature__tone" title="load a patch: the mixer, the four sliders and the whole panel"></select>
+            <select class="p-cremode" title="poly: a flock for every note, six at most. One flock: a note arriving while another is held sends the same flock flying there">
+              <option value="poly" selected>a flock a note</option>
+              <option value="mono">one flock</option>
+            </select>
+            <select class="p-creperch" title="where they settle once they have gathered">
+              <option value="unison" selected>on the note</option>
+              <option value="octaves">on its octaves</option>
+              <option value="fifths">on fifths and octaves</option>
+              <option value="harmonics">up its harmonics</option>
+            </select>
+          </div>
+          <div class="sq-creature__row">
+            <span class="sq-creature__lbl">flight</span>
+            <label class="sq-creature__f"><span>gather</span><input class="p-cregather" type="range" min="0" max="1" step="0.01" value="0.2" title="how long they take to reach the note. Up high they start scattered and come in, and in one flock they fly slowly between notes" /></label>
+            <label class="sq-creature__f"><span>wander</span><input class="p-crewander" type="range" min="0" max="1" step="0.01" value="0.3" title="how far each one drifts around its place" /></label>
+            <label class="sq-creature__f"><span>panic</span><input class="p-crepanic" type="range" min="0" max="1" step="0.01" value="0" title="how often something startles them: thrown apart, then back together. Zero is never" /></label>
+          </div>
+          <div class="sq-creature__row">
+            <span class="sq-creature__lbl">calls</span>
+            <select class="p-cretime" title="whose time they call in: their own (the chatter slider), or the song. Turn sync up to put them on it">
+              <option value="free" selected>free</option>
+              <option value="1/4">1/4</option>
+              <option value="1/8">1/8</option>
+              <option value="1/16">1/16</option>
+              <option value="1/24">1/16 triplet</option>
+              <option value="1/32">1/32</option>
+            </select>
+            <label class="sq-creature__f"><span>sync</span><input class="p-cresync" type="range" min="0" max="1" step="0.01" value="0" title="how hard they listen to each other, as fireflies do: from every one for itself to all at once" /></label>
+            <label class="sq-creature__f"><span>arrive</span><input class="p-crearrive" type="range" min="0" max="1" step="0.01" value="0.2" title="how spread out their first calls are: all on the step, to two seconds of them trickling in" /></label>
+          </div>
+          <div class="sq-creature__row">
+            <span class="sq-creature__lbl">sound</span>
+            <label class="sq-creature__f"><span>slide</span><input class="p-crechirp" type="range" min="-1" max="1" step="0.01" value="0.35" title="how far a chirp slides onto its note, from above (right) or below (left), up to two octaves" /></label>
+            <label class="sq-creature__f"><span>soft</span><input class="p-cresoft" type="range" min="0" max="1" step="0.01" value="0.1" title="how slowly each call swells: a tap to a breath" /></label>
+            <label class="sq-creature__f"><span>depth</span><input class="p-credepth" type="range" min="0" max="1" step="0.01" value="0.5" title="how far off the furthest ones are: all as near as each other, to some you can barely hear" /></label>
+            <label class="sq-creature__f"><span>tone</span><input class="p-cretone" type="range" min="0" max="1" step="0.01" value="0.8" title="a lowpass on the whole flock" /></label>
+          </div>
+          <div class="sq-creature__row">
+            <span class="sq-creature__lbl">out</span>
+            <label class="sq-creature__f"><span>width</span><input class="p-crewidth" type="range" min="0" max="1" step="0.01" value="0.8" title="how far to the sides they spread. Mono-safe" /></label>
+            <label class="sq-creature__f"><span>release</span><input class="p-crerel" type="range" min="0" max="1" step="0.01" value="0.35" title="how long the flock takes to go once the step ends, 10ms to 4s" /></label>
+            <select class="p-creexit" title="how they leave: fading where they are, or flying apart">
+              <option value="fade" selected>fade out</option>
+              <option value="scatter">fly apart</option>
+            </select>
+          </div>
+        </div>`;
+
 // The gloss's panel: everything past the four sliders (swarm / bright /
 // squash / decay) and the mixer row. The patch dropdown ships empty and is
 // filled at runtime from GLOSS_TONE_NAMES; the ranges, defaults and option
@@ -1344,6 +1402,7 @@ ${AURORA_PANEL}
 ${HELLSINE_PANEL}
 ${CARTRIDGE_PANEL}
 ${GLOSS_PANEL}
+${CREATURE_PANEL}
 ${MANIFOLD_PANEL}
 ${TRELLIS_PANEL}
 ${BREATH_PANEL}
