@@ -128,6 +128,7 @@ export const ENGINE_MODULES = [
   "hellsine.js",
   "cartridge.js",
   "gloss.js",
+  "creature.js",
   "manifold.js",
   "trellis.js",
   "voiceFilter.js",

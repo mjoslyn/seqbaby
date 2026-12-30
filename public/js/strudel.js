@@ -410,6 +410,7 @@ const MELODIC_RULES = [
   [/^(siege|kickdrum|kicksynth)$/, "dm:siege"],
   [/^(aurora|gm_pad_choir)$/, "dm:aurora"],
   [/^(hellsine|distsine|sinefuzz)$/, "dm:hellsine"],
+  [/^(creatures?|flock|insects)$/, "dm:creature"],
   [/^(gloss|hyperpop|bubblegum)$/, "dm:gloss"],
   [/^(cartridge|chiptune|chip|8bit|nes|gameboy)$/, "dm:cartridge"],
   [/^(manifold|wavescan)$/, "dm:manifold"],
@@ -1637,6 +1638,8 @@ function soundForTrack(t, native = false) {
   if (t.engineKey === "dm:manifold") return { s: "sawtooth", drum: false };
   // The hellsine's source is a sine: the chain is seqbaby's own.
   if (t.engineKey === "dm:hellsine") return { s: "sine", drum: false };
+  // A creature away from here is the note it gathers on.
+  if (t.engineKey === "dm:creature") return { s: "sine", drum: false };
   // The gloss is a supersaw first.
   if (t.engineKey === "dm:gloss") return { s: "supersaw", drum: false };
   // The cartridge's first channel is a pulse; the other three are its own.

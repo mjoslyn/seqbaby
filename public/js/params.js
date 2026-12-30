@@ -195,6 +195,7 @@ export function updatePlaitsControlsVisibility(t) {
   const isHellsine = t.engineKey === "dm:hellsine";
   const isCartridge = t.engineKey === "dm:cartridge";
   const isGloss = t.engineKey === "dm:gloss";
+  const isCreature = t.engineKey === "dm:creature";
   const isManifold = t.engineKey === "dm:manifold";
   const isTrellis = t.engineKey === "dm:trellis";
   const isBreath  = t.engineKey === "dm:breath";
@@ -208,7 +209,7 @@ export function updatePlaitsControlsVisibility(t) {
   // its panel knobs (see buildDrumSynthNode).
   const is808 = t.engineKey.startsWith("dm:808-");
   const is909 = t.engineKey.startsWith("dm:909-");
-  const showTimbre = isPlaits || isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isAurora || isHellsine || isCartridge || isGloss || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
+  const showTimbre = isPlaits || isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isAurora || isHellsine || isCartridge || isGloss || isCreature || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
   const group = t._timbreGroupEl || t.el.querySelector(".sq-param-group--timbre");
   if (group) {
     group.hidden = !showTimbre;
@@ -354,12 +355,12 @@ export function updatePlaitsControlsVisibility(t) {
     // Randomize button only makes sense for Plaits' generic harm/timb/morph/decay —
     // hide it for the analog engines where those sliders do engine-specific things.
     const randBtn = group.querySelector(".track-rand");
-    if (randBtn) randBtn.hidden = isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isAurora || isHellsine || isCartridge || isGloss || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
+    if (randBtn) randBtn.hidden = isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isTines || isOracle || isAurora || isHellsine || isCartridge || isGloss || isCreature || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
   }
   // Per-oscillator volume sliders: only shown for the analog mono engines.
   const oscGroup = t._oscMixGroupEl || t.el.querySelector(".sq-param-group--osc-mix");
   if (oscGroup) {
-    const showOsc = isSnarl || isLadder || isDrift || isOracle || isAurora || isHellsine || isCartridge || isGloss || isManifold || isContagion;
+    const showOsc = isSnarl || isLadder || isDrift || isOracle || isAurora || isHellsine || isCartridge || isGloss || isCreature || isManifold || isContagion;
     oscGroup.hidden = !showOsc;
     if (showOsc) {
       const oscLabels = isSnarl
@@ -372,6 +373,8 @@ export function updatePlaitsControlsVisibility(t) {
         ? { osc1: "layer a", osc2: "layer b", osc3: "sub", osc4: "air", hide4: false }
         : isHellsine
         ? { osc1: "sine", osc2: "sub",   osc3: "oct",   osc4: "noise", hide4: false }
+        : isCreature
+        ? { osc1: "pings", osc2: "chirps", osc3: "wings", osc4: "drops", hide4: false }
         : isGloss
         ? { osc1: "saws", osc2: "plastic", osc3: "sub", osc4: "fizz", hide4: false }
         : isCartridge
@@ -465,6 +468,9 @@ export function updatePlaitsControlsVisibility(t) {
   // The gloss's plastic, bend, stutter, vowel, finish, envelope.
   const glossGroup = t._glossGroupEl || t.el.querySelector(".sq-param-group--gloss");
   if (glossGroup) glossGroup.hidden = !isGloss;
+  // The creature's flight, clocks, calls and finish.
+  const creatureGroup = t._creatureGroupEl || t.el.querySelector(".sq-param-group--creature");
+  if (creatureGroup) creatureGroup.hidden = !isCreature;
   // The manifold's banks, mutators, filters and envelopes.
   const manifoldGroup = t._manifoldGroupEl || t.el.querySelector(".sq-param-group--manifold");
   if (manifoldGroup) manifoldGroup.hidden = !isManifold;

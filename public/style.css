@@ -339,6 +339,7 @@ input[type="range"] { accent-color: var(--accent); }
 .sq-hellsine__f[data-knob],
 .sq-cartridge__f[data-knob],
 .sq-gloss__f[data-knob],
+.sq-creature__f[data-knob],
 .sq-manifold__f[data-knob],
 .sq-trellis__f[data-knob],
 .sq-breath__f[data-knob],
@@ -364,6 +365,7 @@ input[type="range"] { accent-color: var(--accent); }
 .sq-hellsine__f[data-knob] > span,
 .sq-cartridge__f[data-knob] > span,
 .sq-gloss__f[data-knob] > span,
+.sq-creature__f[data-knob] > span,
 .sq-manifold__f[data-knob] > span,
 .sq-trellis__f[data-knob] > span,
 .sq-breath__f[data-knob] > span,
@@ -1012,6 +1014,7 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-param-group--hellsine { border-color: color-mix(in oklab, #d9533f 45%, var(--border)); }
 .sq-param-group--cartridge { border-color: color-mix(in oklab, #8fbf3f 45%, var(--border)); }
 .sq-param-group--gloss { border-color: color-mix(in oklab, #ff7ac8 45%, var(--border)); }
+.sq-param-group--creature { border-color: color-mix(in oklab, #b6c84a 45%, var(--border)); }
 .sq-param-group--manifold { border-color: color-mix(in oklab, #3fb8a6 45%, var(--border)); }
 .sq-param-group--trellis { border-color: color-mix(in oklab, #5fae74 45%, var(--border)); }
 .sq-param-group--breath { border-color: color-mix(in oklab, #d9a441 45%, var(--border)); }
@@ -3215,11 +3218,12 @@ body.kbd-recording:not(.sq-playing) .sq-track.is-kbd-active .sq-step.is-cursor {
 .sq-hellsine__f[data-motion] > span:not(.sq-knob)::after,
 .sq-cartridge__f[data-motion] > span:not(.sq-knob)::after,
 .sq-gloss__f[data-motion] > span:not(.sq-knob)::after,
+.sq-creature__f[data-motion] > span:not(.sq-knob)::after,
 .sq-manifold__f[data-motion] > span:not(.sq-knob)::after,
 .sq-trellis__f[data-motion] > span:not(.sq-knob)::after,
 .sq-breath__f[data-motion] > span:not(.sq-knob)::after,
 .sq-hexop__f[data-motion]::after,
-label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not(.sq-bass__f):not(.sq-sub__f):not(.sq-drone__f):not(.sq-vox__f):not(.sq-lancet__f):not(.sq-halo__f):not(.sq-siege__f):not(.sq-oracle__f):not(.sq-aurora__f):not(.sq-hellsine__f):not(.sq-cartridge__f):not(.sq-gloss__f):not(.sq-manifold__f):not(.sq-trellis__f):not(.sq-breath__f):not(.sq-hexop__f)::before {
+label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not(.sq-bass__f):not(.sq-sub__f):not(.sq-drone__f):not(.sq-vox__f):not(.sq-lancet__f):not(.sq-halo__f):not(.sq-siege__f):not(.sq-oracle__f):not(.sq-aurora__f):not(.sq-hellsine__f):not(.sq-cartridge__f):not(.sq-gloss__f):not(.sq-creature__f):not(.sq-manifold__f):not(.sq-trellis__f):not(.sq-breath__f):not(.sq-hexop__f)::before {
   content: "";
   display: inline-block;
   width: 5px; height: 5px;
@@ -3228,7 +3232,7 @@ label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not
   vertical-align: middle;
   margin: 0 0 1px 5px;
 }
-label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not(.sq-bass__f):not(.sq-sub__f):not(.sq-drone__f):not(.sq-vox__f):not(.sq-lancet__f):not(.sq-halo__f):not(.sq-siege__f):not(.sq-oracle__f):not(.sq-aurora__f):not(.sq-hellsine__f):not(.sq-cartridge__f):not(.sq-gloss__f):not(.sq-manifold__f):not(.sq-trellis__f):not(.sq-breath__f):not(.sq-hexop__f)::before { margin: 0 5px 1px 0; }
+label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not(.sq-bass__f):not(.sq-sub__f):not(.sq-drone__f):not(.sq-vox__f):not(.sq-lancet__f):not(.sq-halo__f):not(.sq-siege__f):not(.sq-oracle__f):not(.sq-aurora__f):not(.sq-hellsine__f):not(.sq-cartridge__f):not(.sq-gloss__f):not(.sq-creature__f):not(.sq-manifold__f):not(.sq-trellis__f):not(.sq-breath__f):not(.sq-hexop__f)::before { margin: 0 5px 1px 0; }
 /* The hexop's operator cells have no label text of their own (the column heading
    names them), so the dot goes after the slider rather than beside a word. */
 .sq-hexop__f[data-motion]::after { flex: 0 0 auto; margin: 0 0 0 3px; }
@@ -3246,6 +3250,7 @@ label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not
 .sq-hellsine__f[data-motion="off"] > span:not(.sq-knob),
 .sq-cartridge__f[data-motion="off"] > span:not(.sq-knob),
 .sq-gloss__f[data-motion="off"] > span:not(.sq-knob),
+.sq-creature__f[data-motion="off"] > span:not(.sq-knob),
 .sq-manifold__f[data-motion="off"] > span:not(.sq-knob),
 .sq-trellis__f[data-motion="off"] > span:not(.sq-knob),
 .sq-breath__f[data-motion="off"] > span:not(.sq-knob),

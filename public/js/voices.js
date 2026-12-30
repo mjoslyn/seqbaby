@@ -24,6 +24,7 @@ import { buildOracleWorkletVoice, ORACLE_NUM_KEYS, ORACLE_SEL_KEYS } from "./ora
 import { buildHellsineVoice, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS } from "./hellsine.js";
 import { buildCartridgeVoice, CARTRIDGE_NUM_KEYS, CARTRIDGE_SEL_KEYS } from "./cartridge.js";
 import { buildGlossVoice, GLOSS_NUM_KEYS, GLOSS_SEL_KEYS } from "./gloss.js";
+import { buildCreatureVoice, CREATURE_NUM_KEYS, CREATURE_SEL_KEYS } from "./creature.js";
 import { buildManifoldVoice, MANIFOLD_NUM_KEYS, MANIFOLD_SEL_KEYS } from "./manifold.js";
 import { buildVoiceFilter } from "./voiceFilter.js";
 import { VOICE_FILTER_NUM_KEYS, VOICE_FILTER_SEL_KEYS } from "./engineData.js";
@@ -895,6 +896,22 @@ export function buildDrumSynthNode(kind, output) {
         release: (time) => s.releaseAll(time),
       };
     }
+    // Creature: a flock of tiny calls in one AudioWorklet (creature.js). The
+    // fallback is a short sine PolySynth: the note, and nobody else.
+    case "creature": {
+      const v = buildCreatureVoice(output);
+      if (v) return v;
+      const s = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "sine" },
+        envelope: { attack: 0.002, decay: 0.12, sustain: 0.2, release: 0.2 },
+      }).connect(output);
+      s.volume.value = -14;
+      return {
+        nodes: [s],
+        trigger: (note, time, dur, vel) => s.triggerAttackRelease(Tone.Frequency(note, "midi"), dur, time, vel),
+        release: (time) => s.releaseAll(time),
+      };
+    }
     // Gloss: the hyperpop synth in one AudioWorklet (gloss.js). The fallback
     // is a fat saw PolySynth, without the bends, the stutter or the squash.
     case "gloss": {
@@ -1574,6 +1591,7 @@ export class DrumSynthVoice {
                      ...HELLSINE_NUM_KEYS, ...HELLSINE_SEL_KEYS,
                      ...CARTRIDGE_NUM_KEYS, ...CARTRIDGE_SEL_KEYS,
                      ...GLOSS_NUM_KEYS, ...GLOSS_SEL_KEYS,
+                     ...CREATURE_NUM_KEYS, ...CREATURE_SEL_KEYS,
                      ...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS,
                      ...TRELLIS_NUM_KEYS, ...TRELLIS_SEL_KEYS,
                      ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
