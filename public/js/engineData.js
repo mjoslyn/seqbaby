@@ -383,6 +383,9 @@ export const ANALOG_ENGINES = [
   // The wave-scanning polysynth: two oscillators scanning banks of waves
   // through chained mutators, a third, two filters, eight voices (manifold.js).
   { key: "dm:manifold",  label: "manifold",        defaultNote: 60, poly: true, melodic: true },
+  // The machine synth: eight machines behind one band filter and amp, one voice
+  // or six (foundry.js).
+  { key: "dm:foundry",   label: "foundry",         defaultNote: 48, poly: true, melodic: true },
   // One note in, a chord out: a chord synth with a voicing dial, strums, arps
   // and a bass of its own (trellis.js).
   { key: "dm:trellis",   label: "trellis",         defaultNote: 60, poly: true, melodic: true },
@@ -616,6 +619,7 @@ export function engineSliderLabels(engineKey) {
     case "dm:aurora":    return { harm: "wave",     timb: "bright", morph: "swell",     decay: "release" };
     case "dm:oracle":    return { harm: "detune",   timb: "shape",  morph: "drive",     decay: "decay" };
     case "dm:manifold":  return { harm: "scan",     timb: "cutoff", morph: "mutate",    decay: "decay" };
+    case "dm:foundry":   return { harm: "shape",    timb: "edge",   morph: "body",      decay: "decay" };
     case "dm:hellsine":  return { harm: "drive",    timb: "tone",   morph: "fold",      decay: "decay" };
     case "dm:creature":     return { harm: "count",    timb: "flock",  morph: "chatter",   decay: "length" };
     case "dm:gloss":     return { harm: "swarm",    timb: "bright", morph: "squash",    decay: "decay" };
@@ -2807,6 +2811,160 @@ export function squallTone(name) {
   return out;
 }
 
+// ---- foundry (foundry.js) ----------------------------------------------------
+// The machine synth's panel. The four track sliders are shape, edge and body,
+// which the machine gives a meaning to, and the amp's decay; the rest is `fdy` +
+// short key -> `foundry_<short>` / `foundry.<short>`.
+
+/** Numeric panel controls: [short key, min, max, default, label]. */
+export const FOUNDRY_NUM_CTLS = [
+  ["tune", -24, 24, 0, "tune"],
+  ["dist", 0, 1, 0.1, "drive"],
+  ["base", 0, 1, 0, "filter base"],
+  ["wid",  0, 1, 0.75, "filter width"],
+  ["hpq",  0, 1, 0, "base resonance"],
+  ["lpq",  0, 1, 0.15, "width resonance"],
+  ["key",  0, 1, 0.2, "filter key follow"],
+  ["fatk", 0, 1, 0, "filter attack"],
+  ["fdec", 0, 1, 0.4, "filter decay"],
+  ["bofs", -1, 1, 0, "envelope to base"],
+  ["wofs", -1, 1, 0.2, "envelope to width"],
+  ["atk",  0, 1, 0, "attack"],
+  ["hold", 0, 1, 0.2, "hold"],
+  ["rel",  0, 1, 0.2, "release"],
+  ["vel",  0, 1, 0.5, "velocity amount"],
+  ["rate", 0, 1, 0, "rate reduction"],
+];
+
+/** What each machine does with the three sliders it owns, in the order of the
+ *  processor's own list (MACHINES, foundry.js). */
+export const FOUNDRY_MACHINE_TIPS = {
+  swarm:  "seven saws. shape detunes them, edge brings up the six at the sides, body adds a sub",
+  pulse:  "a pulse. shape is its width, edge adds a second one and detunes it, body adds a sub",
+  stack:  "four oscillators on one note. shape picks the chord, edge goes from saw to pulse, body detunes",
+  chip:   "one synced oscillator. shape goes triangle, saw, square, sliver, edge sweeps the sync, body rings it",
+  table:  "sixteen digital waves. shape scans them, edge bends the cycle, body adds the octave below",
+  fm:     "two sines. shape picks the ratio, edge is how much, body is feedback",
+  strike: "a struck sine with two modulators that die first. shape tunes them, edge is how hard, body how long they ring",
+  throat: "a buzz through four formants. shape is the vowel, edge the size of the throat, body the breath",
+};
+export const FOUNDRY_MACHINES = Object.keys(FOUNDRY_MACHINE_TIPS);
+
+/** Select controls: [short key, default, [values]]. */
+export const FOUNDRY_SEL_CTLS = [
+  ["machine", "swarm", FOUNDRY_MACHINES],
+  ["mode",    "mono",  ["mono", "poly"]],
+];
+
+export const FOUNDRY_MOD_KEYS = FOUNDRY_NUM_CTLS.map(c => c[0]);
+export const FOUNDRY_NUM_KEYS = FOUNDRY_MOD_KEYS.map(k => `fdy${k}`);
+export const FOUNDRY_SEL_KEYS = FOUNDRY_SEL_CTLS.map(c => `fdy${c[0]}`);
+
+export const FOUNDRY_MOD_RANGE = Object.fromEntries(FOUNDRY_NUM_CTLS.map(c => [c[0], [c[1], c[2]]]));
+
+export const FOUNDRY_MOD_LABELS = Object.fromEntries(
+  FOUNDRY_NUM_CTLS.map(([k, , , , label]) => [k, `foundry ${label}`]));
+
+export const FOUNDRY_DEFAULTS = {
+  ...Object.fromEntries(FOUNDRY_NUM_CTLS.map(c => [`fdy${c[0]}`, c[3]])),
+  ...Object.fromEntries(FOUNDRY_SEL_CTLS.map(c => [`fdy${c[0]}`, c[1]])),
+};
+
+/** A 0..1 lane value in this control's own units. @param {string} k short key */
+export function foundryFromUnit(k, u) {
+  const [lo, hi] = FOUNDRY_MOD_RANGE[k] ?? [0, 1];
+  return lo + Math.max(0, Math.min(1, u)) * (hi - lo);
+}
+
+// Each patch: a line about it, the four sliders [shape, edge, body, decay], and
+// the panel where it differs from the defaults. foundryTone fills the rest in.
+const FOUNDRY_TONES = {
+  "cold swarm": {
+    d: "a wide saw lead with an even top, held for as long as the step is",
+    s: [0.55, 0.7, 0.2, 1], p: { wid: 0.78, wofs: 0.12, rel: 0.4 },
+  },
+  "swarm bass": {
+    d: "saws close together over a sub, the filter snapping shut",
+    s: [0.3, 0.45, 0.7, 0.55], p: { wid: 0.42, wofs: 0.36, lpq: 0.3, fdec: 0.36, dist: 0.3 },
+  },
+  "pulse bass": {
+    d: "a square and its sub, short and dry. Ties slide",
+    s: [0.5, 0, 0.5, 0.45], p: { machine: "pulse", wid: 0.4, wofs: 0.32, lpq: 0.25, fdec: 0.28, dist: 0.2, hold: 0 },
+  },
+  "thin wire": {
+    d: "two slivers of pulse beating against each other, no low end",
+    s: [0.12, 0.6, 0, 0.7], p: { machine: "pulse", base: 0.38, wid: 0.55, hpq: 0.3, wofs: 0.1 },
+  },
+  "one finger": {
+    d: "a minor chord from one note, struck and gone: the stab. Move shape for another chord",
+    s: [0.43, 0.2, 0.45, 0.5], p: { machine: "stack", wid: 0.5, wofs: 0.35, lpq: 0.3, fdec: 0.42, base: 0.18 },
+  },
+  "slow seventh": {
+    d: "a minor seventh fading in behind a window that opens",
+    s: [0.8, 0.6, 0.6, 1], p: { machine: "stack", atk: 0.62, rel: 0.62, fatk: 0.7, fdec: 0.8, wid: 0.4, wofs: 0.35, base: 0.12 },
+  },
+  "sync razor": {
+    d: "a synced saw, bright and vocal. Put a lane or an LFO on edge",
+    s: [0.4, 0.55, 0, 0.8], p: { machine: "chip", wid: 0.85, dist: 0.35, wofs: 0.1 },
+  },
+  "ring toy": {
+    d: "a square ringing against a triangle a fifth up, at half the sample rate",
+    s: [0.6, 0.1, 0.9, 0.45], p: { machine: "chip", rate: 0.35, hold: 0.1, wid: 0.9 },
+  },
+  "wave ladder": {
+    d: "a digital wave with its octave below. A lane on shape plays the table",
+    s: [0.5, 0.3, 0.5, 0.65], p: { machine: "table", wid: 0.72, wofs: 0.2, fdec: 0.5 },
+  },
+  "glass table": {
+    d: "a high, thin digital wave, soft at the front, for chords",
+    s: [0.88, 0.15, 0.3, 0.72], p: { machine: "table", mode: "poly", atk: 0.25, rel: 0.55, wid: 0.8, vel: 0.7 },
+  },
+  "rubber fm": {
+    d: "two sines at one to one with a little feedback: a round, plain bass",
+    s: [0.15, 0.45, 0.25, 0.55], p: { machine: "fm", wid: 0.6, wofs: 0.3, fdec: 0.3 },
+  },
+  "broken modem": {
+    d: "a high ratio, all the index, feedback, and the sample rate cut to match",
+    s: [0.75, 0.8, 0.8, 0.4], p: { machine: "fm", rate: 0.5, base: 0.2, dist: 0.4, hold: 0.05 },
+  },
+  "tin gamelan": {
+    d: "struck metal out of tune with itself, for lines that repeat. Poly, so it rings over",
+    s: [0.52, 0.55, 0.55, 0.72], p: { machine: "strike", mode: "poly", hold: 0, rel: 0.6, wid: 1, vel: 0.8 },
+  },
+  "knock bass": {
+    d: "a knock on the front of a sine, then nothing but the sine",
+    s: [0.3, 0.6, 0.12, 0.6], p: { machine: "strike", wid: 0.7, dist: 0.25, vel: 0.6 },
+  },
+  "robot vowel": {
+    d: "a buzz saying one vowel. A lane on shape makes it talk",
+    s: [0.5, 0.5, 0.1, 1], p: { machine: "throat", wid: 0.9, rel: 0.3, dist: 0.2 },
+  },
+  "whisper unit": {
+    d: "nearly all breath, small throat, a window sliding down over it",
+    s: [0.8, 0.65, 0.85, 0.6], p: { machine: "throat", base: 0.24, bofs: 0.2, wid: 0.55, fdec: 0.55, hpq: 0.35, atk: 0.2, rel: 0.4 },
+  },
+};
+
+export const FOUNDRY_TONE_NAMES = Object.keys(FOUNDRY_TONES);
+
+/** One line saying what a patch is reaching for. @param {string} name */
+export function foundryToneDescription(name) { return FOUNDRY_TONES[name]?.d ?? ""; }
+
+/**
+ * A patch as a complete set of track params: every panel control plus the four
+ * track sliders.
+ * @param {string} name
+ * @returns {Record<string, number|string>|null}
+ */
+export function foundryTone(name) {
+  const v = FOUNDRY_TONES[name];
+  if (!v) return null;
+  const out = { ...FOUNDRY_DEFAULTS };
+  for (const [k, val] of Object.entries(v.p)) out[`fdy${k}`] = val;
+  [out.harm, out.timb, out.morph, out.decay] = v.s;
+  return out;
+}
+
 // ---- ladder (ladder.js) ----------------------------------------------------
 // The panel of the two-oscillator semi-modular after the Moog Grandmother. The
 // four track sliders are the filter's own knobs (cutoff / emphasis / envelope
@@ -4767,6 +4925,7 @@ export const ENGINE_CHARACTER = {
   "dm:aurora": { kind: "digital", sound: "the pad synth: two morphing wavetable layers (analog, strings, vocal, glass, sweep) in a drifting swarm, tuned air, a warm stereo filter, swells drawn to the length of the note, its own ensemble and shimmering space", use: "lush pads, swells into a drop, reverse chords before a downbeat, cinematic and ambient beds, string and choir pads", human: "a preset first; long tied notes, a bar or more, chords spread between C3 and C5; aurshape hairpin or reverse for a swell that lands on the bar; slow lanes on the wave and the brightness; aurspace lower when the rack or a bus already has a reverb", cheap: "short steps with a long release (everything smears); space, shimmer and air all high under a busy mix; close triads in octave 5" },
   "dm:oracle": { kind: "analog", basedOn: "Sequential Prophet-6: no filter inside the voice (use the track's), no sync, poly mod or unison", sound: "a poly analog after the prophet: two morphing VCOs with slop, a sub, drive and chorus", use: "warm pads, strings, brass, keys, chords in almost any genre", human: "orcslop up for analog drift, orcchorus for width, a preset, chords voiced between C3 and C5 with notes spread rather than stacked tight", cheap: "slop and chorus at zero; close triads up in octave 5, which sound like a toy organ" },
   "dm:siege": { kind: "drum", sound: "the bass drum synth: a sine with a pitch envelope and a drive after it, from a clean thud to a distorted industrial rumble", use: "techno, industrial, house, hard dance and trap kicks, rumbles", human: "tune it, sgefloor under 1 so velocity matters, a preset", cheap: "fine as it is" },
+  "dm:foundry": { kind: "digital", basedOn: "Elektron Monomachine: the plan only (one mono voice, swappable machines, a base and width filter, sample rate reduction); its machines, waves, patches and names are our own, and its LFOs, locks and delay are the studio's", sound: "a cold, precise digital mono synth with eight characters: saw swarm, pulse, one-finger chords, synced chip, digital waves, fm, struck fm, a robot throat, all through a sliding band filter", use: "electro, IDM, techno and synth pop basses, leads and stabs; lines whose sound changes on every step", human: "lanes on shape, edge and the filter base so no two steps match, ties for slides, velocity", cheap: "a static swarm with nothing moving, or rate reduction on every track" },
   "dm:squall": { kind: "drum", sound: "an analog and digital hybrid drum voice: two oscillators and two digital hits through a resonant ladder with feedback, then drive and squash. Kicks, snares, hats, toms, zaps, basses and stabs from one engine", use: "a whole kit that sounds like one machine, a track a drum; electro, techno, hip hop, synth pop; punchy basses and stabs", human: "velocity opens the filter as well as the level (squvel), a little squslop so no two hits match", cheap: "the same patch on every track, or squash and drive both full" },
   "dm:silverbox": { kind: "analog", basedOn: "Roland TB-303: the same filter, accent and slide", sound: "the acid box: a saw or square through a squelching diode ladder with accent and slide", use: "acid lines, techno basses, squelchy hooks", human: "accents (velocity over 0.6), slides (ties), lanes on cutoff and resonance that move every section", cheap: "no accents, no slides, a parked filter" },
   "dm:sub": { kind: "analog", sound: "the sub bass: an 808, a pure sine, a reese, a drill slide, with harmonics that make it heard on small speakers", use: "808 bass, trap and drill slides, dub and house subs, reese", human: "drive so it is heard on a phone, glide on legato notes, a preset", cheap: "a pure sine with no drive: inaudible on most speakers" },

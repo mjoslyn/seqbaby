@@ -11,6 +11,7 @@ import { LANCET_MOD_KEYS, LANCET_MOD_LABELS } from "./lancet.js";
 import { HALO_MOD_KEYS, HALO_MOD_LABELS } from "./halo.js";
 import { SIEGE_MOD_KEYS, SIEGE_MOD_LABELS } from "./siege.js";
 import { SQUALL_MOD_KEYS, SQUALL_MOD_LABELS } from "./squall.js";
+import { FOUNDRY_MOD_KEYS, FOUNDRY_MOD_LABELS } from "./foundry.js";
 import { LADDER_MOD_KEYS, LADDER_MOD_LABELS } from "./ladder.js";
 import { ORACLE_MOD_KEYS, ORACLE_MOD_LABELS } from "./oracle.js";
 import { AURORA_MOD_KEYS, AURORA_MOD_LABELS } from "./engineData.js";
@@ -103,6 +104,7 @@ for (const k of HALO_MOD_KEYS) def(`p-hlo${k}`, `halo_${k}`, `halo.${k}`);
 for (const k of SIEGE_MOD_KEYS) def(`p-sge${k}`, `siege_${k}`, `siege.${k}`);
 // The squall, likewise, `p-squ*`.
 for (const k of SQUALL_MOD_KEYS) def(`p-squ${k}`, `squall_${k}`, `squall.${k}`);
+for (const k of FOUNDRY_MOD_KEYS) def(`p-fdy${k}`, `foundry_${k}`, `foundry.${k}`);
 // The ladder — likewise, `p-ldr*`.
 for (const k of LADDER_MOD_KEYS) def(`p-ldr${k}`, `ladder_${k}`, `ladder.${k}`);
 // ...and osc 2's detune, whose control keeps the bank's unprefixed class.
@@ -402,8 +404,10 @@ export const CONTROL_LABELS = {
   "p-hlomodel": "halo model", "p-hlochoke": "trig or choke", "sq-halo__tone": "halo cymbal",
   ...Object.fromEntries(SIEGE_MOD_KEYS.map(k => [`p-sge${k}`, SIEGE_MOD_LABELS[k]])),
   ...Object.fromEntries(SQUALL_MOD_KEYS.map(k => [`p-squ${k}`, SQUALL_MOD_LABELS[k]])),
+  ...Object.fromEntries(FOUNDRY_MOD_KEYS.map(k => [`p-fdy${k}`, FOUNDRY_MOD_LABELS[k]])),
   "p-sgemode": "drive type", "p-sgegate": "trig or gate", "p-sgehpf": "low cut", "p-sgelock": "pitch lock", "sq-siege__tone": "siege kick",
   "p-squwave1": "osc 1 wave", "p-squwave2": "osc 2 wave", "p-squsync": "osc sync", "p-squhit1": "digital hit 1", "p-squhit2": "digital hit 2", "p-squgate": "trig or gate", "p-squvoice": "mono or poly", "sq-squall__tone": "squall patch",
+  "p-fdymachine": "machine", "p-fdymode": "mono or poly", "sq-foundry__tone": "foundry patch",
   ...Object.fromEntries(LADDER_MOD_KEYS.map(k => [`p-ldr${k}`, LADDER_MOD_LABELS[k]])),
   "p-osc2freq": LADDER_MOD_LABELS.osc2freq,
   ...Object.fromEntries(ORACLE_MOD_KEYS.map(k => [`p-orc${k}`, ORACLE_MOD_LABELS[k]])),

@@ -1,6 +1,6 @@
 # Voices and instruments
 
-Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, foundry, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
 
 ## Voice types (`buildVoiceForEngine`, voices.js)
 
@@ -25,7 +25,7 @@ Voice interface: `hit(midi, time, dur, vel, opts?)`, `setParam`,
 
 All engine type `drum-synth`. The three Tone.js analog-mono presets are each
 wrapped in `makePolyPool(size, buildOne)`; the silverbox, the contagion, the hexop, the
-guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold and the trellis are the odd ones out — AudioWorklet models that handle
+guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold, the foundry and the trellis are the odd ones out — AudioWorklet models that handle
 their own voicing (the silverbox, subby and the siege are mono, deliberately; the rest
 polyphonic, the ladder by a switch). See their
 sections below. The guitar, bass, ladder and oracle keep their old Tone builders in voices.js
@@ -56,6 +56,7 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:gloss` | `buildGlossVoice` | 8 (internal), or mono | the hyperpop synth: supersaw swarm, FM plastic, sub, noise, bends, timed stutters, vowels, a 3-band squash, AudioWorklet (`gloss.js`) |
 | `dm:creature` | `buildCreatureVoice` | 6 flocks (internal), or one | up to 48 tiny callers a note, gathering on it or scattering, coupled clocks, AudioWorklet (`creature.js`) |
 | `dm:manifold`  | `buildManifoldVoice`  | 8 (internal), or mono | wave-scanning oscillators through chained mutators and two filters, AudioWorklet (`manifold.js`) |
+| `dm:foundry`   | `buildFoundryVoice`   | mono, or 6 (internal) | the machine synth: eight machines behind one band filter and amp, rate reducer, AudioWorklet (`foundry.js`) |
 | `dm:trellis`   | `buildTrellisVoice`   | 16 (internal) + a bass | a chord synth: one note in, a voiced, performed chord out, AudioWorklet (`trellis.js`) |
 
 ### Patches for the five that had none (`ANALOG_PATCHES`, engineData.js)
@@ -624,6 +625,52 @@ RING (1 x 2), NOISE ────────────────┘
   pressure.
 - A failed worklet falls back to a detuned saw PolySynth through a lowpass.
 - `test/manifold.test.js` renders the processor in Node.
+
+## Foundry (`dm:foundry`, `public/js/foundry.js`)
+
+The machine synth, on the plan of the Elektron Monomachine: a track is one
+voice, its sound is a swappable MACHINE, and every machine meets the same
+filter and amp. The machines' insides, the waves, the patches and the names are
+ours. What the studio already has is left to it: LFOs, parameter locks (lanes
+and p-lock), the arp, the delay and the eq.
+
+```
+MACHINE ─▶ DRIVE ─▶ HIGHPASS (base) ─▶ LOWPASS (base + width) ─▶ AMP ─▶ Σ ─▶ RATE ─▶ knee    x1, or x6
+                       ▲ FILTER ENV (attack, decay) ▲    attack, hold, decay, release
+```
+
+- **shape / edge / body mean what the machine says** (harm / timb / morph).
+  `FOUNDRY_MACHINE_TIPS` (engineData.js) is the one line per machine, shown in
+  the panel under the select (`showFoundryMachine`, render.js) and in the
+  manual; `SLIDER_TIPS` (songBuilder.js) says it to an agent. **A new machine
+  needs** an entry in the tips, in the processor's `MACHINES` and its `switch`,
+  an option in `FOUNDRY_PANEL`, and a row in the test's `PLAIN`.
+- **Every patch must name its machine**, or it plays as a swarm (tested).
+- **The filter is a band**: `base` is a 4-pole highpass from 20Hz over ten
+  octaves, `wid` the octaves (of ten) from it to a 4-pole lowpass. Moving the
+  base moves both. The envelope has a bipolar amount to each. The highpass
+  always runs, at 20Hz at the bottom, and is the DC blocker for the drive and
+  the sync. Key follow moves the base only once the base is off zero.
+- **Chip's edges are found inside the sample**: the wave's jump at a wrap, a
+  pulse's fall or a sync reset each puts half its BLEP on the sample before,
+  so the machine runs one 2x sample late. The saws fall in `chip` and `stack`,
+  since a rising saw blended into a pulse cancels the fundamental.
+- **The table** is sixteen harmonic recipes, eight octaves of each, in 8 bits,
+  built when the module loads. `edge` bends the phase, and the octave is
+  picked for the bent slope.
+- **FM index is capped by pitch** (`indexAt`), so a high note is plainer
+  rather than aliased.
+- **`rate` aliases on purpose**: a sample and hold after the decimator, with
+  nothing in front of it. At zero it is off, not a 24k hold.
+- **Decay at 0.99 and up never decays**; there is no sustain. Mono is legato:
+  overlapping notes slide by the track's glide with no new envelopes.
+- Keys are `fdy` + short key -> `foundry_<short>` / `foundry.<short>`. Sixteen
+  patches (`foundryTone`). Strudel: `s("foundry")`; the portable export is a
+  square, a sine or a saw by machine. `trackRole` calls it a bass when the
+  track or the preset says so.
+- `test/foundry.test.js` renders the processor in Node.
+- **Loading**: Blob-URL registration from `loadWorklet()`; a failure falls
+  back to a saw PolySynth through a lowpass.
 
 ## Trellis (`dm:trellis`, `public/js/trellis.js`)
 
@@ -1918,7 +1965,7 @@ gpattern, gsync, grate` in `t.params`.
 ## Engines catalog (`buildEngineCatalog`)
 
 Groups in order: `plaits` (16) · `drum / synth` (808/909 kit + poly-saw /
-fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + cartridge + gloss + creature + manifold + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
+fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + cartridge + gloss + creature + manifold + foundry + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
 `wavetable` (`wt:akwf`) · `sampler` (single unified entry) · `saved patches`
 (`saved:<name>`) · `midi` · `bus` (the fx bus — not an instrument, see below).
 The engine key string is the source of truth.

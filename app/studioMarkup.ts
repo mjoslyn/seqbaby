@@ -426,6 +426,50 @@ const SQUALL_PANEL = `
           </div>
         </div>`;
 
+// The foundry's panel: the machine synth, in signal order. The four track
+// sliders are the machine's shape / edge / body and the amp's decay. The patch
+// dropdown and the machine's line are filled at runtime; ranges, defaults and
+// option values must match FOUNDRY_NUM_CTLS / _SEL_CTLS in engineData.js
+// (test/foundry.test.js holds them to it). Classes are `p-fdy*`.
+const FOUNDRY_PANEL = `
+        <div class="sq-param-group sq-panel sq-param-group--foundry" hidden>
+          <div class="sq-foundry__row">
+            <span class="sq-foundry__lbl">patch</span>
+            <select class="sq-foundry__tone" title="load a patch: the machine, the four sliders and the whole panel"></select>
+            <select class="p-fdymode" title="mono: one voice, and overlapping notes slide. poly: up to six, and chords play"><option value="mono" selected>mono</option><option value="poly">poly</option></select>
+          </div>
+          <div class="sq-foundry__row">
+            <span class="sq-foundry__lbl">machine</span>
+            <select class="p-fdymachine" title="what makes the sound. Each one gives shape, edge and body its own meaning"><option value="swarm" selected>swarm</option><option value="pulse">pulse</option><option value="stack">stack</option><option value="chip">chip</option><option value="table">table</option><option value="fm">fm</option><option value="strike">strike</option><option value="throat">throat</option></select>
+            <span class="sq-foundry__tip"></span>
+            <label class="sq-foundry__f"><span>tune</span><input class="p-fdytune" type="range" min="-24" max="24" step="0.1" value="0" title="two octaves either way of the note" /></label>
+            <label class="sq-foundry__f"><span>drive</span><input class="p-fdydist" type="range" min="0" max="1" step="0.01" value="0.1" title="a saturator between the machine and the filter" /></label>
+          </div>
+          <div class="sq-foundry__row">
+            <span class="sq-foundry__lbl">filter</span>
+            <label class="sq-foundry__f"><span>base</span><input class="p-fdybase" type="range" min="0" max="1" step="0.01" value="0" title="the bottom of the band: a highpass, 20Hz to 20kHz. Moving it moves the top as well" /></label>
+            <label class="sq-foundry__f"><span>width</span><input class="p-fdywid" type="range" min="0" max="1" step="0.01" value="0.75" title="how far above the base the lowpass sits. All the way up it is open" /></label>
+            <label class="sq-foundry__f"><span>base q</span><input class="p-fdyhpq" type="range" min="0" max="1" step="0.01" value="0" title="resonance at the bottom of the band" /></label>
+            <label class="sq-foundry__f"><span>width q</span><input class="p-fdylpq" type="range" min="0" max="1" step="0.01" value="0.15" title="resonance at the top of the band" /></label>
+            <label class="sq-foundry__f"><span>key</span><input class="p-fdykey" type="range" min="0" max="1" step="0.01" value="0.2" title="how much the band follows the note" /></label>
+          </div>
+          <div class="sq-foundry__row">
+            <span class="sq-foundry__lbl">f env</span>
+            <label class="sq-foundry__f"><span>attack</span><input class="p-fdyfatk" type="range" min="0" max="1" step="0.01" value="0" title="the filter envelope's attack, 1ms to 2s" /></label>
+            <label class="sq-foundry__f"><span>decay</span><input class="p-fdyfdec" type="range" min="0" max="1" step="0.01" value="0.4" title="the filter envelope's decay, 15ms to 6s" /></label>
+            <label class="sq-foundry__f"><span>&gt; base</span><input class="p-fdybofs" type="range" min="-1" max="1" step="0.01" value="0" title="how far the envelope moves the whole band, up or down" /></label>
+            <label class="sq-foundry__f"><span>&gt; width</span><input class="p-fdywofs" type="range" min="-1" max="1" step="0.01" value="0.2" title="how far the envelope moves the top of the band, up or down" /></label>
+          </div>
+          <div class="sq-foundry__row">
+            <span class="sq-foundry__lbl">amp</span>
+            <label class="sq-foundry__f"><span>attack</span><input class="p-fdyatk" type="range" min="0" max="1" step="0.01" value="0" title="the fade in, from a click to 2s" /></label>
+            <label class="sq-foundry__f"><span>hold</span><input class="p-fdyhold" type="range" min="0" max="1" step="0.01" value="0.2" title="how long the note stays full before it decays, up to 2s" /></label>
+            <label class="sq-foundry__f"><span>release</span><input class="p-fdyrel" type="range" min="0" max="1" step="0.01" value="0.2" title="how long it takes to go once the step ends, 6ms to 4s" /></label>
+            <label class="sq-foundry__f"><span>velocity</span><input class="p-fdyvel" type="range" min="0" max="1" step="0.01" value="0.5" title="how much a soft step is quieter and darker than a hard one" /></label>
+            <label class="sq-foundry__f"><span>rate</span><input class="p-fdyrate" type="range" min="0" max="1" step="0.01" value="0" title="sample rate reduction, 24kHz down to 750Hz. All the way down it is off" /></label>
+          </div>
+        </div>`;
+
 // The breath's panel: the wind instruments. The exciter, the body, the
 // breath, the pitch and the section; the four sliders are the tone, the air,
 // the vibrato and the release. The instrument dropdown ships empty and is
@@ -1475,6 +1519,7 @@ ${LANCET_PANEL}
 ${HALO_PANEL}
 ${SIEGE_PANEL}
 ${SQUALL_PANEL}
+${FOUNDRY_PANEL}
 ${ORACLE_PANEL}
 ${AURORA_PANEL}
 ${HELLSINE_PANEL}

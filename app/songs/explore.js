@@ -34,6 +34,7 @@ const NAMED = {
   "dm:halo": "halo",
   "dm:siege": "siege",
   "dm:squall": "squall",
+  "dm:foundry": "foundry",
   "dm:granular": "granular",
   "dm:poly-saw": "poly saw",
   "dm:fm-bell": "fm bell",

@@ -18,6 +18,7 @@ import { buildLancetVoice, LANCET_NUM_KEYS, LANCET_SEL_KEYS } from "./lancet.js"
 import { buildHaloVoice, HALO_NUM_KEYS, HALO_SEL_KEYS } from "./halo.js";
 import { buildSiegeVoice, SIEGE_NUM_KEYS, SIEGE_SEL_KEYS } from "./siege.js";
 import { buildSquallVoice, SQUALL_NUM_KEYS, SQUALL_SEL_KEYS } from "./squall.js";
+import { buildFoundryVoice, FOUNDRY_NUM_KEYS, FOUNDRY_SEL_KEYS } from "./foundry.js";
 import { buildLadderWorkletVoice, LADDER_NUM_KEYS, LADDER_SEL_KEYS } from "./ladder.js";
 import { buildBreathVoice, BREATH_NUM_KEYS, BREATH_SEL_KEYS } from "./breath.js";
 import { buildAuroraVoice, AURORA_NUM_KEYS, AURORA_SEL_KEYS } from "./aurora.js";
@@ -844,6 +845,24 @@ export function buildDrumSynthNode(kind, output) {
         release: (time) => s.triggerRelease(time),
       };
     }
+    // Foundry: eight machines behind one filter, one AudioWorklet (see
+    // foundry.js). The fallback is a saw PolySynth through a
+    // lowpass, never a silent track.
+    case "foundry": {
+      const v = buildFoundryVoice(output);
+      if (v) return v;
+      const lp = new Tone.Filter({ type: "lowpass", frequency: 1800, rolloff: -24 }).connect(output);
+      const s = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "sawtooth" },
+        envelope: { attack: 0.005, decay: 0.4, sustain: 0.5, release: 0.15 },
+      }).connect(lp);
+      s.volume.value = -12;
+      return {
+        nodes: [s, lp],
+        trigger: (note, time, dur, vel) => s.triggerAttackRelease(Tone.Frequency(note, "midi"), dur, time, vel),
+        release: (time) => s.releaseAll(time),
+      };
+    }
     // Squall: the drum machine voice, one AudioWorklet (see squall.js). The
     // fallback is the 909's kick, so a track is never silent.
     case "squall": {
@@ -1594,6 +1613,7 @@ export class DrumSynthVoice {
                      ...VOX_NUM_KEYS, ...VOX_SEL_KEYS, ...VOX_TEXT_KEYS,
                      ...SIEGE_NUM_KEYS, ...SIEGE_SEL_KEYS,
                      ...SQUALL_NUM_KEYS, ...SQUALL_SEL_KEYS,
+                     ...FOUNDRY_NUM_KEYS, ...FOUNDRY_SEL_KEYS,
                      ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS,
                      ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
                      ...AURORA_NUM_KEYS, ...AURORA_SEL_KEYS,
