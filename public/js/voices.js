@@ -28,6 +28,7 @@ import { buildCartridgeVoice, CARTRIDGE_NUM_KEYS, CARTRIDGE_SEL_KEYS } from "./c
 import { buildGlossVoice, GLOSS_NUM_KEYS, GLOSS_SEL_KEYS } from "./gloss.js";
 import { buildCreatureVoice, CREATURE_NUM_KEYS, CREATURE_SEL_KEYS } from "./creature.js";
 import { buildManifoldVoice, MANIFOLD_NUM_KEYS, MANIFOLD_SEL_KEYS } from "./manifold.js";
+import { buildLeviathanVoice, LEVIATHAN_NUM_KEYS, LEVIATHAN_SEL_KEYS } from "./leviathan.js";
 import { buildVoiceFilter } from "./voiceFilter.js";
 import { VOICE_FILTER_NUM_KEYS, VOICE_FILTER_SEL_KEYS } from "./engineData.js";
 import { buildTrellisVoice, TRELLIS_NUM_KEYS, TRELLIS_SEL_KEYS } from "./trellis.js";
@@ -906,6 +907,24 @@ export function buildDrumSynthNode(kind, output) {
         release: (time) => s.releaseAll(time),
       };
     }
+    // Leviathan: wavetables in unison, two filters and a synced wobble in one
+    // AudioWorklet (see leviathan.js). The fallback
+    // is a detuned saw PolySynth through a lowpass, never a silent track.
+    case "leviathan": {
+      const v = buildLeviathanVoice(output);
+      if (v) return v;
+      const lp = new Tone.Filter({ type: "lowpass", frequency: 1800, rolloff: -24 }).connect(output);
+      const s = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "fatsawtooth", count: 3, spread: 18 },
+        envelope: { attack: 0.01, decay: 0.4, sustain: 0.7, release: 0.3 },
+      }).connect(lp);
+      s.volume.value = -12;
+      return {
+        nodes: [s, lp],
+        trigger: (note, time, dur, vel) => s.triggerAttackRelease(Tone.Frequency(note, "midi"), dur, time, vel),
+        release: (time) => s.releaseAll(time),
+      };
+    }
     // Trellis: the chord synth, one note in and a chord out, in one
     // AudioWorklet — see trellis.js. The fallback is a plain PolySynth on the
     // step's own notes: no chords, but never a silent track.
@@ -1622,6 +1641,7 @@ export class DrumSynthVoice {
                      ...GLOSS_NUM_KEYS, ...GLOSS_SEL_KEYS,
                      ...CREATURE_NUM_KEYS, ...CREATURE_SEL_KEYS,
                      ...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS,
+                     ...LEVIATHAN_NUM_KEYS, ...LEVIATHAN_SEL_KEYS,
                      ...TRELLIS_NUM_KEYS, ...TRELLIS_SEL_KEYS,
                      ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
                      ...LANCET_NUM_KEYS, ...LANCET_SEL_KEYS,

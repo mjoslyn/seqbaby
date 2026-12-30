@@ -137,7 +137,7 @@ is for, what makes it sound played and what makes it sound cheap) and a
 - **analog**: `dm:oracle`, `dm:trellis`, `dm:ladder`, `dm:contagion`, `dm:drift`,
   `dm:silverbox`, `dm:sub`, `dm:snarl`. Synths with drift, filters and
   envelopes of their own: the default for any synth part.
-- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:cartridge`, `dm:gloss`, `dm:creature`, `dm:aurora`, `dm:manifold`, `dm:foundry`,
+- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:cartridge`, `dm:gloss`, `dm:creature`, `dm:aurora`, `dm:manifold`, `dm:foundry`, `dm:leviathan`,
   plaits 1..10 and 12.
   Clean and exact; give them velocity, chorus and space.
 - **raw**: `plaits:0`, `dm:poly-saw`, `dm:pad`, `dm:fm-bell`, `wt:akwf`.
@@ -278,6 +278,16 @@ most; the kit comes from the bundled samples and the drum engines.
   `hornet`, `ghost mallet`, `worn cassette` (lo-fi pad), `ice lattice`), then make it move: an LFO or a lane on harm (the
   scan) or morph (the mutate amount), or `mfdescan` so each note travels.
   Parked still it is only a digital synth.
+- `dm:leviathan`: a huge wavetable synth, for the bass that carries a drop
+  (dubstep, drum and bass, electro house), wide saw leads, stabs and moving
+  pads. A preset first (`deep wobble`, `jaw`, `step beast`, `tar pit` (reese),
+  `torn sheet`, `iron throat`, `sub floor`, `short fuse`, `wide open` (saw
+  lead), `hall of saws` (stab), `sleeping giant` (pad), `glass scales`, `gated
+  tide`, `ring wraith`, `bent siren`, `howl`). harm scans the table, morph is
+  the wobble's depth, `lvnrate` its speed. Write LONG notes and let the wobble
+  make the rhythm, then change `lvnrate` or the preset between phrases; the
+  same eighths for a whole song is the cliche. Osc 3 is its sub: do not put
+  another sub under it.
 - `dm:foundry`: a cold digital mono synth with eight machines
   (`fdymachine`), for electro, IDM, techno and synth pop basses, leads and
   stabs. A preset first (`cold swarm`, `swarm bass`, `pulse bass`, `thin

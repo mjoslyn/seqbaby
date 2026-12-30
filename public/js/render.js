@@ -25,6 +25,7 @@ import { GLOSS_DEFAULTS, GLOSS_NUM_KEYS, GLOSS_SEL_KEYS, GLOSS_STUT_TIPS, GLOSS_
 import { CREATURE_DEFAULTS, CREATURE_NUM_KEYS, CREATURE_SEL_KEYS, CREATURE_TIME_TIPS, CREATURE_TONE_NAMES, creatureTone, creatureToneDescription } from "./creature.js";
 import { HELLSINE_DEFAULTS, HELLSINE_NUM_KEYS, HELLSINE_SEL_KEYS, HELLSINE_STAGE_TIPS, HELLSINE_TONE_NAMES, hellsineTone, hellsineToneDescription } from "./hellsine.js";
 import { MANIFOLD_DEFAULTS, MANIFOLD_NUM_KEYS, MANIFOLD_SEL_KEYS, MANIFOLD_MUT_TIPS, MANIFOLD_TONE_NAMES, manifoldTone, manifoldToneDescription } from "./manifold.js";
+import { LEVIATHAN_DEFAULTS, LEVIATHAN_NUM_KEYS, LEVIATHAN_SEL_KEYS, LEVIATHAN_TABLE_TIPS, LEVIATHAN_TONE_NAMES, leviathanTone, leviathanToneDescription } from "./leviathan.js";
 import { TRELLIS_DEFAULTS, TRELLIS_ENGINE_TIPS, TRELLIS_NUM_KEYS, TRELLIS_PLAY_TIPS, TRELLIS_SEL_KEYS, TRELLIS_TONE_NAMES, trellisTone, trellisToneDescription } from "./trellis.js";
 import { euclideanRhythm, refreshEuclidUI, renderEuclidPanel, wireEuclidPanel } from "./euclid.js";
 import { refreshChanceUI, renderChancePanel, wireChancePanel } from "./chance.js";
@@ -269,6 +270,7 @@ export function syncTrackSoundUI(t) {
                    ...GLOSS_NUM_KEYS, ...GLOSS_SEL_KEYS,
                    ...CREATURE_NUM_KEYS, ...CREATURE_SEL_KEYS,
                    ...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS,
+                   ...LEVIATHAN_NUM_KEYS, ...LEVIATHAN_SEL_KEYS,
                    ...TRELLIS_NUM_KEYS, ...TRELLIS_SEL_KEYS,
                    ...BREATH_NUM_KEYS, ...BREATH_SEL_KEYS,
                    ...VOICE_FILTER_NUM_KEYS, ...VOICE_FILTER_SEL_KEYS,
@@ -613,6 +615,30 @@ export function syncManifoldPanel(t) {
   const root = t._manifoldGroupEl || t.el?.querySelector(".sq-param-group--manifold");
   if (root) {
     for (const k of [...MANIFOLD_NUM_KEYS, ...MANIFOLD_SEL_KEYS]) {
+      const el = root.querySelector(`.p-${k}`);
+      if (el && t.params[k] != null) el.value = t.params[k];
+    }
+  }
+  const timbre = t._timbreGroupEl || t.el;
+  for (const k of ["harm", "timb", "morph", "decay"]) {
+    const el = timbre?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+  const mix = t._oscMixGroupEl || t.el;
+  for (const k of ["osc1", "osc2", "osc3", "osc4"]) {
+    const el = mix?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+}
+
+/**
+ * The same, for the leviathan's panel.
+ * @param {Track} t
+ */
+export function syncLeviathanPanel(t) {
+  const root = t._leviathanGroupEl || t.el?.querySelector(".sq-param-group--leviathan");
+  if (root) {
+    for (const k of [...LEVIATHAN_NUM_KEYS, ...LEVIATHAN_SEL_KEYS]) {
       const el = root.querySelector(`.p-${k}`);
       if (el && t.params[k] != null) el.value = t.params[k];
     }
@@ -1289,6 +1315,20 @@ export function renderTrack(t) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.value = t.params[k] ?? MANIFOLD_DEFAULTS[k];
   }
+  const leviathanToneSel = node.querySelector(".sq-leviathan__tone");
+  if (leviathanToneSel && !leviathanToneSel.options.length) {
+    for (const name of ["", ...LEVIATHAN_TONE_NAMES]) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = name || "—";
+      o.title = leviathanToneDescription(name);
+      leviathanToneSel.appendChild(o);
+    }
+  }
+  for (const k of [...LEVIATHAN_NUM_KEYS, ...LEVIATHAN_SEL_KEYS]) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.value = t.params[k] ?? LEVIATHAN_DEFAULTS[k];
+  }
   const ladderToneSel = node.querySelector(".sq-ladder__tone");
   if (ladderToneSel && !ladderToneSel.options.length) {
     for (const name of ["", ...LADDER_TONE_NAMES]) {
@@ -1853,6 +1893,30 @@ export function renderTrack(t) {
       setStatus(`manifold "${name}": ${manifoldToneDescription(name)}`);
     });
   }
+  // The leviathan: the tables, the warp, both filters, the wobble, the amp, and
+  // the patches.
+  for (const k of LEVIATHAN_NUM_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("input", e => setParam(t, k, Number(e.target.value)));
+  }
+  for (const k of LEVIATHAN_SEL_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("change", e => {
+      setParam(t, k, e.target.value);
+      if (k.startsWith("lvntab")) setStatus(`osc ${k.slice(-1)}, ${e.target.value}: ${LEVIATHAN_TABLE_TIPS[e.target.value] ?? ""}`);
+    });
+  }
+  if (leviathanToneSel) {
+    leviathanToneSel.addEventListener("change", e => {
+      const name = e.target.value;
+      const tone = leviathanTone(name);
+      if (!tone) return;
+      for (const [key, val] of Object.entries(tone)) setParam(t, key, val);
+      syncLeviathanPanel(t);
+      refreshParamIndicators(t);
+      setStatus(`leviathan "${name}": ${leviathanToneDescription(name)}`);
+    });
+  }
   // The ladder: the envelope, the modulation, the patch knobs, the switches, and
   // the patches. (The oscillator bank's own controls are wired above with
   // the osc1range / osc1wave / osc2freq / noise keys.)
@@ -2163,6 +2227,7 @@ export function renderTrack(t) {
   t._glossGroupEl  = node.querySelector(".sq-param-group--gloss");
   t._creatureGroupEl  = node.querySelector(".sq-param-group--creature");
   t._manifoldGroupEl  = node.querySelector(".sq-param-group--manifold");
+  t._leviathanGroupEl  = node.querySelector(".sq-param-group--leviathan");
   t._trellisGroupEl   = node.querySelector(".sq-param-group--trellis");
   t._breathGroupEl    = node.querySelector(".sq-param-group--breath");
   t._granGroupEl    = node.querySelector(".sq-param-group--granular");
@@ -2178,7 +2243,7 @@ export function renderTrack(t) {
                     t._ladderOscGroupEl, t._silverboxGroupEl, t._contagionGroupEl,
                     ...Object.values(t._patchGroupEls),
                     t._hexopGroupEl, t._guitarGroupEl, t._bassGroupEl, t._subGroupEl,
-                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._squallGroupEl, t._foundryGroupEl, t._oracleGroupEl, t._auroraGroupEl, t._hellsineGroupEl, t._cartridgeGroupEl, t._glossGroupEl, t._creatureGroupEl, t._manifoldGroupEl, t._trellisGroupEl, t._breathGroupEl, t._granGroupEl]) {
+                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._squallGroupEl, t._foundryGroupEl, t._oracleGroupEl, t._auroraGroupEl, t._hellsineGroupEl, t._cartridgeGroupEl, t._glossGroupEl, t._creatureGroupEl, t._manifoldGroupEl, t._leviathanGroupEl, t._trellisGroupEl, t._breathGroupEl, t._granGroupEl]) {
     if (el) el.dataset.trackId = String(t.id);
   }
 

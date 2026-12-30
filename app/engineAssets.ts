@@ -130,6 +130,7 @@ export const ENGINE_MODULES = [
   "gloss.js",
   "creature.js",
   "manifold.js",
+  "leviathan.js",
   "trellis.js",
   "voiceFilter.js",
   "paramHold.js",

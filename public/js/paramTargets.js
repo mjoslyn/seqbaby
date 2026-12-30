@@ -20,6 +20,7 @@ import { CARTRIDGE_MOD_KEYS, CARTRIDGE_MOD_LABELS } from "./engineData.js";
 import { GLOSS_MOD_KEYS, GLOSS_MOD_LABELS } from "./engineData.js";
 import { CREATURE_MOD_KEYS, CREATURE_MOD_LABELS } from "./engineData.js";
 import { MANIFOLD_MOD_KEYS, MANIFOLD_MOD_LABELS } from "./engineData.js";
+import { LEVIATHAN_MOD_KEYS, LEVIATHAN_MOD_LABELS } from "./engineData.js";
 import { TRELLIS_MOD_KEYS, TRELLIS_MOD_LABELS } from "./engineData.js";
 import { VOICE_FILTER_MODS, BREATH_MOD_KEYS, BREATH_MOD_LABELS } from "./engineData.js";
 import { GUITAR_MOD_KEYS, GUITAR_MOD_LABELS } from "./guitar.js";
@@ -125,6 +126,7 @@ for (const k of CARTRIDGE_MOD_KEYS) def(`p-crt${k}`, `cartridge_${k}`, `cartridg
 for (const k of GLOSS_MOD_KEYS) def(`p-gls${k}`, `gloss_${k}`, `gloss.${k}`);
 for (const k of CREATURE_MOD_KEYS) def(`p-cre${k}`, `creature_${k}`, `creature.${k}`);
 for (const k of MANIFOLD_MOD_KEYS) def(`p-mfd${k}`, `manifold_${k}`, `manifold.${k}`);
+for (const k of LEVIATHAN_MOD_KEYS) def(`p-lvn${k}`, `leviathan_${k}`, `leviathan.${k}`);
 // The trellis — likewise, `p-trl*`.
 for (const k of TRELLIS_MOD_KEYS) def(`p-trl${k}`, `trellis_${k}`, `trellis.${k}`);
 // Euclid's three counts — one list, three namespaces, as in hexop.js.
@@ -408,6 +410,8 @@ export const CONTROL_LABELS = {
   "p-sgemode": "drive type", "p-sgegate": "trig or gate", "p-sgehpf": "low cut", "p-sgelock": "pitch lock", "sq-siege__tone": "siege kick",
   "p-squwave1": "osc 1 wave", "p-squwave2": "osc 2 wave", "p-squsync": "osc sync", "p-squhit1": "digital hit 1", "p-squhit2": "digital hit 2", "p-squgate": "trig or gate", "p-squvoice": "mono or poly", "sq-squall__tone": "squall patch",
   "p-fdymachine": "machine", "p-fdymode": "mono or poly", "sq-foundry__tone": "foundry patch",
+  "p-lvntab1": "osc 1 table", "p-lvntab2": "osc 2 table", "p-lvntab3": "osc 3 table", "p-lvnwmode": "warp type", "p-lvntype1": "filter 1 type", "p-lvntype2": "filter 2 type",
+  "p-lvnroute": "filter routing", "p-lvnwave": "wobble shape", "p-lvnrate": "wobble rate", "p-lvnmode": "mono or poly", "sq-leviathan__tone": "leviathan patch",
   ...Object.fromEntries(LADDER_MOD_KEYS.map(k => [`p-ldr${k}`, LADDER_MOD_LABELS[k]])),
   "p-osc2freq": LADDER_MOD_LABELS.osc2freq,
   ...Object.fromEntries(ORACLE_MOD_KEYS.map(k => [`p-orc${k}`, ORACLE_MOD_LABELS[k]])),
@@ -420,6 +424,7 @@ export const CONTROL_LABELS = {
   ...Object.fromEntries(GLOSS_MOD_KEYS.map(k => [`p-gls${k}`, GLOSS_MOD_LABELS[k]])),
   ...Object.fromEntries(CREATURE_MOD_KEYS.map(k => [`p-cre${k}`, CREATURE_MOD_LABELS[k]])),
   ...Object.fromEntries(MANIFOLD_MOD_KEYS.map(k => [`p-mfd${k}`, MANIFOLD_MOD_LABELS[k]])),
+  ...Object.fromEntries(LEVIATHAN_MOD_KEYS.map(k => [`p-lvn${k}`, LEVIATHAN_MOD_LABELS[k]])),
   "p-hsnmode": "poly or mono", "p-hsnstage": "drive stage", "sq-hellsine__tone": "hellsine patch",
   "p-crtmode": "poly or mono", "p-crtarp": "arp", "p-crtint2": "pulse 2's interval", "p-crtwave": "the wave channel's wave",
   "p-crtoct3": "the wave channel's octave", "p-crtnoise": "noise loop", "sq-cartridge__tone": "cartridge patch",

@@ -55,6 +55,7 @@ const EMULATORS = [
   ["cartridge", "the sound chip out of a game console. two pulse waves, a wave drawn in 32 steps, and noise, with chords raced through one note at a time, zaps, coins and an echo. a whole game soundtrack, drums included."],
   ["creature", "a flock of up to forty-eight tiny callers, pinging, chirping, buzzing and dripping. they scatter over two octaves or gather on your note, and fall into step like fireflies. rain, crickets, a cloud that snaps into a chord."],
   ["gloss", "the hyperpop synth. a swarm of saws, a lump of plastic and a sub, squealing up into their notes, stuttering in time, talking in vowels, then squashed flat until it shines."],
+  ["leviathan", "the big wavetable synth, on the plan of Massive. growling, talking, tearing basses that wobble in time, or in eight steps you draw. seven copies wide on top, solid underneath, two filters and a feedback loop."],
   ["foundry", "a cold digital mono synth, on the plan of the Monomachine. eight machines to swap between: a saw swarm, a pulse, chords from one finger, a synced chip, digital waves, two kinds of fm, a robot throat. one sliding filter behind them all."],
   ["manifold", "a polysynth that scans through banks of waves, with two mutators on each oscillator to bend them: fm, sync, a stack of five, a squeeze. two filters after that. pads that keep moving, glass bells, torn leads."],
   ["trellis", "a chord synth. play one note and get the whole chord, in key, with a bass under it. a dial moves the voicing, and it strums, rakes, arpeggiates or stabs."],

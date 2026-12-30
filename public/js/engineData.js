@@ -217,6 +217,18 @@ export const ENGINE_MACRO_TIPS = {
       osc4: "level of the noise source",
     },
   },
+  "dm:leviathan": {
+    harm: "scans oscillator 1 through its wavetable. Oscillator 2 moves with it, as far off as the panel sets",
+    timb: "filter 1's cutoff, 20Hz to 20kHz, and the open end of the wobble, which only pulls down from here",
+    morph: "how deep the wobble goes. Its shape, its rate and what it moves are the panel's",
+    decay: "how long each note falls to its sustain, 30ms to 4.5s. The attack, sustain and release are the panel's",
+    osc: {
+      osc1: "level of oscillator 1, the one the position slider scans",
+      osc2: "level of oscillator 2, tuned and placed by the panel",
+      osc3: "level of oscillator 3, one plain copy down the middle, an octave down unless the panel moves it",
+      osc4: "level of the noise source",
+    },
+  },
   "dm:manifold": {
     harm: "scans oscillator 1 through the eight waves of its bank, each melting into the next. The bank is the panel's",
     timb: "filter 1's cutoff, 20Hz to 20kHz. On the vowel filter it moves through u, o, a, e, i instead",
@@ -386,6 +398,9 @@ export const ANALOG_ENGINES = [
   // The machine synth: eight machines behind one band filter and amp, one voice
   // or six (foundry.js).
   { key: "dm:foundry",   label: "foundry",         defaultNote: 48, poly: true, melodic: true },
+  // The wavetable bass monster: three wavetable oscillators in unison, a warp,
+  // a mod oscillator, feedback, two filters, a synced wobble (leviathan.js).
+  { key: "dm:leviathan", label: "leviathan",       defaultNote: 36, poly: true, melodic: true },
   // One note in, a chord out: a chord synth with a voicing dial, strums, arps
   // and a bass of its own (trellis.js).
   { key: "dm:trellis",   label: "trellis",         defaultNote: 60, poly: true, melodic: true },
@@ -620,6 +635,7 @@ export function engineSliderLabels(engineKey) {
     case "dm:oracle":    return { harm: "detune",   timb: "shape",  morph: "drive",     decay: "decay" };
     case "dm:manifold":  return { harm: "scan",     timb: "cutoff", morph: "mutate",    decay: "decay" };
     case "dm:foundry":   return { harm: "shape",    timb: "edge",   morph: "body",      decay: "decay" };
+    case "dm:leviathan": return { harm: "position", timb: "cutoff", morph: "wobble",    decay: "decay" };
     case "dm:hellsine":  return { harm: "drive",    timb: "tone",   morph: "fold",      decay: "decay" };
     case "dm:creature":     return { harm: "count",    timb: "flock",  morph: "chatter",   decay: "length" };
     case "dm:gloss":     return { harm: "swarm",    timb: "bright", morph: "squash",    decay: "decay" };
@@ -4369,6 +4385,190 @@ export function manifoldTone(name) {
   return out;
 }
 
+// ---- leviathan (leviathan.js) --------------------------------------------------
+// The wavetable bass monster's panel. The four track sliders are oscillator 1's
+// place in its table, filter 1's cutoff, the wobble's depth and the decay, the
+// mixer row the three oscillators and the noise; the rest is `lvn` + short key ->
+// `leviathan_<short>` / `leviathan.<short>`.
+
+/** Numeric panel controls: [short key, min, max, default, label]. */
+export const LEVIATHAN_NUM_CTLS = [
+  ["pos2",  -1, 1, 0.15, "osc 2 position"],
+  ["tune2", -24, 24, 0, "osc 2 tune"],
+  ["fine2", -50, 50, 7, "osc 2 fine"],
+  ["pos3",  0, 1, 0, "osc 3 position"],
+  ["tune3", -24, 24, -12, "osc 3 tune"],
+  ["warp",  0, 1, 0, "warp"],
+  ["uni",   1, 7, 3, "unison"],
+  ["det",   0, 1, 0.25, "detune"],
+  ["width", 0, 1, 0.5, "width"],
+  ["mtune", -24, 36, 12, "mod osc tune"],
+  ["pm",    0, 1, 0, "phase mod"],
+  ["ring",  0, 1, 0, "ring mod"],
+  ["reso",  0, 1, 0.2, "filter 1 resonance"],
+  ["fenv",  -1, 1, 0.25, "envelope to cutoff"],
+  ["fatk",  0, 1, 0, "filter attack"],
+  ["fdec",  0, 1, 0.4, "filter decay"],
+  ["epos",  -1, 1, 0, "envelope to position"],
+  ["key",   0, 1, 0.3, "filter key follow"],
+  ["cut2",  0, 1, 0.5, "filter 2 cutoff"],
+  ["reso2", 0, 1, 0.1, "filter 2 resonance"],
+  ["fb",    0, 1, 0, "feedback"],
+  ["wcut",  0, 1, 0.7, "wobble to cutoff"],
+  ["wpos",  -1, 1, 0.2, "wobble to position"],
+  ["st1",   0, 1, 1, "wobble step 1"],
+  ["st2",   0, 1, 0.3, "wobble step 2"],
+  ["st3",   0, 1, 0.7, "wobble step 3"],
+  ["st4",   0, 1, 0, "wobble step 4"],
+  ["st5",   0, 1, 1, "wobble step 5"],
+  ["st6",   0, 1, 0.5, "wobble step 6"],
+  ["st7",   0, 1, 0.2, "wobble step 7"],
+  ["st8",   0, 1, 0.8, "wobble step 8"],
+  ["atk",   0, 1, 0, "attack"],
+  ["sus",   0, 1, 0.8, "sustain"],
+  ["rel",   0, 1, 0.2, "release"],
+  ["vel",   0, 1, 0.5, "velocity amount"],
+  ["drive", 0, 1, 0.2, "drive"],
+];
+
+/** The wavetables, and what a scan through each one does. */
+export const LEVIATHAN_TABLE_TIPS = {
+  plain: "sine, triangle, saw, square, thin pulse",
+  growl: "phase modulation, deeper all the way: a throat opening",
+  talk:  "two formants passing each other: vowels",
+  rip:   "a hard sync sweep: tearing",
+  grind: "a triangle folded over and over: metal and grit",
+  shard: "a sine in fewer and fewer steps: digital edges",
+  reed:  "one bump a cycle, narrowing: soft to buzzing",
+  hive:  "a comb moving over a bright wave: phasing",
+};
+const LEVIATHAN_TABLES = Object.keys(LEVIATHAN_TABLE_TIPS);
+
+/** Select controls: [short key, default, [values]]. */
+export const LEVIATHAN_SEL_CTLS = [
+  ["tab1",  "growl",  LEVIATHAN_TABLES],
+  ["tab2",  "plain",  LEVIATHAN_TABLES],
+  ["tab3",  "plain",  LEVIATHAN_TABLES],
+  ["wmode", "bend",   ["bend", "sync", "squash"]],
+  ["type1", "low",    ["low", "band", "high", "notch", "comb"]],
+  ["type2", "off",    ["off", "low", "band", "high", "notch", "comb"]],
+  ["route", "series", ["series", "parallel"]],
+  ["wave",  "sine",   ["sine", "fall", "rise", "square", "steps"]],
+  ["rate",  "1/8",    ["1/1", "1/2", "1/4", "1/4t", "1/8", "1/8t", "1/16", "1/16t", "1/32"]],
+  ["mode",  "mono",   ["mono", "poly"]],
+];
+
+export const LEVIATHAN_MOD_KEYS = LEVIATHAN_NUM_CTLS.map(c => c[0]);
+export const LEVIATHAN_NUM_KEYS = LEVIATHAN_MOD_KEYS.map(k => `lvn${k}`);
+export const LEVIATHAN_SEL_KEYS = LEVIATHAN_SEL_CTLS.map(c => `lvn${c[0]}`);
+
+export const LEVIATHAN_MOD_RANGE = Object.fromEntries(LEVIATHAN_NUM_CTLS.map(c => [c[0], [c[1], c[2]]]));
+
+export const LEVIATHAN_MOD_LABELS = Object.fromEntries(
+  LEVIATHAN_NUM_CTLS.map(([k, , , , label]) => [k, `leviathan ${label}`]));
+
+export const LEVIATHAN_DEFAULTS = {
+  ...Object.fromEntries(LEVIATHAN_NUM_CTLS.map(c => [`lvn${c[0]}`, c[3]])),
+  ...Object.fromEntries(LEVIATHAN_SEL_CTLS.map(c => [`lvn${c[0]}`, c[1]])),
+};
+
+/** A 0..1 lane value in this control's own units. @param {string} k short key */
+export function leviathanFromUnit(k, u) {
+  const [lo, hi] = LEVIATHAN_MOD_RANGE[k] ?? [0, 1];
+  return lo + Math.max(0, Math.min(1, u)) * (hi - lo);
+}
+
+// Each patch: a line about it, the four sliders [position, cutoff, wobble,
+// decay], the mixer [osc 1, osc 2, osc 3, noise], and the panel where it
+// differs from the defaults. leviathanTone fills the rest in.
+const LEVIATHAN_TONES = {
+  "deep wobble": {
+    d: "a growl opening and closing on the eighths over a steady sub. Hold long notes",
+    s: [0.45, 0.62, 0.9, 0.5], m: [0.6, 0.4, 0.5, 0], p: { tab2: "rip", wcut: 0.85, wpos: 0.35, reso: 0.35, sus: 1, drive: 0.4 },
+  },
+  "jaw": {
+    d: "vowels chewing in triplets, fed back into themselves",
+    s: [0.5, 0.66, 1, 0.5], m: [0.65, 0.3, 0.45, 0], p: { tab1: "talk", tab2: "growl", rate: "1/8t", wcut: 0.5, wpos: 0.8, fb: 0.35, uni: 1, sus: 1, drive: 0.55 },
+  },
+  "step beast": {
+    d: "eight drawn steps moving the cutoff and the table on the sixteenths. Change the steps",
+    s: [0.55, 0.7, 1, 0.5], m: [0.6, 0.45, 0.45, 0], p: { tab1: "grind", tab2: "talk", wave: "steps", rate: "1/16", wcut: 0.7, wpos: 0.5, reso: 0.4, sus: 1, drive: 0.5 },
+  },
+  "tar pit": {
+    d: "the reese: detuned saws beating slowly behind a notch, a sine underneath",
+    s: [0.4, 0.55, 0, 0.6], m: [0.6, 0.55, 0.5, 0], p: { tab1: "plain", pos2: 0, fine2: -18, uni: 2, det: 0.35, width: 0.4, type2: "notch", cut2: 0.52, reso2: 0.1, sus: 1, drive: 0.45 },
+  },
+  "torn sheet": {
+    d: "a sync sweep falling through every note, mono, loud in the middle",
+    s: [0.35, 0.8, 0, 0.5], m: [0.65, 0.35, 0.3, 0], p: { tab1: "rip", tab2: "rip", epos: 0.6, fdec: 0.5, fenv: 0.15, sus: 0.8, drive: 0.4 },
+  },
+  "iron throat": {
+    d: "a folded wave through a comb filter tuned near the note: pipes and engines",
+    s: [0.5, 0.6, 0.3, 0.5], m: [0.6, 0.3, 0.4, 0.15], p: { tab1: "grind", tab2: "hive", type2: "comb", cut2: 0.42, reso2: 0.7, rate: "1/4", wpos: 0.4, wcut: 0.3, sus: 1, drive: 0.4 },
+  },
+  "sub floor": {
+    d: "oscillator 3 alone, with a little bump above it so a small speaker hears it",
+    s: [0.1, 0.42, 0, 0.7], m: [0.18, 0, 0.9, 0], p: { tab1: "reed", uni: 1, tune3: 0, fenv: 0.15, fdec: 0.25, sus: 1, drive: 0.3 },
+  },
+  "short fuse": {
+    d: "a plucked bass, the filter shut before the step is over",
+    s: [0.45, 0.3, 0, 0.36], m: [0.6, 0.4, 0.5, 0], p: { tab1: "plain", tab2: "growl", fenv: 0.65, fdec: 0.28, reso: 0.35, sus: 0, rel: 0.15, uni: 1, drive: 0.35 },
+  },
+  "wide open": {
+    d: "seven saws a side of the note, bright and level: the festival lead. Poly",
+    s: [0.41, 0.88, 0, 0.6], m: [0.6, 0.5, 0.2, 0.1], p: { mode: "poly", tab1: "plain", pos2: 0, tune2: 12, uni: 7, det: 0.45, width: 1, fenv: 0.1, sus: 0.9, rel: 0.35, drive: 0.15 },
+  },
+  "hall of saws": {
+    d: "a big chord stab, wide on top and solid underneath, gone in half a beat",
+    s: [0.42, 0.45, 0, 0.42], m: [0.6, 0.5, 0.35, 0.1], p: { mode: "poly", tab1: "plain", tab2: "hive", uni: 5, det: 0.4, width: 0.9, fenv: 0.55, fdec: 0.4, sus: 0.15, rel: 0.35, drive: 0.3 },
+  },
+  "sleeping giant": {
+    d: "a slow pad drifting through a comb over two bars, a wave a beat",
+    s: [0.35, 0.55, 0.45, 0.8], m: [0.55, 0.5, 0.3, 0.12], p: { mode: "poly", tab1: "hive", tab2: "reed", uni: 5, det: 0.35, width: 1, rate: "1/1", wcut: 0.45, wpos: 0.6, atk: 0.68, rel: 0.7, fatk: 0.6, fdec: 0.8, sus: 0.9, drive: 0.1 },
+  },
+  "glass scales": {
+    d: "a stepped sine with a phase mod two octaves up, plucked: cold bells",
+    s: [0.25, 0.75, 0, 0.55], m: [0.6, 0.3, 0, 0], p: { mode: "poly", tab1: "shard", tab2: "plain", pos2: -0.25, tune2: 12, mtune: 24, pm: 0.5, uni: 2, det: 0.2, width: 0.8, fenv: 0.3, sus: 0, rel: 0.6, drive: 0 },
+  },
+  "gated tide": {
+    d: "a held chord chopped by the steps, sixteenths, open or shut",
+    s: [0.45, 0.72, 1, 0.8], m: [0.6, 0.5, 0.25, 0.1], p: { mode: "poly", tab1: "plain", tab2: "hive", wave: "steps", rate: "1/16", wcut: 1, wpos: 0, st1: 1, st2: 0, st3: 1, st4: 0.6, st5: 0, st6: 1, st7: 0, st8: 0.7, uni: 5, width: 0.9, sus: 1, rel: 0.3 },
+  },
+  "ring wraith": {
+    d: "vowels ring modulated off the scale, highpassed: a thin, wrong lead",
+    s: [0.6, 0.35, 0.4, 0.6], m: [0.65, 0.35, 0, 0.1], p: { tab1: "talk", tab2: "shard", type1: "high", mtune: 7, ring: 0.7, rate: "1/4t", wcut: 0.2, wpos: 0.6, sus: 0.9, rel: 0.4, drive: 0.35 },
+  },
+  "bent siren": {
+    d: "one voice, a bandpass whistling through a bent wave. Overlap notes and add glide",
+    s: [0.5, 0.62, 0.2, 0.6], m: [0.65, 0.45, 0, 0], p: { tab1: "rip", tab2: "reed", warp: 0.55, type1: "band", reso: 0.45, uni: 3, det: 0.3, width: 0.6, sus: 1, rel: 0.3, drive: 0.4 },
+  },
+  "howl": {
+    d: "all the feedback, a comb, noise: a texture that dies with the step",
+    s: [0.7, 0.55, 0.6, 0.7], m: [0.5, 0.4, 0.3, 0.5], p: { tab1: "grind", tab2: "rip", fb: 0.9, type1: "band", type2: "comb", cut2: 0.5, reso2: 0.6, route: "parallel", rate: "1/2", wpos: -0.5, reso: 0.5, sus: 1, rel: 0.4, drive: 0.6 },
+  },
+};
+
+export const LEVIATHAN_TONE_NAMES = Object.keys(LEVIATHAN_TONES);
+
+/** One line saying what a patch is reaching for. @param {string} name */
+export function leviathanToneDescription(name) { return LEVIATHAN_TONES[name]?.d ?? ""; }
+
+/**
+ * A patch as a complete set of track params: every panel control, the four
+ * track sliders and the mixer.
+ * @param {string} name
+ * @returns {Record<string, number|string>|null}
+ */
+export function leviathanTone(name) {
+  const v = LEVIATHAN_TONES[name];
+  if (!v) return null;
+  const out = { ...LEVIATHAN_DEFAULTS };
+  for (const [k, val] of Object.entries(v.p)) out[`lvn${k}`] = val;
+  [out.harm, out.timb, out.morph, out.decay] = v.s;
+  [out.osc1, out.osc2, out.osc3, out.osc4] = v.m;
+  return out;
+}
+
 // ---- trellis (trellis.js) ---------------------------------------------------
 // A chord synth: one note in, a chord out. The four track sliders are the
 // voicing dial, the tone, the ensemble and the decay; the panel picks which
@@ -4925,6 +5125,7 @@ export const ENGINE_CHARACTER = {
   "dm:aurora": { kind: "digital", sound: "the pad synth: two morphing wavetable layers (analog, strings, vocal, glass, sweep) in a drifting swarm, tuned air, a warm stereo filter, swells drawn to the length of the note, its own ensemble and shimmering space", use: "lush pads, swells into a drop, reverse chords before a downbeat, cinematic and ambient beds, string and choir pads", human: "a preset first; long tied notes, a bar or more, chords spread between C3 and C5; aurshape hairpin or reverse for a swell that lands on the bar; slow lanes on the wave and the brightness; aurspace lower when the rack or a bus already has a reverb", cheap: "short steps with a long release (everything smears); space, shimmer and air all high under a busy mix; close triads in octave 5" },
   "dm:oracle": { kind: "analog", basedOn: "Sequential Prophet-6: no filter inside the voice (use the track's), no sync, poly mod or unison", sound: "a poly analog after the prophet: two morphing VCOs with slop, a sub, drive and chorus", use: "warm pads, strings, brass, keys, chords in almost any genre", human: "orcslop up for analog drift, orcchorus for width, a preset, chords voiced between C3 and C5 with notes spread rather than stacked tight", cheap: "slop and chorus at zero; close triads up in octave 5, which sound like a toy organ" },
   "dm:siege": { kind: "drum", sound: "the bass drum synth: a sine with a pitch envelope and a drive after it, from a clean thud to a distorted industrial rumble", use: "techno, industrial, house, hard dance and trap kicks, rumbles", human: "tune it, sgefloor under 1 so velocity matters, a preset", cheap: "fine as it is" },
+  "dm:leviathan": { kind: "digital", basedOn: "Native Instruments Massive: the plan only (wavetable oscillators, a modulation oscillator, feedback, two filters, a synced stepper); its tables, patches and names are our own", sound: "a huge modern wavetable synth: growling, talking and tearing basses that wobble in time, wide saw leads, stabs and moving pads", use: "dubstep, drum and bass, electro house, trap and film score; one bass that carries a drop", human: "a different lvnrate or a lane on it per phrase, stepped lanes on harm, velocity, gaps between the growls", cheap: "the same eighth note wobble for the whole song, or two of them at once" },
   "dm:foundry": { kind: "digital", basedOn: "Elektron Monomachine: the plan only (one mono voice, swappable machines, a base and width filter, sample rate reduction); its machines, waves, patches and names are our own, and its LFOs, locks and delay are the studio's", sound: "a cold, precise digital mono synth with eight characters: saw swarm, pulse, one-finger chords, synced chip, digital waves, fm, struck fm, a robot throat, all through a sliding band filter", use: "electro, IDM, techno and synth pop basses, leads and stabs; lines whose sound changes on every step", human: "lanes on shape, edge and the filter base so no two steps match, ties for slides, velocity", cheap: "a static swarm with nothing moving, or rate reduction on every track" },
   "dm:squall": { kind: "drum", sound: "an analog and digital hybrid drum voice: two oscillators and two digital hits through a resonant ladder with feedback, then drive and squash. Kicks, snares, hats, toms, zaps, basses and stabs from one engine", use: "a whole kit that sounds like one machine, a track a drum; electro, techno, hip hop, synth pop; punchy basses and stabs", human: "velocity opens the filter as well as the level (squvel), a little squslop so no two hits match", cheap: "the same patch on every track, or squash and drive both full" },
   "dm:silverbox": { kind: "analog", basedOn: "Roland TB-303: the same filter, accent and slide", sound: "the acid box: a saw or square through a squelching diode ladder with accent and slide", use: "acid lines, techno basses, squelchy hooks", human: "accents (velocity over 0.6), slides (ties), lanes on cutoff and resonance that move every section", cheap: "no accents, no slides, a parked filter" },
