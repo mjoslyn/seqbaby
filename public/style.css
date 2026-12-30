@@ -931,7 +931,7 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-track__synth-row {
   flex-basis: 100%;
   display: flex;
-  gap: 10px;
+  gap: 6px;
   flex-wrap: wrap;
   align-items: stretch;
 }
@@ -952,43 +952,24 @@ body.view-mix .sq-add-track-row { display: none; }
 }
 .sq-param-group .sq-field .sq-knob { --knob-size: 36px; }
 .sq-param-group--timbre { border-color: color-mix(in oklab, var(--accent) 40%, var(--border)); }
-.sq-param-group--timbre[hidden] { display: none !important; }
 .sq-param-group--osc-mix { border-color: color-mix(in oklab, var(--accent-2) 40%, var(--border)); }
-.sq-param-group--osc-mix[hidden] { display: none !important; }
 .sq-param-group--osc-mod { border-color: color-mix(in oklab, #d5a6ff 40%, var(--border)); }
-.sq-param-group--osc-mod[hidden] { display: none !important; }
-.sq-param-group--ladder { border-color: color-mix(in oklab, #e0a868 40%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--ladder[hidden] { display: none !important; }
-.sq-param-group--ladder .sq-ladder__osc-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-}
-.sq-param-group--ladder .sq-ladder__osc-lbl { min-width: 40px; color: var(--fg-dim); }
-.sq-param-group--ladder .sq-ladder__freq { display: inline-flex; align-items: center; gap: 4px; }
-.sq-param-group--ladder .sq-ladder__freq .sq-knob { --knob-size: 38px; }
-.sq-param-group--ladder select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--contagion { border-color: color-mix(in oklab, #6ec6ff 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--contagion[hidden] { display: none !important; }
-.sq-param-group--contagion .sq-contagion__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--contagion .sq-contagion__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--contagion .sq-contagion__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--contagion .sq-contagion__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--contagion select { padding: 2px 6px; font-size: 11px; }
+.sq-param-group--ladder { border-color: color-mix(in oklab, #e0a868 40%, var(--border)); }
+.sq-param-group--contagion { border-color: color-mix(in oklab, #6ec6ff 45%, var(--border)); }
 /* Hexop. The operator rows are a grid rather than a flex row: six operators by
    eight controls only reads as an instrument if the columns line up, which is
    how the machine's own operator page was laid out too. */
-.sq-param-group--hexop { border-color: color-mix(in oklab, #b48cff 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--hexop[hidden] { display: none !important; }
-.sq-param-group--hexop .sq-hexop__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--hexop .sq-hexop__lbl { color: var(--fg-dim); min-width: 40px; }
-.sq-param-group--hexop .sq-hexop__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--hexop .sq-hexop__row .sq-hexop__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--hexop select { padding: 2px 6px; font-size: 11px; }
+.sq-param-group--hexop { border-color: color-mix(in oklab, #b48cff 45%, var(--border)); }
 .sq-param-group--hexop .sq-hexop__alg { color: var(--accent); font-size: 11px; letter-spacing: 0.02em; }
 .sq-param-group--hexop .sq-hexop__alg-fb { color: var(--fg-dim); }
-.sq-hexop__ops { display: grid; gap: 2px; overflow-x: auto; }
+.sq-panel > .sq-hexop__ops { display: grid; gap: 2px 14px; overflow-x: auto; }
+/* The six operators as two columns of three, each under its own heads, where
+   there is width for it: half the height. */
+.sq-hexop__ophead.sq-hexop__ophead--2 { display: none; }
+@media (min-width: 1000px) {
+  .sq-panel > .sq-hexop__ops { grid-auto-flow: column; grid-template-rows: repeat(4, auto); }
+  .sq-hexop__ophead.sq-hexop__ophead--2 { display: grid; }
+}
 .sq-hexop__ophead, .sq-hexop__oprow {
   display: grid;
   grid-template-columns: 34px repeat(8, minmax(32px, 1fr)) 54px;
@@ -1007,139 +988,70 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-hexop__ops select { padding: 1px 4px; font-size: 10px; }
 /* Electric guitar: four rows, one per link in the chain — tone, string, amp,
    cab — because that is the order the signal goes in. */
-.sq-param-group--guitar { border-color: color-mix(in oklab, #e8a33d 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--guitar[hidden] { display: none !important; }
-.sq-param-group--guitar .sq-guitar__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--guitar .sq-guitar__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--guitar .sq-guitar__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--guitar .sq-guitar__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--guitar select { padding: 2px 6px; font-size: 11px; }
+.sq-param-group--guitar { border-color: color-mix(in oklab, #e8a33d 45%, var(--border)); }
 /* Electric bass: hand, dirt, amp — the chain again, one row per link. */
-.sq-param-group--bass { border-color: color-mix(in oklab, #8fbf6a 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--bass[hidden] { display: none !important; }
-.sq-param-group--bass .sq-bass__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--bass .sq-bass__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--bass .sq-bass__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--bass .sq-bass__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--bass select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--sub { border-color: color-mix(in oklab, #6a7fbf 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--sub[hidden] { display: none !important; }
-.sq-param-group--sub .sq-sub__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--sub .sq-sub__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--sub .sq-sub__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--sub .sq-sub__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--sub select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--drone { border-color: color-mix(in oklab, #9a6abf 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--drone[hidden] { display: none !important; }
-.sq-param-group--drone .sq-drone__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--drone .sq-drone__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--drone .sq-drone__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--drone .sq-drone__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--drone select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--vox { border-color: color-mix(in oklab, #d77a9a 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--vox[hidden] { display: none !important; }
-.sq-param-group--vox .sq-vox__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--vox .sq-vox__lbl { color: var(--fg-dim); min-width: 44px; }
+.sq-param-group--bass { border-color: color-mix(in oklab, #8fbf6a 45%, var(--border)); }
+.sq-param-group--sub { border-color: color-mix(in oklab, #6a7fbf 45%, var(--border)); }
+.sq-param-group--drone { border-color: color-mix(in oklab, #9a6abf 45%, var(--border)); }
+.sq-param-group--vox { border-color: color-mix(in oklab, #d77a9a 45%, var(--border)); }
 .sq-param-group--vox .sq-vox__saved { flex: 1 1 160px; min-width: 120px; max-width: 320px; }
-.sq-param-group--vox .sq-vox__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--vox .sq-vox__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--vox select { padding: 2px 6px; font-size: 11px; }
 .sq-param-group--vox .sq-vox__lyric { flex: 1 1 160px; min-width: 120px; padding: 3px 6px; font: inherit; font-size: 11px; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; }
 /* under 16px, iOS zooms the page onto a text field when it takes focus */
 @media (pointer: coarse) { .sq-param-group--vox .sq-vox__lyric { font-size: 16px; } }
 /* what the phonetic box makes of the lyric, under its row */
 .sq-param-group--vox .sq-vox__said { font-size: 11px; color: var(--fg-dim); padding-left: 52px; overflow-wrap: anywhere; }
-.sq-param-group--lancet { border-color: color-mix(in oklab, #e0b24a 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--lancet[hidden] { display: none !important; }
-.sq-param-group--lancet .sq-lancet__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--lancet .sq-lancet__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--lancet .sq-lancet__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--lancet .sq-lancet__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--lancet select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--halo { border-color: color-mix(in oklab, #9fc4d8 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--halo[hidden] { display: none !important; }
-.sq-param-group--halo .sq-halo__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--halo .sq-halo__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--halo .sq-halo__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--halo .sq-halo__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--halo select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--siege { border-color: color-mix(in oklab, #c9533a 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--siege[hidden] { display: none !important; }
-.sq-param-group--siege .sq-siege__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--siege .sq-siege__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--siege .sq-siege__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--siege .sq-siege__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--siege select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--oracle { border-color: color-mix(in oklab, #6f7fd9 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--aurora { border-color: color-mix(in oklab, #5fd6b8 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--hellsine { border-color: color-mix(in oklab, #d9533f 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--cartridge { border-color: color-mix(in oklab, #8fbf3f 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--gloss { border-color: color-mix(in oklab, #ff7ac8 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--manifold { border-color: color-mix(in oklab, #3fb8a6 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--trellis { border-color: color-mix(in oklab, #5fae74 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--breath { border-color: color-mix(in oklab, #d9a441 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--oracle[hidden] { display: none !important; }
-.sq-param-group--aurora[hidden] { display: none !important; }
-.sq-param-group--hellsine[hidden] { display: none !important; }
-.sq-param-group--cartridge[hidden] { display: none !important; }
-.sq-param-group--gloss[hidden] { display: none !important; }
-.sq-param-group--manifold[hidden] { display: none !important; }
-.sq-param-group--trellis[hidden] { display: none !important; }
-.sq-param-group--breath[hidden] { display: none !important; }
-.sq-param-group--oracle .sq-oracle__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--aurora .sq-aurora__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--hellsine .sq-hellsine__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--cartridge .sq-cartridge__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--gloss .sq-gloss__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--manifold .sq-manifold__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--trellis .sq-trellis__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--breath .sq-breath__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--oracle .sq-oracle__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--aurora .sq-aurora__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--hellsine .sq-hellsine__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--cartridge .sq-cartridge__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--gloss .sq-gloss__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--manifold .sq-manifold__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--trellis .sq-trellis__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--breath .sq-breath__lbl { color: var(--fg-dim); min-width: 44px; }
-.sq-param-group--oracle .sq-oracle__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--aurora .sq-aurora__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--hellsine .sq-hellsine__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--cartridge .sq-cartridge__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--gloss .sq-gloss__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--manifold .sq-manifold__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--trellis .sq-trellis__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--breath .sq-breath__f { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--oracle .sq-oracle__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--aurora .sq-aurora__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--hellsine .sq-hellsine__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--cartridge .sq-cartridge__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--gloss .sq-gloss__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--manifold .sq-manifold__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--trellis .sq-trellis__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--breath .sq-breath__f .sq-knob { --knob-size: 34px; }
-.sq-param-group--oracle select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--aurora select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--hellsine select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--cartridge select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--gloss select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--manifold select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--trellis select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--breath select { padding: 2px 6px; font-size: 11px; }
+.sq-param-group--lancet { border-color: color-mix(in oklab, #e0b24a 45%, var(--border)); }
+.sq-param-group--halo { border-color: color-mix(in oklab, #9fc4d8 45%, var(--border)); }
+.sq-param-group--siege { border-color: color-mix(in oklab, #c9533a 45%, var(--border)); }
+.sq-param-group--oracle { border-color: color-mix(in oklab, #6f7fd9 45%, var(--border)); }
+.sq-param-group--aurora { border-color: color-mix(in oklab, #5fd6b8 45%, var(--border)); }
+.sq-param-group--hellsine { border-color: color-mix(in oklab, #d9533f 45%, var(--border)); }
+.sq-param-group--cartridge { border-color: color-mix(in oklab, #8fbf3f 45%, var(--border)); }
+.sq-param-group--gloss { border-color: color-mix(in oklab, #ff7ac8 45%, var(--border)); }
+.sq-param-group--manifold { border-color: color-mix(in oklab, #3fb8a6 45%, var(--border)); }
+.sq-param-group--trellis { border-color: color-mix(in oklab, #5fae74 45%, var(--border)); }
+.sq-param-group--breath { border-color: color-mix(in oklab, #d9a441 45%, var(--border)); }
 .sq-param-group--silverbox { border-color: color-mix(in oklab, #ff7a4d 45%, var(--border)); }
-.sq-param-group--silverbox[hidden] { display: none !important; }
 .sq-param-group--silverbox select { padding: 2px 6px; font-size: 11px; }
 /* The patch menus of the engines with no panel of their own. */
-:is(.sq-param-group--snarl, .sq-param-group--drift, .sq-param-group--tines)[hidden] { display: none !important; }
 :is(.sq-param-group--snarl, .sq-param-group--drift, .sq-param-group--tines) select { padding: 2px 6px; font-size: 11px; }
-.sq-param-group--granular { border-color: color-mix(in oklab, #ffd35a 45%, var(--border)); flex-direction: column; align-items: stretch; gap: 4px; }
-.sq-param-group--granular[hidden] { display: none !important; }
-.sq-param-group--granular .sq-gran__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
-.sq-param-group--granular .sq-gran__lbl { color: var(--fg-dim); }
+.sq-param-group--granular { border-color: color-mix(in oklab, #ffd35a 45%, var(--border)); }
 .sq-param-group--granular .sq-gran__sync { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-dim); }
-.sq-param-group--granular select { padding: 2px 6px; font-size: 11px; }
 .sq-param-group--granular .sq-field .sq-knob { --knob-size: 36px; }
 .sq-param-group .sq-field[hidden] { display: none !important; }
+.sq-param-group[hidden] { display: none !important; }
+/* An instrument's panel (every engine with sections: `sq-panel` on its
+   group). The group draws no box: each section is a small card of its own in
+   the instrument's colour (the border colour is inherited from the group), and
+   the cards flow in the synth row beside the four sliders and the mixer,
+   wrapping where the width runs out. As one box the sections stacked a line
+   each, half the track's width stood empty, and the slider boxes stretched to
+   the panel's height. A section is a `<div>` of a label (`__lbl`), fields
+   (`__f`) and selects; nothing per engine is needed here but its colour. */
+.sq-panel { display: contents; }
+.sq-panel > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid;
+  border-color: inherit;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.015);
+  font-size: 11px;
+}
+.sq-panel > div[hidden] { display: none; }
+.sq-panel > div > [class*="lbl"] { color: var(--fg-dim); }
+.sq-panel > div > [class*="__f"] { color: var(--fg-dim); }
+/* the caption over the knob */
+.sq-panel > div > [class*="__f"][data-knob] { display: inline-flex; flex-flow: column nowrap; align-items: center; gap: 1px; }
+.sq-panel > div > [class*="__f"]:not([data-knob]) { display: inline-flex; align-items: center; gap: 4px; }
+.sq-panel > div > [class*="__f"] .sq-knob { --knob-size: 34px; }
+.sq-panel select { padding: 2px 6px; font-size: 11px; }
+.sq-panel > .sq-vox__row:has(.sq-vox__lyric) { flex: 1 1 380px; }
+.sq-panel .sq-vox__saved { width: 160px; }
 .sq-filter__group { border-color: color-mix(in oklab, var(--accent-2) 40%, var(--border)); }
 
 .sq-panel__btn-group {
@@ -3163,14 +3075,12 @@ body.kbd-recording:not(.sq-playing) .sq-track.is-kbd-active .sq-step.is-cursor {
 }
 /* The instrument modal (openInstrumentAsModal): the track's synth row, moved
    here from the head. A phone's way to the instrument's controls, since the
-   row is not inline on the track there (see the mobile block). Stacked, one
-   group a line, scrolling inside; the hexop's operator grid scrolls sideways
+   row is not inline on the track there (see the mobile block). Cards that
+   flow and wrap (.sq-panel), scrolling inside; the hexop's operator grid scrolls sideways
    in its own panel as it does in the head. */
 .sq-inst__modal { width: min(96vw, 900px); }
 .sq-inst__modal > .sq-track__synth-row {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
+  align-content: flex-start;
   gap: 6px;
   overflow-y: auto;
   max-height: calc(92vh - 110px);
@@ -4170,7 +4080,8 @@ a.sq-modal__ok:active { transform: translateY(1px); }
      content — with a hexop in the row that is the 500px operator grid — and
      then stretches every panel to that line, off the edge of the phone. Unwrapped,
      the panels take the row's width and the grid scrolls inside its own panel. */
-  .sq-track__synth-row { gap: 4px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .sq-track__synth-row { gap: 6px; }
+  .sq-track__synth-row > .sq-param-group:not(.sq-panel) { flex: 1 1 100%; }
   .sq-param-group { padding: 4px 6px; gap: 6px; flex-wrap: wrap; }
   .sq-param-group .sq-field .sq-knob { --knob-size: 44px; }
   /* The selects and the odd button sitting among the knobs (an engine's wave
@@ -4178,8 +4089,6 @@ a.sq-modal__ok:active { transform: translateY(1px); }
      21px-tall select in a row of 44px targets is the one anybody misses. */
   .sq-param-group select,
   .sq-param-group button { min-height: 40px; padding: 4px 8px; }
-  .sq-param-group--ladder .sq-ladder__osc-row { flex-wrap: wrap; }
-  .sq-param-group--ladder .sq-ladder__freq .sq-knob { --knob-size: 42px; }
 
   /* panel-btn-group: only roll stays inline (rest live in the "more" menu) —
      let it flow beside solo/mute/clear instead of claiming a full row */
@@ -4271,65 +4180,10 @@ a.sq-modal__ok:active { transform: translateY(1px); }
   /* Same again one level down: the hexop panel is a wrapping column too (every
      .sq-param-group wraps on a phone), so its line would size to the grid and
      stretch the global rows to 500px with it. */
-  .sq-param-group--hexop { flex-wrap: nowrap; }
   .sq-hexop__ophead, .sq-hexop__oprow {
     grid-template-columns: 34px repeat(8, minmax(44px, 1fr)) 60px;
     min-width: 500px;
   }
-  .sq-param-group--contagion .sq-contagion__f .sq-knob,
-  .sq-param-group--guitar .sq-guitar__f .sq-knob,
-  .sq-param-group--bass .sq-bass__f .sq-knob,
-  .sq-param-group--hexop .sq-hexop__row .sq-hexop__f .sq-knob { --knob-size: 42px; }
-  /* The guitar's and the bass's rigs on a phone: each section is a card,
-     its name a bold heading with its selects on the same line (whichever
-     order the markup has them in), its knobs below in columns sized so
-     every line is full. As wrapping flex rows the labels, selects and knobs
-     fell wherever the width left them. The preset picker is not a section
-     but a way to load all of them, so it sits on top as an accent bar. */
-  :is(.sq-param-group--guitar, .sq-param-group--bass) { gap: 8px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
-  :is(.sq-param-group--guitar .sq-guitar__row, .sq-param-group--bass .sq-bass__row) {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px 6px;
-    align-items: end;
-    padding: 10px;
-    border-radius: 8px;
-    background: var(--bg-2);
-    border: 1px solid var(--border);
-  }
-  :is(.sq-param-group--guitar, .sq-param-group--bass) :is(.sq-guitar__lbl, .sq-bass__lbl) {
-    order: -2; align-self: center; min-width: 0;
-    color: var(--fg); font-weight: 700;
-    text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px;
-  }
-  :is(.sq-param-group--guitar, .sq-param-group--bass) :is(.sq-guitar__f, .sq-bass__f) > span:not(.sq-knob) { color: var(--fg-dim); font-size: 10px; }
-  :is(.sq-param-group--guitar .sq-guitar__row, .sq-param-group--bass .sq-bass__row):not(:has(select)) > :is(.sq-guitar__lbl, .sq-bass__lbl) { grid-column: 1 / -1; }
-  :is(.sq-param-group--guitar .sq-guitar__row, .sq-param-group--bass .sq-bass__row) > select { order: -1; grid-column: span 3; width: 100%; min-width: 0; }
-  /* Two selects on a line (the cab and the tremolo shape, the pickup and
-     the strings): the first wider. */
-  :is(.sq-param-group--guitar .sq-guitar__row, .sq-param-group--bass .sq-bass__row) > select ~ select { grid-column: span 1; }
-  :is(.sq-param-group--guitar .sq-guitar__row, .sq-param-group--bass .sq-bass__row) > select:has(~ select) { grid-column: span 2; }
-  :is(.sq-param-group--guitar, .sq-param-group--bass) :is(.sq-guitar__f, .sq-bass__f) { justify-self: center; min-width: 0; }
-  /* Columns per section so every line is full. */
-  /* The bass's strings: two selects over two knobs, a square of four under
-     the heading. Its cab: one knob, beside the select on the heading's line. */
-  .sq-param-group--bass .sq-bass__row:has(.p-bsstrs) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sq-param-group--bass .sq-bass__row:has(.p-bsstrs) > .sq-bass__lbl { grid-column: 1 / -1; }
-  .sq-param-group--bass .sq-bass__row:has(.p-bsstrs) > select { grid-column: span 1; }
-  .sq-param-group--bass .sq-bass__row:has(.p-bscab) { align-items: center; }
-  .sq-param-group--bass .sq-bass__row:has(.p-bscab) > select { grid-column: span 2; }
-  .sq-param-group--guitar .sq-guitar__row:has(.p-gtpick), .sq-param-group--bass .sq-bass__row:has(.p-bspick), .sq-param-group--bass .sq-bass__row:has(.p-bsamp) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .sq-param-group--guitar .sq-guitar__row:has(.p-gtpick) > select, .sq-param-group--bass .sq-bass__row:has(.p-bsamp) > select { grid-column: span 4; }
-  .sq-param-group--guitar .sq-guitar__row:has(.p-gtamp), .sq-param-group--guitar .sq-guitar__row:has(.p-gtvib), .sq-param-group--bass .sq-bass__row:has(.p-bsgrind) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .sq-param-group--guitar .sq-guitar__row:has(.p-gtamp) > select { grid-column: span 2; }
-  :is(.sq-param-group--guitar .sq-guitar__row:has(.sq-guitar__tone), .sq-param-group--bass .sq-bass__row:has(.sq-bass__tone)) {
-    background: transparent; border: 0; padding: 0 0 2px;
-  }
-  :is(.sq-param-group--guitar .sq-guitar__row:has(.sq-guitar__tone), .sq-param-group--bass .sq-bass__row:has(.sq-bass__tone)) > :is(.sq-guitar__lbl, .sq-bass__lbl) { color: var(--accent); }
-  :is(.sq-param-group--guitar, .sq-param-group--bass) :is(.sq-guitar__tone, .sq-bass__tone) {
-    border-color: var(--accent); color: var(--fg); font-weight: 600;
-  }
-  .sq-param-group--guitar .sq-guitar__f { justify-self: center; min-width: 0; }
   /* A patch menu outside a card row takes the whole line, so the silverbox's
      does not run under its wave menu. Snarl's filter menu does the same, or
      it runs under the cutoff. */
@@ -4338,47 +4192,37 @@ a.sq-modal__ok:active { transform: translateY(1px); }
   .sq-field > :is(.sq-silverbox__tone, .sq-snarl__tone, .sq-drift__tone, .sq-tines__tone, .p-snfmode) { flex: 1 1 auto; min-width: 0; }
   .sq-fx__ctl select { padding: 3px 4px; font-size: 11px; }
 
-  /* The instrument panels on a phone (the guitar's and the bass's have
-     their own grid, below): each row a card, each section name a heading on a
-     line of its own (several sections share a row in some panels, so the
-     heading is what breaks it, in markup order), the selects two to a line
-     and the knobs four to a line in the same columns on every card. As
-     wrapping rows of label, select and knob they fell wherever the width left
-     them: a knob alone on a line, a select alone on the next. */
-  .sq-param-group:is(.sq-param-group--contagion, .sq-param-group--drone, .sq-param-group--hexop, .sq-param-group--sub, .sq-param-group--vox, .sq-param-group--lancet, .sq-param-group--halo, .sq-param-group--siege, .sq-param-group--oracle, .sq-param-group--aurora, .sq-param-group--hellsine, .sq-param-group--cartridge, .sq-param-group--gloss, .sq-param-group--manifold, .sq-param-group--trellis, .sq-param-group--breath, .sq-param-group--ladder, .sq-param-group--granular) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; }
-  .sq-param-group :is(.sq-contagion__row, .sq-drone__row, .sq-hexop__row, .sq-sub__row, .sq-vox__row, .sq-lancet__row, .sq-halo__row, .sq-siege__row, .sq-oracle__row, .sq-aurora__row, .sq-hellsine__row, .sq-cartridge__row, .sq-gloss__row, .sq-manifold__row, .sq-trellis__row, .sq-breath__row, .sq-ladder__osc-row, .sq-gran__row) {
-    display: flex;
-    flex-wrap: wrap;
+  /* The instrument panels on a phone: the same cards, two or three to a line
+     where they fit. A card asks for the width its controls want and grows to
+     fill the line, its knobs and selects sharing it out, so no line has a
+     hole in it. The name sits in the card's top padding, out of the flow, or
+     its length would be what sized a one-knob card. */
+  .sq-panel > div {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
     align-items: flex-end;
-    gap: 10px 6px;
-    padding: 10px;
+    gap: 6px 4px;
+    padding: 6px;
     border-radius: 8px;
     background: var(--bg-2);
-    border: 1px solid var(--border);
   }
-  .sq-param-group :is(.sq-contagion__lbl, .sq-drone__lbl, .sq-hexop__lbl, .sq-sub__lbl, .sq-vox__lbl, .sq-lancet__lbl, .sq-halo__lbl, .sq-siege__lbl, .sq-oracle__lbl, .sq-aurora__lbl, .sq-hellsine__lbl, .sq-cartridge__lbl, .sq-gloss__lbl, .sq-manifold__lbl, .sq-trellis__lbl, .sq-breath__lbl, .sq-ladder__osc-lbl, .sq-gran__lbl) {
-    flex: 0 0 100%;
-    min-width: 0;
+  .sq-panel > div:has(> [class*="lbl"]:first-child) { padding-top: 24px; }
+  .sq-panel > div > [class*="lbl"] {
     color: var(--fg);
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-size: 11px;
+    letter-spacing: 0.06em;
+    font-size: 10px;
+    white-space: nowrap;
   }
-  .sq-param-group :is(.sq-contagion__lbl, .sq-drone__lbl, .sq-hexop__lbl, .sq-sub__lbl, .sq-vox__lbl, .sq-lancet__lbl, .sq-halo__lbl, .sq-siege__lbl, .sq-oracle__lbl, .sq-aurora__lbl, .sq-hellsine__lbl, .sq-cartridge__lbl, .sq-gloss__lbl, .sq-manifold__lbl, .sq-trellis__lbl, .sq-breath__lbl, .sq-ladder__osc-lbl, .sq-gran__lbl):not(:first-child) { margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--border); }
-  /* A select takes a line of its own, or half of one beside another select,
-     never a slot among the knobs. And in a section with one heading the
-     selects come straight under it, whatever order the markup has them in;
-     where a row holds several sections the markup's order is what keeps each
-     select in its own section, so it is left alone. */
-  .sq-param-group :is(.sq-contagion__row, .sq-drone__row, .sq-hexop__row, .sq-sub__row, .sq-vox__row, .sq-lancet__row, .sq-halo__row, .sq-siege__row, .sq-oracle__row, .sq-aurora__row, .sq-hellsine__row, .sq-cartridge__row, .sq-gloss__row, .sq-manifold__row, .sq-trellis__row, .sq-breath__row, .sq-ladder__osc-row, .sq-gran__row) > :is(select, label:has(> select)) { flex: 1 1 100%; min-width: 0; width: auto; }
-  .sq-param-group :is(.sq-contagion__row, .sq-drone__row, .sq-hexop__row, .sq-sub__row, .sq-vox__row, .sq-lancet__row, .sq-halo__row, .sq-siege__row, .sq-oracle__row, .sq-aurora__row, .sq-hellsine__row, .sq-cartridge__row, .sq-gloss__row, .sq-manifold__row, .sq-trellis__row, .sq-breath__row, .sq-ladder__osc-row, .sq-gran__row) > :is(select, label:has(> select)):has(+ :is(select, label:has(> select))),
-  .sq-param-group :is(.sq-contagion__row, .sq-drone__row, .sq-hexop__row, .sq-sub__row, .sq-vox__row, .sq-lancet__row, .sq-halo__row, .sq-siege__row, .sq-oracle__row, .sq-aurora__row, .sq-hellsine__row, .sq-cartridge__row, .sq-gloss__row, .sq-manifold__row, .sq-trellis__row, .sq-breath__row, .sq-ladder__osc-row, .sq-gran__row) > :is(select, label:has(> select)) + :is(select, label:has(> select)) { flex-basis: calc(50% - 3px); }
-  .sq-param-group :is(.sq-contagion__row, .sq-drone__row, .sq-hexop__row, .sq-sub__row, .sq-vox__row, .sq-lancet__row, .sq-halo__row, .sq-siege__row, .sq-oracle__row, .sq-aurora__row, .sq-hellsine__row, .sq-cartridge__row, .sq-gloss__row, .sq-manifold__row, .sq-trellis__row, .sq-breath__row, .sq-ladder__osc-row, .sq-gran__row):not(:has(> :is(.sq-contagion__lbl, .sq-drone__lbl, .sq-hexop__lbl, .sq-sub__lbl, .sq-vox__lbl, .sq-lancet__lbl, .sq-halo__lbl, .sq-siege__lbl, .sq-oracle__lbl, .sq-aurora__lbl, .sq-hellsine__lbl, .sq-cartridge__lbl, .sq-gloss__lbl, .sq-manifold__lbl, .sq-trellis__lbl, .sq-breath__lbl, .sq-ladder__osc-lbl, .sq-gran__lbl) ~ :is(.sq-contagion__lbl, .sq-drone__lbl, .sq-hexop__lbl, .sq-sub__lbl, .sq-vox__lbl, .sq-lancet__lbl, .sq-halo__lbl, .sq-siege__lbl, .sq-oracle__lbl, .sq-aurora__lbl, .sq-hellsine__lbl, .sq-cartridge__lbl, .sq-gloss__lbl, .sq-manifold__lbl, .sq-trellis__lbl, .sq-breath__lbl, .sq-ladder__osc-lbl, .sq-gran__lbl))) > :is(.sq-contagion__lbl, .sq-drone__lbl, .sq-hexop__lbl, .sq-sub__lbl, .sq-vox__lbl, .sq-lancet__lbl, .sq-halo__lbl, .sq-siege__lbl, .sq-oracle__lbl, .sq-aurora__lbl, .sq-hellsine__lbl, .sq-cartridge__lbl, .sq-gloss__lbl, .sq-manifold__lbl, .sq-trellis__lbl, .sq-breath__lbl, .sq-ladder__osc-lbl, .sq-gran__lbl) { order: -2; }
-  .sq-param-group :is(.sq-contagion__row, .sq-drone__row, .sq-hexop__row, .sq-sub__row, .sq-vox__row, .sq-lancet__row, .sq-halo__row, .sq-siege__row, .sq-oracle__row, .sq-aurora__row, .sq-hellsine__row, .sq-cartridge__row, .sq-gloss__row, .sq-manifold__row, .sq-trellis__row, .sq-breath__row, .sq-ladder__osc-row, .sq-gran__row):not(:has(> :is(.sq-contagion__lbl, .sq-drone__lbl, .sq-hexop__lbl, .sq-sub__lbl, .sq-vox__lbl, .sq-lancet__lbl, .sq-halo__lbl, .sq-siege__lbl, .sq-oracle__lbl, .sq-aurora__lbl, .sq-hellsine__lbl, .sq-cartridge__lbl, .sq-gloss__lbl, .sq-manifold__lbl, .sq-trellis__lbl, .sq-breath__lbl, .sq-ladder__osc-lbl, .sq-gran__lbl) ~ :is(.sq-contagion__lbl, .sq-drone__lbl, .sq-hexop__lbl, .sq-sub__lbl, .sq-vox__lbl, .sq-lancet__lbl, .sq-halo__lbl, .sq-siege__lbl, .sq-oracle__lbl, .sq-aurora__lbl, .sq-hellsine__lbl, .sq-cartridge__lbl, .sq-gloss__lbl, .sq-manifold__lbl, .sq-trellis__lbl, .sq-breath__lbl, .sq-ladder__osc-lbl, .sq-gran__lbl))) > :is(select, label:has(> select)) { order: -1; }
-  .sq-param-group :is(.sq-contagion__row, .sq-drone__row, .sq-hexop__row, .sq-sub__row, .sq-vox__row, .sq-lancet__row, .sq-halo__row, .sq-siege__row, .sq-oracle__row, .sq-aurora__row, .sq-hellsine__row, .sq-cartridge__row, .sq-gloss__row, .sq-manifold__row, .sq-trellis__row, .sq-breath__row, .sq-ladder__osc-row, .sq-gran__row) > input[type="text"] { flex: 1 1 100%; min-width: 0; }
-  .sq-param-group :is(.sq-contagion__f, .sq-drone__f, .sq-hexop__f, .sq-sub__f, .sq-vox__f, .sq-lancet__f, .sq-halo__f, .sq-siege__f, .sq-oracle__f, .sq-aurora__f, .sq-hellsine__f, .sq-cartridge__f, .sq-gloss__f, .sq-manifold__f, .sq-trellis__f, .sq-breath__f, .sq-ladder__freq) { flex: 0 0 calc((100% - 18px) / 4); min-width: 0; justify-content: flex-start; }
-  .sq-param-group :is(.sq-contagion__f, .sq-drone__f, .sq-hexop__f, .sq-sub__f, .sq-vox__f, .sq-lancet__f, .sq-halo__f, .sq-siege__f, .sq-oracle__f, .sq-aurora__f, .sq-hellsine__f, .sq-cartridge__f, .sq-gloss__f, .sq-manifold__f, .sq-trellis__f, .sq-breath__f, .sq-ladder__freq) > span:not(.sq-knob) { color: var(--fg-dim); font-size: 10px; }
+  .sq-panel > div > [class*="lbl"]:first-child { position: absolute; top: 6px; left: 8px; }
+  .sq-panel > div > :is(select, label:has(> select)) { flex: 1 1 96px; width: 96px; min-width: 0; }
+  .sq-panel > div > input[type="text"] { flex: 1 1 100%; min-width: 0; }
+  .sq-panel > div > :is([class*="__f"], .sq-field)[data-knob] { flex: 1 1 48px; width: 48px; min-width: 0; }
+  .sq-panel > div > [class*="__f"] > span:not(.sq-knob) { font-size: 10px; }
+  .sq-panel > div > [class*="__f"] .sq-knob { --knob-size: 40px; }
+  .sq-panel > .sq-hexop__ops { flex: 1 1 100%; display: grid; }
 
   /* The filter, envelope and compressor as modals: the title a heading on
      its own line, the controls shared out across the width under it. As one

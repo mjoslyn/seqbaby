@@ -32,7 +32,15 @@ const HEXOP_OP_DEFAULTS: Record<string, (op: number) => string> = {
   atk: () => "0.01", dec: () => "0.45",
   sus: (i) => (i === 1 ? "0.8" : "0.4"), rel: () => "0.3",
 };
-const hexopOpRows = () => [1, 2, 3, 4, 5, 6].map(i => `
+// The column heads: once over the six operators, and again over the second
+// three where the stylesheet sets them in two columns.
+const hexopOphead = (more = "") => `
+            <div class="sq-hexop__ophead${more ? " " + more : ""}">
+              <span></span>
+${HEXOP_OP_COLS.map(c => `              <span>${c.head}</span>`).join("\n")}
+              <span></span>
+            </div>`;
+const hexopOpRows = (ops: number[]) => ops.map(i => `
           <div class="sq-hexop__oprow" data-op="${i}">
             <span class="sq-hexop__opn">op ${i}</span>
 ${HEXOP_OP_COLS.map(c => `            <label class="sq-hexop__f"><input class="p-d${i}${c.k}" type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${HEXOP_OP_DEFAULTS[c.k](i)}" title="${c.title}" /></label>`).join("\n")}
@@ -42,11 +50,13 @@ ${HEXOP_OP_COLS.map(c => `            <label class="sq-hexop__f"><input class="p
           </div>`).join("");
 
 const HEXOP_PANEL = `
-        <div class="sq-param-group sq-param-group--hexop" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--hexop" hidden>
           <div class="sq-hexop__row">
             <span class="sq-hexop__lbl">alg</span>
             <select class="p-dalg" title="which of the 32 fixed wirings the six operators run in. 1←2 means operator 2 modulates operator 1. Anything with no arrow into it is a carrier"></select>
             <span class="sq-hexop__alg"></span>
+          </div>
+          <div class="sq-hexop__row">
             <span class="sq-hexop__lbl">voice</span>
             <select class="sq-hexop__preset" title="load a complete voice: all six operators, the algorithm and the four sliders"></select>
           </div>
@@ -72,11 +82,7 @@ const HEXOP_PANEL = `
             </select>
           </div>
           <div class="sq-hexop__ops">
-            <div class="sq-hexop__ophead">
-              <span></span>
-${HEXOP_OP_COLS.map(c => `              <span>${c.head}</span>`).join("\n")}
-              <span></span>
-            </div>${hexopOpRows()}
+${hexopOphead()}${hexopOpRows([1, 2, 3])}${hexopOphead("sq-hexop__ophead--2")}${hexopOpRows([4, 5, 6])}
           </div>
         </div>`;
 
@@ -86,7 +92,7 @@ ${HEXOP_OP_COLS.map(c => `              <span>${c.head}</span>`).join("\n")}
 // public/js/guitar.js. Ranges and defaults here must match GUITAR_NUM_CTLS
 // there — that file is the source of truth for both.
 const GUITAR_PANEL = `
-        <div class="sq-param-group sq-param-group--guitar" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--guitar" hidden>
           <div class="sq-guitar__row">
             <span class="sq-guitar__lbl">tone</span>
             <select class="sq-guitar__tone" title="load a rig: pickup, pick position, amp, drive, cab and the four track sliders"></select>
@@ -142,7 +148,7 @@ const GUITAR_PANEL = `
 // tone dropdown ships empty and is filled at runtime from BASS_TONE_NAMES, and
 // the ranges and defaults must match BASS_NUM_CTLS in public/js/bass.js.
 const BASS_PANEL = `
-        <div class="sq-param-group sq-param-group--bass" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--bass" hidden>
           <div class="sq-bass__row">
             <span class="sq-bass__lbl">tone</span>
             <select class="sq-bass__tone" title="load a rig: the bass, its strings, how it is played, the amp and the compression"></select>
@@ -201,7 +207,7 @@ const BASS_PANEL = `
 // ranges and defaults must match SUB_NUM_CTLS in public/js/subbass.js. The
 // control classes are `p-sub*`, not `p-sb*`: that prefix is the silverbox's.
 const SUB_PANEL = `
-        <div class="sq-param-group sq-param-group--sub" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--sub" hidden>
           <div class="sq-sub__row">
             <span class="sq-sub__lbl">tone</span>
             <select class="sq-sub__tone" title="load a patch: oscillator, pitch drop, drive and shaping"></select>
@@ -268,7 +274,7 @@ const SUB_PANEL = `
 // option VALUES are LADDER_WAVES / LADDER_RANGES, and the switch option values
 // LADDER_SEL_CTLS' (test/ladder.test.js holds them to it).
 const LADDER_PANEL = `
-        <div class="sq-param-group sq-param-group--ladder" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--ladder" hidden>
           <div class="sq-ladder__osc-row">
             <span class="sq-ladder__osc-lbl">patch</span>
             <select class="sq-ladder__tone" title="load a patch: the oscillator bank, the mixer, the panel and the four knobs"></select>
@@ -335,7 +341,7 @@ const LADDER_PANEL = `
 // select option VALUES are SIEGE_SEL_CTLS' (test/siege.test.js holds them to it).
 // Classes are `p-sge*`.
 const SIEGE_PANEL = `
-        <div class="sq-param-group sq-param-group--siege" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--siege" hidden>
           <div class="sq-siege__row">
             <span class="sq-siege__lbl">kick</span>
             <select class="sq-siege__tone" title="load a kick: the four knobs and the whole panel"></select>
@@ -366,7 +372,7 @@ const SIEGE_PANEL = `
 // BREATH_NUM_CTLS in engineData.js (test/breath.test.js holds them to it).
 // Classes are `p-brt*`.
 const BREATH_PANEL = `
-        <div class="sq-param-group sq-param-group--breath" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--breath" hidden>
           <div class="sq-breath__row">
             <span class="sq-breath__lbl">inst</span>
             <select class="sq-breath__tone" title="load an instrument: the exciter, every panel control and the four sliders"></select>
@@ -377,8 +383,8 @@ const BREATH_PANEL = `
             <span class="sq-breath__lbl">body</span>
             <label class="sq-breath__f"><span>bore</span><input class="p-brtbore" type="range" min="0" max="1" step="0.01" value="1" title="the tube: a cylinder at the bottom (no even harmonics below 1.8kHz: a clarinet, a pan pipe), a cone at the top (all of them: a sax, an oboe, every brass)" /></label>
             <label class="sq-breath__f"><span>edge</span><input class="p-brtedge" type="range" min="0" max="1" step="0.01" value="0.5" title="how much of the tone is above the fundamental before the tone slider cuts in. Low is round, high is reedy and nasal: a double reed, a tight embouchure" /></label>
-            <label class="sq-breath__f"><span>formant 1</span><input class="p-brtf1" type="range" min="0" max="1" step="0.01" value="0.52" title="the body's lower peak, 150Hz to 2.5kHz. It does not move with the note, and where it sits is which instrument this is: 230Hz a tuba, 500Hz a trombone, 650Hz an alto sax, 1.2kHz a trumpet" /></label>
-            <label class="sq-breath__f"><span>formant 2</span><input class="p-brtf2" type="range" min="0" max="1" step="0.01" value="0.44" title="the body's upper peak, 500Hz to 6kHz: 1.5kHz on an alto sax, 2.7kHz on an oboe" /></label>
+            <label class="sq-breath__f"><span>form 1</span><input class="p-brtf1" type="range" min="0" max="1" step="0.01" value="0.52" title="the body's lower peak, 150Hz to 2.5kHz. It does not move with the note, and where it sits is which instrument this is: 230Hz a tuba, 500Hz a trombone, 650Hz an alto sax, 1.2kHz a trumpet" /></label>
+            <label class="sq-breath__f"><span>form 2</span><input class="p-brtf2" type="range" min="0" max="1" step="0.01" value="0.44" title="the body's upper peak, 500Hz to 6kHz: 1.5kHz on an alto sax, 2.7kHz on an oboe" /></label>
             <label class="sq-breath__f"><span>depth</span><input class="p-brtres" type="range" min="0" max="1" step="0.01" value="0.5" title="how far the two peaks stand out of the spectrum, up to 18dB. Zero is no body at all" /></label>
             <label class="sq-breath__f"><span>mute</span><input class="p-brtmute" type="range" min="0" max="1" step="0.01" value="0" title="a brass mute: the lows go, a nasal peak comes in near 1.9kHz, and the level drops" /></label>
           </div>
@@ -413,7 +419,7 @@ const BREATH_PANEL = `
 // ranges and defaults must match ORACLE_NUM_CTLS in engineData.js
 // (test/oracle.test.js holds them to it). Classes are `p-orc*`.
 const ORACLE_PANEL = `
-        <div class="sq-param-group sq-param-group--oracle" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--oracle" hidden>
           <div class="sq-oracle__row">
             <span class="sq-oracle__lbl">patch</span>
             <select class="sq-oracle__tone" title="load a patch: the mixer, the four sliders and the whole panel"></select>
@@ -468,7 +474,7 @@ const PATCH_PANEL = (name: string, fields = "") => `
 // TRELLIS_SEL_CTLS in engineData.js (test/trellis.test.js holds them to it).
 // Classes are `p-trl*`.
 const TRELLIS_PANEL = `
-        <div class="sq-param-group sq-param-group--trellis" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--trellis" hidden>
           <div class="sq-trellis__row">
             <span class="sq-trellis__lbl">patch</span>
             <select class="sq-trellis__tone" title="load a patch: the four sliders and the whole panel"></select>
@@ -508,7 +514,7 @@ const TRELLIS_PANEL = `
 // AURORA_SEL_CTLS in engineData.js (test/aurora.test.js holds them to it).
 // Classes are `p-aur*`.
 const AURORA_PANEL = `
-        <div class="sq-param-group sq-param-group--aurora" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--aurora" hidden>
           <div class="sq-aurora__row">
             <span class="sq-aurora__lbl">patch</span>
             <select class="sq-aurora__tone" title="load a patch: the mixer, the four sliders and the whole panel"></select>
@@ -558,7 +564,7 @@ const AURORA_PANEL = `
 // option values must match HELLSINE_NUM_CTLS / HELLSINE_SEL_CTLS in
 // engineData.js (test/hellsine.test.js holds them to it). Classes are `p-hsn*`.
 const HELLSINE_PANEL = `
-        <div class="sq-param-group sq-param-group--hellsine" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--hellsine" hidden>
           <div class="sq-hellsine__row">
             <span class="sq-hellsine__lbl">patch</span>
             <select class="sq-hellsine__tone" title="load a patch: the mixer, the four sliders and the whole chain"></select>
@@ -596,7 +602,7 @@ const HELLSINE_PANEL = `
 // values must match CARTRIDGE_NUM_CTLS / CARTRIDGE_SEL_CTLS in engineData.js
 // (test/cartridge.test.js holds them to it). Classes are `p-crt*`.
 const CARTRIDGE_PANEL = `
-        <div class="sq-param-group sq-param-group--cartridge" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--cartridge" hidden>
           <div class="sq-cartridge__row">
             <span class="sq-cartridge__lbl">patch</span>
             <select class="sq-cartridge__tone" title="load a patch: the mixer, the four sliders and the whole chip"></select>
@@ -681,7 +687,7 @@ const CARTRIDGE_PANEL = `
 // values must match GLOSS_NUM_CTLS / GLOSS_SEL_CTLS in engineData.js
 // (test/gloss.test.js holds them to it). Classes are `p-gls*`.
 const GLOSS_PANEL = `
-        <div class="sq-param-group sq-param-group--gloss" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--gloss" hidden>
           <div class="sq-gloss__row">
             <span class="sq-gloss__lbl">patch</span>
             <select class="sq-gloss__tone" title="load a patch: the mixer, the four sliders and the whole panel"></select>
@@ -746,7 +752,7 @@ const GLOSS_PANEL = `
 // values must match MANIFOLD_NUM_CTLS / MANIFOLD_SEL_CTLS in engineData.js
 // (test/manifold.test.js holds them to it). Classes are `p-mfd*`.
 const MANIFOLD_PANEL = `
-        <div class="sq-param-group sq-param-group--manifold" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--manifold" hidden>
           <div class="sq-manifold__row">
             <span class="sq-manifold__lbl">patch</span>
             <select class="sq-manifold__tone" title="load a patch: the mixer, the four sliders and the whole panel"></select>
@@ -799,8 +805,8 @@ const MANIFOLD_PANEL = `
             <label class="sq-manifold__f"><span>decay</span><input class="p-mfdfdec" type="range" min="0" max="1" step="0.01" value="0.45" title="the filter envelope's decay, 5ms to 10s" /></label>
             <label class="sq-manifold__f"><span>sustain</span><input class="p-mfdfsus" type="range" min="0" max="1" step="0.01" value="0.3" title="the filter envelope's sustain level" /></label>
             <label class="sq-manifold__f"><span>release</span><input class="p-mfdfrel" type="range" min="0" max="1" step="0.01" value="0.4" title="the filter envelope's release, 5ms to 10s" /></label>
-            <label class="sq-manifold__f"><span>to scan</span><input class="p-mfdescan" type="range" min="-1" max="1" step="0.01" value="0" title="how far the filter envelope moves both oscillators through their waves, either way: every note travels" /></label>
-            <label class="sq-manifold__f"><span>to mutate</span><input class="p-mfdemut" type="range" min="-1" max="1" step="0.01" value="0" title="how far the filter envelope moves the mutate amount, either way" /></label>
+            <label class="sq-manifold__f"><span>&gt; scan</span><input class="p-mfdescan" type="range" min="-1" max="1" step="0.01" value="0" title="how far the filter envelope moves both oscillators through their waves, either way: every note travels" /></label>
+            <label class="sq-manifold__f"><span>&gt; mutate</span><input class="p-mfdemut" type="range" min="-1" max="1" step="0.01" value="0" title="how far the filter envelope moves the mutate amount, either way" /></label>
           </div>
           <div class="sq-manifold__row">
             <span class="sq-manifold__lbl">env</span>
@@ -811,7 +817,7 @@ const MANIFOLD_PANEL = `
         </div>`;
 
 const VOX_PANEL = `
-        <div class="sq-param-group sq-param-group--vox" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--vox" hidden>
           <div class="sq-vox__row">
             <span class="sq-vox__lbl">voice</span>
             <select class="sq-vox__tone" title="load a voice: the glottis, the vibrato, the choir and what it sings"></select>
@@ -863,10 +869,12 @@ const VOX_PANEL = `
 // VALUES are LANCET_MODELS (test/lancet.test.js holds them together). Classes are
 // `p-lnc*`.
 const LANCET_PANEL = `
-        <div class="sq-param-group sq-param-group--lancet" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--lancet" hidden>
           <div class="sq-lancet__row">
             <span class="sq-lancet__lbl">strike</span>
             <select class="sq-lancet__tone" title="load a strike: the model, every panel control and the four sliders"></select>
+          </div>
+          <div class="sq-lancet__row">
             <span class="sq-lancet__lbl">model</span>
             <select class="p-lncmodel" title="the synthesis model. What timbre, color and fx do depends on it: the status line says, when one is picked"><option value="analog" selected>analog</option><option value="slap">slap</option><option value="modal">modal</option><option value="physical">physical</option><option value="fm">fm</option><option value="granular">granular</option><option value="blend">blend</option></select>
           </div>
@@ -894,10 +902,12 @@ const LANCET_PANEL = `
 // match HALO_NUM_CTLS in engineData.js; the select option VALUES are
 // HALO_SEL_CTLS' (test/halo.test.js holds them together). Classes are `p-hlo*`.
 const HALO_PANEL = `
-        <div class="sq-param-group sq-param-group--halo" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--halo" hidden>
           <div class="sq-halo__row">
             <span class="sq-halo__lbl">cymbal</span>
             <select class="sq-halo__tone" title="load a cymbal: the model, the choke, every panel control and the four sliders"></select>
+          </div>
+          <div class="sq-halo__row">
             <span class="sq-halo__lbl">model</span>
             <select class="p-hlomodel" title="the synthesis model. What spread does depends on it: the status line says, when one is picked"><option value="metal" selected>metal</option><option value="fm">fm</option><option value="modal">modal</option><option value="noise">noise</option></select>
             <select class="p-hlochoke" title="trig lets every hit ring its decay over the ones before, as crashes do. Choke makes it a hi-hat: a hit is cut as its step ends, as a pedal closing, and the next hit cuts the one before. Write short steps for a closed hat and tied ones for an open hat, on one track"><option value="trig" selected>trig</option><option value="choke">choke</option></select>
@@ -924,7 +934,7 @@ const HALO_PANEL = `
 // The equation and LFO-shape option VALUES are the names in DRONE_EQUATIONS /
 // DRONE_LFO_SHAPES. Classes are `p-drn*`: `p-d*` is the hexop's.
 const DRONE_PANEL = `
-        <div class="sq-param-group sq-param-group--drone" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--drone" hidden>
           <div class="sq-drone__row">
             <span class="sq-drone__lbl">patch</span>
             <select class="sq-drone__tone" title="load a patch: equation, filter, LFO, delay and cloud"></select>
@@ -1256,7 +1266,7 @@ ${LADDER_PANEL}
 ${PATCH_PANEL("snarl", SNARL_MODE + VOICE_FILTER_FIELDS("snf") + SNARL_DRIVE)}
 ${PATCH_PANEL("drift", VOICE_FILTER_FIELDS("drf"))}
 ${PATCH_PANEL("tines")}
-        <div class="sq-param-group sq-param-group--contagion" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--contagion" hidden>
           <div class="sq-contagion__row">
             <span class="sq-contagion__lbl">patch</span>
             <select class="sq-contagion__tone" title="load a patch: the oscillator levels, the four sliders and the whole panel"></select>
@@ -1292,6 +1302,8 @@ ${PATCH_PANEL("tines")}
             <label class="sq-contagion__f"><span>sus</span><input class="p-vsus" type="range" min="0" max="1" step="0.01" value="0.6" /></label>
             <label class="sq-contagion__f"><span>slope</span><input class="p-vslope" type="range" min="-1" max="1" step="0.01" value="0" title="what the level does while the note is held: the middle holds it, right of the middle it falls away, left of it it climbs back up. Further from the middle is faster" /></label>
             <label class="sq-contagion__f"><span>rel</span><input class="p-vrel" type="range" min="0" max="1" step="0.01" value="0.25" /></label>
+          </div>
+          <div class="sq-contagion__row">
             <span class="sq-contagion__lbl">filter env</span>
             <label class="sq-contagion__f"><span>atk</span><input class="p-vfatk" type="range" min="0" max="1" step="0.01" value="0.02" title="how long the filter envelope takes to open" /></label>
             <label class="sq-contagion__f"><span>dec</span><input class="p-vfdec" type="range" min="0" max="1" step="0.01" value="0.4" title="how long the filter envelope takes to fall to its sustain. Short with a low sustain is a pluck" /></label>
@@ -1308,6 +1320,8 @@ ${PATCH_PANEL("tines")}
             <select class="p-vpoles" title="filter 1 slope: 2-pole is 12dB per octave, 4-pole is 24">
               <option value="2">2-pole</option><option value="4" selected>4-pole</option>
             </select>
+          </div>
+          <div class="sq-contagion__row">
             <span class="sq-contagion__lbl">filter 2</span>
             <select class="p-vmode2" title="filter 2 response">
               <option value="lp" selected>lp</option><option value="hp">hp</option><option value="bp">bp</option><option value="bs">bs</option>
@@ -1318,6 +1332,8 @@ ${PATCH_PANEL("tines")}
               <option value="ser" selected>series</option><option value="par">parallel</option><option value="split">split</option>
             </select>
             <label class="sq-contagion__f"><span>balance</span><input class="p-vbal" type="range" min="0" max="1" step="0.01" value="0" title="crossfade between the two filters' outputs" /></label>
+          </div>
+          <div class="sq-contagion__row">
             <span class="sq-contagion__lbl">sat</span>
             <select class="p-vsat" title="the saturation stage between the two filters. Filter 2 cleans up whatever it does to filter 1's output">
               <option value="off">off</option><option value="light">light</option><option value="soft" selected>soft</option>
@@ -1357,7 +1373,7 @@ ${BREATH_PANEL}
           <div class="sq-field"><label>accent</label><input class="p-sbaccent" type="range" min="0" max="1" step="0.01" value="0.6" title="how hard an accented step hits. Accent makes the note louder, forces the filter decay to a fixed 200ms, and charges the accent circuit, so at high resonance consecutive accents pile up into a rising squelch" /></div>
           <div class="sq-field"><label>tune</label><input class="p-sbtune" type="range" min="-50" max="50" step="1" value="0" title="master tuning, in cents" /></div>
         </div>
-        <div class="sq-param-group sq-param-group--granular" hidden>
+        <div class="sq-param-group sq-panel sq-param-group--granular" hidden>
           <div class="sq-gran__row">
             <label class="sq-gran__lbl">play</label>
             <select class="p-gplay" title="fixed = every grain reads from one spot; moving = the play head scans through the sample">
@@ -1365,6 +1381,8 @@ ${BREATH_PANEL}
             </select>
             <div class="sq-field"><label>speed</label><input class="p-gspeed" type="range" min="-2" max="2" step="0.01" value="1" title="how fast the play head travels through the sample, when play is set to moving. 1 is the sample&#39;s own speed, 0 is frozen, negative runs backwards, up to 2x either way. Pitch is unaffected" /></div>
             <div class="sq-field"><label>pitch</label><input class="p-gpitch" type="range" min="-24" max="24" step="1" value="0" title="transposes every grain, in semitones, up or down two octaves. Independent of speed, so the sample still plays through in the same time" /></div>
+          </div>
+          <div class="sq-gran__row">
             <label class="sq-gran__lbl">loop</label>
             <select class="p-gloop" title="what the moving play head does at the end of the sample: stop, wrap to the start, or bounce back">
               <option value="none">none</option><option value="fwd" selected>fwd</option><option value="bidir">bidir</option>
@@ -1382,6 +1400,8 @@ ${BREATH_PANEL}
               <option value="none" selected>none</option><option value="oct">octaves</option><option value="fifth">fifths</option>
             </select>
             <label class="sq-gran__sync" title="lock the grain rate to the tempo instead of the dense slider"><input class="p-gsync" type="checkbox" title="lock the grain rate to the tempo instead of the dense slider" /> sync</label>
+          </div>
+          <div class="sq-gran__row">
             <label class="sq-gran__lbl">rate</label>
             <select class="p-grate" title="grain rate as a division of the tempo, used while sync is on (dense does nothing then)">
               <option value="1/64">1/64</option><option value="1/32t">1/32T</option><option value="1/32">1/32</option>
