@@ -224,6 +224,7 @@ export function eqParam(t, eqKey) {
   const s = splitEqKey(eqKey);
   const f = s && t.eqNode?.[s.band.key];
   if (!f) return null;
+  t.eqNode.engage(s.band.key);   // about to be driven: a flat band is not in the chain
   return s.field === "freq" ? f.frequency : s.field === "q" ? f.Q : f.gain;
 }
 
@@ -376,11 +377,26 @@ export function getModTarget(t, key) {
 // unchanged: disconnect/dispose still remove the edge, and now leave the base
 // behind rather than a zero.
 function connectMod(source, param) {
+  // Kept running while its track sleeps (trackSleep.js): an oscillator that
+  // only reaches a sleeping track is not run, and would come back out of step.
+  try { Tone.connect(source, modSink()); } catch {}
   // Every copy of the param: a pooled voice has one per voice (fanOf).
   for (const p of fanOf(param)) {
     try { Tone.connect(source, p); }
     catch (e) { console.warn("mod connect failed", e); }
   }
+}
+let _modSink = null;
+/** A gain of 0 into the output: reached by the graph, never heard. */
+function modSink() {
+  const ctx = Tone.getContext().rawContext;
+  if (_modSink?.ctx !== ctx) {
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.connect(ctx.destination);
+    _modSink = { ctx, g };
+  }
+  return _modSink.g;
 }
 export { TRACK_FX_LFO_KEYS } from "./constants.js";
 // FX params with no AudioParam / Signal handle — driven by a JS-side LFO that

@@ -33,6 +33,8 @@ import { installKnobRecord } from "./knobRecord.js";
 import { installSetRecorder } from "./setRecorder.js";
 import { activeMeter, redetectDrumKit, stepsPerBarForMeter } from "./meter.js";
 import { meterTick } from "./meters.js";
+import { startTrackSleep } from "./trackSleep.js";
+import { busesFedBy } from "./signal.js";
 import { setEngineKey } from "./params.js";
 import { installParamContextMenu } from "./paramMenu.js";
 import { copyPattern, openPatternMenu, renderPatternGrid, setPatternMeter, setPatternMode, syncPatternModeUI } from "./patternBar.js";
@@ -774,6 +776,7 @@ export function init() {
   initSilentAudioLoop();
   rebuildEngineCatalog();
   requestAnimationFrame(meterTick);
+  if (!offline) startTrackSleep({ tracks: () => state.tracks, now: () => state.audioCtx.currentTime, fedBy: busesFedBy }, state.audioCtx.sampleRate);
 
   // In a jam, a start lands on the room's current step instead of always
   // step 0; play/stop are still this screen's own decision either way (see

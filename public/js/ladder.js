@@ -792,6 +792,7 @@ export function buildLadderWorkletVoice(output) {
       });
     },
     release: (time) => post({ type: "off", when: Math.max(Number(time) || 0, ctx.currentTime) }),
+    latches: () => drone,
     // A drone waits for a note that a muted track never gets
     // (releaseSilencedTracks, signal.js). Off drone, notes end by themselves.
     releaseHeld: (time) => { if (drone) post({ type: "letgo", when: Math.max(Number(time) || 0, ctx.currentTime) }); },

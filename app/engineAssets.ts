@@ -172,6 +172,7 @@ export const ENGINE_MODULES = [
   "theoryData.js",
   "track.js",
   "trackDetail.js",
+  "trackSleep.js",
   "transport.js",
   "trigCond.js",
   "viewSplit.js",
