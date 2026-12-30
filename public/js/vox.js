@@ -116,6 +116,23 @@ const OUT_GAIN = 1.6;     // a single default note at about -16dBFS rms
 const NH = 64;            // harmonics of the source the level cap looks at
 const SM = 128;           // points a period is sampled at to find them
 
+// cos(pi t) for |t| <= 0.5, to 1e-8: Math.sin is a call out of compiled code,
+// and an oscillator here would make one a sample.
+function cosPi(t) {
+  const y = t * t;
+  return 1 + y * (-4.934802200544679 + y * (4.058712126416768 + y * (-1.3352627688545893
+    + y * (0.2353306303588935 + y * (-0.02580689139001406 + y * 0.001929574309403923)))));
+}
+// 2^x for |x| <= 0.25, to 1e-9: an oscillator's detune around a pitch already
+// raised. Math.pow for each one, every 16 samples, cost more than its samples.
+function pow2n(x) {
+  const y = x * 0.6931471805599453;
+  return 1 + y * (1 + y * (0.5 + y * (0.16666666666666666 + y * (0.041666666666666664
+    + y * (0.008333333333333333 + y * (0.001388888888888889 + y * 0.0001984126984126984))))));
+}
+// sin(2 pi p), p in 0..1.
+function sin1(p) { return p < 0.5 ? cosPi(2 * p - 0.5) : -cosPi(2 * p - 1.5); }
+
 // The glottal pulse's harmonic amplitudes at an open quotient: one period of
 // the same derivative pulse the voices play, sampled and transformed. A
 // formant gliding across these is louder over a strong one than over a weak
@@ -123,6 +140,9 @@ const SM = 128;           // points a period is sampled at to find them
 const COS = new Float64Array(SM), SIN = new Float64Array(SM);
 for (let m = 0; m < SM; m++) { COS[m] = Math.cos(2 * Math.PI * m / SM); SIN[m] = Math.sin(2 * Math.PI * m / SM); }
 const PULSE = new Float64Array(SM);
+// One block of one voice: its envelope, its folds' flow, a side each, noise.
+const bEnv = new Float64Array(BLK), bFlow = new Float64Array(BLK), bNz = new Float64Array(BLK);
+const bXL = new Float64Array(BLK), bXR = new Float64Array(BLK), bYL = new Float64Array(BLK), bYR = new Float64Array(BLK);
 function sourceSpectrum(Oq, out, o) {
   const Tp = Oq * 0.6, Tn = Oq - Tp;
   const piTp = Math.PI / Tp, hpTn = 0.5 * Math.PI / Tn, nrm = Tn / (0.5 * Math.PI);
@@ -345,8 +365,8 @@ class VoxProcessor extends AudioWorkletProcessor {
     this.uVph  = new Float64Array(NV * NU);   // vibrato phase
     this.uOff  = new Float64Array(NV * NU);   // fixed detune scatter, cents
     this.uDp   = new Float64Array(NV * NU);   // phase increment this block
-    this.uGL   = new Float64Array(NV * NU);
-    this.uGR   = new Float64Array(NV * NU);
+    this.uGL   = new Float64Array(NU);        // each copy's place, a gain a side
+    this.uGR   = new Float64Array(NU);
     for (let i = 0; i < NV * NU; i++) {
       this.uVr[i] = 1 + (Math.random() - 0.5) * 0.12;
       this.uOff[i] = (Math.random() - 0.5) * 6;
@@ -632,6 +652,14 @@ class VoxProcessor extends AudioWorkletProcessor {
       const smooth = 1 - Math.exp(-blk / (0.03 * sr));
       const drC = 1 - Math.exp(-blk / (0.15 * sr));
 
+      // Where each copy stands: the same for every note.
+      const uL = this.uGL, uR = this.uGR;
+      for (let u = 0; u < nU; u++) {
+        const pan = stereo ? 0.5 + spread * 0.5 * (u / (nU - 1) * 2 - 1) : 0.5;
+        uL[u] = cosPi(pan * 0.5) * Math.SQRT2 * uNorm;
+        uR[u] = cosPi(pan * 0.5 - 0.5) * Math.SQRT2 * uNorm;
+      }
+
       for (let v = 0; v < NV; v++) {
         if (!this.vOn[v] && this.vEnv[v] === 0) continue;
         // pitch glide
@@ -707,7 +735,7 @@ class VoxProcessor extends AudioWorkletProcessor {
             const eVow = formantEnergy(S, o, f0, fv, fv / bwv, tiltA, sr) * fv * fv;
             if (eNow > eVow && eNow > 0) cap = Math.sqrt(eVow / eNow);
           }
-          const lvl = Math.pow(10, this.vDb[j] / 20) * (fk / 500) * (k > 0 ? damp : 1) * pitchG * duck * cap;
+          const lvl = Math.exp(this.vDb[j] * 0.11512925464970229) * (fk / 500) * (k > 0 ? damp : 1) * pitchG * duck * cap;
           this.cG[j] = kq * lvl * (k & 1 ? -1 : 1);
         }
 
@@ -724,12 +752,9 @@ class VoxProcessor extends AudioWorkletProcessor {
           if (this.uVph[j] >= 1) this.uVph[j] -= 1;
           const pos = nU > 1 ? u / (nU - 1) * 2 - 1 : 0;
           const cents = (nU > 1 ? detune * 25 * pos + this.uOff[j] * detune : 0)
-            + vibC * Math.sin(2 * Math.PI * this.uVph[j]) + drift * 25 * this.uDr[j] + scoop;
-          this.uDp[j] = f0 * Math.pow(2, cents / 1200) / sr;
+            + vibC * sin1(this.uVph[j]) + drift * 25 * this.uDr[j] + scoop;
+          this.uDp[j] = f0 * pow2n(cents / 1200) / sr;
           this.uAm[j] = 1 + drift * 0.15 * this.uDr[j];
-          const pan = stereo ? 0.5 + spread * 0.5 * pos : 0.5;
-          this.uGL[j] = Math.cos(pan * Math.PI * 0.5) * Math.SQRT2 * uNorm;
-          this.uGR[j] = Math.sin(pan * Math.PI * 0.5) * Math.SQRT2 * uNorm;
         }
         this.vVib[v] += blk;
         this.vT[v] += blk;
@@ -737,97 +762,125 @@ class VoxProcessor extends AudioWorkletProcessor {
         const vg = this.kVg[v] * voiceAmt, asp = this.kAsp[v], nz = this.kNz[v];
         const na1 = this.kNa1[v], na2 = this.kNa2[v], na3 = this.kNa3[v], nk = this.kNk[v];
 
-        for (let s = 0; s < blk; s++) {
-          // envelope
-          if (this.vOn[v]) {
-            if (this.vAtk[v]) {
-              this.vEnv[v] += this.vAtkC[v] * (this.vPeak[v] * 1.02 - this.vEnv[v]);
-              if (this.vEnv[v] >= this.vPeak[v]) { this.vEnv[v] = this.vPeak[v]; this.vAtk[v] = 0; }
-            } else this.vEnv[v] += (this.vPeak[v] - this.vEnv[v]) * 0.001;
-          } else {
-            this.vEnv[v] *= relC;
-            if (this.vEnv[v] < 1e-5) this.vEnv[v] = 0;
+        // From here each stage runs across the whole block, its state in locals:
+        // a choir on a chord is two dozen oscillators and thirty filters, and
+        // reading that state out of arrays every sample was most of its cost.
+        // ---- the envelope ----
+        let env = this.vEnv[v];
+        if (this.vOn[v]) {
+          const peak = this.vPeak[v], atkC = this.vAtkC[v];
+          let atk = this.vAtk[v];
+          for (let s = 0; s < blk; s++) {
+            if (atk) {
+              env += atkC * (peak * 1.02 - env);
+              if (env >= peak) { env = peak; atk = 0; }
+            } else env += (peak - env) * 0.001;
+            bEnv[s] = env;
           }
-          const env = this.vEnv[v];
+          this.vAtk[v] = atk;
+        } else {
+          for (let s = 0; s < blk; s++) {
+            env *= relC;
+            if (env < 1e-5) env = 0;
+            bEnv[s] = env;
+          }
+        }
+        this.vEnv[v] = env;
 
-          // ---- the glottis, per copy ----
-          let xL = 0, xR = 0, flow0 = 0;
-          if (vg > 0 && env > 0) {
-            for (let u = 0; u < nU; u++) {
-              const j = v * NU + u;
-              let ph = this.uPh[j];
-              const flip = this.uFlip[j];
-              const dp = this.uDp[j] * (growl > 0 ? (flip ? 1 + growl * 0.08 : 1 - growl * 0.08) : 1);
+        // ---- the glottis, a copy at a time ----
+        const iTp = 1 / Tp, iTn = 1 / Tn, gUp = 0.5 * piTp * nrm, gDn = -hpTn * nrm;
+        for (let s = 0; s < blk; s++) { bXL[s] = 0; bXR[s] = 0; }
+        if (vg > 0 && bEnv[0] > 0) {
+          for (let u = 0; u < nU; u++) {
+            const j = v * NU + u, dp0 = this.uDp[j], am = this.uAm[j], gL = uL[u], gR = uR[u];
+            let ph = this.uPh[j], flip = this.uFlip[j];
+            for (let s = 0; s < blk; s++) {
+              const dp = growl > 0 ? dp0 * (flip ? 1 + growl * 0.08 : 1 - growl * 0.08) : dp0;
+              const amp = growl > 0 && flip ? am * (1 - growl * 0.75) : am;
               ph += dp;
-              if (ph >= 1) { ph -= 1; this.uFlip[j] = flip ^ 1; }
-              let d;
-              if (ph < Tp) d = 0.5 * piTp * Math.sin(piTp * ph) * nrm;
-              else if (ph < Oq) d = -hpTn * Math.sin(hpTn * (ph - Tp)) * nrm;
-              else d = 0;
+              if (ph >= 1) { ph -= 1; flip ^= 1; }
+              let d = 0;
+              if (ph < Tp) d = gUp * cosPi(ph * iTp - 0.5);
+              else if (ph < Oq) d = gDn * cosPi((ph - Tp) * iTn * 0.5 - 0.5);
               // polyBLEP over the closure, a step of +1 at ph = Oq
               const dd = (ph - Oq) / dp;
-              if (dd >= 0 && dd < 1) d += 0.5 * (2 * dd - dd * dd - 1);
-              else if (dd > -1 && dd < 0) d += 0.5 * (dd * dd + 2 * dd + 1);
-              this.uPh[j] = ph;
-              const amp = this.uAm[j] * (growl > 0 && flip ? 1 - growl * 0.75 : 1);
-              xL += d * amp * this.uGL[j];
-              xR += d * amp * this.uGR[j];
-              if (u === 0) flow0 = ph < Tp ? 0.5 - 0.5 * Math.cos(piTp * ph) : ph < Oq ? Math.cos(hpTn * (ph - Tp)) : 0;
+              if (dd < 1 && dd > -1) d += dd >= 0 ? 0.5 * (2 * dd - dd * dd - 1) : 0.5 * (dd * dd + 2 * dd + 1);
+              d *= amp;
+              bXL[s] += d * gL; bXR[s] += d * gR;
+              if (u === 0) {
+                if (ph < Tp) { const c = cosPi(ph * iTp * 0.5 - 0.5); bFlow[s] = c * c; }
+                else bFlow[s] = ph < Oq ? cosPi((ph - Tp) * iTn * 0.5) : 0;
+              }
             }
-          } else {
-            // the folds still move under a voiceless consonant, for the breath
-            const j = v * NU;
-            let ph = this.uPh[j] + this.uDp[j];
+            this.uPh[j] = ph; this.uFlip[j] = flip;
+          }
+        } else {
+          // the folds still move under a voiceless consonant, for the breath
+          const j = v * NU, dp = this.uDp[j];
+          let ph = this.uPh[j];
+          for (let s = 0; s < blk; s++) {
+            ph += dp;
             if (ph >= 1) ph -= 1;
-            this.uPh[j] = ph;
-            flow0 = ph < Tp ? 0.5 - 0.5 * Math.cos(piTp * ph) : ph < Oq ? Math.cos(hpTn * (ph - Tp)) : 0;
+            if (ph < Tp) { const c = cosPi(ph * iTp * 0.5 - 0.5); bFlow[s] = c * c; }
+            else bFlow[s] = ph < Oq ? cosPi((ph - Tp) * iTn * 0.5) : 0;
           }
-          // the tilt
-          const tb = v * 2;
-          this.tl[tb] += tiltA * (xL - this.tl[tb]);
-          this.tl[tb + 1] += tiltA * (xR - this.tl[tb + 1]);
-          // breath: noise pulsed by the folds, through the same formants
-          const air = (Math.random() * 2 - 1) * (0.35 + 0.65 * flow0) * (aspAmt * env + asp);
-          const inL = this.tl[tb] * vg * env + air;
-          const inR = stereo ? this.tl[tb + 1] * vg * env + air : inL;
-
-          // ---- the formants ----
-          let yL = 0, yR = 0;
-          for (let k = 0; k < NF; k++) {
-            const j = v * NF + k, sj = j * 2;
-            const a1 = this.cA1[j], a2 = this.cA2[j], a3 = this.cA3[j], gk = this.cG[j];
-            let ic1 = this.s1[sj], ic2 = this.s2[sj];
-            let v3 = inL - ic2;
-            let v1 = a1 * ic1 + a2 * v3;
-            let v2 = ic2 + a2 * ic1 + a3 * v3;
-            this.s1[sj] = 2 * v1 - ic1; this.s2[sj] = 2 * v2 - ic2;
-            yL += v1 * gk;
-            if (stereo) {
-              ic1 = this.s1[sj + 1]; ic2 = this.s2[sj + 1];
-              v3 = inR - ic2;
-              v1 = a1 * ic1 + a2 * v3;
-              v2 = ic2 + a2 * ic1 + a3 * v3;
-              this.s1[sj + 1] = 2 * v1 - ic1; this.s2[sj + 1] = 2 * v2 - ic2;
-              yR += v1 * gk;
-            }
-          }
-          if (!stereo) yR = yL;
-
-          // ---- the consonant's own noise ----
-          if (nz > 0) {
-            const x = Math.random() * 2 - 1;
-            const v3 = x - this.n2[v];
-            const v1 = na1 * this.n1[v] + na2 * v3;
-            const v2 = this.n2[v] + na2 * this.n1[v] + na3 * v3;
-            this.n1[v] = 2 * v1 - this.n1[v]; this.n2[v] = 2 * v2 - this.n2[v];
-            const h = v1 * nk * nz;
-            yL += h; yR += h;
-          }
-
-          const idx = base + s;
-          oL[idx] += yL;
-          if (oR !== oL) oR[idx] += yR;
+          this.uPh[j] = ph;
         }
+
+        // ---- the tilt, and the breath: noise pulsed by the folds ----
+        const tb = v * 2;
+        let tL = this.tl[tb], tR = this.tl[tb + 1];
+        for (let s = 0; s < blk; s++) {
+          tL += tiltA * (bXL[s] - tL);
+          tR += tiltA * (bXR[s] - tR);
+          const e = bEnv[s];
+          const air = (Math.random() * 2 - 1) * (0.35 + 0.65 * bFlow[s]) * (aspAmt * e + asp);
+          bXL[s] = tL * vg * e + air;
+          bXR[s] = tR * vg * e + air;
+          if (nz > 0) bNz[s] = Math.random() * 2 - 1;
+          bYL[s] = 0; bYR[s] = 0;
+        }
+        this.tl[tb] = tL; this.tl[tb + 1] = tR;
+
+        // ---- the formants ----
+        for (let k = 0; k < NF; k++) {
+          const j = v * NF + k, sj = j * 2;
+          const a1 = this.cA1[j], a2 = this.cA2[j], a3 = this.cA3[j], gk = this.cG[j];
+          let ic1 = this.s1[sj], ic2 = this.s2[sj];
+          for (let s = 0; s < blk; s++) {
+            const v3 = bXL[s] - ic2;
+            const v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+            ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+            bYL[s] += v1 * gk;
+          }
+          this.s1[sj] = ic1; this.s2[sj] = ic2;
+          if (!stereo) continue;
+          ic1 = this.s1[sj + 1]; ic2 = this.s2[sj + 1];
+          for (let s = 0; s < blk; s++) {
+            const v3 = bXR[s] - ic2;
+            const v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+            ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+            bYR[s] += v1 * gk;
+          }
+          this.s1[sj + 1] = ic1; this.s2[sj + 1] = ic2;
+        }
+
+        // ---- the consonant's own noise ----
+        const yR = stereo ? bYR : bYL;
+        if (nz > 0) {
+          let n1 = this.n1[v], n2 = this.n2[v];
+          for (let s = 0; s < blk; s++) {
+            const v3 = bNz[s] - n2;
+            const v1 = na1 * n1 + na2 * v3, v2 = n2 + na2 * n1 + na3 * v3;
+            n1 = 2 * v1 - n1; n2 = 2 * v2 - n2;
+            const h = v1 * nk * nz;
+            bYL[s] += h;
+            if (stereo) bYR[s] += h;
+          }
+          this.n1[v] = n1; this.n2[v] = n2;
+        }
+        for (let s = 0; s < blk; s++) oL[base + s] += bYL[s];
+        if (oR !== oL) for (let s = 0; s < blk; s++) oR[base + s] += yR[s];
       }
       for (let s = 0; s < blk; s++) {
         const idx = base + s;

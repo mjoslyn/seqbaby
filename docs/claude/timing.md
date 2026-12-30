@@ -154,6 +154,16 @@ through a 6ms fade on its gain).
   70% to 54% on a phone one. What is left in a dense section is the voices
   themselves (aurora, a vox through the pitch shift and manifold the dearest).
   Not measured in Safari.
+- **The vox and the aurora run a stage at a time across a 16-sample block**,
+  state in locals, with a polynomial sine (`cosPi`) and one `Math.pow` a voice
+  (`pow2n` for each copy's detune around it). Same sound: -151dB at worst
+  against the old code over 120 random patches. The per-block set-up had cost
+  as much as the samples. An eight-copy choir on chords, replayed from a
+  song: 7.1% to 4.5% of real time in JavaScriptCore (Bun, for Safari's
+  engine), 8.7% to 5.0% in V8. The aurora: 8.0% to 6.7% in V8, nothing in
+  JavaScriptCore. The same rewrite of the gloss gained nothing and was not kept:
+  measure in both engines before doing another. On a phone what is left is
+  mostly how many voices ring: long releases hold 7 of 8 on both.
 - **The output buffer is `"balanced"` on desktop, `"playback"` on a phone**
   (the AudioContext in main.js). `"interactive"`, the smallest, left no slack
   for a render spike. Desktop stops at the middle one because notes are played
