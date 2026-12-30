@@ -5,6 +5,7 @@ import { upgradeKnobs } from "./knob.js";
 import { holdParamAt } from "./paramHold.js";
 import { FXRack } from "./fxRack.js";
 import { syncNamRig } from "./namRig.js";
+import { wakeOnPlay, wakeTrack } from "./trackSleep.js";
 import { fxStageOfModKey } from "./constants.js";
 import { ANALOG_FILTER_TYPES, buildAnalogFilterNode, disposeAnalogFilterNode, setAnalogFilterModel } from "./filterModels.js";
 import { deckOf, deckSilent, masterBusTrack, state } from "./state.js";
@@ -469,6 +470,19 @@ export function syncTrackSends(t) {
   }
 }
 
+/** Every bus a track is wired into, a send an LFO holds at zero included: what
+ *  has to be awake for it to be heard (trackSleep.js). */
+export function busesFedBy(t) {
+  const out = feedsOf(t);
+  for (const id of t?._sendRecs?.keys?.() || []) {
+    const b = trackById(id);
+    if (b && !out.includes(b)) out.push(b);
+  }
+  const m = t && !t._masterBus ? masterBusTrack() : null;
+  if (m && !out.includes(m)) out.push(m);
+  return out;
+}
+
 /** The buses a track's signal reaches directly: its output's, and its sends'. */
 function feedsOf(t) {
   const out = [];
@@ -673,6 +687,8 @@ export function routeTrackOutput(t, swap = false) {
   // `dest` is a different object and they are still re-pointed.
   syncTrackSends(t);
   syncVocoderCarriers();
+  // a bus this track is newly pointed at has to be up to carry it
+  if (!rack._asleep) for (const b of busesFedBy(t)) wakeTrack(b);
   if (t._cue) syncCue(soloAudibleTracks());      // a rebuilt rack has a new tap point
   if (rack._routedTo === dest && rack._routedMeter === t.meterAnalyser) return;
   // `swap`: the new path carries the same signal at the same level as the
@@ -775,8 +791,14 @@ function disposeFilterNode(t) {
 export const EQ_BANDS = EQ_BAND_DEFS;
 
 export class EQChain {
+  // A bell or shelf at 0dB passes its input through exactly, so a band is only
+  // wired in once something wants it (a gain, an LFO, a lane): five biquads a
+  // track, flat, were a tenth of the audio thread on a twenty-track song. Once
+  // in, a band stays, so a drag through 0dB does not keep editing the graph.
   constructor(ctx, cfg) {
-    let prev = null;
+    this.input = ctx.createGain();
+    this.output = ctx.createGain();
+    this._in = new Set();
     for (const band of EQ_BANDS) {
       const f = ctx.createBiquadFilter();
       f.type = band.type;
@@ -784,11 +806,24 @@ export class EQChain {
       if (band.q != null) f.Q.value = eqValue(cfg, band.key + "Q");
       f.gain.value = eqValue(cfg, band.key);
       this[band.key] = f;
-      if (prev) prev.connect(f);
-      else this.input = f;
-      prev = f;
     }
-    this.output = prev;
+    this.input.connect(this.output);
+    for (const band of EQ_BANDS) if (eqValue(cfg, band.key) !== 0) this.engage(band.key);
+  }
+  /** Wire a band in, in its place in the order. Flat, it adds nothing yet. */
+  engage(key) {
+    if (this._in.has(key) || !this[key]) return;
+    const at = EQ_BANDS.findIndex(b => b.key === key);
+    const wired = (b) => this._in.has(b.key);
+    const before = EQ_BANDS.slice(0, at).filter(wired).pop();
+    const after = EQ_BANDS.slice(at + 1).find(wired);
+    const from = before ? this[before.key] : this.input;
+    const to = after ? this[after.key] : this.output;
+    this._in.add(key);
+    this[key].connect(to);
+    // `to` only: the output's own fan-out is not ours, and an input's is one edge
+    from.connect(this[key]);
+    from.disconnect(to);
   }
   /** Any eq key: a band's gain, `<band>Freq` or `<band>Q`. Ramped over a few
    *  ms, since a drag moves these while the track plays. */
@@ -796,6 +831,7 @@ export class EQChain {
     const s = splitEqKey(key);
     const f = s && this[s.band.key];
     if (!f) return;
+    if (s.field === "gain" && Number(v) !== 0) this.engage(s.band.key);
     const param = s.field === "freq" ? f.frequency : s.field === "q" ? f.Q : f.gain;
     const now = f.context.currentTime;
     try {
@@ -1004,6 +1040,7 @@ export function routeVoiceToRack(t) {
   }
   const firstIn = nodes[0]?.in || dest;
   if (t.voice.setDestination) t.voice.setDestination(firstIn);
+  wakeOnPlay(t, t.voice);
   // A compressor keyed off this track taps its voice's output node, connected
   // once when that compressor was configured. Every voice rebuild (an engine
   // switch, a patch, the first play building voices in list order) comes

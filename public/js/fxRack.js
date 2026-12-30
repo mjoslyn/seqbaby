@@ -9,6 +9,7 @@ import { buildVocoderNode, vocoderNodeSet } from "./vocoder.js";
 import { NAM_MIC, buildNamNode, namCabFor, namModelSane } from "./nam.js";
 import { NAM_CABS, NAM_KNOBS, NAM_NODE_KNOBS, NAM_NORMS, PRISM_KNOBS, PRISM_SELECTS, REPEAT_KNOBS, REPEAT_MODES, FUZZGUN_KNOBS, FUZZGUN_PATTERN_NAMES, VOCODER_KNOBS, VOCODER_SELECTS, defaultFxConfig as freshFxConfig } from "./soundDefaults.js";
 import { fxChainOrder, fxInstanceIds, fxStageLevel, fxStageOf } from "./constants.js";
+import { makeSleepTap } from "./trackSleep.js";
 import { currentBpm } from "./lfo.js";
 import { setParam } from "./params.js";
 // The rack's default config is data in soundDefaults.js (no imports, readable
@@ -42,6 +43,10 @@ export const FX_APPLY = {
   delay: "applyDelay", reverb: "applyReverb",
   ...Object.fromEntries(WORKLET_STAGE_KEYS.map(k => [k, `applyStage_${k}`])),
 };
+
+// The stages that run on the transport's clock, and those that play its notes.
+const CLOCK_STAGES = ["repeat", "fuzzgun", ...WORKLET_STAGE_KEYS.filter(k => WORKLET_STAGE_SPECS[k].clock)];
+const NOTE_STAGES = ["vocoder", ...WORKLET_STAGE_KEYS.filter(k => WORKLET_STAGE_SPECS[k].notes)];
 
 // Tone wrappers don't accept a native connect() — unwrap to the node underneath.
 const nativeInputOf = (node) => node?.input?.input ?? node?.input ?? node;
@@ -551,6 +556,10 @@ export class FXRack {
     this.gate = ctx.createGain();
     this.switchGain.connect(this.gate);
     this.gate.connect(this.output);
+    // A silent track's chain is cut here (trackSleep.js); a sub-rack goes with
+    // the rack it is spliced into.
+    this._asleep = false;
+    if (!opts?.sub) this._sleep = makeSleepTap(ctx, this.switchGain);
     // Native GainNode.connect() in Tone.js 15 rejects Tone wrappers — unwrap to
     // the underlying native input node before connecting from a native source.
     const toneIn = (node) => node.input?.input ?? node.input ?? node;
@@ -591,6 +600,8 @@ export class FXRack {
     this._isStageHeld = opts?.isStageHeld ?? null;
     this._active = {};
     this._bypassTimers = {};
+    this._clockLog = [];
+    this._noteLog = [];
     for (const s of this._stages) {
       this._active[s.key] = this._stageLevel(s.key) > 0 || !!this._isStageHeld?.(s.key);
     }
@@ -653,7 +664,33 @@ export class FXRack {
       for (const dest of s.ins) { try { prev.connect(dest); } catch {} }
       prev = s.out;
     }
+    // Any edit of the chain wakes the track (trackSleep.js).
+    if (this._asleep) this._sleep?.hold(false);
+    this._asleep = false;
+    this._chainEnd = prev;
     try { prev.connect(this.switchGain); } catch {}
+  }
+
+  /**
+   * Cut the chain off from the output, or put it back (trackSleep.js, which
+   * says when). Not under softSwitch: there is only silence to cut, and a wake
+   * has to be in place before the note that asked for it.
+   */
+  setAsleep(on) {
+    if (this._disposed || this._asleep === on) return;
+    this._asleep = on;
+    // the chain edge is the end's only outgoing connection (see _rewire)
+    try {
+      if (on) { this._sleep?.hold(true); this._chainEnd.disconnect(); }
+      else { this._chainEnd.connect(this.switchGain); this._sleep?.hold(false); }
+    } catch (e) { console.warn("fx rack sleep", e); }
+  }
+  /** Is there a stage in the chain (one that may still be echoing)? */
+  fxEngaged() { return Object.values(this._active).some(Boolean); }
+  /** Is a crackle or hiss bed playing, on this rack or a copy's? */
+  noiseBedOpen() {
+    return (!!this._noiseBedOn && !!(this._active.vinyl || this._active.cassette))
+      || Object.values(this._extra).some(x => x.noiseBedOpen());
   }
 
   /** Build the sub-racks config holds instances for, drop the ones it no longer does (unless `addOnly`). */
@@ -776,7 +813,7 @@ export class FXRack {
     const want = this._stageLevel(key) > 0 || !!this._isStageHeld?.(key);
     if (want) {
       if (this._bypassTimers[key]) { clearTimeout(this._bypassTimers[key]); delete this._bypassTimers[key]; }
-      if (!this._active[key]) { this._active[key] = true; this.softSwitch(() => this._rewire()); }
+      if (!this._active[key]) { this._active[key] = true; this._catchUp(key); this.softSwitch(() => this._rewire()); }
       return;
     }
     if (!this._active[key] || this._bypassTimers[key]) return;
@@ -1186,36 +1223,45 @@ export class FXRack {
    */
   notes(midis, time) {
     for (const id in this._extra) this._extra[id].notes(midis, time);
-    try { this.vocoderNode?.port.postMessage({ type: "notes", time, midis }); } catch {}
-    let scale;
-    for (const key of WORKLET_STAGE_KEYS) {
-      if (!WORKLET_STAGE_SPECS[key].notes) continue;
-      if (scale === undefined) scale = stageScaleMask();
-      try { this.ws[key].node?.port.postMessage({ type: "notes", time, midis, scale }); } catch {}
-    }
+    const m = { type: "notes", time, midis, scale: stageScaleMask() };
+    this._tell(NOTE_STAGES, this._noteLog, m, 8);
+  }
+  /**
+   * Send a clock or note message to the stages that take it AND are in the
+   * chain, and keep it for the ones that are not (_catchUp). Each message is a
+   * task and garbage on the audio thread: sent to every stage of every rack it
+   * was ~150 a step on a twenty-track song, nearly all to stages switched off.
+   */
+  _tell(keys, log, m, keep) {
+    log.push(m);
+    if (log.length > keep) log.shift();
+    for (const key of keys) if (this._active[key]) this._post(key, m);
+  }
+  _post(key, m) {
+    const node = this.ws[key]?.node ?? this[key + "Node"];
+    try { node?.port.postMessage(m); } catch {}
+  }
+  /** A stage coming into the chain hears what it missed: where the bar is, what chord is on. */
+  _catchUp(key) {
+    if (CLOCK_STAGES.includes(key)) for (const m of this._clockLog) this._post(key, m);
+    if (NOTE_STAGES.includes(key)) for (const m of this._noteLog) this._post(key, m);
   }
   /**
    * The transport's step, for the repeat stage's clock: when it lands (audio
-   * time), which global tick it is, how long a step is. Posted every step
-   * whether or not the stage is in the chain, so it knows where the bar is the
-   * moment it is switched on.
+   * time), which global tick it is, how long a step is. A stage out of the
+   * chain is told when it comes in (_catchUp), so it knows where the bar is
+   * the moment it is switched on.
    */
   clockStep(time, step, stepDur) {
     for (const id in this._extra) this._extra[id].clockStep(time, step, stepDur);
-    try { this.repeatNode?.port.postMessage({ type: "clock", time, step, stepDur }); } catch {}
-    try { this.fuzzgunNode?.port.postMessage({ type: "clock", time, step, stepDur }); } catch {}
-    for (const key of WORKLET_STAGE_KEYS) {
-      if (WORKLET_STAGE_SPECS[key].clock) try { this.ws[key].node?.port.postMessage({ type: "clock", time, step, stepDur }); } catch {}
-    }
+    // sixteen steps: more than the longest lookahead (lookahead.js) at any tempo
+    this._tell(CLOCK_STAGES, this._clockLog, { type: "clock", time, step, stepDur }, 16);
   }
   /** The transport stopped: the repeat stage lets go of whatever it holds. */
   clockStop() {
     for (const id in this._extra) this._extra[id].clockStop();
-    try { this.repeatNode?.port.postMessage({ type: "stop" }); } catch {}
-    try { this.fuzzgunNode?.port.postMessage({ type: "stop" }); } catch {}
-    for (const key of WORKLET_STAGE_KEYS) {
-      if (WORKLET_STAGE_SPECS[key].clock) try { this.ws[key].node?.port.postMessage({ type: "stop" }); } catch {}
-    }
+    this._clockLog.length = 0;
+    for (const key of CLOCK_STAGES) this._post(key, { type: "stop" });
   }
   /**
    * Partial configs welcome, as applyPrism. The capture (`model`, packed by
@@ -1434,6 +1480,7 @@ export class FXRack {
     this._extra = {};
     if (this._reverbTimer) { try { clearTimeout(this._reverbTimer); } catch {} this._reverbTimer = null; }
     if (this._softTimer) { try { clearTimeout(this._softTimer); } catch {} this._softTimer = null; this._softQueue = null; }
+    this._sleep?.dispose();
     try { this.switchGain.disconnect(); } catch {}
     try { this.gate.disconnect(); } catch {}
     if (this._bands) { for (const n of this._bands.nodes) { try { n.disconnect(); } catch {} } this._bands = null; }

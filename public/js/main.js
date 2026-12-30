@@ -33,6 +33,8 @@ import { installKnobRecord } from "./knobRecord.js";
 import { installSetRecorder } from "./setRecorder.js";
 import { activeMeter, redetectDrumKit, stepsPerBarForMeter } from "./meter.js";
 import { meterTick } from "./meters.js";
+import { startTrackSleep } from "./trackSleep.js";
+import { busesFedBy } from "./signal.js";
 import { setEngineKey } from "./params.js";
 import { installParamContextMenu } from "./paramMenu.js";
 import { copyPattern, openPatternMenu, renderPatternGrid, setPatternMeter, setPatternMode, syncPatternModeUI } from "./patternBar.js";
@@ -691,15 +693,17 @@ export function init() {
   // Creating the context here is fine — it starts suspended and Tone.start()
   // resumes it inside the user gesture.
   // "interactive" asks for the smallest render buffer the device supports,
-  // which leaves no headroom on phones — one long render quantum and the
-  // output crackles. Pattern playback is scheduled ahead of time, so mobile
-  // can afford "playback" (larger buffer); Chrome's ctx.outputLatency feeds
+  // which leaves no headroom: one long render quantum and the output crackles.
+  // Pattern playback is scheduled ahead of time, so mobile can afford
+  // "playback" (the largest buffer). Desktop takes "balanced": a big song
+  // peaks near its deadline there too, but notes are played live on the
+  // keyboard, where "playback" would lag. Chrome's ctx.outputLatency feeds
   // visualOutputLatency() so the playhead stays aligned with the ear.
   // `?offline=` (offline.js): this engine is a render, not a studio. Its
   // context is an OfflineAudioContext and Tone's clock is ticked by the render.
   const offline = offlineSpec();
   if (offline) state.audioCtx = makeOfflineContext(offline);
-  else state.audioCtx = new AudioContext({ latencyHint: isMobileDevice() ? "playback" : "interactive" });
+  else state.audioCtx = new AudioContext({ latencyHint: isMobileDevice() ? "playback" : "balanced" });
   shimFirefoxListenerParams(state.audioCtx);
   // `true` disposes Tone's default context: closes its AudioContext (which
   // the old Tone.Transport path used to resume on play, an idle second audio
@@ -774,6 +778,7 @@ export function init() {
   initSilentAudioLoop();
   rebuildEngineCatalog();
   requestAnimationFrame(meterTick);
+  if (!offline) startTrackSleep({ tracks: () => state.tracks, now: () => state.audioCtx.currentTime, fedBy: busesFedBy }, state.audioCtx.sampleRate);
 
   // In a jam, a start lands on the room's current step instead of always
   // step 0; play/stop are still this screen's own decision either way (see

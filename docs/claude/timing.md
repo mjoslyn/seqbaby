@@ -125,10 +125,40 @@ through a 6ms fade on its gain).
   them lazily changed neither the audio thread's load nor the build time).
   Chrome force-processes a worklet node only when it has NO output
   connection; the rack's are wired to a dead-end gain. Keep that wiring.
-- **Measured, 8 tracks stopped, the audio thread still uses a large share of
-  a core**: a worklet voice's zeros are not flagged silent, so each track's
-  native chain (filter, eq, compressor, rack) runs in full, and an engaged
-  delay or reverb and every LFO add to it. Nothing is done about that yet.
+- **A silent track is taken out of the graph** (`trackSleep.js`,
+  `FXRack.setAsleep`). A worklet voice's zeros are not flagged silent, so a
+  resting track's filter, eq, compressor and engaged fx ran in full: a
+  20-track song used 43% of the audio thread stopped, 7-8% now. The chain is
+  cut just before `switchGain` once the track's notes are over and it has
+  measured as silence for 2s (7s with an fx stage engaged: the tape echo's
+  heads reach 6.2s), and any `hit` / `noteOn` puts it back before the voice
+  hears of the note (`wakeOnPlay`, installed by `routeVoiceToRack`). Load
+  bearing: while cut, `switchGain` holds a source of zeros, since Chrome can
+  leave a node that lost its last input switched off; an LFO is also wired to
+  a gain of 0 into the output (`modSink`, lfo.js), or its oscillator stops
+  with the track and comes back out of step (measured: 0.47 of a cycle);
+  a bus sleeps only after everything that feeds it. A voice that latches says
+  so with `latches()` (drone, ladder). The listening tap is wired only between
+  notes. Off in an offline render.
+- **A flat eq band is not in the chain** (`EQChain.engage`, signal.js). At 0dB
+  a bell or shelf is exactly its input (nulls to 0.0 against the five-biquad
+  chain), and five a track were 7-10% of the audio thread on that song. A band
+  is wired in by a gain off 0 or by `eqParam`, which an LFO or lane goes
+  through, and stays in.
+- **Clock and note messages go only to stages in the chain** (`_tell`,
+  fxRack.js). Every stage of every rack was told every step, 1800 messages a
+  second into the audio thread on 20 tracks, 55 now. A stage switched on is
+  sent the last few it missed (`_catchUp`).
+- **Measured on that song** (20 tracks, chain mode, old and new side by side,
+  headless Chrome): audio thread 74% to 59% of a core on a desktop viewport,
+  70% to 54% on a phone one. What is left in a dense section is the voices
+  themselves (aurora, a vox through the pitch shift and manifold the dearest).
+  Not measured in Safari.
+- **The output buffer is `"balanced"` on desktop, `"playback"` on a phone**
+  (the AudioContext in main.js). `"interactive"`, the smallest, left no slack
+  for a render spike. Desktop stops at the middle one because notes are played
+  live there and the buffer is added to every one. Its effect on stutter is
+  not measured: headless Chrome gives the same buffer for both hints.
 - **A bpm change walks the mod rows that are drawn, not `LFO_KEYS`** (the
   `#bpm` input handler, main.js). Every key defaults to synced, so repainting
   the hz labels by key searched the whole track card per key per track:

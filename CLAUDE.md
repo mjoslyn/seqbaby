@@ -234,6 +234,9 @@ note says "see the X section", X is a heading in one of these files.
   below.
 - `lfo.js` — LFO configs, `getModTarget`/`canModulate`, tempo sync, setter loop.
 - `automation.js` — per-step parameter automation (`AUTOMATION_TARGETS`).
+- `trackSleep.js` — a track that has gone silent is taken out of the audio
+  graph until its next note. **No imports**; tested in
+  `test/trackSleep.test.js`. See the clicks and timing section.
 - `paramHold.js` — `holdParamAt` / `fadeStop`, no imports (see the clicks and
   timing section).
 - `paramTargets.js` — control class → `{lfo, auto}` key map, the mod/automation
@@ -936,7 +939,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 130 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 131 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.
