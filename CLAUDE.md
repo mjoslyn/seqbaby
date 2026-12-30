@@ -847,7 +847,10 @@ saved)` — plus runtime slots added by the unlock architecture
   pattern will leave it behind on a switch.
 - New engine → see Engines catalog above. Its catalog entry, panel table,
   defaults and presets go in `engineData.js` (re-exported from its module),
-  or the song builder and the MCP resources will not know it.
+  or the song builder and the MCP resources will not know it. Its panel's
+  markup is `sq-param-group sq-panel sq-param-group--<name>`, one `<div>` a
+  section; the shared `.sq-panel` CSS lays it out, so it needs only a
+  `border-color` rule (see phone.md).
 - New rhythm/melody generator → a module beside `euclid.js` / `chance.js`, a
   `<gen>GateAt` for it, and a branch in `stepSource.js` (which also owns the
   one-source-at-a-time rule). The transport and the step grid learn nothing.

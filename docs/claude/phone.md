@@ -131,6 +131,16 @@ session load lands while the instrument modal is open. `openPanelAsModal`
 puts a panel's `hidden` back as it found it, not `true`: the synth row is
 never hidden on the track.
 
+**An instrument's panel is cards that flow** (`.sq-panel` in style.css, on
+desktop and on a phone). A panel group with sections is `display: contents`:
+each section `<div>` (a `__lbl`, then `__f` fields and selects) is its own
+card in the instrument's colour, in the synth row with the four sliders and
+the mixer, wrapping where the width runs out. As one box with a line per
+section, half the track's width stood empty (ladder 469px tall, now 180). On a
+phone a card asks for what its controls want (48px a knob, 96px a select) and
+grows to fill its line, its name out of the flow in the top padding. One
+section per `<div>`; there is no CSS per engine but its `border-color`.
+
 **The track bar ends in a heavy rule and a shadow** on a phone, not the 1px
 border the other pinned rows have: its chips and the track cards sliding under
 it are the same boxes on the same grey.

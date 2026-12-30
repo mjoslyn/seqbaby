@@ -43,8 +43,8 @@ for (const [engine, patches] of Object.entries(ANALOG_PATCHES)) {
   });
 
   test(`${name}: the studio has its patch menu`, () => {
-    // a group is display: flex, so [hidden] needs its own rule to win
-    if (["snarl", "drift", "tines"].includes(name)) assert.match(css, new RegExp(`\\.sq-param-group--${name}[^{]*\\[hidden\\] \\{ display: none !important`));
+    // a group is display: flex, so [hidden] needs a rule to win: one for all
+    assert.match(css, /^\.sq-param-group\[hidden\] \{ display: none !important; \}$/m);
     if (["snarl", "drift", "tines"].includes(name)) assert.ok(markup.includes(`\${PATCH_PANEL("${name}"`));
     else assert.ok(markup.includes(`class="sq-${name}__tone"`));
   });
