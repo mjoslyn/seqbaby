@@ -47,6 +47,7 @@ const EMULATORS = [
   ["lancet", "a snare drum, seven different ways, under four knobs. a randomizer can throw the knobs on every hit."],
   ["halo", "cymbals: hats, rides, crashes, a gong, four different ways. choke it and a short step is a closed hat and a long one opens it."],
   ["siege", "a bass drum. a sine under a pitch envelope, with a wavefolder after the amp envelope, so the attack gets crushed and the tail stays clean."],
+  ["squall", "the drum machine voice. two oscillators and two digital hits, a filter that feeds back into itself, a pitch that bends both ways. patch it into a kick, a snare, a hat, a zap or a bass and build a whole kit from one synth."],
   ["tines", "an electric piano. a hammer, a tine and a tone bar, with chorus on the way out."],
   ["breath", "wind instruments. a reed, lips or a jet of air into a tube with a body of its own: saxes, clarinets, trumpets, trombones, tubas, flutes. blow harder and it gets brighter. scoops, falls, growl, and a section of four players if one is not enough."],
   ["aurora", "pads and swells. two layers of morphing waves in a drifting crowd, air tuned to the chord, and a hall it carries with it. a swell knows how long its note is, so it lands on the bar: up, up and down, backwards, or breathing."],

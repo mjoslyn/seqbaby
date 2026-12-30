@@ -24,7 +24,7 @@
 
 import { Pattern, mini, MiniError, silence, stack, fastcat, slowcat, fast, late, rev, ply, degradeBy, euclidPat, signal, segment, sampleSignal, SIGNAL_NAMES } from "./miniNotation.js";
 import { addTrack, removeTrack, setTrack, setFilter, setFx, setFxChain, setParams, setEq, setComp, addLfo, setAutomation, applyPreset, resolveEngine,
-  patternOf, emptyPatternBlob, newSong, setTempo, setMeter, setBlocks, ENGINE_PANELS } from "./songBuilder.js";
+  patternOf, emptyPatternBlob, newSong, setTempo, setMeter, setBlocks, trackRole, ENGINE_PANELS } from "./songBuilder.js";
 import { CURVED_LFO_CURVES, FX_STAGE_LEVEL_KEY, STEPS_PER_BAR, fxInstanceIds, fxStageLevel, fxStageOf, isFxInstanceId, voiceAutoKeysForEngineKey } from "./constants.js";
 import { SCALES, CHORD_TYPES } from "./theoryData.js";
 import { staticEngineByKey } from "./engineData.js";
@@ -408,6 +408,7 @@ const MELODIC_RULES = [
   [/^(sub|subbass|super808|808bass)$/, "dm:sub"],
   [/^(drone|grone|bytebeat)$/, "dm:drone"],
   [/^(siege|kickdrum|kicksynth)$/, "dm:siege"],
+  [/^(squall|drumsynth)$/, "dm:squall"],
   [/^(aurora|gm_pad_choir)$/, "dm:aurora"],
   [/^(hellsine|distsine|sinefuzz)$/, "dm:hellsine"],
   [/^(creatures?|flock|insects)$/, "dm:creature"],
@@ -434,7 +435,7 @@ const MELODIC_RULES = [
 // Engines a sound name can't make: a sampler and a granular track need a
 // sample picked in the studio, and midi / bus are not instruments.
 const NOT_FROM_CODE = new Set(["sampler", "granular", "midi", "bus"]);
-const NATIVE_DRUM = /^(dm:(808|909)-|dm:lancet$|dm:halo$|dm:siege$|plaits:1[345]$)/;
+const NATIVE_DRUM = /^(dm:(808|909)-|dm:lancet$|dm:halo$|dm:siege$|dm:squall$|plaits:1[345]$)/;
 /**
  * A seqbaby engine named directly: its key (`dm:silverbox`, `plaits:3`), a
  * key from before the emulator rename (`dm:303`), or its name as the engine
@@ -1625,6 +1626,14 @@ function soundForTrack(t, native = false) {
   // writes its notes): a kit's kick is the stock bd, and one playing a
   // bassline (drum kit off) a sine at its notes, which is what its body is.
   if (!native && t.engineKey === "dm:siege") return t.isDrumKit === false ? { s: "sine", drum: false } : { s: "bd", bank: null, drum: true };
+  // A squall is any drum, so its role picks the stock sound: a bass or a stab
+  // (or a kit switched off) is a saw at its notes.
+  if (!native && t.engineKey === "dm:squall") {
+    const role = trackRole(t);
+    if (t.isDrumKit === false || role === "bass" || role === "keys") return { s: "sawtooth", drum: false };
+    const s = { kick: "bd", snare: "sd", hat: "hh", cymbal: "oh" }[role] || "lt";
+    return { s, bank: null, drum: true };
+  }
   if (DRUM_EXPORT[t.engineKey]) { const [s, bank] = DRUM_EXPORT[t.engineKey]; return { s, bank, drum: true }; }
   if (t.engineKey === "sampler" && t.sampleSource?.kind === "bundled") {
     const [kit, part] = String(t.sampleSource.id).split("/");

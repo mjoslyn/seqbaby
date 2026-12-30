@@ -54,7 +54,7 @@ drive for a rough one, a different filter character, more or less detune),
 or build the patch yourself from the engine's knobs, which is the better
 choice on the analog synths (`dm:oracle`, `dm:ladder`, `dm:contagion`,
 `dm:drift`, `dm:snarl`, `dm:silverbox`) and the drum synths (`dm:siege`,
-`dm:lancet`, `dm:halo`), whose knobs are predictable. Two tracks in one song
+`dm:squall`, `dm:lancet`, `dm:halo`), whose knobs are predictable. Two tracks in one song
 never share a preset unchanged. Move what you can predict without hearing:
 cutoff or tone, resonance, attack, decay and release, drive, detune, slop,
 chorus, the model or wave. Leave what a preset tuned by ear and a guess gets
@@ -197,6 +197,13 @@ distortion in the rack; `sgehpf` "on" under a driven kick; write it
 `X...x...` so the accents land, C2 the kick, C1 a sub drum. Also
 `dm:808-kick` (long, tuned), `dm:909-kick` (punch, attack click),
 `plaits:13`, or a sampler.
+
+**A whole kit from one machine.** `dm:squall`, one track a drum: `round kick`,
+`crack snare`, `stacked clap`, `shut hat`, `open hat`, `synth tom`, `clang
+bell`. harm the CUTOFF, timb the filter ENVELOPE, morph the pitch BEND (0.5 is
+none, above it falls, below it rises), decay the length; `squhit1` / `squhit2`
+pick the digital layer. Good for electro, hip hop and synth pop. `rubber bass`
+wants notes and ties, `thunder stab` chords.
 
 **Snare and clap.** `dm:lancet` (seven models: harm the noise, timb the
 model's colour, morph its own fx stage, decay the length; the note is the

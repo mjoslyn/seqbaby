@@ -2,7 +2,7 @@
 
 Multi-engine browser step sequencer. A hand-written vanilla Web Audio engine
 (Mutable Instruments Plaits via `@vectorsize/woscillators`, Tone.js drum/synth
-recipes, worklet models of the silverbox / contagion / hexop plus fourteen
+recipes, worklet models of the silverbox / contagion / hexop plus fifteen
 analog emulators, wavetable + granular + unified sampler
 engines, Web MIDI) wrapped in a thin Next.js shell on Cloudflare Workers
 (OpenNext, D1, R2, Durable Objects, Better Auth) for accounts, cloud songs, a
@@ -54,7 +54,7 @@ note says "see the X section", X is a heading in one of these files.
 | file | read it before touching |
 |---|---|
 | `docs/claude/fx.md` | the per-track chain, the rack's order, and every rack stage: bitcrush, reverb, prism, vocoder, repeat, fuzz gun, the worklet stages, NAM, the analog filter models |
-| `docs/claude/instruments.md` | voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound |
+| `docs/claude/instruments.md` | voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, squall, granular, the sampler, the sampled instruments, freesound |
 | `docs/claude/generators.md` | euclid, chance, trig conditions and step probability |
 | `docs/claude/transport-views.md` | the transport loop, clips and the arrangement, the piano roll |
 | `docs/claude/mix.md` | mix decks and the crossfader, the playlist and automix, the headphone cue |
@@ -507,6 +507,10 @@ note says "see the X section", X is a heading in one of these files.
   sine under a pitch envelope, with a drive (a two-stage wavefolder or a
   clipper) AFTER the amplitude envelope, a 3-pole 30Hz low cut, gate mode
   and pitch lock, in one AudioWorklet. See the siege section.
+- `squall.js` — **squall**, the drum machine voice on the plan of the Tempest:
+  two oscillators and two digital hits (made from formulas), feedback into a
+  4-pole lowpass, a highpass, a pitch bend either way, drive and squash on the
+  sum, six voices, in one AudioWorklet. See the squall section.
 - `ladder.js` — **ladder**, the two-oscillator semi-modular after the Moog
   Grandmother: hard sync and linear FM, a mixer that overloads, the 4-pole
   feedback ladder with the saturator in its loop, one ADSR, a modulation
@@ -584,7 +588,7 @@ npm test               # node --test: the pure modules (session format, chance g
                        #   version tree, song names, share card copy, the song builder, the jam diff,
                        #   song previews, a compose turn's change summary, grid avatars, the songs and people explorers,
                        #   the Strudel bridge, the reverb, the filter models, the guitar, the contagion,
-                       #   the vox and its phonetic reader, the breath, the lancet, the halo, the prism, the repeat, the fuzz gun, the worklet stages, the vocoder,
+                       #   the vox and its phonetic reader, the breath, the lancet, the halo, the squall, the prism, the repeat, the fuzz gun, the worklet stages, the vocoder,
                        #   the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold, the trellis, the nam stage, the arrangement, the piano view's notes,
                        #   the data layer's access rules, auth, the Supabase importer,
                        #   the compose turn's polish pass and hearing notes, the OpenRouter client)
@@ -810,7 +814,7 @@ saved)` — plus runtime slots added by the unlock architecture
   do the same, or use `currentBpm()` (lfo.js) as the sync helpers do.
 - **Worklet processor sources are template literals** (`silverbox.js`,
   `contagion.js`, `hexop.js`, `guitar.js`, `bass.js`, `subbass.js`,
-  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `ladder.js`, `oracle.js`, `aurora.js`, `hellsine.js`, `cartridge.js`, `gloss.js`, `creature.js`, `manifold.js`, `trellis.js`, `voiceFilter.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`, `stageSources.js`,
+  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `squall.js`, `ladder.js`, `oracle.js`, `aurora.js`, `hellsine.js`, `cartridge.js`, `gloss.js`, `creature.js`, `manifold.js`, `trellis.js`, `voiceFilter.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`, `stageSources.js`,
   `filterModels.js`),
   so a stray backtick or `${` inside one — including in a comment — truncates
   the string. The module still parses, `node --check` still passes, and the

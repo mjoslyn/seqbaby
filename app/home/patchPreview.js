@@ -18,7 +18,7 @@ export const PREVIEW_BPM = 120;
 /** @typedef {{ i: number, note: number | null, len: number, vel: number, chord?: string }} PhraseStep */
 /** @typedef {{ kind: "drum" | "bass" | "pad" | "lead", root: number, steps: PhraseStep[] }} Phrase */
 
-const DRUM_RE = /\b(kick|siege|snare|(open)?hat|hi-?hat|chat|ohat|clap|tom\d*|ride|crash|cymbal|perc|drum|cowbell|rim|kit|lancet|halo)\b/;
+const DRUM_RE = /\b(kick|siege|snare|(open)?hat|hi-?hat|chat|ohat|clap|tom\d*|ride|crash|cymbal|perc|drum|cowbell|rim|kit|lancet|halo|squall)\b/;
 
 /** The key a patch card plays under (enginePlayer.ts). Share slugs never
  *  carry a colon. Here rather than there so a server component can call it. */

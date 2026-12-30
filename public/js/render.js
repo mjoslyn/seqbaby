@@ -14,6 +14,7 @@ import { VOX_DEFAULTS, VOX_NUM_KEYS, VOX_SEL_KEYS, VOX_TEXT_KEYS, VOX_TONE_NAMES
 import { LANCET_DEFAULTS, LANCET_NUM_KEYS, LANCET_SEL_KEYS, LANCET_TONE_NAMES, lancetModelTip, lancetTone, lancetToneDescription } from "./lancet.js";
 import { HALO_DEFAULTS, HALO_NUM_KEYS, HALO_SEL_KEYS, HALO_TONE_NAMES, haloModelTip, haloTone, haloToneDescription } from "./halo.js";
 import { SIEGE_DEFAULTS, SIEGE_NUM_KEYS, SIEGE_SEL_KEYS, SIEGE_TONE_NAMES, siegeTone, siegeToneDescription } from "./siege.js";
+import { SQUALL_DEFAULTS, SQUALL_NUM_KEYS, SQUALL_SEL_KEYS, SQUALL_TONE_NAMES, squallTone, squallToneDescription } from "./squall.js";
 import { LADDER_DEFAULTS, LADDER_NUM_KEYS, LADDER_SEL_KEYS, LADDER_TONE_NAMES, ladderTone, ladderToneDescription } from "./ladder.js";
 import { BREATH_DEFAULTS, BREATH_KIND_TIPS, BREATH_NUM_KEYS, BREATH_SEL_KEYS, BREATH_TONE_NAMES, breathTone, breathToneDescription } from "./engineData.js";
 import { AURORA_DEFAULTS, AURORA_NUM_KEYS, AURORA_SEL_KEYS, AURORA_SHAPE_TIPS, AURORA_TONE_NAMES, auroraTone, auroraToneDescription } from "./engineData.js";
@@ -257,6 +258,7 @@ export function syncTrackSoundUI(t) {
                    ...DRONE_NUM_KEYS, ...DRONE_SEL_KEYS,
                    ...VOX_NUM_KEYS, ...VOX_SEL_KEYS, ...VOX_TEXT_KEYS,
                    ...SIEGE_NUM_KEYS, ...SIEGE_SEL_KEYS,
+                   ...SQUALL_NUM_KEYS, ...SQUALL_SEL_KEYS,
                    ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS,
                    ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
                    ...AURORA_NUM_KEYS, ...AURORA_SEL_KEYS,
@@ -692,6 +694,25 @@ export function syncSiegePanel(t) {
 }
 
 /**
+ * The same, for the squall's panel.
+ * @param {Track} t
+ */
+export function syncSquallPanel(t) {
+  const root = t._squallGroupEl || t.el?.querySelector(".sq-param-group--squall");
+  if (root) {
+    for (const k of [...SQUALL_NUM_KEYS, ...SQUALL_SEL_KEYS]) {
+      const el = root.querySelector(`.p-${k}`);
+      if (el && t.params[k] != null) el.value = t.params[k];
+    }
+  }
+  const timbre = t._timbreGroupEl || t.el;
+  for (const k of ["harm", "timb", "morph", "decay"]) {
+    const el = timbre?.querySelector(`.p-${k}`);
+    if (el && t.params[k] != null) el.value = t.params[k];
+  }
+}
+
+/**
  * The same, for the ladder's panel: the oscillator bank, the mixer, the
  * front plate and the switches, plus the four track sliders.
  * @param {Track} t
@@ -1083,6 +1104,20 @@ export function renderTrack(t) {
   for (const k of [...SIEGE_NUM_KEYS, ...SIEGE_SEL_KEYS]) {
     const el = node.querySelector(`.p-${k}`);
     if (el) el.value = t.params[k] ?? SIEGE_DEFAULTS[k];
+  }
+  const squallToneSel = node.querySelector(".sq-squall__tone");
+  if (squallToneSel && !squallToneSel.options.length) {
+    for (const name of ["", ...SQUALL_TONE_NAMES]) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = name || "patch";
+      o.title = squallToneDescription(name);
+      squallToneSel.appendChild(o);
+    }
+  }
+  for (const k of [...SQUALL_NUM_KEYS, ...SQUALL_SEL_KEYS]) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.value = t.params[k] ?? SQUALL_DEFAULTS[k];
   }
   const breathToneSel = node.querySelector(".sq-breath__tone");
   if (breathToneSel && !breathToneSel.options.length) {
@@ -1513,6 +1548,26 @@ export function renderTrack(t) {
       syncSiegePanel(t);
       refreshParamIndicators(t);
       setStatus(`siege "${name}" — ${siegeToneDescription(name)}`);
+    });
+  }
+  // The squall: its knobs, its selects, and the patches.
+  for (const k of SQUALL_NUM_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("input", e => setParam(t, k, Number(e.target.value)));
+  }
+  for (const k of SQUALL_SEL_KEYS) {
+    const el = node.querySelector(`.p-${k}`);
+    if (el) el.addEventListener("change", e => setParam(t, k, e.target.value));
+  }
+  if (squallToneSel) {
+    squallToneSel.addEventListener("change", e => {
+      const name = e.target.value;
+      const tone = squallTone(name);
+      if (!tone) return;
+      for (const [key, val] of Object.entries(tone)) setParam(t, key, val);
+      syncSquallPanel(t);
+      refreshParamIndicators(t);
+      setStatus(`squall "${name}": ${squallToneDescription(name)}`);
     });
   }
   // The breath: the body, the breath, the pitch, the section, the exciter
@@ -2029,6 +2084,7 @@ export function renderTrack(t) {
   t._lancetGroupEl    = node.querySelector(".sq-param-group--lancet");
   t._haloGroupEl      = node.querySelector(".sq-param-group--halo");
   t._siegeGroupEl     = node.querySelector(".sq-param-group--siege");
+  t._squallGroupEl     = node.querySelector(".sq-param-group--squall");
   t._oracleGroupEl    = node.querySelector(".sq-param-group--oracle");
   t._auroraGroupEl    = node.querySelector(".sq-param-group--aurora");
   t._hellsineGroupEl  = node.querySelector(".sq-param-group--hellsine");
@@ -2051,7 +2107,7 @@ export function renderTrack(t) {
                     t._ladderOscGroupEl, t._silverboxGroupEl, t._contagionGroupEl,
                     ...Object.values(t._patchGroupEls),
                     t._hexopGroupEl, t._guitarGroupEl, t._bassGroupEl, t._subGroupEl,
-                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._oracleGroupEl, t._auroraGroupEl, t._hellsineGroupEl, t._cartridgeGroupEl, t._glossGroupEl, t._creatureGroupEl, t._manifoldGroupEl, t._trellisGroupEl, t._breathGroupEl, t._granGroupEl]) {
+                    t._droneGroupEl, t._voxGroupEl, t._lancetGroupEl, t._haloGroupEl, t._siegeGroupEl, t._squallGroupEl, t._oracleGroupEl, t._auroraGroupEl, t._hellsineGroupEl, t._cartridgeGroupEl, t._glossGroupEl, t._creatureGroupEl, t._manifoldGroupEl, t._trellisGroupEl, t._breathGroupEl, t._granGroupEl]) {
     if (el) el.dataset.trackId = String(t.id);
   }
 

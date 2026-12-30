@@ -22,7 +22,7 @@
 // and switches the engine to the sampler (or granular) on the way, without the
 // source modal a plain engine pick opens.
 
-import { ANALOG_PATCHES, BUNDLED_SAMPLES, GRANULAR_SAMPLES, SAMPLE_KIT_LABELS, BASS_TONE_NAMES, HELLSINE_TONE_NAMES, CARTRIDGE_TONE_NAMES, GLOSS_TONE_NAMES, CREATURE_TONE_NAMES, MANIFOLD_TONE_NAMES, BREATH_TONE_NAMES, AURORA_TONE_NAMES, DRONE_TONE_NAMES, GUITAR_TONE_NAMES, HEXOP_PRESET_NAMES, HALO_TONE_NAMES, LADDER_TONE_NAMES, LANCET_TONE_NAMES, ORACLE_TONE_NAMES, SIEGE_TONE_NAMES, SUB_TONE_NAMES, TRELLIS_TONE_NAMES, VOX_TONE_NAMES } from "./engineData.js";
+import { ANALOG_PATCHES, BUNDLED_SAMPLES, GRANULAR_SAMPLES, SAMPLE_KIT_LABELS, BASS_TONE_NAMES, HELLSINE_TONE_NAMES, CARTRIDGE_TONE_NAMES, GLOSS_TONE_NAMES, CREATURE_TONE_NAMES, MANIFOLD_TONE_NAMES, BREATH_TONE_NAMES, AURORA_TONE_NAMES, DRONE_TONE_NAMES, GUITAR_TONE_NAMES, HEXOP_PRESET_NAMES, HALO_TONE_NAMES, LADDER_TONE_NAMES, LANCET_TONE_NAMES, ORACLE_TONE_NAMES, SIEGE_TONE_NAMES, SQUALL_TONE_NAMES, SUB_TONE_NAMES, TRELLIS_TONE_NAMES, VOX_TONE_NAMES } from "./engineData.js";
 
 /** Engine key -> its presets, the track dropdown that applies them, and what
  *  the engine calls them. */
@@ -36,6 +36,7 @@ const PRESET_TABLES = {
   "dm:lancet":   { noun: "strikes", sel: ".sq-lancet__tone",   names: LANCET_TONE_NAMES },
   "dm:halo":     { noun: "cymbals", sel: ".sq-halo__tone",     names: HALO_TONE_NAMES },
   "dm:siege":    { noun: "kicks",   sel: ".sq-siege__tone",    names: SIEGE_TONE_NAMES },
+  "dm:squall":    { noun: "hits",    sel: ".sq-squall__tone",    names: SQUALL_TONE_NAMES },
   "dm:ladder":   { noun: "patches", sel: ".sq-ladder__tone",   names: LADDER_TONE_NAMES },
   "dm:oracle":   { noun: "patches", sel: ".sq-oracle__tone",   names: ORACLE_TONE_NAMES },
   "dm:aurora":   { noun: "patches", sel: ".sq-aurora__tone",   names: AURORA_TONE_NAMES },

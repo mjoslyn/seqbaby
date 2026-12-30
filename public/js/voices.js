@@ -17,6 +17,7 @@ import { buildVoxVoice, VOX_NUM_KEYS, VOX_SEL_KEYS, VOX_TEXT_KEYS } from "./vox.
 import { buildLancetVoice, LANCET_NUM_KEYS, LANCET_SEL_KEYS } from "./lancet.js";
 import { buildHaloVoice, HALO_NUM_KEYS, HALO_SEL_KEYS } from "./halo.js";
 import { buildSiegeVoice, SIEGE_NUM_KEYS, SIEGE_SEL_KEYS } from "./siege.js";
+import { buildSquallVoice, SQUALL_NUM_KEYS, SQUALL_SEL_KEYS } from "./squall.js";
 import { buildLadderWorkletVoice, LADDER_NUM_KEYS, LADDER_SEL_KEYS } from "./ladder.js";
 import { buildBreathVoice, BREATH_NUM_KEYS, BREATH_SEL_KEYS } from "./breath.js";
 import { buildAuroraVoice, AURORA_NUM_KEYS, AURORA_SEL_KEYS } from "./aurora.js";
@@ -843,6 +844,13 @@ export function buildDrumSynthNode(kind, output) {
         release: (time) => s.triggerRelease(time),
       };
     }
+    // Squall: the drum machine voice, one AudioWorklet (see squall.js). The
+    // fallback is the 909's kick, so a track is never silent.
+    case "squall": {
+      const v = buildSquallVoice(output);
+      if (v) return v;
+      return buildDrumSynthNode("909-kick", output);
+    }
     case "tines":     return makePolyPool(6, () => buildTinesVoice(output));
     // Oracle: the poly analog, six voices of morphing VCOs with slop, a drive
     // on the sum and a chorus, in one AudioWorklet — see oracle.js. The
@@ -1585,6 +1593,7 @@ export class DrumSynthVoice {
                      ...DRONE_NUM_KEYS, ...DRONE_SEL_KEYS,
                      ...VOX_NUM_KEYS, ...VOX_SEL_KEYS, ...VOX_TEXT_KEYS,
                      ...SIEGE_NUM_KEYS, ...SIEGE_SEL_KEYS,
+                     ...SQUALL_NUM_KEYS, ...SQUALL_SEL_KEYS,
                      ...LADDER_NUM_KEYS, ...LADDER_SEL_KEYS,
                      ...ORACLE_NUM_KEYS, ...ORACLE_SEL_KEYS,
                      ...AURORA_NUM_KEYS, ...AURORA_SEL_KEYS,
