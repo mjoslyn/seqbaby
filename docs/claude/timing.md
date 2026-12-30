@@ -129,5 +129,11 @@ through a 6ms fade on its gain).
   a core**: a worklet voice's zeros are not flagged silent, so each track's
   native chain (filter, eq, compressor, rack) runs in full, and an engaged
   delay or reverb and every LFO add to it. Nothing is done about that yet.
+- **A bpm change walks the mod rows that are drawn, not `LFO_KEYS`** (the
+  `#bpm` input handler, main.js). Every key defaults to synced, so repainting
+  the hz labels by key searched the whole track card per key per track:
+  measured ~80ms per bpm of a drag (4x throttle, five tracks, no LFO on),
+  ~3ms now. The desktop field's drag (`attachBpmDrag`) listens on the window,
+  since a quick drag leaves the small field before it counts as one.
 - Still on the list: `soloAudibleTracks` allocates per 16th; the keyboard arp
   and the granular sustain run on 25/50ms timers with a 120ms lookahead.

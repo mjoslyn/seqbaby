@@ -3,7 +3,7 @@ import { buildBeatIndicator, paintBeatIndicator } from "./beat.js";
 import { bounceAudio, bounceOnServer, showBounceDialog } from "./bounce.js";
 import { loadBuffer, normalizeAudioBuffer } from "./buffers.js";
 import { ACOUSTIC_KITS, BUNDLED_SAMPLES, GRANULAR_SAMPLES, GRANULAR_SAMPLE_BASE, GRANULAR_SAMPLE_CREDIT, SAMPLE_KIT_LABELS, bundledSampleUrl, rebuildEngineCatalog } from "./catalog.js";
-import { LFO_KEYS, PATTERN_COUNT } from "./constants.js";
+import { PATTERN_COUNT } from "./constants.js";
 import { isMobileDevice, setStatus } from "./dom.js";
 import { initHistory } from "./history.js";
 import { HELP_TIPS, ICON_BOUNCE, ICON_CAPTURE, ICON_FINISH, ICON_KEYBOARD, ICON_METRONOME, ICON_NOW, ICON_MACRO, ICON_REC, ICON_SESSION } from "./icons.js";
@@ -880,11 +880,13 @@ export function init() {
     // every open row is stale the moment the tempo moves. lfoRateLabel is the
     // one place that sentence is written (buildLfoRow draws the same text).
     for (const t of state.tracks) {
-      for (const key of LFO_KEYS) {
-        if (!t.lfoConfig[key].sync) continue;
-        const row = t.el.querySelector(`.sq-lfo__row[data-key="${key}"]`);
-        const lbl = row?.querySelector(".sq-lfo__rate-label");
-        if (lbl) lbl.textContent = lfoRateLabel(t.lfoConfig[key]);
+      // From the rows that are drawn, not from LFO_KEYS: every key defaults to
+      // synced, so that was a search of the whole card per key per track, on
+      // every bpm of a drag.
+      for (const row of t.el.querySelectorAll(".sq-lfo__row")) {
+        const cfg = t.lfoConfig[/** @type {HTMLElement} */ (row).dataset.key];
+        const lbl = cfg?.sync ? row.querySelector(".sq-lfo__rate-label") : null;
+        if (lbl) lbl.textContent = lfoRateLabel(cfg);
       }
     }
   });

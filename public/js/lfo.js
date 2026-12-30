@@ -45,6 +45,10 @@ export function applyWavetableScan(t) {
 // spinner and tapping pops the numeric keypad — drag-to-scrub gives a way to
 // nudge tempo without typing. A drag past PX_THRESH engages scrub mode and
 // suppresses focus/keyboard; an un-dragged tap focuses the input as normal.
+// Moves and the release are heard on the window: the field is ~20px tall, so a
+// quick mouse drag has left it before the threshold is crossed, and a release
+// out there used to leave the drag armed for the next hover. (Not captured on
+// the press, which would take the native spinner's clicks.)
 export function attachBpmDrag(el) {
   if (!el) return;
   const PX_PER_BPM = 4;
@@ -64,8 +68,10 @@ export function attachBpmDrag(el) {
     // We restore focus on pointerup if no drag happened.
     if (e.pointerType !== "mouse") e.preventDefault();
   });
-  el.addEventListener("pointermove", (e) => {
+  window.addEventListener("pointermove", (e) => {
     if (!drag || e.pointerId !== drag.id) return;
+    // Released where we could not hear it (outside the browser window).
+    if (e.pointerType === "mouse" && e.buttons === 0) { drag = null; return; }
     const dy = e.clientY - drag.startY;
     if (!drag.moved) {
       if (Math.abs(dy) < PX_THRESH) return;
@@ -91,8 +97,8 @@ export function attachBpmDrag(el) {
     }
     drag = null;
   };
-  el.addEventListener("pointerup", end);
-  el.addEventListener("pointercancel", end);
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
 }
 
 // Compute the base playback rate for a sample buffer so its natural length fits the
@@ -1088,7 +1094,7 @@ export function disposeLFOs(t) {
 export function retuneSyncedLFOs() {
   for (const t of state.tracks) {
     for (const k of trackLfoKeys(t)) {
-      if (t.lfoConfig[k]?.enabled && t.lfoConfig[k].sync) syncLFO(t, k);
+      if (t.lfoConfig[k]?.enabled && t.lfoConfig[k].sync) syncLFO(t, k, { refresh: false });   // a tempo engages no fx stage
     }
     if (t.wavetable?.scan?.enabled && t.wavetable.scan.sync) applyWavetableScan(t);
   }
