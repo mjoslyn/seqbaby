@@ -3883,6 +3883,21 @@ a.sq-modal__ok:active { transform: translateY(1px); }
      wraps. The select is the buttons' height. */
   .sq-track__head .sq-field:has(.sq-track__speed) { order: 11; flex: 0 0 auto; }
   .sq-track__head .sq-track__speed { min-height: 44px; width: 58px; padding: 4px 2px; font-size: 12px; }
+  /* With something else on the first line (`out`, once a bus exists, or a
+     sampler's `sample` button) the name and the instrument were squeezed to a
+     letter each. Then len, speed and out take a line of their own: the break
+     moves up to 5, and the last field's basis fills the line, so vol starts
+     the next. */
+  .sq-track__head:has(> .sq-track__volrow > .sq-track__out-field:not([hidden]), > .sq-track__wav:not(:disabled))::before { order: 5; }
+  .sq-track__head:has(> .sq-track__volrow > .sq-track__out-field:not([hidden]), > .sq-track__wav:not(:disabled)) > .sq-field:has(.sq-track__len) { order: 6; }
+  .sq-track__head:has(> .sq-track__volrow > .sq-track__out-field:not([hidden]), > .sq-track__wav:not(:disabled)) > .sq-field:has(.sq-track__speed) { order: 7; }
+  .sq-track__head:has(> .sq-track__volrow > .sq-track__out-field[hidden]):has(> .sq-track__wav:not(:disabled)) > .sq-field:has(.sq-track__speed) { flex: 1 1 calc(100% - 90px); }
+  .sq-track__head .sq-track__out-field { order: 8; flex: 1 1 calc(100% - 180px); min-width: 0; }
+  .sq-track__head .sq-track__out { flex: 1 1 0; min-width: 0; min-height: 44px; }
+  /* A greyed `sample` button is width the name wants, and what feeds a bus is
+     a line under its name rather than beside it. */
+  .sq-track__head .sq-track__wav:disabled { display: none; }
+  .sq-track__head .sq-track__bus-in { order: 8; flex: 0 0 100%; max-width: none; }
 
   /* The synth row (harm/timb/morph/decay + the engine's groups) is not inline
      on a phone: it is the instrument modal's (openInstrumentAsModal, from the
@@ -5753,7 +5768,9 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
     position: absolute; top: 6px; left: 8px; z-index: 1;
     width: 40px; height: 40px; min-height: 0; padding: 0; font-size: 14px;
   }
-  body.sq-compact #tracks > .sq-track.is-open > .sq-track__fold { top: 16px; }
+  body.sq-compact #tracks > .sq-track.is-open > .sq-track__fold { top: 8px; }
+  /* a live `sample` button makes the first line taller, and the rest centre in it */
+  body.sq-compact #tracks > .sq-track.is-open:not(.is-bus):has(> .sq-track__head > .sq-track__wav:not(:disabled)) > .sq-track__fold { top: 16px; }
   body.sq-compact #tracks > .sq-track > .sq-track__head > .sq-track__name { margin-left: 44px; }
   body.sq-compact #tracks { gap: 6px; }
   body.sq-compact #tracks > .sq-track:not(.is-open) { gap: 5px; padding: 6px 8px; }
