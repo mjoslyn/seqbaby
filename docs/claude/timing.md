@@ -164,6 +164,12 @@ through a 6ms fade on its gain).
   JavaScriptCore. The same rewrite of the gloss gained nothing and was not kept:
   measure in both engines before doing another. On a phone what is left is
   mostly how many voices ring: long releases hold 7 of 8 on both.
+- **A phone's vox has at most four copies a note and six notes at once**
+  (`voxLimits`, vox.js), the owner's choice over freezing tracks. On that
+  song's choir, in JavaScriptCore: 4.7% of real time to 3.7% for the copies,
+  3.1% with the notes too; fewer copies than four gain little, since the
+  formants cost the same. The knob and the song keep their number, and an
+  offline render has it all.
 - **The output buffer is `"balanced"` on desktop, `"playback"` on a phone**
   (the AudioContext in main.js). `"interactive"`, the smallest, left no slack
   for a render spike. Desktop stops at the middle one because notes are played

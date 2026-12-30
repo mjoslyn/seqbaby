@@ -5,7 +5,7 @@ import {
   VOX_DEFAULTS, VOX_NUM_CTLS, VOX_SEL_CTLS, VOX_TONE_NAMES, VOX_CONSONANT_NAMES, VOX_WORDS,
   VOX_WORD_NAMES, VOX_TEXT_CTLS, VOX_TEXT_KEYS, voxTone, voxSyllables, voxFormantsAt,
 } from "../public/js/engineData.js";
-import { voxPhrase, voxProcessorSource, voxStepSyllable, voxSyllableList } from "../public/js/vox.js";
+import { voxLimits, voxPhrase, voxProcessorSource, voxStepSyllable, voxSyllableList } from "../public/js/vox.js";
 import * as B from "../public/js/songBuilder.js";
 import { readCode, realize, sessionToCode, writeTracks } from "../public/js/strudel.js";
 
@@ -44,12 +44,12 @@ const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
  * Render on a fresh processor. `notes` are [seconds, midi, dur, vel?];
  * `events` are [seconds, message] pairs posted when the render reaches them.
  */
-function render({ secs = 1.5, set = {}, params = {}, notes = [[0.2, 60, 1]], events = [] } = {}) {
+function render({ secs = 1.5, set = {}, params = {}, notes = [[0.2, 60, 1]], events = [], limits } = {}) {
   let s = 12345;
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   const saved = Math.random; Math.random = rnd;
   globalThis.currentFrame = 0;
-  const inst = new Cls();
+  const inst = new Cls(limits ? { processorOptions: limits } : undefined);
   inst.onMessage({ type: "set", ...set });
   let id = 0;
   for (const [when, midi, dur, vel = 1] of notes) {
@@ -539,4 +539,31 @@ test("vox: the builder writes a step's syllable and reads it back", () => {
   assert.throws(() => B.setStep(song, 0, { step: 0, word: "!!" }), /no syllable/);
   B.setStep(song, 0, { step: 0, word: "" });
   assert.equal(song.tracks[0].patterns[0].words[0], "");
+});
+
+test("a phone's limits hold the choir's copies and notes, not its level", () => {
+  const p = { ...STEADY, detune: 0.45, spread: 0.95 }, notes = [[0.1, 53, 2.5], [0.1, 56, 2.5], [0.1, 60, 2.5]];
+  const of = (voices, limits) => render({ secs: 2.5, params: { ...p, voices }, notes, limits });
+  const level = ({ L, R }) => { let e = 0; for (let i = SR / 2; i < L.length; i++) e += L[i] ** 2 + R[i] ** 2; return 10 * Math.log10(e / (L.length - SR / 2) / 2); };
+  const phone = { copies: 4, notes: 6 };
+  const full = of(8), capped = of(8, phone);
+  assert.deepEqual(capped.L, of(4).L, "eight capped at four is four");
+  assert.deepEqual(of(2, phone).L, of(2).L, "fewer than the cap is left alone");
+  assert.ok(Math.abs(level(full) - level(capped)) < 2, `${level(full).toFixed(1)} / ${level(capped).toFixed(1)} dB`);
+  // Three chords, long releases: the held one is whole and the oldest gives way.
+  const chords = [0, 1, 2].flatMap(c => [50, 54, 57].map(m => [0.1 + c * 0.5, m + c, 0.5]));
+  const { inst } = render({ secs: 1.4, params: { ...p, voices: 8, rel: 1 }, notes: chords, limits: phone });
+  const ringing = [...inst.vEnv].filter(e => e > 0).length, held = [...inst.vOn].filter(Boolean).length;
+  assert.equal(ringing, 6); assert.equal(held, 3);
+});
+
+test("the limits are a phone's, and never a render's", () => {
+  const had = globalThis.window;
+  try {
+    globalThis.window = { matchMedia: () => ({ matches: true }) };
+    assert.deepEqual(voxLimits({}), { copies: 4, notes: 6 });
+    assert.deepEqual(voxLimits({ startRendering() {} }), {});
+    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    assert.deepEqual(voxLimits({}), {});
+  } finally { if (had === undefined) delete globalThis.window; else globalThis.window = had; }
 });

@@ -300,8 +300,13 @@ class VoxProcessor extends AudioWorkletProcessor {
     ];
   }
 
-  constructor() {
+  constructor(o) {
     super();
+    // The most copies a note may have here, whatever the knob says, and the
+    // most notes that may ring at once (voxLimits: a phone's are lower).
+    const lim = (o && o.processorOptions) || {};
+    this.maxU = lim.copies > 0 ? Math.min(NU, lim.copies) : NU;
+    this.maxV = lim.notes > 0 ? Math.min(NV, lim.notes) : NV;
     const sr = this.sr = sampleRate;
     this.alive = true;
     this.queue = new EventQueue();
@@ -433,13 +438,13 @@ class VoxProcessor extends AudioWorkletProcessor {
   // A free voice, else the quietest releasing one, else the oldest held.
   pickVoice() {
     let best = 0, bestScore = Infinity;
-    for (let v = 0; v < NV; v++) {
+    for (let v = 0; v < this.maxV; v++) {
       const score = !this.vOn[v] && this.vEnv[v] === 0 ? -1 : (this.vOn[v] ? 10 + this.vAge[v] * 1e-9 : this.vEnv[v]);
       if (score < bestScore) { bestScore = score; best = v; }
     }
     if (bestScore >= 10) {
       let old = Infinity;
-      for (let v = 0; v < NV; v++) if (this.vAge[v] < old) { old = this.vAge[v]; best = v; }
+      for (let v = 0; v < this.maxV; v++) if (this.vAge[v] < old) { old = this.vAge[v]; best = v; }
     }
     return best;
   }
@@ -639,7 +644,7 @@ class VoxProcessor extends AudioWorkletProcessor {
       const vib = this.pv(P, "vib", i), vHz = 3.5 + this.pv(P, "vrate", i) * 4.5;
       const vDel = this.pv(P, "vdelay", i) * 1.5 * sr;
       const drift = this.pv(P, "drift", i), growl = this.pv(P, "growl", i);
-      const nU = Math.max(1, Math.min(NU, Math.round(this.pv(P, "voices", i))));
+      const nU = Math.max(1, Math.min(this.maxU, Math.round(this.pv(P, "voices", i))));
       const detune = this.pv(P, "detune", i), spread = this.pv(P, "spread", i);
       const bite = this.pv(P, "bite", i);
       const stereo = nU > 1 && spread > 0.01;
@@ -971,6 +976,18 @@ export function voxSungText(text, phon) {
 // Tone wrappers don't accept a native connect() — unwrap to the node underneath.
 const nativeIn = (node) => node?.input?.input ?? node?.input ?? node;
 
+// A phone sings at most four copies a note and six notes at once: a full choir
+// on held chords, their long releases overlapping, was the dearest thing in a
+// big song and stuttered on iOS. A seventh note takes the quietest one letting
+// go. The knob, and the song, keep what they say, and a bounce made on a phone
+// (an offline context) has it all. By the primary pointer, so a laptop with a
+// touchscreen is not a phone.
+const PHONE_LIMITS = { copies: 4, notes: 6 };
+export function voxLimits(ctx) {
+  if (typeof ctx?.startRendering === "function") return {};
+  try { return window.matchMedia("(pointer: coarse)").matches ? PHONE_LIMITS : {}; } catch { return {}; }
+}
+
 /**
  * Build the vox voice. Returns null when the worklet isn't registered yet, so
  * the caller can fall back rather than leave the track silent.
@@ -983,7 +1000,7 @@ export function buildVoxVoice(output) {
   let node;
   try {
     node = new AudioWorkletNode(ctx, "vox",
-      { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+      { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: voxLimits(ctx) });
   } catch (e) {
     console.warn("vox worklet node failed", e);
     return null;
