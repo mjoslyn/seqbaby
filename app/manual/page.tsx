@@ -900,7 +900,7 @@ export default function ManualPage() {
               <tbody>
                 <tr><td>plaits</td><td>Sixteen synthesis models from the Mutable Instruments Plaits oscillator: virtual analogue, FM, wavetable, granular, noise and physical models.</td></tr>
                 <tr><td>drum / synth</td><td>An 808 and 909 kit, a poly saw, an FM bell and a pad.</td></tr>
-                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, <a href="#cartridge">cartridge</a>, a game console's sound chip, <a href="#gloss">gloss</a>, a hyperpop synth, <a href="#creature">creature</a>, a flock of tiny sounds, <a href="#manifold">manifold</a>, a wave-scanning polysynth, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
+                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, <a href="#cartridge">cartridge</a>, a game console's sound chip, <a href="#gloss">gloss</a>, a hyperpop synth, <a href="#creature">creature</a>, a flock of tiny sounds, <a href="#foundry">foundry</a>, eight synths behind one filter, <a href="#manifold">manifold</a>, a wave-scanning polysynth, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
                 <tr><td>texture</td><td>A granular engine that plays a sample as a cloud of tiny grains. Load your own, or pick from the bundled library of pads and drones.</td></tr>
                 <tr><td>wavetable</td><td>A wavetable synth with its own <a href="#wavetable">editor</a>.</td></tr>
                 <tr><td>instruments</td><td>Recorded instruments, a real note every few semitones: acoustic guitar, nylon guitar, sampled electric guitar and sampled electric bass. See <a href="#sampler">samples</a>.</td></tr>
@@ -1728,6 +1728,53 @@ export default function ManualPage() {
             <li>
               <strong>Patches</strong>: into focus, first rain, fireflies, night meadow,
               hive, starlings, glass dust, murmur, tree frogs, hail, low hum, startled.
+            </li>
+          </ul>
+        </section>
+
+        <section className={styles.section} id="foundry">
+          <h2>Foundry</h2>
+          <p>
+            A cold, digital mono synth with eight machines in it. Pick a machine and
+            it decides what <span className={styles.ui}>shape</span>, <span className={styles.ui}>edge</span> and <span className={styles.ui}>body</span> do.
+            The filter and the amp behind it stay the same. It is at its best when
+            something changes on every step, so draw lanes on those three knobs.
+          </p>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr><th>Machine</th><th>What the knobs do</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>swarm</td><td>Seven saws. shape detunes them, edge brings up the six at the sides, body adds a sub.</td></tr>
+                <tr><td>pulse</td><td>A pulse. shape is its width, edge adds a second one and detunes it, body adds a sub.</td></tr>
+                <tr><td>stack</td><td>Four oscillators on one note. shape picks the chord, edge goes from saw to pulse, body detunes.</td></tr>
+                <tr><td>chip</td><td>One synced oscillator. shape goes triangle, saw, square, sliver, edge sweeps the sync, body rings it.</td></tr>
+                <tr><td>table</td><td>Sixteen digital waves. shape scans them, edge bends the cycle, body adds the octave below.</td></tr>
+                <tr><td>fm</td><td>Two sines. shape picks the ratio, edge is how much, body is feedback.</td></tr>
+                <tr><td>strike</td><td>A struck sine with two modulators that die first. shape tunes them, edge is how hard, body how long they ring.</td></tr>
+                <tr><td>throat</td><td>A buzz through four formants. shape is the vowel, edge the size of the throat, body the breath.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+            <li>
+              <strong>The filter is a window.</strong> <span className={styles.ui}>base</span> is its bottom
+              and <span className={styles.ui}>width</span> is how far up it reaches, so moving the base
+              slides the whole window through the sound.
+            </li>
+            <li>
+              <strong>The amp</strong> stays full for the <span className={styles.ui}>hold</span>, then falls
+              over the <span className={styles.ui}>decay</span>. With decay all the way up a note lasts as
+              long as its step.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>mono</span></strong> slides between overlapping notes.
+               <strong><span className={styles.ui}>poly</span></strong> plays up to six at once.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>rate</span></strong> lowers the sample rate, for grit and
+              ringing. At zero it does nothing.
             </li>
           </ul>
         </section>

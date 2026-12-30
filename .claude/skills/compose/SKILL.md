@@ -137,7 +137,7 @@ is for, what makes it sound played and what makes it sound cheap) and a
 - **analog**: `dm:oracle`, `dm:trellis`, `dm:ladder`, `dm:contagion`, `dm:drift`,
   `dm:silverbox`, `dm:sub`, `dm:snarl`. Synths with drift, filters and
   envelopes of their own: the default for any synth part.
-- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:cartridge`, `dm:gloss`, `dm:creature`, `dm:aurora`, `dm:manifold`,
+- **digital**: `dm:hexop`, `dm:tines`, `dm:drone`, `dm:hellsine`, `dm:cartridge`, `dm:gloss`, `dm:creature`, `dm:aurora`, `dm:manifold`, `dm:foundry`,
   plaits 1..10 and 12.
   Clean and exact; give them velocity, chorus and space.
 - **raw**: `plaits:0`, `dm:poly-saw`, `dm:pad`, `dm:fm-bell`, `wt:akwf`.
@@ -278,6 +278,14 @@ most; the kit comes from the bundled samples and the drum engines.
   `hornet`, `ghost mallet`, `worn cassette` (lo-fi pad), `ice lattice`), then make it move: an LFO or a lane on harm (the
   scan) or morph (the mutate amount), or `mfdescan` so each note travels.
   Parked still it is only a digital synth.
+- `dm:foundry`: a cold digital mono synth with eight machines
+  (`fdymachine`), for electro, IDM, techno and synth pop basses, leads and
+  stabs. A preset first (`cold swarm`, `swarm bass`, `pulse bass`, `thin
+  wire`, `one finger` (a chord from one note), `slow seventh`, `sync razor`,
+  `ring toy`, `wave ladder`, `glass table`, `rubber fm`, `broken modem`, `tin
+  gamelan`, `knock bass`, `robot vowel`, `whisper unit`). Its point is a line
+  that changes on every step: put stepped lanes on harm, timb, `foundry.base`
+  or `foundry.rate`. Mono, and ties slide; `fdymode` "poly" for chords.
 - `dm:cartridge`: a game console's sound chip, for chiptune, bitpop, game
   scores and a hook in hyperpop or electro. A preset first. `crtarp` "chord"
   races one voice through the chord written on the step, which is how a chip

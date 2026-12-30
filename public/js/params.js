@@ -190,6 +190,7 @@ export function updatePlaitsControlsVisibility(t) {
   const isHalo        = t.engineKey === "dm:halo";
   const isSiege       = t.engineKey === "dm:siege";
   const isSquall       = t.engineKey === "dm:squall";
+  const isFoundry       = t.engineKey === "dm:foundry";
   const isTines    = t.engineKey === "dm:tines";
   const isOracle  = t.engineKey === "dm:oracle";
   const isAurora  = t.engineKey === "dm:aurora";
@@ -210,7 +211,7 @@ export function updatePlaitsControlsVisibility(t) {
   // its panel knobs (see buildDrumSynthNode).
   const is808 = t.engineKey.startsWith("dm:808-");
   const is909 = t.engineKey.startsWith("dm:909-");
-  const showTimbre = isPlaits || isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isSquall || isTines || isOracle || isAurora || isHellsine || isCartridge || isGloss || isCreature || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
+  const showTimbre = isPlaits || isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isSquall || isFoundry || isTines || isOracle || isAurora || isHellsine || isCartridge || isGloss || isCreature || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
   const group = t._timbreGroupEl || t.el.querySelector(".sq-param-group--timbre");
   if (group) {
     group.hidden = !showTimbre;
@@ -300,6 +301,13 @@ export function updatePlaitsControlsVisibility(t) {
           morph: "spread: each model's own character. The metal's ratios, the fm's index, how far apart the modal partials sit, the noise's bandwidth",
           decay: "how long it rings, 30ms to nine seconds. In choke mode the step's length cuts it first",
         }
+      : isFoundry
+      ? {
+          harm: "shape: the machine's first knob. Pick a machine in the panel, and its line there says what shape does on it",
+          timb: "edge: the machine's second knob",
+          morph: "body: the machine's third knob",
+          decay: "how long a note takes to die away once the hold is over, 30ms to six seconds. All the way up it holds until the step ends",
+        }
       : isSquall
       ? {
           harm: "the lowpass everything runs through, 40Hz to 18kHz",
@@ -363,7 +371,7 @@ export function updatePlaitsControlsVisibility(t) {
     // Randomize button only makes sense for Plaits' generic harm/timb/morph/decay —
     // hide it for the analog engines where those sliders do engine-specific things.
     const randBtn = group.querySelector(".track-rand");
-    if (randBtn) randBtn.hidden = isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isSquall || isTines || isOracle || isAurora || isHellsine || isCartridge || isGloss || isCreature || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
+    if (randBtn) randBtn.hidden = isSnarl || isLadder || isDrift || isGuitar || isBass || isSub || isDrone || isVox || isLancet || isHalo || isSiege || isSquall || isFoundry || isTines || isOracle || isAurora || isHellsine || isCartridge || isGloss || isCreature || isManifold || isTrellis || isBreath || isGranular || isWavetable || isInstrument || isSilverbox || isContagion || isHexop || is808 || is909;
   }
   // Per-oscillator volume sliders: only shown for the analog mono engines.
   const oscGroup = t._oscMixGroupEl || t.el.querySelector(".sq-param-group--osc-mix");
@@ -464,6 +472,9 @@ export function updatePlaitsControlsVisibility(t) {
   // The squall's layers, pitch, filter and output.
   const squallGroup = t._squallGroupEl || t.el.querySelector(".sq-param-group--squall");
   if (squallGroup) squallGroup.hidden = !isSquall;
+  // The foundry's machine, filter, amp and output.
+  const foundryGroup = t._foundryGroupEl || t.el.querySelector(".sq-param-group--foundry");
+  if (foundryGroup) foundryGroup.hidden = !isFoundry;
   // The oracle's VCO 1 shape, the pulse widths, slop, chorus and envelope.
   const oracleGroup = t._oracleGroupEl || t.el.querySelector(".sq-param-group--oracle");
   if (oracleGroup) oracleGroup.hidden = !isOracle;

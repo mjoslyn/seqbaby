@@ -2,7 +2,7 @@
 
 Multi-engine browser step sequencer. A hand-written vanilla Web Audio engine
 (Mutable Instruments Plaits via `@vectorsize/woscillators`, Tone.js drum/synth
-recipes, worklet models of the silverbox / contagion / hexop plus fifteen
+recipes, worklet models of the silverbox / contagion / hexop plus sixteen
 analog emulators, wavetable + granular + unified sampler
 engines, Web MIDI) wrapped in a thin Next.js shell on Cloudflare Workers
 (OpenNext, D1, R2, Durable Objects, Better Auth) for accounts, cloud songs, a
@@ -54,7 +54,7 @@ note says "see the X section", X is a heading in one of these files.
 | file | read it before touching |
 |---|---|
 | `docs/claude/fx.md` | the per-track chain, the rack's order, and every rack stage: bitcrush, reverb, prism, vocoder, repeat, fuzz gun, the worklet stages, NAM, the analog filter models |
-| `docs/claude/instruments.md` | voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, squall, granular, the sampler, the sampled instruments, freesound |
+| `docs/claude/instruments.md` | voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, foundry, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, squall, granular, the sampler, the sampled instruments, freesound |
 | `docs/claude/generators.md` | euclid, chance, trig conditions and step probability |
 | `docs/claude/transport-views.md` | the transport loop, clips and the arrangement, the piano roll |
 | `docs/claude/mix.md` | mix decks and the crossfader, the playlist and automix, the headphone cue |
@@ -544,6 +544,11 @@ note says "see the X section", X is a heading in one of these files.
   moving through banks of eight waves, each bent by two chained mutators, a
   third oscillator, ring mod, two filters and two envelopes, eight voices in
   one AudioWorklet. See the manifold section.
+- `foundry.js` — **foundry**, the machine synth on the plan of the Monomachine:
+  one voice (or six), eight swappable machines (swarm, pulse, stack, chip,
+  table, fm, strike, throat) that share three sliders, a base + width band
+  filter, an amp with a hold and a sample rate reducer, in one AudioWorklet.
+  See the foundry section.
 - `trellis.js` — **trellis**, a chord synth: one note becomes a chord in the
   song's key, voiced by a dial, held / strummed / harped / arpeggiated /
   stabbed, with a bass on the root and nine engines (analog, fm, reed, pulse, super, organ, sync, pluck, choir), in
@@ -589,7 +594,7 @@ npm test               # node --test: the pure modules (session format, chance g
                        #   song previews, a compose turn's change summary, grid avatars, the songs and people explorers,
                        #   the Strudel bridge, the reverb, the filter models, the guitar, the contagion,
                        #   the vox and its phonetic reader, the breath, the lancet, the halo, the squall, the prism, the repeat, the fuzz gun, the worklet stages, the vocoder,
-                       #   the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold, the trellis, the nam stage, the arrangement, the piano view's notes,
+                       #   the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold, the foundry, the trellis, the nam stage, the arrangement, the piano view's notes,
                        #   the data layer's access rules, auth, the Supabase importer,
                        #   the compose turn's polish pass and hearing notes, the OpenRouter client)
 npm run compose:eval   # a fixed set of compose turns, run and scored (real tokens; see the compose section)
@@ -814,7 +819,7 @@ saved)` — plus runtime slots added by the unlock architecture
   do the same, or use `currentBpm()` (lfo.js) as the sync helpers do.
 - **Worklet processor sources are template literals** (`silverbox.js`,
   `contagion.js`, `hexop.js`, `guitar.js`, `bass.js`, `subbass.js`,
-  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `squall.js`, `ladder.js`, `oracle.js`, `aurora.js`, `hellsine.js`, `cartridge.js`, `gloss.js`, `creature.js`, `manifold.js`, `trellis.js`, `voiceFilter.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`, `stageSources.js`,
+  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `squall.js`, `ladder.js`, `oracle.js`, `aurora.js`, `hellsine.js`, `cartridge.js`, `gloss.js`, `creature.js`, `manifold.js`, `foundry.js`, `trellis.js`, `voiceFilter.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`, `stageSources.js`,
   `filterModels.js`),
   so a stray backtick or `${` inside one — including in a comment — truncates
   the string. The module still parses, `node --check` still passes, and the
@@ -943,7 +948,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 131 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 133 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.

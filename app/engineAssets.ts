@@ -160,6 +160,7 @@ export const ENGINE_MODULES = [
   "setRecorder.js",
   "siege.js",
   "squall.js",
+  "foundry.js",
   "signal.js",
   "silverbox.js",
   "songThumb.js",

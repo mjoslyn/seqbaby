@@ -335,6 +335,7 @@ input[type="range"] { accent-color: var(--accent); }
 .sq-halo__f[data-knob],
 .sq-siege__f[data-knob],
 .sq-squall__f[data-knob],
+.sq-foundry__f[data-knob],
 .sq-oracle__f[data-knob],
 .sq-aurora__f[data-knob],
 .sq-hellsine__f[data-knob],
@@ -362,6 +363,7 @@ input[type="range"] { accent-color: var(--accent); }
 .sq-halo__f[data-knob] > span,
 .sq-siege__f[data-knob] > span,
 .sq-squall__f[data-knob] > span,
+.sq-foundry__f[data-knob] > span,
 .sq-oracle__f[data-knob] > span,
 .sq-aurora__f[data-knob] > span,
 .sq-hellsine__f[data-knob] > span,
@@ -1012,6 +1014,8 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-param-group--halo { border-color: color-mix(in oklab, #9fc4d8 45%, var(--border)); }
 .sq-param-group--siege { border-color: color-mix(in oklab, #c9533a 45%, var(--border)); }
 .sq-param-group--squall { border-color: color-mix(in oklab, #4a8fb0 45%, var(--border)); }
+.sq-param-group--foundry { border-color: color-mix(in oklab, #a8763e 45%, var(--border)); }
+.sq-foundry__tip { flex: 1 1 14rem; font-size: 0.72rem; line-height: 1.35; color: var(--fg-dim); }
 .sq-param-group--oracle { border-color: color-mix(in oklab, #6f7fd9 45%, var(--border)); }
 .sq-param-group--aurora { border-color: color-mix(in oklab, #5fd6b8 45%, var(--border)); }
 .sq-param-group--hellsine { border-color: color-mix(in oklab, #d9533f 45%, var(--border)); }
@@ -3217,6 +3221,7 @@ body.kbd-recording:not(.sq-playing) .sq-track.is-kbd-active .sq-step.is-cursor {
 .sq-halo__f[data-motion] > span:not(.sq-knob)::after,
 .sq-siege__f[data-motion] > span:not(.sq-knob)::after,
 .sq-squall__f[data-motion] > span:not(.sq-knob)::after,
+.sq-foundry__f[data-motion] > span:not(.sq-knob)::after,
 .sq-oracle__f[data-motion] > span:not(.sq-knob)::after,
 .sq-aurora__f[data-motion] > span:not(.sq-knob)::after,
 .sq-hellsine__f[data-motion] > span:not(.sq-knob)::after,
@@ -3227,7 +3232,7 @@ body.kbd-recording:not(.sq-playing) .sq-track.is-kbd-active .sq-step.is-cursor {
 .sq-trellis__f[data-motion] > span:not(.sq-knob)::after,
 .sq-breath__f[data-motion] > span:not(.sq-knob)::after,
 .sq-hexop__f[data-motion]::after,
-label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not(.sq-bass__f):not(.sq-sub__f):not(.sq-drone__f):not(.sq-vox__f):not(.sq-lancet__f):not(.sq-halo__f):not(.sq-siege__f):not(.sq-squall__f):not(.sq-oracle__f):not(.sq-aurora__f):not(.sq-hellsine__f):not(.sq-cartridge__f):not(.sq-gloss__f):not(.sq-creature__f):not(.sq-manifold__f):not(.sq-trellis__f):not(.sq-breath__f):not(.sq-hexop__f)::before {
+label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not(.sq-bass__f):not(.sq-sub__f):not(.sq-drone__f):not(.sq-vox__f):not(.sq-lancet__f):not(.sq-halo__f):not(.sq-siege__f):not(.sq-squall__f):not(.sq-foundry__f):not(.sq-oracle__f):not(.sq-aurora__f):not(.sq-hellsine__f):not(.sq-cartridge__f):not(.sq-gloss__f):not(.sq-creature__f):not(.sq-manifold__f):not(.sq-trellis__f):not(.sq-breath__f):not(.sq-hexop__f)::before {
   content: "";
   display: inline-block;
   width: 5px; height: 5px;
@@ -3236,7 +3241,7 @@ label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not
   vertical-align: middle;
   margin: 0 0 1px 5px;
 }
-label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not(.sq-bass__f):not(.sq-sub__f):not(.sq-drone__f):not(.sq-vox__f):not(.sq-lancet__f):not(.sq-halo__f):not(.sq-siege__f):not(.sq-squall__f):not(.sq-oracle__f):not(.sq-aurora__f):not(.sq-hellsine__f):not(.sq-cartridge__f):not(.sq-gloss__f):not(.sq-creature__f):not(.sq-manifold__f):not(.sq-trellis__f):not(.sq-breath__f):not(.sq-hexop__f)::before { margin: 0 5px 1px 0; }
+label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not(.sq-bass__f):not(.sq-sub__f):not(.sq-drone__f):not(.sq-vox__f):not(.sq-lancet__f):not(.sq-halo__f):not(.sq-siege__f):not(.sq-squall__f):not(.sq-foundry__f):not(.sq-oracle__f):not(.sq-aurora__f):not(.sq-hellsine__f):not(.sq-cartridge__f):not(.sq-gloss__f):not(.sq-creature__f):not(.sq-manifold__f):not(.sq-trellis__f):not(.sq-breath__f):not(.sq-hexop__f)::before { margin: 0 5px 1px 0; }
 /* The hexop's operator cells have no label text of their own (the column heading
    names them), so the dot goes after the slider rather than beside a word. */
 .sq-hexop__f[data-motion]::after { flex: 0 0 auto; margin: 0 0 0 3px; }
@@ -3250,6 +3255,7 @@ label[data-motion]:not(.sq-fx__ctl):not(.sq-contagion__f):not(.sq-guitar__f):not
 .sq-vox__f[data-motion="off"] > span:not(.sq-knob),
 .sq-siege__f[data-motion="off"] > span:not(.sq-knob),
 .sq-squall__f[data-motion="off"] > span:not(.sq-knob),
+.sq-foundry__f[data-motion="off"] > span:not(.sq-knob),
 .sq-oracle__f[data-motion="off"] > span:not(.sq-knob),
 .sq-aurora__f[data-motion="off"] > span:not(.sq-knob),
 .sq-hellsine__f[data-motion="off"] > span:not(.sq-knob),

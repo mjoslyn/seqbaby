@@ -95,6 +95,10 @@ site, sharing, the compose panel and the jam room. The two meet only through
     oscillators moving through banks of waves, each bent by two chained mutators
     (fm, sync, stack, squeeze and six more), ring mod, two filters in series,
     parallel or split, eight voices.
+  - **foundry**: the machine synth, inspired by the Monomachine. One voice with
+    eight swappable machines (saw swarm, pulse, one-finger chords, synced chip,
+    digital waves, two kinds of fm, a robot throat) behind one band filter, a
+    hold-and-decay amp and a sample rate reducer; poly when you want chords.
   - **cartridge**: the chiptune voice, a game console's sound chip: two pulse
     waves, a 32-step 4-bit wave and a noise register, with chord arps, pitch
     sweeps, sixteen steps of volume and a spare-channel echo.

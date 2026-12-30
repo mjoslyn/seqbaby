@@ -415,6 +415,7 @@ const MELODIC_RULES = [
   [/^(gloss|hyperpop|bubblegum)$/, "dm:gloss"],
   [/^(cartridge|chiptune|chip|8bit|nes|gameboy)$/, "dm:cartridge"],
   [/^(manifold|wavescan)$/, "dm:manifold"],
+  [/^(foundry|monosynth)$/, "dm:foundry"],
   [/^(trellis|chordsynth)$/, "dm:trellis"],
   [/(choir|voice|vox|vocal|aahs|oohs|sing)/, "dm:vox"],
   [/(piano|epiano|rhodes|wurli|clavinet|harpsichord)/, "dm:tines"],
@@ -1645,6 +1646,11 @@ function soundForTrack(t, native = false) {
   if (t.engineKey === "dm:breath") return { s: WIND_EXPORT[t.params?.brtkind] || WIND_EXPORT.reed, drum: false };
   // The manifold has no stock equal: a saw is the nearest plain thing.
   if (t.engineKey === "dm:manifold") return { s: "sawtooth", drum: false };
+  // The foundry's nearest plain wave, by machine.
+  if (t.engineKey === "dm:foundry") {
+    const s = { pulse: "square", chip: "square", fm: "sine", strike: "sine" }[t.params?.fdymachine] || "sawtooth";
+    return { s, drum: false };
+  }
   // The hellsine's source is a sine: the chain is seqbaby's own.
   if (t.engineKey === "dm:hellsine") return { s: "sine", drum: false };
   // A creature away from here is the note it gathers on.

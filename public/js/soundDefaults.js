@@ -9,7 +9,7 @@
 // The engine modules that owned these (fxRack.js, signal.js, track.js,
 // euclid.js) import and re-export them, so nothing else in the engine changed.
 
-import { VOICE_FILTER_DEFAULTS, BASS_DEFAULTS, CONTAGION_DEFAULTS, DRONE_DEFAULTS, GUITAR_DEFAULTS, HALO_DEFAULTS, HEXOP_DEFAULTS, LADDER_DEFAULTS, LANCET_DEFAULTS, ORACLE_DEFAULTS, AURORA_DEFAULTS, HELLSINE_DEFAULTS, CARTRIDGE_DEFAULTS, GLOSS_DEFAULTS, CREATURE_DEFAULTS, MANIFOLD_DEFAULTS, BREATH_DEFAULTS, SIEGE_DEFAULTS, SQUALL_DEFAULTS, SUB_DEFAULTS, TRELLIS_DEFAULTS, VOX_DEFAULTS } from "./engineData.js";
+import { VOICE_FILTER_DEFAULTS, BASS_DEFAULTS, CONTAGION_DEFAULTS, DRONE_DEFAULTS, GUITAR_DEFAULTS, HALO_DEFAULTS, HEXOP_DEFAULTS, LADDER_DEFAULTS, LANCET_DEFAULTS, ORACLE_DEFAULTS, AURORA_DEFAULTS, HELLSINE_DEFAULTS, CARTRIDGE_DEFAULTS, GLOSS_DEFAULTS, CREATURE_DEFAULTS, MANIFOLD_DEFAULTS, BREATH_DEFAULTS, SIEGE_DEFAULTS, SQUALL_DEFAULTS, FOUNDRY_DEFAULTS, SUB_DEFAULTS, TRELLIS_DEFAULTS, VOX_DEFAULTS } from "./engineData.js";
 
 /** The rack's stages, in chain order, and each one's controls at rest. */
 import { workletStageDefaults } from "./fxStageSpecs.js";
@@ -211,6 +211,8 @@ export function defaultTrackParams() {
       ...SIEGE_DEFAULTS,
       // Squall: the drum machine voice's layers, filter and output (see squall.js)
       ...SQUALL_DEFAULTS,
+      // Foundry: the machine, the band filter, the amp (see foundry.js)
+      ...FOUNDRY_DEFAULTS,
       // Oracle: VCO 1's shape, the widths, slop, chorus and the envelope, and
       // `orcv`, its format marker: a sound without it was written when the
       // engine was a Tone pool, and migrateOracleModel (sessionFormat.js)
