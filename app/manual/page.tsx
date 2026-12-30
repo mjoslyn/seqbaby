@@ -900,7 +900,7 @@ export default function ManualPage() {
               <tbody>
                 <tr><td>plaits</td><td>Sixteen synthesis models from the Mutable Instruments Plaits oscillator: virtual analogue, FM, wavetable, granular, noise and physical models.</td></tr>
                 <tr><td>drum / synth</td><td>An 808 and 909 kit, a poly saw, an FM bell and a pad.</td></tr>
-                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, <a href="#cartridge">cartridge</a>, a game console's sound chip, <a href="#gloss">gloss</a>, a hyperpop synth, <a href="#creature">creature</a>, a flock of tiny sounds, <a href="#foundry">foundry</a>, eight synths behind one filter, <a href="#manifold">manifold</a>, a wave-scanning polysynth, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
+                <tr><td>Emulators</td><td>The <a href="#silverbox">silverbox</a>, the <a href="#contagion">contagion</a>, the <a href="#hexop">hexop</a>, an <a href="#guitar">electric guitar and bass</a>, <a href="#subby">subby</a>, <a href="#vox">vox</a>, a singing voice, <a href="#siege">siege</a>, a bass drum synth, and <a href="#lancet">lancet</a>, a snare synthesizer, <a href="#halo">halo</a>, a cymbal synthesizer, the <a href="#ladder">ladder</a>, the transistor-ladder monosynth, <a href="#breath">breath</a>, the wind instruments, the oracle, the poly analog (two morphing VCOs with slop, a drive on the summed voices, a chorus), <a href="#hellsine">hellsine</a>, a sine torn through a pedal chain, <a href="#cartridge">cartridge</a>, a game console's sound chip, <a href="#gloss">gloss</a>, a hyperpop synth, <a href="#creature">creature</a>, a flock of tiny sounds, <a href="#leviathan">leviathan</a>, a wavetable bass synth, <a href="#foundry">foundry</a>, eight synths behind one filter, <a href="#manifold">manifold</a>, a wave-scanning polysynth, and <a href="#trellis">trellis</a>, a chord synth. All of these are models, with no samples. There are also three voices in the spirit of classic hardware: snarl, drift and tines.</td></tr>
                 <tr><td>texture</td><td>A granular engine that plays a sample as a cloud of tiny grains. Load your own, or pick from the bundled library of pads and drones.</td></tr>
                 <tr><td>wavetable</td><td>A wavetable synth with its own <a href="#wavetable">editor</a>.</td></tr>
                 <tr><td>instruments</td><td>Recorded instruments, a real note every few semitones: acoustic guitar, nylon guitar, sampled electric guitar and sampled electric bass. See <a href="#sampler">samples</a>.</td></tr>
@@ -1777,6 +1777,58 @@ export default function ManualPage() {
               ringing. At zero it does nothing.
             </li>
           </ul>
+        </section>
+
+        <section className={styles.section} id="leviathan">
+          <h2>Leviathan</h2>
+          <p>
+            A big wavetable synth, made for basses that move in time. Hold a long
+            note and the <span className={styles.ui}>wobble</span> plays the rhythm. It does wide leads,
+            stabs and pads too.
+          </p>
+          <ul>
+            <li>
+              <strong>The four knobs</strong> are <span className={styles.ui}>position</span> (where the
+              oscillators sit in their wavetables), <span className={styles.ui}>cutoff</span>, <span className={styles.ui}>wobble</span>
+              (how deep it goes) and <span className={styles.ui}>decay</span>.
+            </li>
+            <li>
+              <strong>The wobble</strong> follows the tempo and starts with each
+              note. It only closes the filter, so set the cutoff where you want it
+              fully open. Choose <span className={styles.ui}>steps</span> to draw it with the eight step knobs.
+            </li>
+            <li>
+              <strong>Oscillator 3 is the low end.</strong> It stays in the middle
+              however many <span className={styles.ui}>voices</span> you stack on the other two, so the bass
+              holds together.
+            </li>
+            <li>
+              <strong>Two filters</strong> run one after the other, or side by side
+              in <span className={styles.ui}>parallel</span>. <span className={styles.ui}>feedback</span> sends them back into
+              themselves, from thick to howling.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>mono</span></strong> slides between overlapping notes.
+              <strong> <span className={styles.ui}>poly</span></strong> plays up to six at once.
+            </li>
+          </ul>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr><th>Wavetable</th><th>Turning position up</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>plain</td><td>Sine, triangle, saw, square, thin pulse.</td></tr>
+                <tr><td>growl</td><td>Phase modulation, deeper all the way: a throat opening.</td></tr>
+                <tr><td>talk</td><td>Two formants passing each other: vowels.</td></tr>
+                <tr><td>rip</td><td>A hard sync sweep: tearing.</td></tr>
+                <tr><td>grind</td><td>A triangle folded over and over: metal and grit.</td></tr>
+                <tr><td>shard</td><td>A sine in fewer and fewer steps: digital edges.</td></tr>
+                <tr><td>reed</td><td>One bump a cycle, narrowing: soft to buzzing.</td></tr>
+                <tr><td>hive</td><td>A comb moving over a bright wave: phasing.</td></tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section className={styles.section} id="manifold">

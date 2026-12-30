@@ -294,6 +294,7 @@ export function getModTarget(t, key) {
   if (key.startsWith("gloss_")) return t.voice?.getAudioParam?.("gls" + after(key, "gloss_")) ?? null;
   if (key.startsWith("creature_")) return t.voice?.getAudioParam?.("cre" + after(key, "creature_")) ?? null;
   if (key.startsWith("manifold_")) return t.voice?.getAudioParam?.("mfd" + after(key, "manifold_")) ?? null;
+  if (key.startsWith("leviathan_")) return t.voice?.getAudioParam?.("lvn" + after(key, "leviathan_")) ?? null;
   // Trellis: trellis_bass is the bass level, trlbass on the voice.
   if (key.startsWith("trellis_")) return t.voice?.getAudioParam?.("trl" + after(key, "trellis_")) ?? null;
   if (key === "cutoff") return t.filterNode?.frequency ?? null;

@@ -99,6 +99,10 @@ site, sharing, the compose panel and the jam room. The two meet only through
     eight swappable machines (saw swarm, pulse, one-finger chords, synced chip,
     digital waves, two kinds of fm, a robot throat) behind one band filter, a
     hold-and-decay amp and a sample rate reducer; poly when you want chords.
+  - **leviathan**: the wavetable bass monster, inspired by Massive. Two wavetable
+    oscillators in up to seven copies over a mono third, a warp, a modulation
+    oscillator, feedback, two filters in series or parallel, and a synced
+    wobble you can draw in eight steps.
   - **cartridge**: the chiptune voice, a game console's sound chip: two pulse
     waves, a 32-step 4-bit wave and a noise register, with chord arps, pitch
     sweeps, sixteen steps of volume and a spare-channel echo.

@@ -26,6 +26,7 @@ import { loadCartridgeWorklet } from "./cartridge.js";
 import { loadGlossWorklet } from "./gloss.js";
 import { loadCreatureWorklet } from "./creature.js";
 import { loadManifoldWorklet } from "./manifold.js";
+import { loadLeviathanWorklet } from "./leviathan.js";
 import { loadVoiceFilterWorklet } from "./voiceFilter.js";
 import { loadTrellisWorklet, setTrellisScaleSource } from "./trellis.js";
 import { loadBreathWorklet } from "./breath.js";
@@ -334,6 +335,7 @@ export function loadWorklet() {
   const gloss = loadGlossWorklet(state.audioCtx).catch(e => { console.warn("gloss worklet load failed", e); });
   const creature = loadCreatureWorklet(state.audioCtx).catch(e => { console.warn("creature worklet load failed", e); });
   const manifold = loadManifoldWorklet(state.audioCtx).catch(e => { console.warn("manifold worklet load failed", e); });
+  const leviathan = loadLeviathanWorklet(state.audioCtx).catch(e => { console.warn("leviathan worklet load failed", e); });
   const trellis = loadTrellisWorklet(state.audioCtx).catch(e => { console.warn("trellis worklet load failed", e); });
   const breath = loadBreathWorklet(state.audioCtx).catch(e => { console.warn("breath worklet load failed", e); });
   // The filters inside drift's and snarl's voices.
@@ -359,7 +361,7 @@ export function loadWorklet() {
   const vocoder = loadVocoderWorklet(state.audioCtx).catch(e => { console.warn("vocoder worklet load failed", e); });
   // A Neural Amp Modeler capture: a network run per sample, the rack's.
   const nam = loadNamWorklet(state.audioCtx).catch(e => { console.warn("nam worklet load failed", e); });
-  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, squall, foundry, ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, trellis, breath, voiceFilter, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
+  return Promise.all([state.woscLoad, silverbox, contagion, hexop, guitar, bass, sub, drone, vox, lancet, halo, siege, squall, foundry, ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, leviathan, trellis, breath, voiceFilter, crusher, reverb, analogFilter, prism, repeat, fuzzgun, stages, nam, vocoder]);
 }
 
 /**

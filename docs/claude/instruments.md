@@ -1,6 +1,6 @@
 # Voices and instruments
 
-Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, foundry, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, foundry, leviathan, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, granular, the sampler, the sampled instruments, freesound.
 
 ## Voice types (`buildVoiceForEngine`, voices.js)
 
@@ -25,7 +25,7 @@ Voice interface: `hit(midi, time, dur, vel, opts?)`, `setParam`,
 
 All engine type `drum-synth`. The three Tone.js analog-mono presets are each
 wrapped in `makePolyPool(size, buildOne)`; the silverbox, the contagion, the hexop, the
-guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold, the foundry and the trellis are the odd ones out — AudioWorklet models that handle
+guitar, the bass, subby, the drone, the vox, the breath, the siege, the lancet, the halo, the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold, the foundry, the leviathan and the trellis are the odd ones out — AudioWorklet models that handle
 their own voicing (the silverbox, subby and the siege are mono, deliberately; the rest
 polyphonic, the ladder by a switch). See their
 sections below. The guitar, bass, ladder and oracle keep their old Tone builders in voices.js
@@ -57,6 +57,7 @@ sections below. The guitar, bass, ladder and oracle keep their old Tone builders
 | `dm:creature` | `buildCreatureVoice` | 6 flocks (internal), or one | up to 48 tiny callers a note, gathering on it or scattering, coupled clocks, AudioWorklet (`creature.js`) |
 | `dm:manifold`  | `buildManifoldVoice`  | 8 (internal), or mono | wave-scanning oscillators through chained mutators and two filters, AudioWorklet (`manifold.js`) |
 | `dm:foundry`   | `buildFoundryVoice`   | mono, or 6 (internal) | the machine synth: eight machines behind one band filter and amp, rate reducer, AudioWorklet (`foundry.js`) |
+| `dm:leviathan` | `buildLeviathanVoice` | mono, or 6 (internal) | wavetables in unison over a mono floor, warp, mod osc, feedback, two filters, a synced wobble, AudioWorklet (`leviathan.js`) |
 | `dm:trellis`   | `buildTrellisVoice`   | 16 (internal) + a bass | a chord synth: one note in, a voiced, performed chord out, AudioWorklet (`trellis.js`) |
 
 ### Patches for the five that had none (`ANALOG_PATCHES`, engineData.js)
@@ -671,6 +672,51 @@ MACHINE ─▶ DRIVE ─▶ HIGHPASS (base) ─▶ LOWPASS (base + width) ─▶
 - `test/foundry.test.js` renders the processor in Node.
 - **Loading**: Blob-URL registration from `loadWorklet()`; a failure falls
   back to a saw PolySynth through a lowpass.
+
+## Leviathan (`dm:leviathan`, `public/js/leviathan.js`)
+
+The wavetable bass monster, on the plan of Native Instruments' Massive. The
+tables, the patches, the names and the code are ours, and nothing in it is read
+from that synth's files. Its other envelopes and LFOs, its insert and master
+effects and its eq are the studio's own (LFOs, lanes, the rack).
+
+```
+OSC 1, OSC 2 (table, WARP, PHASE MOD, x1..7) ─ RING ─┐
+OSC 3 (table, one copy, the floor) ──────────────────┼─▶ FILTER 1 ─▶ FILTER 2 ─▶ AMP ─▶ Σ ─▶ DRIVE ─▶ L/R
+NOISE ───────────────────────────────────────────────┘ ▲            │   (or side by side)     x1, or x6
+                                                       └─ FEEDBACK ─┘
+WOBBLE (sine / fall / rise / square / 8 steps, in beats) ─▶ cutoff, position
+```
+
+- **The tables are functions** (`SHAPES`: phase and frame in, sample out), six
+  frames each, taken apart into 128 harmonics and summed per octave when the
+  module loads. A new one is an entry there and in `LEVIATHAN_TABLE_TIPS`
+  (engineData.js), plus its option in the panel. Phases are kept, so two
+  frames crossfade without cancelling. Levelled by RMS, with a peak limit.
+- **The octave table is picked for the warp's slope too** (`osc`), or a bent
+  cycle would alias.
+- **The wobble only closes.** `wobbleAt` answers 1 for open; cutoff is pulled
+  down from the slider by depth x `wcut`, position moves both ways by `wpos`.
+  Its clock is beats since the note began, so every note starts open, and a
+  legato slide does not restart it. The tempo is posted when a note triggers,
+  so a tempo change reaches it at the next note. `rate` is a cycle, or one
+  step when the shape is `steps`.
+- **Osc 3 is the floor**: the slider, the warp, the mod oscillator and the
+  unison all leave it alone.
+- **Unison copies are panned linearly in pairs**, so L + R is the mono signal
+  exactly (tested, drive off). With one copy or no width only one side of the
+  filters runs; the other's memory is copied across when width comes back.
+- **Feedback is one 16-sample block late**, saturated, taken before the amp.
+- **A change of filter type clears that filter's memory**: a comb's line and a
+  two-pole's state mean nothing to each other.
+- Keys are `lvn` + short key -> `leviathan_<short>` / `leviathan.<short>`. The
+  sliders are POSITION / CUTOFF / WOBBLE / DECAY, the osc-mix row the three
+  oscillators and the noise. Sixteen patches (`leviathanTone`). `trackRole`
+  calls a mono one a bass unless its name says otherwise. Strudel:
+  `s("leviathan")` (also `wobble`); the portable export is a sawtooth.
+- `test/leviathan.test.js` renders the processor in Node.
+- **Loading**: Blob-URL registration from `loadWorklet()`; a failure falls
+  back to a detuned saw PolySynth through a lowpass.
 
 ## Trellis (`dm:trellis`, `public/js/trellis.js`)
 
@@ -1965,7 +2011,7 @@ gpattern, gsync, grate` in `t.params`.
 ## Engines catalog (`buildEngineCatalog`)
 
 Groups in order: `plaits` (16) · `drum / synth` (808/909 kit + poly-saw /
-fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + cartridge + gloss + creature + manifold + foundry + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
+fm-bell / pad) · `Emulators` (silverbox + contagion + hexop + guitar + bass + subby + drone + vox + breath + lancet + halo + siege + ladder + oracle + aurora + hellsine + cartridge + gloss + creature + manifold + foundry + leviathan + trellis + 3 analog-mono) · `texture` (`dm:granular`) ·
 `wavetable` (`wt:akwf`) · `sampler` (single unified entry) · `saved patches`
 (`saved:<name>`) · `midi` · `bus` (the fx bus — not an instrument, see below).
 The engine key string is the source of truth.

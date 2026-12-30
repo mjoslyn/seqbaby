@@ -470,6 +470,93 @@ const FOUNDRY_PANEL = `
           </div>
         </div>`;
 
+// The leviathan's panel: the wavetable bass monster, in signal order. The four
+// track sliders are the position, the cutoff, the wobble and the decay, the
+// osc mix row the three oscillators and the noise. The patch dropdown is filled
+// at runtime; ranges, defaults and option values must match LEVIATHAN_NUM_CTLS /
+// _SEL_CTLS in engineData.js (test/leviathan.test.js holds them to it). Classes
+// are `p-lvn*`.
+const LEVIATHAN_PANEL = `
+        <div class="sq-param-group sq-panel sq-param-group--leviathan" hidden>
+          <div class="sq-leviathan__row">
+            <span class="sq-leviathan__lbl">patch</span>
+            <select class="sq-leviathan__tone" title="load a patch: the mixer, the four sliders and the whole panel"></select>
+            <select class="p-lvnmode" title="mono: one voice, and overlapping notes slide. poly: up to six, and chords play"><option value="mono" selected>mono</option><option value="poly">poly</option></select>
+          </div>
+          <div class="sq-leviathan__row">
+            <span class="sq-leviathan__lbl">osc 1</span>
+            <select class="p-lvntab1" title="its wavetable: plain, growl, talk, rip, grind, shard, reed or hive. The position slider scans it"><option value="plain">plain</option><option value="growl" selected>growl</option><option value="talk">talk</option><option value="rip">rip</option><option value="grind">grind</option><option value="shard">shard</option><option value="reed">reed</option><option value="hive">hive</option></select>
+          </div>
+          <div class="sq-leviathan__row">
+            <span class="sq-leviathan__lbl">osc 2</span>
+            <select class="p-lvntab2" title="its wavetable: plain, growl, talk, rip, grind, shard, reed or hive"><option value="plain" selected>plain</option><option value="growl">growl</option><option value="talk">talk</option><option value="rip">rip</option><option value="grind">grind</option><option value="shard">shard</option><option value="reed">reed</option><option value="hive">hive</option></select>
+            <label class="sq-leviathan__f"><span>position</span><input class="p-lvnpos2" type="range" min="-1" max="1" step="0.01" value="0.15" title="where it sits in its table, against the position slider: it moves with it" /></label>
+            <label class="sq-leviathan__f"><span>tune</span><input class="p-lvntune2" type="range" min="-24" max="24" step="1" value="0" title="against the note, in semitones" /></label>
+            <label class="sq-leviathan__f"><span>fine</span><input class="p-lvnfine2" type="range" min="-50" max="50" step="1" value="7" title="against the note, in cents" /></label>
+          </div>
+          <div class="sq-leviathan__row">
+            <span class="sq-leviathan__lbl">osc 3</span>
+            <select class="p-lvntab3" title="its wavetable: plain, growl, talk, rip, grind, shard, reed or hive"><option value="plain" selected>plain</option><option value="growl">growl</option><option value="talk">talk</option><option value="rip">rip</option><option value="grind">grind</option><option value="shard">shard</option><option value="reed">reed</option><option value="hive">hive</option></select>
+            <label class="sq-leviathan__f"><span>position</span><input class="p-lvnpos3" type="range" min="0" max="1" step="0.01" value="0" title="where it sits in its table. Nothing else moves it" /></label>
+            <label class="sq-leviathan__f"><span>tune</span><input class="p-lvntune3" type="range" min="-24" max="24" step="1" value="-12" title="against the note, in semitones. No unison and down the middle: keep it for the low end" /></label>
+          </div>
+          <div class="sq-leviathan__row">
+            <span class="sq-leviathan__lbl">unison</span>
+            <label class="sq-leviathan__f"><span>voices</span><input class="p-lvnuni" type="range" min="1" max="7" step="1" value="3" title="copies of oscillators 1 and 2" /></label>
+            <label class="sq-leviathan__f"><span>detune</span><input class="p-lvndet" type="range" min="0" max="1" step="0.01" value="0.25" title="how far apart the copies are tuned" /></label>
+            <label class="sq-leviathan__f"><span>width</span><input class="p-lvnwidth" type="range" min="0" max="1" step="0.01" value="0.5" title="how far apart they are panned. It folds down to mono cleanly" /></label>
+          </div>
+          <div class="sq-leviathan__row">
+            <span class="sq-leviathan__lbl">warp</span>
+            <select class="p-lvnwmode" title="bend pushes the cycle to one side, sync repeats it, squash packs it into the front"><option value="bend" selected>bend</option><option value="sync">sync</option><option value="squash">squash</option></select>
+            <label class="sq-leviathan__f"><span>amount</span><input class="p-lvnwarp" type="range" min="0" max="1" step="0.01" value="0" title="how far both oscillators are warped" /></label>
+            <label class="sq-leviathan__f"><span>mod tune</span><input class="p-lvnmtune" type="range" min="-24" max="36" step="1" value="12" title="the modulation oscillator, a sine, against the note in semitones" /></label>
+            <label class="sq-leviathan__f"><span>phase</span><input class="p-lvnpm" type="range" min="0" max="1" step="0.01" value="0" title="the modulation oscillator bending the phase of oscillators 1 and 2: fm" /></label>
+            <label class="sq-leviathan__f"><span>ring</span><input class="p-lvnring" type="range" min="0" max="1" step="0.01" value="0" title="the modulation oscillator multiplying oscillators 1 and 2" /></label>
+          </div>
+          <div class="sq-leviathan__row">
+            <span class="sq-leviathan__lbl">filter 1</span>
+            <select class="p-lvntype1" title="the main filter. low is four poles, the rest two; comb is a tuned delay"><option value="low" selected>low</option><option value="band">band</option><option value="high">high</option><option value="notch">notch</option><option value="comb">comb</option></select>
+            <label class="sq-leviathan__f"><span>reso</span><input class="p-lvnreso" type="range" min="0" max="1" step="0.01" value="0.2" title="resonance, or how long the comb rings" /></label>
+            <label class="sq-leviathan__f"><span>env</span><input class="p-lvnfenv" type="range" min="-1" max="1" step="0.01" value="0.25" title="how far the filter envelope moves the cutoff, up or down" /></label>
+            <label class="sq-leviathan__f"><span>attack</span><input class="p-lvnfatk" type="range" min="0" max="1" step="0.01" value="0" title="the filter envelope's attack" /></label>
+            <label class="sq-leviathan__f"><span>decay</span><input class="p-lvnfdec" type="range" min="0" max="1" step="0.01" value="0.4" title="the filter envelope's decay" /></label>
+            <label class="sq-leviathan__f"><span>&gt; pos</span><input class="p-lvnepos" type="range" min="-1" max="1" step="0.01" value="0" title="how far the filter envelope moves the table position, either way" /></label>
+            <label class="sq-leviathan__f"><span>key</span><input class="p-lvnkey" type="range" min="0" max="1" step="0.01" value="0.3" title="how much the cutoff follows the note" /></label>
+          </div>
+          <div class="sq-leviathan__row">
+            <span class="sq-leviathan__lbl">filter 2</span>
+            <select class="p-lvntype2" title="the second filter"><option value="off" selected>off</option><option value="low">low</option><option value="band">band</option><option value="high">high</option><option value="notch">notch</option><option value="comb">comb</option></select>
+            <select class="p-lvnroute" title="series: filter 1 into filter 2. parallel: both hear the oscillators"><option value="series" selected>series</option><option value="parallel">parallel</option></select>
+            <label class="sq-leviathan__f"><span>cutoff</span><input class="p-lvncut2" type="range" min="0" max="1" step="0.01" value="0.5" title="its cutoff. Neither the envelope nor the wobble moves it" /></label>
+            <label class="sq-leviathan__f"><span>reso</span><input class="p-lvnreso2" type="range" min="0" max="1" step="0.01" value="0.1" title="its resonance, or how long the comb rings" /></label>
+            <label class="sq-leviathan__f"><span>feedback</span><input class="p-lvnfb" type="range" min="0" max="1" step="0.01" value="0" title="the filters' output back into their input, saturated: thickens, then howls" /></label>
+          </div>
+          <div class="sq-leviathan__row">
+            <span class="sq-leviathan__lbl">wobble</span>
+            <select class="p-lvnwave" title="the shape. steps plays the eight knobs, one a cycle"><option value="sine" selected>sine</option><option value="fall">fall</option><option value="rise">rise</option><option value="square">square</option><option value="steps">steps</option></select>
+            <select class="p-lvnrate" title="a cycle, or a step, in note lengths. It starts with the note"><option value="1/1">1/1</option><option value="1/2">1/2</option><option value="1/4">1/4</option><option value="1/4t">1/4t</option><option value="1/8" selected>1/8</option><option value="1/8t">1/8t</option><option value="1/16">1/16</option><option value="1/16t">1/16t</option><option value="1/32">1/32</option></select>
+            <label class="sq-leviathan__f"><span>&gt; cutoff</span><input class="p-lvnwcut" type="range" min="0" max="1" step="0.01" value="0.7" title="how far the wobble shuts the filter. It only closes: the cutoff slider is the open end" /></label>
+            <label class="sq-leviathan__f"><span>&gt; pos</span><input class="p-lvnwpos" type="range" min="-1" max="1" step="0.01" value="0.2" title="how far the wobble moves the table position, either way" /></label>
+            <label class="sq-leviathan__f"><span>1</span><input class="p-lvnst1" type="range" min="0" max="1" step="0.01" value="1" title="step 1: up is open, down is shut. For the steps shape" /></label>
+            <label class="sq-leviathan__f"><span>2</span><input class="p-lvnst2" type="range" min="0" max="1" step="0.01" value="0.3" title="step 2: up is open, down is shut. For the steps shape" /></label>
+            <label class="sq-leviathan__f"><span>3</span><input class="p-lvnst3" type="range" min="0" max="1" step="0.01" value="0.7" title="step 3: up is open, down is shut. For the steps shape" /></label>
+            <label class="sq-leviathan__f"><span>4</span><input class="p-lvnst4" type="range" min="0" max="1" step="0.01" value="0" title="step 4: up is open, down is shut. For the steps shape" /></label>
+            <label class="sq-leviathan__f"><span>5</span><input class="p-lvnst5" type="range" min="0" max="1" step="0.01" value="1" title="step 5: up is open, down is shut. For the steps shape" /></label>
+            <label class="sq-leviathan__f"><span>6</span><input class="p-lvnst6" type="range" min="0" max="1" step="0.01" value="0.5" title="step 6: up is open, down is shut. For the steps shape" /></label>
+            <label class="sq-leviathan__f"><span>7</span><input class="p-lvnst7" type="range" min="0" max="1" step="0.01" value="0.2" title="step 7: up is open, down is shut. For the steps shape" /></label>
+            <label class="sq-leviathan__f"><span>8</span><input class="p-lvnst8" type="range" min="0" max="1" step="0.01" value="0.8" title="step 8: up is open, down is shut. For the steps shape" /></label>
+          </div>
+          <div class="sq-leviathan__row">
+            <span class="sq-leviathan__lbl">amp</span>
+            <label class="sq-leviathan__f"><span>attack</span><input class="p-lvnatk" type="range" min="0" max="1" step="0.01" value="0" title="1ms to 3s" /></label>
+            <label class="sq-leviathan__f"><span>sustain</span><input class="p-lvnsus" type="range" min="0" max="1" step="0.01" value="0.8" title="where the decay lands" /></label>
+            <label class="sq-leviathan__f"><span>release</span><input class="p-lvnrel" type="range" min="0" max="1" step="0.01" value="0.2" title="8ms to 5s" /></label>
+            <label class="sq-leviathan__f"><span>velocity</span><input class="p-lvnvel" type="range" min="0" max="1" step="0.01" value="0.5" title="how much a soft step is quieter and darker" /></label>
+            <label class="sq-leviathan__f"><span>drive</span><input class="p-lvndrive" type="range" min="0" max="1" step="0.01" value="0.2" title="a saturator on every voice together" /></label>
+          </div>
+        </div>`;
+
 // The breath's panel: the wind instruments. The exciter, the body, the
 // breath, the pitch and the section; the four sliders are the tone, the air,
 // the vibrato and the release. The instrument dropdown ships empty and is
@@ -1527,6 +1614,7 @@ ${CARTRIDGE_PANEL}
 ${GLOSS_PANEL}
 ${CREATURE_PANEL}
 ${MANIFOLD_PANEL}
+${LEVIATHAN_PANEL}
 ${TRELLIS_PANEL}
 ${BREATH_PANEL}
         <div class="sq-param-group sq-param-group--silverbox" hidden>

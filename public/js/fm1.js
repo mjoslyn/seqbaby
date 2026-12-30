@@ -640,7 +640,7 @@ function knobLabel(el) {
   const prev = el.previousElementSibling;
   if (prev && /(__|-)lbl\b/.test(prev.className || "")) return prev.textContent.trim();
   const key = [...el.classList].find(c => c.startsWith("p-"))?.slice(2) || "";
-  return key.replace(/^(drf|snf|aur|trl|brt|gt|ldr|sge|squ|fdy|hlo|lnc|sng|drn|sub|orc|bs|sb|d\d|d(?=lfo)|v(?=[a-z]{4}))/, "") || (el.tagName === "SELECT" ? "pick" : "");
+  return key.replace(/^(drf|snf|aur|trl|brt|gt|ldr|sge|squ|fdy|lvn|hlo|lnc|sng|drn|sub|orc|bs|sb|d\d|d(?=lfo)|v(?=[a-z]{4}))/, "") || (el.tagName === "SELECT" ? "pick" : "");
 }
 
 const isPick = (el) => el.tagName === "SELECT" || el.type === "checkbox";

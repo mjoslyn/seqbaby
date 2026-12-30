@@ -416,6 +416,7 @@ const MELODIC_RULES = [
   [/^(cartridge|chiptune|chip|8bit|nes|gameboy)$/, "dm:cartridge"],
   [/^(manifold|wavescan)$/, "dm:manifold"],
   [/^(foundry|monosynth)$/, "dm:foundry"],
+  [/^(leviathan|wobble|wobblebass)$/, "dm:leviathan"],
   [/^(trellis|chordsynth)$/, "dm:trellis"],
   [/(choir|voice|vox|vocal|aahs|oohs|sing)/, "dm:vox"],
   [/(piano|epiano|rhodes|wurli|clavinet|harpsichord)/, "dm:tines"],
@@ -1644,8 +1645,8 @@ function soundForTrack(t, native = false) {
   }
   if (native && staticEngineByKey(t.engineKey)) return { s: nativeName(t.engineKey), drum: false };
   if (t.engineKey === "dm:breath") return { s: WIND_EXPORT[t.params?.brtkind] || WIND_EXPORT.reed, drum: false };
-  // The manifold has no stock equal: a saw is the nearest plain thing.
-  if (t.engineKey === "dm:manifold") return { s: "sawtooth", drum: false };
+  // The manifold and the leviathan have no stock equal: a saw is the nearest plain thing.
+  if (t.engineKey === "dm:manifold" || t.engineKey === "dm:leviathan") return { s: "sawtooth", drum: false };
   // The foundry's nearest plain wave, by machine.
   if (t.engineKey === "dm:foundry") {
     const s = { pulse: "square", chip: "square", fm: "sine", strike: "sine" }[t.params?.fdymachine] || "sawtooth";

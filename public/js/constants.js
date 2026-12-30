@@ -21,6 +21,7 @@ import {
   GLOSS_MOD_KEYS, GLOSS_MOD_LABELS, GLOSS_MOD_RANGE,
   CREATURE_MOD_KEYS, CREATURE_MOD_LABELS, CREATURE_MOD_RANGE,
   MANIFOLD_MOD_KEYS, MANIFOLD_MOD_LABELS, MANIFOLD_MOD_RANGE,
+  LEVIATHAN_MOD_KEYS, LEVIATHAN_MOD_LABELS, LEVIATHAN_MOD_RANGE,
   TRELLIS_MOD_KEYS, TRELLIS_MOD_LABELS, TRELLIS_MOD_RANGE,
   VOICE_FILTER_MODS, BREATH_MOD_KEYS, BREATH_MOD_LABELS, BREATH_MOD_RANGE,
 } from "./engineData.js";
@@ -170,6 +171,7 @@ export const LFO_KEYS = [
   // Creature: how the flock moves, when it calls, what it sounds like.
   ...CREATURE_MOD_KEYS.map(k => `creature_${k}`),
   ...MANIFOLD_MOD_KEYS.map(k => `manifold_${k}`),
+  ...LEVIATHAN_MOD_KEYS.map(k => `leviathan_${k}`),
   // Trellis: the spread time, the bass, the width, the envelope. Trellis only.
   ...TRELLIS_MOD_KEYS.map(k => `trellis_${k}`),
   // Breath: the body, the breath, the pitch, the section. Breath only.
@@ -253,6 +255,7 @@ export const LFO_LABELS = {
   ...Object.fromEntries(GLOSS_MOD_KEYS.map(k => [`gloss_${k}`, GLOSS_MOD_LABELS[k]])),
   ...Object.fromEntries(CREATURE_MOD_KEYS.map(k => [`creature_${k}`, CREATURE_MOD_LABELS[k]])),
   ...Object.fromEntries(MANIFOLD_MOD_KEYS.map(k => [`manifold_${k}`, MANIFOLD_MOD_LABELS[k]])),
+  ...Object.fromEntries(LEVIATHAN_MOD_KEYS.map(k => [`leviathan_${k}`, LEVIATHAN_MOD_LABELS[k]])),
   ...Object.fromEntries(TRELLIS_MOD_KEYS.map(k => [`trellis_${k}`, TRELLIS_MOD_LABELS[k]])),
   ...Object.fromEntries(BREATH_MOD_KEYS.map(k => [`breath_${k}`, BREATH_MOD_LABELS[k]])),
   ...Object.fromEntries(VOICE_FILTER_MODS.map(m => [`${m.ns}_${m.k}`, m.label])),
@@ -411,6 +414,10 @@ export const LFO_AMP_SCALE = {
   ...Object.fromEntries(MANIFOLD_MOD_KEYS.map(k => {
     const [lo, hi] = MANIFOLD_MOD_RANGE[k];
     return [`manifold_${k}`, hi - lo];
+  })),
+  ...Object.fromEntries(LEVIATHAN_MOD_KEYS.map(k => {
+    const [lo, hi] = LEVIATHAN_MOD_RANGE[k];
+    return [`leviathan_${k}`, hi - lo];
   })),
   ...Object.fromEntries(TRELLIS_MOD_KEYS.map(k => {
     const [lo, hi] = TRELLIS_MOD_RANGE[k];
@@ -823,6 +830,7 @@ export const AUTOMATION_TARGETS = {
   ...Object.fromEntries(GLOSS_MOD_KEYS.map(k => [`gloss.${k}`, { label: GLOSS_MOD_LABELS[k] }])),
   ...Object.fromEntries(CREATURE_MOD_KEYS.map(k => [`creature.${k}`, { label: CREATURE_MOD_LABELS[k] }])),
   ...Object.fromEntries(MANIFOLD_MOD_KEYS.map(k => [`manifold.${k}`, { label: MANIFOLD_MOD_LABELS[k] }])),
+  ...Object.fromEntries(LEVIATHAN_MOD_KEYS.map(k => [`leviathan.${k}`, { label: LEVIATHAN_MOD_LABELS[k] }])),
   // Trellis (trellis engine only) — the spread time, the bass, the width, the envelope.
   ...Object.fromEntries(TRELLIS_MOD_KEYS.map(k => [`trellis.${k}`, { label: TRELLIS_MOD_LABELS[k] }])),
   // Breath (breath engine only) — the body, the breath, the pitch, the section.
@@ -938,6 +946,7 @@ export function voiceAutoKeysForEngineKey(engineKey) {
     case "dm:gloss": return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"];
     case "dm:creature": return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"];
     case "dm:manifold": return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"];
+    case "dm:leviathan": return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"];
     case "dm:trellis":  return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:breath":   return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:granular":   return ["vol", "harm", "timb", "morph", "decay"];
@@ -991,6 +1000,7 @@ export function canAutomateKey(engineKey, key, live = {}) {
   if (key.startsWith("gloss.")) return t.engineKey === "dm:gloss";
   if (key.startsWith("creature.")) return t.engineKey === "dm:creature";
   if (key.startsWith("manifold.")) return t.engineKey === "dm:manifold";
+  if (key.startsWith("leviathan.")) return t.engineKey === "dm:leviathan";
   if (key.startsWith("trellis.")) return t.engineKey === "dm:trellis";
   if (key.startsWith("breath.")) return t.engineKey === "dm:breath";
   const vf = VOICE_FILTER_MODS.find(m => key === `${m.ns}.${m.k}`);
@@ -1058,6 +1068,7 @@ export function canModulateKey(engineKey, key, live = {}) {
   if (key.startsWith("gloss_")) return t.engineKey === "dm:gloss";
   if (key.startsWith("creature_")) return t.engineKey === "dm:creature";
   if (key.startsWith("manifold_")) return t.engineKey === "dm:manifold";
+  if (key.startsWith("leviathan_")) return t.engineKey === "dm:leviathan";
   // The trellis panel — trellis only.
   if (key.startsWith("trellis_")) return t.engineKey === "dm:trellis";
   // The breath panel — breath only.
@@ -1125,6 +1136,7 @@ export function canModulateKey(engineKey, key, live = {}) {
     case "dm:gloss": return ["harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"].includes(key);
     case "dm:creature": return ["harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"].includes(key);
     case "dm:manifold": return ["harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"].includes(key);
+    case "dm:leviathan": return ["harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"].includes(key);
     case "dm:trellis":  return ["harm", "timb", "morph", "decay"].includes(key);
     // Tone, air, vibrato and release: k-rate AudioParams on the worklet node,
     // read every 16 samples, so an LFO on the tone is a swell in brightness.

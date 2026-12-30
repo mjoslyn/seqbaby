@@ -2,7 +2,7 @@ import { AUTOMATION_TARGETS, VOICE_AUTO_KEYS, afterPrefix as after, baseModKey, 
 import { FX_APPLY, driveGain } from "./fxRack.js";
 import { controlForKey } from "./paramTargets.js";
 import { makeFuzzCurve, shaperPreampGain } from "./curves.js";
-import { VOICE_FILTER_MODS, auroraFromUnit, bassFromUnit, breathFromUnit, droneFromUnit, guitarFromUnit, haloFromUnit, hellsineFromUnit, cartridgeFromUnit, glossFromUnit, creatureFromUnit, manifoldFromUnit, hexopFromUnit, ladderFromUnit, lancetFromUnit, oracleFromUnit, siegeFromUnit, squallFromUnit, foundryFromUnit, subFromUnit, trellisFromUnit, voxFromUnit } from "./engineData.js";
+import { VOICE_FILTER_MODS, auroraFromUnit, bassFromUnit, breathFromUnit, droneFromUnit, guitarFromUnit, haloFromUnit, hellsineFromUnit, cartridgeFromUnit, glossFromUnit, creatureFromUnit, manifoldFromUnit, leviathanFromUnit, hexopFromUnit, ladderFromUnit, lancetFromUnit, oracleFromUnit, siegeFromUnit, squallFromUnit, foundryFromUnit, subFromUnit, trellisFromUnit, voxFromUnit } from "./engineData.js";
 import { euclidFromUnit, setEuclidLive } from "./euclid.js";
 import { setChanceLive } from "./chance.js";
 import { chanceFromUnit } from "./chanceGen.js";
@@ -282,6 +282,11 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
   if (key.startsWith("manifold.")) {
     const which = after(key, "manifold.");
     ramp(t.voice?.getAudioParam?.("mfd" + which), manifoldFromUnit(which, vv), manifoldFromUnit(which, vn));
+    return;
+  }
+  if (key.startsWith("leviathan.")) {
+    const which = after(key, "leviathan.");
+    ramp(t.voice?.getAudioParam?.("lvn" + which), leviathanFromUnit(which, vv), leviathanFromUnit(which, vn));
     return;
   }
   if (key.startsWith("ladder.")) {
