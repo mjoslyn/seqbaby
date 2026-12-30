@@ -154,6 +154,11 @@ through a 6ms fade on its gain).
   70% to 54% on a phone one. What is left in a dense section is the voices
   themselves (aurora, a vox through the pitch shift and manifold the dearest).
   Not measured in Safari.
+- **The output buffer is `"balanced"` on desktop, `"playback"` on a phone**
+  (the AudioContext in main.js). `"interactive"`, the smallest, left no slack
+  for a render spike. Desktop stops at the middle one because notes are played
+  live there and the buffer is added to every one. Its effect on stutter is
+  not measured: headless Chrome gives the same buffer for both hints.
 - **A bpm change walks the mod rows that are drawn, not `LFO_KEYS`** (the
   `#bpm` input handler, main.js). Every key defaults to synced, so repainting
   the hz labels by key searched the whole track card per key per track:
