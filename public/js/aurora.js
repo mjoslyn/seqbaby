@@ -64,6 +64,22 @@ function tanhA(x) {
   const x2 = x * x;
   return x * (27 + x2) / (27 + 9 * x2);
 }
+// cos(pi t) for |t| <= 0.5, to 1e-8: Math.sin is a call out of compiled code,
+// and an oscillator here would make one a sample.
+function cosPi(t) {
+  const y = t * t;
+  return 1 + y * (-4.934802200544679 + y * (4.058712126416768 + y * (-1.3352627688545893
+    + y * (0.2353306303588935 + y * (-0.02580689139001406 + y * 0.001929574309403923)))));
+}
+// 2^x for |x| <= 0.25, to 1e-9: an oscillator's detune around a pitch already
+// raised. Math.pow for each one, every 16 samples, cost more than its samples.
+function pow2n(x) {
+  const y = x * 0.6931471805599453;
+  return 1 + y * (1 + y * (0.5 + y * (0.16666666666666666 + y * (0.041666666666666664
+    + y * (0.008333333333333333 + y * (0.001388888888888889 + y * 0.0001984126984126984))))));
+}
+// sin(2 pi p), p in 0..1.
+function sin1(p) { return p < 0.5 ? cosPi(2 * p - 0.5) : -cosPi(2 * p - 1.5); }
 // The output's knee: a wire to 0.75, a smooth bend to 1.
 function knee(x) {
   const a = x < 0 ? -x : x;
@@ -342,6 +358,8 @@ class AuroraProcessor extends AudioWorkletProcessor {
     this.bL = new Float64Array(BLK); this.bR = new Float64Array(BLK);
     this.vL = new Float64Array(BLK); this.vR = new Float64Array(BLK);
     this.nL = new Float64Array(BLK); this.nR = new Float64Array(BLK);
+    this.wl = new Float64Array(BLK); this.wr = new Float64Array(BLK);
+    this.sR = new Float64Array(8 * BLK);
 
     // The ensemble: a line a side, three taps on each a third of a turn apart
     // under a slow sweep and a fast one, the string machines' arrangement.
@@ -360,7 +378,6 @@ class AuroraProcessor extends AudioWorkletProcessor {
     this.sW = 0;
     this.sLp = new Float64Array(8); this.sG = new Float64Array(8);
     this.sD = Float64Array.from(this.sN); this.sPh = 0;
-    this.sV = new Float64Array(8);
     this.sHL = 0; this.sHR = 0;
     // Two allpasses a side ahead of it, so an attack is never a slap.
     this.apN = [347, 797, 419, 911].map((n) => Math.round(n * sr / 48000));
@@ -603,23 +620,24 @@ class AuroraProcessor extends AudioWorkletProcessor {
       const card = Math.max(-1, Math.min(1, v.place * 0.35 + m2 * 0.6)) * width;
       const lA = L1 * nrmA, lB = L2 * nrmB * (1 - 0.6 * Math.max(0, m2));
       const nB = L2 > 0.001 ? (side > 0.001 ? NB : 1) : 0;
+      const f0 = Math.pow(2, v.logF) / sr;
+      const incA = f0 / CYCLES[v.srcA], incB = f0 * Math.pow(2, v.bint / 12) / CYCLES[v.srcB];
       for (let o = 0; o < NO; o++) {
         const isB = o >= NA;
         if (isB ? o - NA >= nB : (o >= aSides || L1 <= 0.001)) { v.tA[o] = null; continue; }
         v.walkT[o] = Math.max(-1, Math.min(1, v.walkT[o] + (Math.random() * 2 - 1) * 0.03));
         v.walk[o] += (v.walkT[o] - v.walk[o]) * 0.003;
-        const oct = v.logF + (isB ? v.bint / 12 : 0) + DET[o] * cents
-          + (v.cal[o] * 7 + v.walk[o] * 6) * drift / 1200;
+        const off = DET[o] * cents + (v.cal[o] * 7 + v.walk[o] * 6) * drift / 1200;
         const src = isB ? v.srcB : v.srcA;
-        const inc = Math.pow(2, oct) / sr / CYCLES[src];
+        const inc = (isB ? incB : incA) * pow2n(off);
         v.inc[o] = inc;
         let lv = LEVELS.length - 1;
         while (lv > 0 && LEVELS[lv] * inc > 0.47) lv--;
         const row = src * NF + fi;
         v.tA[o] = TABLES[row][lv]; v.tB[o] = TABLES[row + 1][lv];
         const lvl = (isB ? lB : lA) * (o === 0 || o === NA ? 1 : side);
-        const a = (Math.max(-1, Math.min(1, PAN[o] * width + card)) + 1) * 0.25 * Math.PI;
-        v.gL[o] = lvl * Math.cos(a) * 1.4142; v.gR[o] = lvl * Math.sin(a) * 1.4142;
+        const a = (Math.max(-1, Math.min(1, PAN[o] * width + card)) + 1) * 0.25;   // in half turns
+        v.gL[o] = lvl * cosPi(a) * 1.4142; v.gR[o] = lvl * cosPi(a - 0.5) * 1.4142;
       }
 
       // ---- the filter: where it is, ramped across the block ----
@@ -630,10 +648,9 @@ class AuroraProcessor extends AudioWorkletProcessor {
       if (v.G < 0) v.G = G1;
       const dG = (G1 - v.G) / blk;
       const z = v.z, filt = v.filt, comp = 1 + 0.55 * k;
-      let G = v.G, env = e0;
 
       // ---- the sub and the air ----
-      const subInc = Math.pow(2, v.logF - 1) / sr;
+      const subInc = f0 * 0.5;
       const subL = L3 * 0.42;
       const air = airG > 1e-4;
       let c0 = 0, c1 = 0, c2 = 0, g0 = 0, g1 = 0, g2 = 0, h0 = 0, h1 = 0, h2 = 0;
@@ -670,43 +687,55 @@ class AuroraProcessor extends AudioWorkletProcessor {
         v.ph[o] = ph;
       }
 
+      // ---- the ladder, a side at a time: zero-delay, saturating where it feeds back ----
+      for (let c = 0; c < 8; c += 4) {
+        const buf = c ? vR : vL;
+        let G = v.G, z0 = z[c], z1 = z[c + 1], z2 = z[c + 2], z3 = z[c + 3];
+        for (let i = 0; i < blk; i++) {
+          G += dG;
+          const q = 1 - G, G2 = G * G, d = 1 / (1 + k * G2 * G2);
+          const S = q * (G2 * G * z0 + G2 * z1 + G * z2 + z3);
+          const u = tanhA((buf[i] * comp - k * S) * d);
+          let t = (u - z0) * G;    const y1 = t + z0; z0 = y1 + t;
+          t = (y1 - z1) * G;       const y2 = t + z1; z1 = y2 + t;
+          t = (y2 - z2) * G;       const y3 = t + z2; z2 = y3 + t;
+          t = (y3 - z3) * G;       const y4 = t + z3; z3 = y4 + t;
+          buf[i] = filt === 0 ? y4 : filt === 1 ? y2 : 4 * (y2 - 2 * y3 + y4);
+        }
+        z[c] = z0; z[c + 1] = z1; z[c + 2] = z2; z[c + 3] = z3;
+      }
+      // ---- the sub ----
+      let subPh = v.subPh;
       for (let i = 0; i < blk; i++) {
-        let l = vL[i], r = vR[i];
-        // ---- the ladder, twice: zero-delay, saturating where it feeds back ----
-        G += dG;
-        const q = 1 - G, G2 = G * G, d = 1 / (1 + k * G2 * G2);
-        for (let c = 0; c < 8; c += 4) {
-          const S = q * (G2 * G * z[c] + G2 * z[c + 1] + G * z[c + 2] + z[c + 3]);
-          const u = tanhA(((c ? r : l) * comp - k * S) * d);
-          let t = (u - z[c]) * G;      const y1 = t + z[c];     z[c] = y1 + t;
-          t = (y1 - z[c + 1]) * G;     const y2 = t + z[c + 1]; z[c + 1] = y2 + t;
-          t = (y2 - z[c + 2]) * G;     const y3 = t + z[c + 2]; z[c + 2] = y3 + t;
-          t = (y3 - z[c + 3]) * G;     const y4 = t + z[c + 3]; z[c + 3] = y4 + t;
-          const y = filt === 0 ? y4 : filt === 1 ? y2 : 4 * (y2 - 2 * y3 + y4);
-          if (c) r = y; else l = y;
-        }
-        // ---- the sub ----
-        v.subPh += subInc; if (v.subPh >= 1) v.subPh -= 1;
-        const sb = Math.sin(TAU * v.subPh) * subL;
-        l += sb; r += sb;
-        // ---- the air ----
-        if (air) {
-          for (let c = 0; c < 6; c += 3) {
-            const n = c ? nR[i] : nL[i];
-            let v3 = n - a2[c], b = c0 * (a1[c] + g0 * v3), w = a2[c] + g0 * b;
-            a1[c] = 2 * b - a1[c]; a2[c] = 2 * w - a2[c];
+        subPh += subInc; if (subPh >= 1) subPh -= 1;
+        const sb = sin1(subPh) * subL;
+        vL[i] += sb; vR[i] += sb;
+      }
+      v.subPh = subPh;
+      // ---- the air ----
+      if (air) {
+        for (let c = 0; c < 6; c += 3) {
+          const nz = c ? nR : nL, buf = c ? vR : vL;
+          let p0 = a1[c], p1 = a1[c + 1], p2 = a1[c + 2], s0 = a2[c], s1 = a2[c + 1], s2 = a2[c + 2];
+          for (let i = 0; i < blk; i++) {
+            const n = nz[i];
+            let v3 = n - s0, b = c0 * (p0 + g0 * v3), w = s0 + g0 * b;
+            p0 = 2 * b - p0; s0 = 2 * w - s0;
             let y = b * h0;
-            v3 = n - a2[c + 1]; b = c1 * (a1[c + 1] + g1 * v3); w = a2[c + 1] + g1 * b;
-            a1[c + 1] = 2 * b - a1[c + 1]; a2[c + 1] = 2 * w - a2[c + 1];
+            v3 = n - s1; b = c1 * (p1 + g1 * v3); w = s1 + g1 * b;
+            p1 = 2 * b - p1; s1 = 2 * w - s1;
             y += b * h1;
-            v3 = n - a2[c + 2]; b = c2 * (a1[c + 2] + g2 * v3); w = a2[c + 2] + g2 * b;
-            a1[c + 2] = 2 * b - a1[c + 2]; a2[c + 2] = 2 * w - a2[c + 2];
-            y += b * h2;
-            if (c) r += y; else l += y;
+            v3 = n - s2; b = c2 * (p2 + g2 * v3); w = s2 + g2 * b;
+            p2 = 2 * b - p2; s2 = 2 * w - s2;
+            buf[i] += y + b * h2;
           }
+          a1[c] = p0; a1[c + 1] = p1; a1[c + 2] = p2; a2[c] = s0; a2[c + 1] = s1; a2[c + 2] = s2;
         }
+      }
+      let env = e0;
+      for (let i = 0; i < blk; i++) {
         env += dE;
-        bL[i] += l * env * gain; bR[i] += r * env * gain;
+        bL[i] += vL[i] * env * gain; bR[i] += vR[i] * env * gain;
       }
       v.G = G1;
     }
@@ -725,21 +754,22 @@ class AuroraProcessor extends AudioWorkletProcessor {
       const to = (0.007 + 0.0021 * Math.sin(TAU * (this.ePh + o)) + 0.00018 * Math.sin(TAU * (this.eFast + o))) * sr;
       step[t] = (to - D[t]) / blk;
     }
-    for (let i = 0; i < blk; i++) {
-      const W = this.eW;
-      eL[W] = bL[i]; eR[W] = bR[i];
-      this.eW = (W + 1) & m;
-      let l = 0, r = 0;
-      for (let t = 0; t < 6; t++) {
-        D[t] += step[t];
-        const b = t < 3 ? eL : eR;
-        const x = W - D[t] + this.eLen, j = x | 0, f = x - j;
-        const y = b[j & m] + (b[(j + 1) & m] - b[j & m]) * f;
-        if (t < 3) l += y; else r += y;
+    // The taps are never nearer than 4ms, so a block is written and then read,
+    // a tap at a time.
+    const W0 = this.eW, len = this.eLen, wl = this.wl, wr = this.wr;
+    for (let i = 0; i < blk; i++) { const W = (W0 + i) & m; eL[W] = bL[i]; eR[W] = bR[i]; wl[i] = 0; wr[i] = 0; }
+    this.eW = (W0 + blk) & m;
+    for (let t = 0; t < 6; t++) {
+      const b = t < 3 ? eL : eR, to = t < 3 ? wl : wr, st = step[t];
+      let dd = D[t];
+      for (let i = 0; i < blk; i++) {
+        dd += st;
+        const x = ((W0 + i) & m) - dd + len, j = x | 0, f = x - j, y0 = b[j & m];
+        to[i] += y0 + (b[(j + 1) & m] - y0) * f;
       }
-      bL[i] = bL[i] * d + l * tg;
-      bR[i] = bR[i] * d + r * tg;
+      D[t] = dd;
     }
+    for (let i = 0; i < blk; i++) { bL[i] = bL[i] * d + wl[i] * tg; bR[i] = bR[i] * d + wr[i] * tg; }
   }
 
   allpass(i, x) {
@@ -753,17 +783,18 @@ class AuroraProcessor extends AudioWorkletProcessor {
     const amt = this.p[PI.space];
     if (amt < 0.001) { if (this.sOn) this.clearSpace(); return; }
     this.sOn = true;
-    const sr = this.sr, m = this.sMask, D = this.sD, G = this.sG, V = this.sV, bufs = this.sBuf;
+    const sr = this.sr, m = this.sMask, D = this.sD, G = this.sG, bufs = this.sBuf;
     const rt = 0.6 * Math.pow(2, this.p[PI.tail] * 5);            // 0.6..19s
     this.sPh += 0.21 * blk / sr; if (this.sPh >= 1) this.sPh -= 1;
     const step = this._sStep || (this._sStep = new Float64Array(8));
     let g2 = 0;
     for (let j = 0; j < 8; j++) {
-      G[j] = Math.pow(10, -3 * this.sN[j] / (rt * sr));
+      if (rt !== this.sRt) G[j] = Math.pow(10, -3 * this.sN[j] / (rt * sr));
       g2 += G[j] * G[j] / 8;
       const to = this.sN[j] + 9 * sr / 48000 * Math.sin(TAU * (this.sPh * (1 + (j & 3)) + j / 8));
       step[j] = (to - D[j]) / blk;
     }
+    this.sRt = rt;
     // What goes in, scaled by what comes round: the level holds as the tail grows.
     const inG = Math.sqrt(1 - g2) * 0.5;
     const shim = this.p[PI.shim] * 1.15 * Math.sqrt(1 - g2);
@@ -772,7 +803,24 @@ class AuroraProcessor extends AudioWorkletProcessor {
     const hc = 1 - Math.exp(-TAU * 110 / sr);                     // the tail's low cut
     const lc = 1 - Math.exp(-TAU * 6500 / sr);                    // the damping
     const sc = 1 - Math.exp(-TAU * 5000 / sr);
-    const hm = this.hLen - 1, win = this.hWin;
+    const hm = this.hLen - 1, win = this.hWin, H = this.hBuf, rd = this.sR;
+    // The lines are 40ms and up, so a block of each is read before any of it
+    // is written, a line at a time.
+    const W0 = this.sW;
+    for (let j = 0; j < 8; j++) {
+      const b = bufs[j], st = step[j], gj = G[j], o = j * BLK;
+      let dd = D[j], lp = this.sLp[j];
+      for (let i = 0; i < blk; i++) {
+        dd += st;
+        const x = ((W0 + i) & m) - dd + m + 1, n = x | 0, f = x - n, y0 = b[n & m];
+        lp += ((y0 + (b[(n + 1) & m] - y0) * f) * gj - lp) * lc;
+        rd[o + i] = lp;
+      }
+      D[j] = dd; this.sLp[j] = lp;
+    }
+    const b0 = bufs[0], b1 = bufs[1], b2 = bufs[2], b3 = bufs[3], b4 = bufs[4], b5 = bufs[5], b6 = bufs[6], b7 = bufs[7];
+    const N8 = 0.35355339059327373;
+    let hW = this.hW, hLp = this.hLp, sHL = this.sHL, sHR = this.sHR;
     for (let i = 0; i < blk; i++) {
       const xl = this.allpass(1, this.allpass(0, bL[i])) * inG;
       const xr = this.allpass(3, this.allpass(2, bR[i])) * inG;
@@ -782,34 +830,31 @@ class AuroraProcessor extends AudioWorkletProcessor {
         this.hPh += 1 / win; if (this.hPh >= 1) this.hPh -= 1;
         const q = this.hPh < 0.5 ? this.hPh + 0.5 : this.hPh - 0.5;
         const s0 = Math.sin(Math.PI * this.hPh), s1 = Math.sin(Math.PI * q);
-        const H = this.hBuf, x0 = this.hW - win * (1 - this.hPh) + this.hLen, x1 = this.hW - win * (1 - q) + this.hLen;
+        const x0 = hW - win * (1 - this.hPh) + this.hLen, x1 = hW - win * (1 - q) + this.hLen;
         const j0 = x0 | 0, j1 = x1 | 0, f0 = x0 - j0, f1 = x1 - j1;
         oct = (H[j0 & hm] * (1 - f0) + H[(j0 + 1) & hm] * f0) * s0 + (H[j1 & hm] * (1 - f1) + H[(j1 + 1) & hm] * f1) * s1;
         oct *= shim;
       }
-      const W = this.sW;
-      for (let j = 0; j < 8; j++) {
-        D[j] += step[j];
-        const x = W - D[j] + m + 1, n = x | 0, f = x - n, b = bufs[j];
-        const y = (b[n & m] + (b[(n + 1) & m] - b[n & m]) * f) * G[j];
-        this.sLp[j] += (y - this.sLp[j]) * lc;
-        V[j] = this.sLp[j];
-      }
-      const l = (V[0] + V[2] - V[4] + V[6]), r = (V[1] - V[3] + V[5] + V[7]);
+      const v0 = rd[i], v1 = rd[BLK + i], v2 = rd[2 * BLK + i], v3 = rd[3 * BLK + i];
+      const v4 = rd[4 * BLK + i], v5 = rd[5 * BLK + i], v6 = rd[6 * BLK + i], v7 = rd[7 * BLK + i];
+      const l = v0 + v2 - v4 + v6, r = v1 - v3 + v5 + v7;
       // Hadamard, by butterflies.
-      for (let h = 1; h < 8; h <<= 1) for (let j = 0; j < 8; j++) if (!(j & h)) {
-        const a = V[j], b = V[j + h]; V[j] = a + b; V[j + h] = a - b;
-      }
-      for (let j = 0; j < 8; j++) bufs[j][W] = V[j] * 0.35355339059327373 + ((j & 1) ? xr : xl) * ((j & 2) ? -1 : 1) + ((j & 4) ? oct : -oct) * 0.5;
-      this.sW = (W + 1) & m;
+      const a0 = v0 + v1, a1 = v0 - v1, a2 = v2 + v3, a3 = v2 - v3, a4 = v4 + v5, a5 = v4 - v5, a6 = v6 + v7, a7 = v6 - v7;
+      const c0 = a0 + a2, c1 = a1 + a3, c2 = a0 - a2, c3 = a1 - a3, c4 = a4 + a6, c5 = a5 + a7, c6 = a4 - a6, c7 = a5 - a7;
+      const W = (W0 + i) & m, o2 = oct * 0.5;
+      b0[W] = (c0 + c4) * N8 + xl - o2; b1[W] = (c1 + c5) * N8 + xr - o2;
+      b2[W] = (c2 + c6) * N8 - xl - o2; b3[W] = (c3 + c7) * N8 - xr - o2;
+      b4[W] = (c0 - c4) * N8 + xl + o2; b5[W] = (c1 - c5) * N8 + xr + o2;
+      b6[W] = (c2 - c6) * N8 - xl + o2; b7[W] = (c3 - c7) * N8 - xr + o2;
       // Into the shifter: the tail, rolled off so its octave does not alias.
-      const mono = (l + r) * 0.5;
-      this.hLp += (mono - this.hLp) * sc;
-      this.hBuf[this.hW] = this.hLp; this.hW = (this.hW + 1) & hm;
-      this.sHL += (l - this.sHL) * hc; this.sHR += (r - this.sHR) * hc;
-      bL[i] = bL[i] * d + (l - this.sHL) * w;
-      bR[i] = bR[i] * d + (r - this.sHR) * w;
+      hLp += ((l + r) * 0.5 - hLp) * sc;
+      H[hW] = hLp; hW = (hW + 1) & hm;
+      sHL += (l - sHL) * hc; sHR += (r - sHR) * hc;
+      bL[i] = bL[i] * d + (l - sHL) * w;
+      bR[i] = bR[i] * d + (r - sHR) * w;
     }
+    this.sW = (W0 + blk) & m;
+    this.hW = hW; this.hLp = hLp; this.sHL = sHL; this.sHR = sHR;
   }
 }
 
