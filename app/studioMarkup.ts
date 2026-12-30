@@ -365,6 +365,67 @@ const SIEGE_PANEL = `
           </div>
         </div>`;
 
+// The squall's panel: the drum machine voice, in signal order. The four track
+// sliders are the cutoff, the filter envelope, the bend and the decay. The
+// patch dropdown ships empty and is filled at runtime from SQUALL_TONE_NAMES;
+// ranges, defaults and option values must match SQUALL_NUM_CTLS / _SEL_CTLS in
+// engineData.js (test/squall.test.js holds them to it). Classes are `p-squ*`.
+const SQUALL_PANEL = `
+        <div class="sq-param-group sq-panel sq-param-group--squall" hidden>
+          <div class="sq-squall__row">
+            <span class="sq-squall__lbl">patch</span>
+            <select class="sq-squall__tone" title="load a patch: the four sliders and the whole panel"></select>
+            <select class="p-squvoice" title="mono: each hit cuts the last one, as a drum pad does. poly: up to six ring over each other, and chords play"><option value="mono" selected>mono</option><option value="poly">poly</option></select>
+            <select class="p-squgate" title="trig ignores the step's length, as a drum does. gate holds the sound for as long as the step is held: basses, stabs, open hats"><option value="trig" selected>trig</option><option value="gate">gate</option></select>
+          </div>
+          <div class="sq-squall__row">
+            <span class="sq-squall__lbl">osc 1</span>
+            <select class="p-squwave1" title="osc 1's wave"><option value="tri" selected>tri</option><option value="saw">saw</option><option value="sawtri">saw + tri</option><option value="pulse">pulse</option></select>
+            <label class="sq-squall__f"><span>level</span><input class="p-squlev1" type="range" min="0" max="1" step="0.01" value="0.8" title="osc 1 in the mix" /></label>
+            <label class="sq-squall__f"><span>sub</span><input class="p-squsub" type="range" min="0" max="1" step="0.01" value="0" title="a square an octave under osc 1" /></label>
+            <label class="sq-squall__f"><span>width</span><input class="p-squpw" type="range" min="0.05" max="0.95" step="0.01" value="0.5" title="the pulse wave's width, on both oscillators" /></label>
+          </div>
+          <div class="sq-squall__row">
+            <span class="sq-squall__lbl">osc 2</span>
+            <select class="p-squwave2" title="osc 2's wave"><option value="tri">tri</option><option value="saw" selected>saw</option><option value="sawtri">saw + tri</option><option value="pulse">pulse</option></select>
+            <label class="sq-squall__f"><span>level</span><input class="p-squlev2" type="range" min="0" max="1" step="0.01" value="0" title="osc 2 in the mix" /></label>
+            <label class="sq-squall__f"><span>tune</span><input class="p-squtune2" type="range" min="-24" max="24" step="0.1" value="0" title="osc 2 against osc 1, two octaves either way. With sync on this changes the tone, not the pitch" /></label>
+            <select class="p-squsync" title="on, osc 1 restarts osc 2 every cycle: a hard, vocal edge that osc 2's tune sweeps"><option value="off" selected>sync off</option><option value="on">sync on</option></select>
+            <label class="sq-squall__f"><span>decay</span><input class="p-squtdec" type="range" min="0" max="1" step="0.01" value="1" title="how long the two oscillators last inside the hit. At the top they last as long as it does" /></label>
+          </div>
+          <div class="sq-squall__row">
+            <span class="sq-squall__lbl">hits</span>
+            <select class="p-squhit1" title="hit 1: a sound made from a formula. noise, metal and grit run on for as long as the envelopes let them, the rest are struck once"><option value="off">off</option><option value="noise">noise</option><option value="metal">metal</option><option value="grit">grit</option><option value="wires">wires</option><option value="clap">clap</option><option value="stick" selected>stick</option><option value="skin">skin</option><option value="bell">bell</option><option value="shaker">shaker</option><option value="zap">zap</option></select>
+            <label class="sq-squall__f"><span>level</span><input class="p-squhlev1" type="range" min="0" max="1" step="0.01" value="0.4" title="hit 1 in the mix" /></label>
+            <label class="sq-squall__f"><span>tune</span><input class="p-squhtune1" type="range" min="-24" max="24" step="0.1" value="0" title="hit 1 up or down, two octaves either way. It follows the note too" /></label>
+            <select class="p-squhit2" title="hit 2: a sound made from a formula. noise, metal and grit run on for as long as the envelopes let them, the rest are struck once"><option value="off" selected>off</option><option value="noise">noise</option><option value="metal">metal</option><option value="grit">grit</option><option value="wires">wires</option><option value="clap">clap</option><option value="stick">stick</option><option value="skin">skin</option><option value="bell">bell</option><option value="shaker">shaker</option><option value="zap">zap</option></select>
+            <label class="sq-squall__f"><span>level</span><input class="p-squhlev2" type="range" min="0" max="1" step="0.01" value="0" title="hit 2 in the mix" /></label>
+            <label class="sq-squall__f"><span>tune</span><input class="p-squhtune2" type="range" min="-24" max="24" step="0.1" value="0" title="hit 2 up or down, two octaves either way" /></label>
+            <label class="sq-squall__f"><span>decay</span><input class="p-squhdec" type="range" min="0" max="1" step="0.01" value="1" title="how long the digital hits last inside the hit. At the top they last as long as it does" /></label>
+          </div>
+          <div class="sq-squall__row">
+            <span class="sq-squall__lbl">pitch</span>
+            <label class="sq-squall__f"><span>tune</span><input class="p-squtune" type="range" min="-12" max="12" step="0.1" value="0" title="everything, an octave either way of the note" /></label>
+            <label class="sq-squall__f"><span>bend time</span><input class="p-squbdec" type="range" min="0" max="1" step="0.01" value="0.4" title="how long the bend slider takes to land on the note, 4ms to over a second" /></label>
+            <label class="sq-squall__f"><span>slop</span><input class="p-squslop" type="range" min="0" max="1" step="0.01" value="0.1" title="how much each hit differs from the last in pitch, tone and level" /></label>
+          </div>
+          <div class="sq-squall__row">
+            <span class="sq-squall__lbl">filter</span>
+            <label class="sq-squall__f"><span>reso</span><input class="p-squreso" type="range" min="0" max="1" step="0.01" value="0.1" title="resonance. The top of it whistles" /></label>
+            <label class="sq-squall__f"><span>decay</span><input class="p-squfdec" type="range" min="0" max="1" step="0.01" value="0.4" title="how fast the filter envelope closes" /></label>
+            <label class="sq-squall__f"><span>fm</span><input class="p-squfm" type="range" min="0" max="1" step="0.01" value="0" title="osc 1 moving the cutoff at audio rate: clang and metal" /></label>
+            <label class="sq-squall__f"><span>feedback</span><input class="p-squfeed" type="range" min="0" max="1" step="0.01" value="0" title="the output fed back into the filter. A little is weight, a lot is a howl that dies with the hit" /></label>
+            <label class="sq-squall__f"><span>highpass</span><input class="p-squhp" type="range" min="0" max="1" step="0.01" value="0" title="a second filter that takes the lows off. All the way down it is out of the path" /></label>
+          </div>
+          <div class="sq-squall__row">
+            <span class="sq-squall__lbl">out</span>
+            <label class="sq-squall__f"><span>attack</span><input class="p-squatk" type="range" min="0" max="1" step="0.01" value="0" title="the fade in, from a click to over half a second" /></label>
+            <label class="sq-squall__f"><span>velocity</span><input class="p-squvel" type="range" min="0" max="1" step="0.01" value="0.6" title="how much a soft step is quieter and darker than a hard one" /></label>
+            <label class="sq-squall__f"><span>drive</span><input class="p-squdrive" type="range" min="0" max="1" step="0.01" value="0.1" title="a saturator on all the voices together" /></label>
+            <label class="sq-squall__f"><span>squash</span><input class="p-squsquash" type="range" min="0" max="1" step="0.01" value="0" title="a compressor on all the voices together: a hard hit ducks what is still ringing" /></label>
+          </div>
+        </div>`;
+
 // The breath's panel: the wind instruments. The exciter, the body, the
 // breath, the pitch and the section; the four sliders are the tone, the air,
 // the vibrato and the release. The instrument dropdown ships empty and is
@@ -1413,6 +1474,7 @@ ${VOX_PANEL}
 ${LANCET_PANEL}
 ${HALO_PANEL}
 ${SIEGE_PANEL}
+${SQUALL_PANEL}
 ${ORACLE_PANEL}
 ${AURORA_PANEL}
 ${HELLSINE_PANEL}

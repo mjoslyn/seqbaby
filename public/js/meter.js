@@ -52,9 +52,9 @@ export function guessIsDrumKit({ engineKey, name, sourceId }) {
   // A sampler track loading a bundled drum sample (e.g. "Techno/kick") reads as a
   // drum kit via its source id; plain synth engines fall through to the regex.
   const blob = `${engineKey || ""} ${eng?.label || ""} ${name || ""} ${sourceId || ""}`.toLowerCase();
-  // `siege` is the bass drum synth, `lancet` the snare synthesizer and `halo`
+  // `siege` is the bass drum synth, `squall` the drum machine voice, `lancet` the snare synthesizer and `halo`
   // the cymbal synthesizer: drums whose names say no drum.
-  return /\b(kick|siege|snare|rim|(open)?hat|hi-?hat|clap|tom\d*|ride|crash|cymbal|perc|drum|lancet|halo)\b/.test(blob);
+  return /\b(kick|siege|squall|snare|rim|(open)?hat|hi-?hat|clap|tom\d*|ride|crash|cymbal|perc|drum|lancet|halo)\b/.test(blob);
 }
 
 // Recompute t.isDrumKit from current engineKey + name. Existing step notes are

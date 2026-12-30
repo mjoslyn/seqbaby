@@ -71,6 +71,10 @@ site, sharing, the compose panel and the jam room. The two meet only through
   - **siege**: the bass drum synth. A sine under a pitch envelope, with a
     wavefolder or clipper drive after the amplitude envelope, pitch lock and a
     gate mode that turns it into a bassline.
+  - **squall**: the drum machine voice, on the plan of the Tempest. Two
+    oscillators with sync and a sub, two digital hits made from formulas,
+    feedback into a 4-pole lowpass, a highpass, a pitch bend either way, drive
+    and squash; six voices, mono or poly.
   - **ladder**: the two-oscillator semi-modular after the Moog Grandmother:
     hard sync and linear FM, a mixer that overloads, the 4-pole ladder with the
     saturator in its loop, one ADSR, a modulation section up to audio rate on a

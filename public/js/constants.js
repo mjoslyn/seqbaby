@@ -11,6 +11,7 @@ import {
   LANCET_MOD_KEYS, LANCET_MOD_LABELS, LANCET_MOD_RANGE,
   HALO_MOD_KEYS, HALO_MOD_LABELS, HALO_MOD_RANGE,
   SIEGE_MOD_KEYS, SIEGE_MOD_LABELS, SIEGE_MOD_RANGE,
+  SQUALL_MOD_KEYS, SQUALL_MOD_LABELS, SQUALL_MOD_RANGE,
   LADDER_TARGET_KEYS, LADDER_MOD_LABELS, LADDER_MOD_RANGE,
   ORACLE_MOD_KEYS, ORACLE_MOD_LABELS, ORACLE_MOD_RANGE,
   AURORA_MOD_KEYS, AURORA_MOD_LABELS, AURORA_MOD_RANGE,
@@ -149,6 +150,8 @@ export const LFO_KEYS = [
   ...HALO_MOD_KEYS.map(k => `halo_${k}`),
   // Siege: the kick's tune and velocity floor. Siege only.
   ...SIEGE_MOD_KEYS.map(k => `siege_${k}`),
+  // Squall: the whole panel. Squall only.
+  ...SQUALL_MOD_KEYS.map(k => `squall_${k}`),
   // Ladder: the envelope, the modulation, the patch knobs, drift, tune and osc 2's
   // detune. Ladder only.
   ...LADDER_TARGET_KEYS.map(k => `ladder_${k}`),
@@ -238,6 +241,7 @@ export const LFO_LABELS = {
   ...Object.fromEntries(LANCET_MOD_KEYS.map(k => [`lancet_${k}`, LANCET_MOD_LABELS[k]])),
   ...Object.fromEntries(HALO_MOD_KEYS.map(k => [`halo_${k}`, HALO_MOD_LABELS[k]])),
   ...Object.fromEntries(SIEGE_MOD_KEYS.map(k => [`siege_${k}`, SIEGE_MOD_LABELS[k]])),
+  ...Object.fromEntries(SQUALL_MOD_KEYS.map(k => [`squall_${k}`, SQUALL_MOD_LABELS[k]])),
   ...Object.fromEntries(LADDER_TARGET_KEYS.map(k => [`ladder_${k}`, LADDER_MOD_LABELS[k]])),
   ...Object.fromEntries(ORACLE_MOD_KEYS.map(k => [`oracle_${k}`, ORACLE_MOD_LABELS[k]])),
   ...Object.fromEntries(AURORA_MOD_KEYS.map(k => [`aurora_${k}`, AURORA_MOD_LABELS[k]])),
@@ -360,6 +364,10 @@ export const LFO_AMP_SCALE = {
   ...Object.fromEntries(HALO_MOD_KEYS.map(k => {
     const [lo, hi] = HALO_MOD_RANGE[k];
     return [`halo_${k}`, hi - lo];
+  })),
+  ...Object.fromEntries(SQUALL_MOD_KEYS.map(k => {
+    const [lo, hi] = SQUALL_MOD_RANGE[k];
+    return [`squall_${k}`, hi - lo];
   })),
   ...Object.fromEntries(SIEGE_MOD_KEYS.map(k => {
     const [lo, hi] = SIEGE_MOD_RANGE[k];
@@ -793,6 +801,8 @@ export const AUTOMATION_TARGETS = {
   ...Object.fromEntries(HALO_MOD_KEYS.map(k => [`halo.${k}`, { label: HALO_MOD_LABELS[k] }])),
   // Siege (siege engine only) — tune, velocity floor.
   ...Object.fromEntries(SIEGE_MOD_KEYS.map(k => [`siege.${k}`, { label: SIEGE_MOD_LABELS[k] }])),
+  // Squall (squall engine only): the whole panel.
+  ...Object.fromEntries(SQUALL_MOD_KEYS.map(k => [`squall.${k}`, { label: SQUALL_MOD_LABELS[k] }])),
   // Ladder (ladder engine only) — the front plate and osc 2's detune.
   ...Object.fromEntries(LADDER_TARGET_KEYS.map(k => [`ladder.${k}`, { label: LADDER_MOD_LABELS[k] }])),
   // Oracle (oracle engine only) — VCO 1's shape, the widths, slop, chorus, the envelope.
@@ -910,6 +920,7 @@ export function voiceAutoKeysForEngineKey(engineKey) {
     case "dm:lancet":      return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:halo":        return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:siege":       return ["vol", "harm", "timb", "morph", "decay"];
+    case "dm:squall":       return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:tines":     return ["vol", "harm", "timb", "morph", "decay"];
     case "dm:oracle":   return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"];
     case "dm:aurora":   return ["vol", "harm", "timb", "morph", "decay", "osc1", "osc2", "osc3", "osc4"];
@@ -961,6 +972,7 @@ export function canAutomateKey(engineKey, key, live = {}) {
   if (key.startsWith("lancet.")) return t.engineKey === "dm:lancet";
   if (key.startsWith("halo.")) return t.engineKey === "dm:halo";
   if (key.startsWith("siege.")) return t.engineKey === "dm:siege";
+  if (key.startsWith("squall.")) return t.engineKey === "dm:squall";
   if (key.startsWith("ladder.")) return t.engineKey === "dm:ladder";
   if (key.startsWith("oracle.")) return t.engineKey === "dm:oracle";
   if (key.startsWith("aurora.")) return t.engineKey === "dm:aurora";
@@ -1021,6 +1033,8 @@ export function canModulateKey(engineKey, key, live = {}) {
   if (key.startsWith("halo_")) return t.engineKey === "dm:halo";
   // The siege panel — siege only.
   if (key.startsWith("siege_")) return t.engineKey === "dm:siege";
+  // The squall panel, squall only.
+  if (key.startsWith("squall_")) return t.engineKey === "dm:squall";
   // The ladder panel — ladder only.
   if (key.startsWith("ladder_")) return t.engineKey === "dm:ladder";
   // The oracle panel — oracle only.
@@ -1079,6 +1093,8 @@ export function canModulateKey(engineKey, key, live = {}) {
     // Drive, click, depth and decay are the worklet's own AudioParams, one
     // voice. An LFO on the click is a kick that changes its attack per hit.
     case "dm:siege":   return ["harm", "timb", "morph", "decay"].includes(key);
+    // One worklet node: the four sliders are a-rate AudioParams on it.
+    case "dm:squall":   return ["harm", "timb", "morph", "decay"].includes(key);
     case "dm:snarl": return ["harm", "osc1", "osc2", "osc3", "osc4", "ultra", "fm"].includes(key);
     // One worklet node, so the whole instrument follows: the filter's three
     // knobs and the decay, and the four mixer levels, all AudioParams on it.

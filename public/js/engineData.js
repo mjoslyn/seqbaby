@@ -355,6 +355,10 @@ export const ANALOG_ENGINES = [
   // or clips after the amplitude envelope. One voice, a kick (siege.js). Not
   // melodic: its blank steps are C2, though it plays V/oct.
   { key: "dm:siege",       label: "siege",             defaultNote: 36, poly: false, melodic: false },
+  // The drum machine voice: two oscillators, two digital hits, a ladder with
+  // feedback, a highpass, drive and squash, six voices (squall.js). A drum by
+  // default; its bass and stab patches play notes.
+  { key: "dm:squall",      label: "squall",            defaultNote: 36, poly: true, melodic: false },
   { key: "dm:tines",     label: "tines",           defaultNote: 60, poly: true, melodic: true },
   // The poly analog: two morphing VCOs with slop, a sub, noise, an ADSR, a
   // drive on the summed voices and a chorus, six voices in one AudioWorklet
@@ -602,6 +606,7 @@ export function engineSliderLabels(engineKey) {
     case "dm:bass":      return { harm: "drive",    timb: "tone",   morph: "comp",      decay: "sustain" };
     case "dm:sub":       return { harm: "drive",    timb: "tone",   morph: "shape",     decay: "decay" };
     case "dm:siege":       return { harm: "drive",    timb: "click",  morph: "depth",     decay: "decay" };
+    case "dm:squall":      return { harm: "cutoff",   timb: "env",    morph: "bend",      decay: "decay" };
     case "dm:drone":     return { harm: "cutoff",   timb: "a0",     morph: "a1",        decay: "a2" };
     case "dm:vox":       return { harm: "vowel",    timb: "size",   morph: "breath",    decay: "release" };
     case "dm:breath":    return { harm: "tone",     timb: "air",    morph: "vibrato",   decay: "release" };
@@ -2645,6 +2650,163 @@ export function siegeTone(name) {
   return out;
 }
 
+// ---- squall (squall.js) -----------------------------------------------------------
+// The drum machine voice's panel. The four track sliders are the cutoff, the
+// filter envelope's amount, the pitch bend and the decay; the rest is `squ` +
+// short key -> `squall_<short>` / `squall.<short>`.
+
+/** Numeric panel controls: [short key, min, max, default, label]. */
+export const SQUALL_NUM_CTLS = [
+  ["lev1",   0, 1, 0.8, "osc 1 level"],
+  ["lev2",   0, 1, 0, "osc 2 level"],
+  ["tune2",  -24, 24, 0, "osc 2 tune"],
+  ["pw",     0.05, 0.95, 0.5, "pulse width"],
+  ["sub",    0, 1, 0, "sub level"],
+  ["hlev1",  0, 1, 0.4, "hit 1 level"],
+  ["hlev2",  0, 1, 0, "hit 2 level"],
+  ["htune1", -24, 24, 0, "hit 1 tune"],
+  ["htune2", -24, 24, 0, "hit 2 tune"],
+  ["tune",   -12, 12, 0, "tune"],
+  ["bdec",   0, 1, 0.4, "bend time"],
+  ["tdec",   0, 1, 1, "oscillator decay"],
+  ["hdec",   0, 1, 1, "hit decay"],
+  ["reso",   0, 1, 0.1, "resonance"],
+  ["fdec",   0, 1, 0.4, "filter decay"],
+  ["fm",     0, 1, 0, "filter fm"],
+  ["hp",     0, 1, 0, "highpass"],
+  ["atk",    0, 1, 0, "attack"],
+  ["vel",    0, 1, 0.6, "velocity amount"],
+  ["feed",   0, 1, 0, "feedback"],
+  ["drive",  0, 1, 0.1, "drive"],
+  ["squash", 0, 1, 0, "squash"],
+  ["slop",   0, 1, 0.1, "slop"],
+];
+
+/** The waves and the hits, in the processor's own order. */
+export const SQUALL_WAVES = ["tri", "saw", "sawtri", "pulse"];
+export const SQUALL_HITS = ["off", "noise", "metal", "grit", "wires", "clap", "stick", "skin", "bell", "shaker", "zap"];
+
+/** Select controls: [short key, default, [values]]. */
+export const SQUALL_SEL_CTLS = [
+  ["wave1", "tri",   SQUALL_WAVES],
+  ["wave2", "saw",   SQUALL_WAVES],
+  ["sync",  "off",   ["off", "on"]],
+  ["hit1",  "stick", SQUALL_HITS],
+  ["hit2",  "off",   SQUALL_HITS],
+  ["gate",  "trig",  ["trig", "gate"]],
+  ["voice", "mono",  ["mono", "poly"]],
+];
+
+export const SQUALL_MOD_KEYS = SQUALL_NUM_CTLS.map(c => c[0]);
+export const SQUALL_NUM_KEYS = SQUALL_MOD_KEYS.map(k => `squ${k}`);
+export const SQUALL_SEL_KEYS = SQUALL_SEL_CTLS.map(c => `squ${c[0]}`);
+
+export const SQUALL_MOD_RANGE = Object.fromEntries(SQUALL_NUM_CTLS.map(c => [c[0], [c[1], c[2]]]));
+
+export const SQUALL_MOD_LABELS = Object.fromEntries(
+  SQUALL_NUM_CTLS.map(([k, , , , label]) => [k, `squall ${label}`]));
+
+export const SQUALL_DEFAULTS = {
+  ...Object.fromEntries(SQUALL_NUM_CTLS.map(c => [`squ${c[0]}`, c[3]])),
+  ...Object.fromEntries(SQUALL_SEL_CTLS.map(c => [`squ${c[0]}`, c[1]])),
+};
+
+/** A 0..1 lane value in this control's own units. @param {string} k short key */
+export function squallFromUnit(k, u) {
+  const [lo, hi] = SQUALL_MOD_RANGE[k] ?? [0, 1];
+  return lo + Math.max(0, Math.min(1, u)) * (hi - lo);
+}
+
+// Each patch: a line about it, the four sliders [cutoff, env, bend, decay],
+// and the panel where it differs from the defaults. squallTone fills the rest
+// in, so nothing of the last patch survives a load.
+const SQUALL_TONES = {
+  "round kick": {
+    d: "a triangle falling two octaves onto the note under a stick: the plain, warm analog kick",
+    s: [0.55, 0.4, 0.86, 0.58], p: { lev1: 1, hlev1: 0.35, hdec: 0.2, bdec: 0.42, drive: 0.25, slop: 0.03 },
+  },
+  "hard kick": {
+    d: "a saw and triangle under a short bend, driven and squashed, a crack of grit on the front",
+    s: [0.42, 0.62, 0.9, 0.5], p: { wave1: "sawtri", lev1: 1, sub: 0.25, hit1: "grit", hlev1: 0.5, hdec: 0.1, bdec: 0.34, fdec: 0.3, drive: 0.6, squash: 0.4, slop: 0.02 },
+  },
+  "sub boom": {
+    d: "a low triangle with feedback for weight and almost no attack: leave room for it",
+    s: [0.4, 0.2, 0.72, 0.72], p: { lev1: 1, hit1: "off", hlev1: 0, bdec: 0.5, feed: 0.3, drive: 0.2, slop: 0 },
+  },
+  "crack snare": {
+    d: "a short bent tone under snare wires, highpassed, squashed: the backbeat of an electro record",
+    s: [0.9, 0.3, 0.74, 0.54], p: { lev1: 0.45, tune: 12, tdec: 0.52, hit1: "wires", hlev1: 1, hit2: "stick", hlev2: 0.6, bdec: 0.3, hp: 0.32, squash: 0.45, drive: 0.25 },
+  },
+  "fat snare": {
+    d: "two detuned triangles, a drum skin and noise, with feedback: slow, wide and heavy",
+    s: [0.8, 0.4, 0.72, 0.58], p: { wave2: "tri", lev1: 0.5, lev2: 0.35, tune2: 5, tune: 7, tdec: 0.6, hit1: "noise", hlev1: 0.7, hit2: "skin", hlev2: 0.6, hdec: 0.8, bdec: 0.38, hp: 0.3, feed: 0.25, drive: 0.35, squash: 0.3 },
+  },
+  "stacked clap": {
+    d: "a burst of claps over wires, nothing analog but the filter",
+    s: [0.84, 0.3, 0.5, 0.56], p: { lev1: 0, hit1: "clap", hlev1: 1, hit2: "wires", hlev2: 0.35, htune2: 5, hp: 0.42, reso: 0.25, squash: 0.35 },
+  },
+  "shut hat": {
+    d: "metal and noise, short, all of it above 4kHz",
+    s: [0.97, 0.1, 0.5, 0.26], p: { lev1: 0, hit1: "metal", hlev1: 1, drive: 0.4, hit2: "noise", hlev2: 0.3, hp: 0.85, vel: 0.75, slop: 0.25 },
+  },
+  "open hat": {
+    d: "the shut hat let ring. In gate mode it lasts as long as the step does",
+    s: [0.97, 0.1, 0.5, 0.48], p: { lev1: 0, hit1: "metal", hlev1: 1, drive: 0.4, hit2: "noise", hlev2: 0.35, hp: 0.82, gate: "gate", slop: 0.2 },
+  },
+  "storm ride": {
+    d: "a bell inside a wash of metal, ringing over itself",
+    s: [0.93, 0.15, 0.5, 0.68], p: { lev1: 0, hit1: "metal", hlev1: 0.55, htune1: -3, hit2: "bell", hlev2: 0.5, htune2: 12, hp: 0.7, voice: "poly", slop: 0.2 },
+  },
+  "synth tom": {
+    d: "a triangle bending down under a drum skin. Write it on several notes",
+    s: [0.6, 0.45, 0.76, 0.6], p: { lev1: 0.9, tune: 7, hit1: "skin", hlev1: 0.45, htune1: 5, bdec: 0.6, drive: 0.2, voice: "poly" },
+  },
+  "rim tick": {
+    d: "a stick and a high, very short pulse through a ringing filter",
+    s: [0.72, 0.3, 0.6, 0.12], p: { wave1: "pulse", lev1: 0.4, tune: 12, tdec: 0.2, hlev1: 1, htune1: -4, reso: 0.55, hp: 0.5, bdec: 0.1 },
+  },
+  "clang bell": {
+    d: "two pulses a sixth apart shaking the filter at audio rate: the cowbell's angrier cousin",
+    s: [0.66, 0.35, 0.5, 0.42], p: { wave1: "pulse", wave2: "pulse", lev1: 0.7, lev2: 0.7, tune: 12, tune2: 8.1, hlev1: 0.3, fm: 0.55, reso: 0.4, hp: 0.6, drive: 0.3 },
+  },
+  "rain shaker": {
+    d: "a shaker with a breath in front of it, no two alike",
+    s: [0.97, 0, 0.5, 0.44], p: { lev1: 0, drive: 0.4, hit1: "shaker", hlev1: 1, atk: 0.25, hp: 0.7, vel: 0.85, slop: 0.5 },
+  },
+  "lightning": {
+    d: "a zap over a synced oscillator falling four octaves, howling through its own feedback",
+    s: [0.6, 0.75, 1, 0.5], p: { wave1: "saw", wave2: "pulse", lev1: 0.4, lev2: 0.8, tune2: 7, sync: "on", hit1: "zap", hlev1: 0.7, bdec: 0.68, reso: 0.55, feed: 0.4, drive: 0.4, squash: 0.3 },
+  },
+  "rubber bass": {
+    d: "gate mode: a saw and a sub through a snapping ladder, a tick on every note. Write notes and ties",
+    s: [0.32, 0.62, 0.5, 0.36], p: { wave1: "saw", wave2: "pulse", lev1: 0.8, lev2: 0.4, tune2: 0.08, sub: 0.6, hlev1: 0.25, hdec: 0.15, reso: 0.35, fdec: 0.46, gate: "gate", drive: 0.3, slop: 0.08 },
+  },
+  "thunder stab": {
+    d: "poly: saws and wide pulses an octave up, noise in the attack, squashed flat. Give it chords",
+    s: [0.48, 0.62, 0.5, 0.5], p: { wave1: "saw", wave2: "pulse", lev1: 0.6, lev2: 0.5, tune2: 12.1, pw: 0.35, hit1: "noise", hlev1: 0.35, hdec: 0.2, reso: 0.25, fdec: 0.5, voice: "poly", drive: 0.25, squash: 0.45, slop: 0.35 },
+  },
+};
+
+export const SQUALL_TONE_NAMES = Object.keys(SQUALL_TONES);
+
+/** One line saying what a patch is reaching for. @param {string} name */
+export function squallToneDescription(name) { return SQUALL_TONES[name]?.d ?? ""; }
+
+/**
+ * A patch as a complete set of track params: every panel control plus the four
+ * track sliders.
+ * @param {string} name
+ * @returns {Record<string, number|string>|null}
+ */
+export function squallTone(name) {
+  const v = SQUALL_TONES[name];
+  if (!v) return null;
+  const out = { ...SQUALL_DEFAULTS };
+  for (const [k, val] of Object.entries(v.p)) out[`squ${k}`] = val;
+  [out.harm, out.timb, out.morph, out.decay] = v.s;
+  return out;
+}
+
 // ---- ladder (ladder.js) ----------------------------------------------------
 // The panel of the two-oscillator semi-modular after the Moog Grandmother. The
 // four track sliders are the filter's own knobs (cutoff / emphasis / envelope
@@ -4605,6 +4767,7 @@ export const ENGINE_CHARACTER = {
   "dm:aurora": { kind: "digital", sound: "the pad synth: two morphing wavetable layers (analog, strings, vocal, glass, sweep) in a drifting swarm, tuned air, a warm stereo filter, swells drawn to the length of the note, its own ensemble and shimmering space", use: "lush pads, swells into a drop, reverse chords before a downbeat, cinematic and ambient beds, string and choir pads", human: "a preset first; long tied notes, a bar or more, chords spread between C3 and C5; aurshape hairpin or reverse for a swell that lands on the bar; slow lanes on the wave and the brightness; aurspace lower when the rack or a bus already has a reverb", cheap: "short steps with a long release (everything smears); space, shimmer and air all high under a busy mix; close triads in octave 5" },
   "dm:oracle": { kind: "analog", basedOn: "Sequential Prophet-6: no filter inside the voice (use the track's), no sync, poly mod or unison", sound: "a poly analog after the prophet: two morphing VCOs with slop, a sub, drive and chorus", use: "warm pads, strings, brass, keys, chords in almost any genre", human: "orcslop up for analog drift, orcchorus for width, a preset, chords voiced between C3 and C5 with notes spread rather than stacked tight", cheap: "slop and chorus at zero; close triads up in octave 5, which sound like a toy organ" },
   "dm:siege": { kind: "drum", sound: "the bass drum synth: a sine with a pitch envelope and a drive after it, from a clean thud to a distorted industrial rumble", use: "techno, industrial, house, hard dance and trap kicks, rumbles", human: "tune it, sgefloor under 1 so velocity matters, a preset", cheap: "fine as it is" },
+  "dm:squall": { kind: "drum", sound: "an analog and digital hybrid drum voice: two oscillators and two digital hits through a resonant ladder with feedback, then drive and squash. Kicks, snares, hats, toms, zaps, basses and stabs from one engine", use: "a whole kit that sounds like one machine, a track a drum; electro, techno, hip hop, synth pop; punchy basses and stabs", human: "velocity opens the filter as well as the level (squvel), a little squslop so no two hits match", cheap: "the same patch on every track, or squash and drive both full" },
   "dm:silverbox": { kind: "analog", basedOn: "Roland TB-303: the same filter, accent and slide", sound: "the acid box: a saw or square through a squelching diode ladder with accent and slide", use: "acid lines, techno basses, squelchy hooks", human: "accents (velocity over 0.6), slides (ties), lanes on cutoff and resonance that move every section", cheap: "no accents, no slides, a parked filter" },
   "dm:sub": { kind: "analog", sound: "the sub bass: an 808, a pure sine, a reese, a drill slide, with harmonics that make it heard on small speakers", use: "808 bass, trap and drill slides, dub and house subs, reese", human: "drive so it is heard on a phone, glide on legato notes, a preset", cheap: "a pure sine with no drive: inaudible on most speakers" },
   "dm:tines": { kind: "digital", basedOn: "Rhodes electric piano", sound: "an fm electric piano with a chorus, velocity making it bark", use: "soul, r&b, lo-fi, house and jazz chords", human: "real velocity variation, chords held, a little cassette or vinyl", cheap: "equal velocities: it loses the bark that makes it a piano" },

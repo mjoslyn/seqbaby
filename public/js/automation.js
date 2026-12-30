@@ -2,7 +2,7 @@ import { AUTOMATION_TARGETS, VOICE_AUTO_KEYS, afterPrefix as after, baseModKey, 
 import { FX_APPLY, driveGain } from "./fxRack.js";
 import { controlForKey } from "./paramTargets.js";
 import { makeFuzzCurve, shaperPreampGain } from "./curves.js";
-import { VOICE_FILTER_MODS, auroraFromUnit, bassFromUnit, breathFromUnit, droneFromUnit, guitarFromUnit, haloFromUnit, hellsineFromUnit, cartridgeFromUnit, glossFromUnit, creatureFromUnit, manifoldFromUnit, hexopFromUnit, ladderFromUnit, lancetFromUnit, oracleFromUnit, siegeFromUnit, subFromUnit, trellisFromUnit, voxFromUnit } from "./engineData.js";
+import { VOICE_FILTER_MODS, auroraFromUnit, bassFromUnit, breathFromUnit, droneFromUnit, guitarFromUnit, haloFromUnit, hellsineFromUnit, cartridgeFromUnit, glossFromUnit, creatureFromUnit, manifoldFromUnit, hexopFromUnit, ladderFromUnit, lancetFromUnit, oracleFromUnit, siegeFromUnit, squallFromUnit, subFromUnit, trellisFromUnit, voxFromUnit } from "./engineData.js";
 import { euclidFromUnit, setEuclidLive } from "./euclid.js";
 import { setChanceLive } from "./chance.js";
 import { chanceFromUnit } from "./chanceGen.js";
@@ -217,6 +217,12 @@ export function applyAutomationAtStep(t, key, v, time, vNext, stepDur) {
   if (key.startsWith("siege.")) {
     const which = after(key, "siege.");
     ramp(t.voice?.getAudioParam?.("sge" + which), siegeFromUnit(which, vv), siegeFromUnit(which, vn));
+    return;
+  }
+  // The squall, same again; its tunings are in semitones, so they map through their ranges.
+  if (key.startsWith("squall.")) {
+    const which = after(key, "squall.");
+    ramp(t.voice?.getAudioParam?.("squ" + which), squallFromUnit(which, vv), squallFromUnit(which, vn));
     return;
   }
   // The ladder, same again; `tune` is -1..1 semitones, so it maps through its range.

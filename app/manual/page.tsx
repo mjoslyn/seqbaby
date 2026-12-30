@@ -32,6 +32,7 @@ const SECTIONS = [
   ["lancet", "Lancet"],
   ["halo", "Halo"],
   ["siege", "Siege"],
+  ["squall", "Squall"],
   ["sampler", "Samples"],
   ["wavetable", "The wavetable editor"],
   ["shaping", "Filter, effects and dynamics"],
@@ -1483,6 +1484,43 @@ export default function ManualPage() {
           </p>
         </section>
 
+        <section className={styles.section} id="squall">
+          <h2>Squall</h2>
+          <p>
+            One synth voice you can patch into any drum: two oscillators, two
+            digital hits, a filter that can feed back into itself, and a drive and
+            a compressor at the end. Load a patch, then build a kit from several
+            squall tracks. It plays basses and stabs too.
+          </p>
+          <ul>
+            <li>
+              <strong>The four knobs</strong> are <span className={styles.ui}>cutoff</span>, <span className={styles.ui}>env</span> (how far
+              the filter opens at the hit), <span className={styles.ui}>bend</span> and <span className={styles.ui}>decay</span>. The middle
+              of <span className={styles.ui}>bend</span> does nothing. To the right the pitch falls onto the
+              note, to the left it rises.
+            </li>
+            <li>
+              <strong>The hits</strong> are noise, metal, grit, wires, clap, stick,
+              skin, bell, shaker and zap. The oscillators and the hits each have
+              their own <span className={styles.ui}>decay</span>, so a snare can be a short tone under long
+              wires.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>mono</span> or <span className={styles.ui}>poly</span>.</strong> In mono each hit cuts the
+              last. In poly up to six ring over each other, and chords play.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>trig</span> or <span className={styles.ui}>gate</span>.</strong> Trig ignores the
+              step&apos;s length. Gate holds the sound for as long as the step does,
+              for basses and open hats.
+            </li>
+            <li>
+              <strong><span className={styles.ui}>feedback</span></strong> adds weight when it is low and howls
+              when it is high. It dies with the hit.
+            </li>
+          </ul>
+        </section>
+
         <section className={styles.section} id="trellis">
           <h2>Trellis</h2>
           <p>
@@ -2351,6 +2389,7 @@ keys: chord("<Cm7 Ab^7 Fm7 G7>").voicing().s("tines").room(0.5)`}</div>
                 <tr><td>tb303, acid</td><td>silverbox</td></tr>
                 <tr><td>sine</td><td>subby under C3, Plaits virtual analog above</td></tr>
                 <tr><td>siege</td><td>siege, the bass drum synth</td></tr>
+                <tr><td>squall</td><td>squall, the drum machine voice</td></tr>
                 <tr><td>sine or triangle with .fm()</td><td>hexop</td></tr>
                 <tr><td>triangle (the default for note())</td><td>Plaits virtual analog</td></tr>
                 <tr><td>piano, epiano, rhodes, wurli</td><td>tines</td></tr>

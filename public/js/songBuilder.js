@@ -51,6 +51,7 @@ import {
   LANCET_NUM_CTLS, LANCET_SEL_CTLS, LANCET_TONE_NAMES, lancetTone, lancetToneDescription,
   HALO_NUM_CTLS, HALO_SEL_CTLS, HALO_TONE_NAMES, haloTone, haloToneDescription,
   SIEGE_NUM_CTLS, SIEGE_SEL_CTLS, SIEGE_TONE_NAMES, siegeTone, siegeToneDescription,
+  SQUALL_NUM_CTLS, SQUALL_SEL_CTLS, SQUALL_TONE_NAMES, squallTone, squallToneDescription,
   LADDER_NUM_CTLS, LADDER_SEL_CTLS, LADDER_OSC_NUM_CTLS, LADDER_OSC_SEL_CTLS, LADDER_TONE_NAMES, ladderTone, ladderToneDescription,
   ORACLE_NUM_CTLS, ORACLE_SEL_CTLS, ORACLE_TONE_NAMES, oracleTone, oracleToneDescription,
   AURORA_NUM_CTLS, AURORA_SEL_CTLS, AURORA_TONE_NAMES, auroraTone, auroraToneDescription,
@@ -137,7 +138,7 @@ const NAMES_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#",
 
 // The same regex guessIsDrumKit (meter.js) uses; that module reads the live
 // catalog, so it is spelled again here rather than imported.
-const DRUM_RE = /\b(kick|siege|snare|rim|(open)?hat|hi-?hat|clap|tom\d*|ride|crash|cymbal|perc|drum|lancet|halo)\b/;
+const DRUM_RE = /\b(kick|siege|squall|snare|rim|(open)?hat|hi-?hat|clap|tom\d*|ride|crash|cymbal|perc|drum|lancet|halo)\b/;
 
 // ---- engines ---------------------------------------------------------------
 
@@ -220,6 +221,7 @@ const SLIDER_TIPS = {
   "dm:vox": { harm: "the vowel: u, o, a, e, i across the slider (0, 0.25, 0.5, 0.75, 1). A lane on it sings a lyric", timb: "throat size: soprano (0), alto, tenor, bass (1)", morph: "breath: air in the voice; above 0.75 it fades to a whisper", decay: "release" },
   "dm:lancet": { harm: "timbre: on most models the noise (level, brightness, length); what it does per model is in lncmodel's tips", timb: "color: the pitch envelope and shell balance (analog), the shaper (slap), the partials (modal), the body (physical), the modulator ratios (fm), the grains (granular), the bodies (blend)", morph: "fx amount: each model's own stage, clean at 0 (clipping, multiband drive, a fold, a compressor, an old sampler)", decay: "how long the hit lasts, 60ms to 2.4s" },
   "dm:halo": { harm: "tone: a highpass and a lowpass rising together, dark to bright; read live, so a lane opens a ringing crash", timb: "size: every partial scaled together, an octave and a half either way. Small is a hat or a splash, big a crash or a gong", morph: "spread: the model's own character (hlomodel): the metal's ratios, the fm's index, the modes' spacing, the noise's bandwidth", decay: "how long it rings, 30ms to 9s. In choke mode (hlochoke) the step's length cuts it first" },
+  "dm:squall": { harm: "the lowpass cutoff, 40Hz to 18kHz", timb: "how far the filter envelope opens it at the hit, up to eight octaves; `squfdec` is how fast it closes", morph: "the pitch bend: 0.5 is none, above it the pitch falls onto the note, below it rises, four octaves at the ends; `squbdec` is how long it takes", decay: "how long the hit lasts, 30ms to six seconds. `squtdec` and `squhdec` shorten the oscillators and the digital hits on their own" },
   "dm:siege": { harm: "drive, after the envelope: crushes the attack, lifts the tail. fold or clip is `sgemode`", timb: "click: how far above the note the pitch starts, up to six octaves", morph: "depth: how long the pitch takes to fall onto the note, 1ms to 250ms", decay: "how long the body rings, 50ms to 4s" },
   "dm:ladder": { harm: "the ladder filter's cutoff, 30Hz..20kHz; `ldrkbd` is how much it follows the keyboard", timb: "emphasis (resonance): the passband thins as it climbs, past ~0.75 the filter whistles on its own. Under 0.4 for a lead or bass that should not twang", morph: "envelope amount: how far the one ADSR (`ldratk` / decay / `ldrsus` / `ldrrel`) opens the filter, up to five octaves (`ldrenvpol` \"-\" turns it over). The sweep heard on each note is 5 x morph x (1 - ldrsus) octaves: about one for a lead or bass, more only for a pluck", decay: "the envelope's decay to `ldrsus`; the release is `ldrrel`. With `ldrvca` \"gate\" the envelope works the filter alone and the note holds flat" },
   "dm:breath": { harm: "the tone: where the harmonics start to fall away, 250Hz (0) to 8kHz (1). Velocity opens it further, by `brtdyn`", timb: "air: how much breath is heard beside the note. 0.2 a clean trumpet, 0.5 a sax, 0.9 a breathy flute", morph: "vibrato depth, coming in after `brtvdelay`. 0 none, 0.5 a player's, 1 wide", decay: "release: how long a note takes to stop after its step, 20ms (0) to 1.5s (1)" },
@@ -253,6 +255,7 @@ const PANELS = {
   "dm:lancet":   { prefix: "lnc", num: LANCET_NUM_CTLS, sel: LANCET_SEL_CTLS, tones: LANCET_TONE_NAMES, tone: lancetTone, describe: lancetToneDescription },
   "dm:halo":     { prefix: "hlo", num: HALO_NUM_CTLS, sel: HALO_SEL_CTLS, tones: HALO_TONE_NAMES, tone: haloTone, describe: haloToneDescription },
   "dm:siege":    { prefix: "sge", num: SIEGE_NUM_CTLS, sel: SIEGE_SEL_CTLS, tones: SIEGE_TONE_NAMES, tone: siegeTone, describe: siegeToneDescription },
+  "dm:squall":    { prefix: "squ", num: SQUALL_NUM_CTLS, sel: SQUALL_SEL_CTLS, tones: SQUALL_TONE_NAMES, tone: squallTone, describe: squallToneDescription },
   "dm:breath":   { prefix: "brt", num: BREATH_NUM_CTLS, sel: BREATH_SEL_CTLS, tones: BREATH_TONE_NAMES, tone: breathTone, describe: breathToneDescription },
   "dm:oracle":   { prefix: "orc", num: ORACLE_NUM_CTLS, sel: ORACLE_SEL_CTLS, tones: ORACLE_TONE_NAMES, tone: oracleTone, describe: oracleToneDescription },
   "dm:trellis":  { prefix: "trl", num: TRELLIS_NUM_CTLS, sel: TRELLIS_SEL_CTLS, tones: TRELLIS_TONE_NAMES, tone: trellisTone, describe: trellisToneDescription },
@@ -1679,8 +1682,13 @@ export function trackRole(t) {
   const key = String(t?.engineKey || "");
   const name = String(t?.name || "").toLowerCase();
   const sample = String(t?.sampleSource?.id || "").toLowerCase();
-  const said = `${name} ${sample}`;
+  let said = `${name} ${sample}`;
   if (key === "bus") return "bus";
+  // A squall is whatever it is patched as, so its preset speaks for it too.
+  const squall = key === "dm:squall" ? `${name} ${String(presetOf(t) || "").toLowerCase()}` : "";
+  if (squall && /\bbass\b/.test(squall)) return "bass";
+  if (squall && /\b(stabs?|chords?)\b/.test(squall)) return "keys";
+  if (squall) said = squall;
   if (/kick|siege|plaits:13/.test(key) || /\b(kick|bd|bass ?drum)\b/.test(said)) return "kick";
   if (/snare|clap|lancet|plaits:14/.test(key) || /\b(snare|sd|clap|cp|rim)\b/.test(said)) return "snare";
   if (/ohat/.test(key) || /\b(open ?hat|openhat|oh|ride|crash|cymbal|china|splash|gong)\b/.test(said)) return "cymbal";

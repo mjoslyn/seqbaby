@@ -1844,6 +1844,49 @@ TRIG ─▶ PITCH ENV ──▶ OSC (sine, V/oct) ─▶ AMP ENV ─▶ DRIVE �
   back to a Tone `MembraneSynth` (a sine with a pitch drop: a kick, not the
   kick, never a silent track).
 
+## Squall (`dm:squall`, `public/js/squall.js`)
+
+The drum machine voice, on the plan of the Dave Smith Instruments Tempest: one
+whole synth voice that is patched into every drum in the kit, so a kit is
+several squall tracks. The digital sounds, the names and the patches are ours.
+
+```
+OSC 1 (+ sub) ─┐
+OSC 2 (sync)  ─┴─ TONE ENV ─┐
+                            ├─▶ 4-POLE LP ─▶ AMP ENV ─▶ HP ─▶ (x6) ─▶ DRIVE ─▶ SQUASH
+HIT 1, HIT 2 ──── HIT ENV ──┘  ▲                   │
+                               └───── feedback ────┘
+```
+
+- **The sliders** are cutoff / env / bend / decay (harm / timb / morph /
+  decay). Everything else is `squ` + a short key, with the usual
+  `squall_<short>` LFO target and `squall.<short>` lane.
+- **The bend is bipolar**: 0.5 is none, above it the pitch falls onto the note,
+  below it it rises, squared, four octaves at the ends. It moves the
+  oscillators only; the hits follow the note and never the bend, so a snare's
+  wires do not sweep with its shell.
+- **Two layer envelopes under the amp's** (`squtdec`, `squhdec`). At the top
+  of the knob a layer has none, and lasts as long as the hit does.
+- **The hits are generated** in `makeHits` when the module loads (about 35ms),
+  from formulas and a seeded random. `noise`, `metal` and `grit` loop, their
+  tails crossfaded into their heads, and are levelled by RMS; the rest play
+  once and are levelled by peak. C2 plays one as made. A new one is an entry
+  in `make`, in `HIT_NAMES` and in `SQUALL_HITS` (engineData.js), same order.
+- **The feedback is taken after the amp envelope**, through a saturator, so it
+  cannot run away or outlive the hit.
+- **Edges are two-point BLEPs** with the oscillator one sample late, so a wrap,
+  a pulse's fall and a sync reset share one correction. Oscillators, filter,
+  highpass and drive run at 2x.
+- **Mono cuts, poly rings.** A cut voice fades over 3ms in its own slot (ten
+  slots for six live voices). `squgate` "gate" holds the amp envelope for the
+  step. A stop fades everything in 30ms.
+- **Velocity** (`squvel`) is level and up to an octave and a half of cutoff.
+- **A squall can be any role**, so `trackRole` (songBuilder.js) reads its
+  preset's name as well as the track's, and the Strudel export picks bd / sd /
+  hh / oh / lt from that role.
+- About 1 to 5% of a core while a hit rings (six voices the most), nothing
+  when idle.
+
 ## Granular (`dm:granular`, `GranularVoice` in voices.js)
 
 Every note sprays a cloud of Hann-windowed grains read from `track.uploadBuffer`.
