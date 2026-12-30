@@ -69,6 +69,12 @@ queried from a dozen places by their position in it. `order` places it, and the
 head's children carry explicit orders around it: name / engine / len, then vol
 beside solo / mute / p-lock and speed, then the synth row, then the generator
 buttons.
+When `out` shows (the song has a bus) or a sampler's `sample` button is live,
+len, speed and out take a line of their own between those two: beside them, a
+393px phone left the name and the instrument 35px each. That is a `:has()` on
+the head which moves the break to order 5, and the last field's basis fills
+the line so vol starts the next. A disabled `sample` button is not drawn, and
+a bus's `in` text sits under its name.
 Vol used to hold a line of its own — one 44px control centred in 374px of
 nothing — with those three buttons pushed underneath it.
 
