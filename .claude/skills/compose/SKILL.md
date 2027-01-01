@@ -430,8 +430,8 @@ rhythm, or leave it out.
 
 - Filter: cutoff 1 is open. A bass closes to 0.3..0.5 with `env` 0.3..0.6 and
   a short decay for a plucked shape; a pad opens slowly with `attack`.
-- The rack's default order: gain, vinyl, cassette, fuzz, ringmod, shaper,
-  crush, autowah, chorus, phaser, flanger, pitchshift, harmonizer, talkbox,
+- The rack's default order: gain, vinyl, cassette, fuzz, distortion,
+  ringmod, shaper, crush, autowah, chorus, phaser, flanger, pitchshift, harmonizer, talkbox,
   vocoder, repeat, tapestop, fuzzgun, resonator, rotary, prism, nam, ott,
   granulator, pan, delay, tapeecho, shimmer, reverb, pump. A stage is on when its wet (or amount) is
   above 0; gain and pan are neutral at 0.5. `set_fx_chain` reorders it, and
@@ -459,6 +459,10 @@ rhythm, or leave it out.
   0.17 is 1/32, 0.5 a 1/16; `pattern` "gallop" or "triple" for metal
   rhythms; `laser` 0.4+ for a sci-fi pew; `spray` 0.3 to break it up. A lane
   on `fx.fuzzgun` from 0 to 1 is a burst on one bar.
+- `distortion`: plain crunch at a held level. `boost` 0.3 warm, 0.5 crunch,
+  0.8+ a wall; `feedback` 0.4+ for a nasal sustain on a lead or a bass; `tone`
+  0.5 to take the fizz off; `spatial` 0.4 spreads a mono synth or a clap, 0 on
+  a bass or a kick. wet 0.3..0.5 keeps the low end of the dry track.
 - `tapestop`: `every` 0.5 is every 2 bars, 0.75 every 4, ending on the bar
   line; a lane on `brake` (above 0.5 stops) for a stop exactly where wanted.
   A drop's best friend.

@@ -457,3 +457,44 @@ test("tape echo: feed throws one note, ping crosses the sides, hiss needs someth
   assert.ok(rms(age, 1 * SR, 1.5 * SR) > 1e-4, "hiss behind the echoes");
   assert.ok(rms(age, 19 * SR, 20 * SR) < 1e-5, "and none after them");
 });
+
+test("distortion: boost adds harmonics at a held level", () => {
+  const run = (k, feed = sine(220, 0.25)) => render("distortion", make("distortion"), 1, feed, { feedback: 0, tone: 1, ...k }).L;
+  const dirt = (a) => tone(a, 660, SR / 2, SR) / tone(a, 220, SR / 2, SR);
+  const soft = run({ boost: 0 }), mid = run({ boost: 0.4 }), hard = run({ boost: 1 });
+  assert.ok(dirt(soft) < 0.02, `clean ${dirt(soft)}`);
+  assert.ok(dirt(mid) > 0.1 && dirt(hard) > dirt(mid), `${dirt(mid)} ${dirt(hard)}`);
+  const ref = rms(soft, SR / 2);
+  for (const boost of [0.2, 0.5, 0.8, 1]) for (const feedback of [0, 0.5, 1]) {
+    const d = db(rms(run({ boost, feedback }), SR / 2) / ref);
+    assert.ok(Math.abs(d) < 4.5, `boost ${boost} feedback ${feedback}: ${d.toFixed(1)}dB`);
+  }
+  // below the clip, feedback is what makes a gentle boost bite
+  assert.ok(dirt(run({ boost: 0.15, feedback: 1 })) > 2 * dirt(run({ boost: 0.15 })), "feedback distorts more");
+  assert.ok(tone(run({ boost: 0.6, tone: 0.1 }), 2200 + 220 * 1, SR / 2, SR) < 0.2 * tone(run({ boost: 0.6 }), 2420, SR / 2, SR), "tone darkens");
+  const o = db(rms(run({ output: 1 }), SR / 2) / rms(run({ output: 0.5 }), SR / 2));
+  assert.ok(Math.abs(o - 12) < 0.2, `output ${o}`);
+});
+
+test("distortion: spatial splits a mono track without leaning, zero keeps it mono", () => {
+  const run = (spatial) => render("distortion", make("distortion"), 1, sine(220, 0.25), { spatial });
+  const m = run(0), w = run(1);
+  assert.deepEqual(m.L, m.R);
+  const diff = w.L.map((v, i) => v - w.R[i]);
+  assert.ok(rms(diff, SR / 2) > 0.1 * rms(w.L, SR / 2), "sides differ");
+  assert.ok(Math.abs(db(rms(w.L, SR / 2) / rms(w.R, SR / 2))) < 2, "level stays centred");
+});
+
+test("distortion: no latency to comb the dry, no aliasing to speak of, and it always dies", () => {
+  // a quiet click, clean: its peak is within three samples of where it went in
+  const { L } = render("distortion", make("distortion"), 0.1, (i) => (i === 1000 ? 0.05 : 0), { boost: 0, feedback: 0, tone: 1 });
+  let top = 0; for (let i = 0; i < L.length; i++) if (Math.abs(L[i]) > Math.abs(L[top])) top = i;
+  assert.ok(top >= 1000 && top <= 1003, `peak at ${top}`);
+  // 5kHz clipped hard: 9 * 5000 folds to 3000 at 48k
+  const a = render("distortion", make("distortion"), 1, sine(5000, 0.25), { boost: 0.6, feedback: 0, tone: 1 }).L;
+  const alias = db(tone(a, 3000, SR / 2, SR) / tone(a, 5000, SR / 2, SR));
+  assert.ok(alias < -40, `alias ${alias.toFixed(1)}dB`);
+  const t = render("distortion", make("distortion"), 3, (i) => (i < SR / 2 ? sine(110, 0.5)(i) : 0), { boost: 1, feedback: 1, spatial: 1 });
+  assert.ok(bounded(t.L, t.R));
+  assert.equal(rms(t.L, 2 * SR), 0, "silent after the note");
+});

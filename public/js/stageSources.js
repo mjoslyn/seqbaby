@@ -1,5 +1,5 @@
 // ---- The worklet stages' processors, as source text --------------------------
-// Eleven AudioWorklet processors (fxStageSpecs.js says what each one is), one
+// Twelve AudioWorklet processors (fxStageSpecs.js says what each one is), one
 // shared prelude, all registered from one Blob URL by workletStages.js. Each
 // processor is wrapped in its own block, so their helpers cannot collide.
 // No imports but data, so the tests render them in Node.
@@ -8,7 +8,7 @@
 // dollar-brace inside them, comments included (CLAUDE.md's gotchas).
 
 import {
-  FLANGER_RANGES, GRANULATOR_DIVS, GRANULATOR_JUMPS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPEECHO_FREE, TAPEECHO_HEADS, TAPEECHO_STEPS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
+  DISTORTION_TONE, FLANGER_RANGES, GRANULATOR_DIVS, GRANULATOR_JUMPS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPEECHO_FREE, TAPEECHO_HEADS, TAPEECHO_STEPS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
   WORKLET_STAGE_SPECS,
 } from "./fxStageSpecs.js";
 
@@ -116,6 +116,103 @@ const descriptors = `
     return KNOBS.map((e) => ({ name: e[0], defaultValue: e[1], minValue: 0, maxValue: 1, automationRate: "k-rate" }));
   }`;
 const J = JSON.stringify;
+
+// ---- distortion -----------------------------------------------------------------
+// After the plain Distortion that ships with Cubase: its five controls. The
+// circuit here is our own.
+//
+// - The clip is a biased tanh run at four times the rate. The way up is a
+//   straight line between samples and the way down a 4-pole Butterworth, not
+//   a linear-phase FIR: the rack mixes the dry track beside this node, and a
+//   dozen samples of latency would comb it in the mids.
+// - FEEDBACK goes round the clip AFTER the boost, so its loop gain is its own
+//   (under 1, and the clip's slope never passes 1): it thickens and sustains
+//   but always dies, whatever the boost.
+// - SPATIAL pulls the two sides' boost and bias apart. The sides are made up
+//   to the same level each, so the image spreads and does not lean.
+const DISTORTION = `{
+const KNOBS = ${knobsOf("distortion")};
+const TONE = ${J(DISTORTION_TONE)};
+const OS = 4, REF = 0.16, BIAS = 0.15;
+const BQ = [0.541196100146197, 1.306562964876377];   // 4-pole Butterworth
+class Distortion extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.idle = true;
+    this.s = [new Float64Array(12), new Float64Array(12)];
+    this.now = new Float64Array(9); this.to = new Float64Array(9); this.first = true;
+    const osr = sampleRate * OS;
+    // the way down: two TPT lowpasses at 17k (or under the top of a slow context)
+    const g = Math.tan(Math.PI * Math.min(17000, sampleRate * 0.38) / osr);
+    this.dn = [];
+    for (const q of BQ) { const a1 = 1 / (1 + g * (g + 1 / q)); this.dn.push(a1, g * a1, g * g * a1); }
+    this.fl = 1 - Math.exp(-TAU * 5000 / osr);
+    this.fh = 1 - Math.exp(-TAU * 90 / osr);
+    this.dc = Math.exp(-TAU * 12 / sampleRate);
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    let any = false;
+    if (iL) for (let i = 0; i < n; i++) if (iL[i] !== 0 || iR[i] !== 0) { any = true; break; }
+    if (this.idle && !any) { oL.fill(0); if (oR !== oL) oR.fill(0); return true; }
+    this.idle = false;
+    const P = this.params(parameters, KNOBS), now = this.now, to = this.to;
+    const sp = clamp(P.spatial, 0, 1), k = 0.92 * clamp(P.feedback, 0, 1);
+    const lvl = Math.pow(10, (clamp(P.output, 0, 1) - 0.5) * 1.2);
+    for (let ch = 0; ch < 2; ch++) {
+      const side = ch ? -1 : 1;
+      const d = Math.pow(10, clamp(P.boost, 0, 1) * 2.4) * Math.pow(2, side * 0.8 * sp);
+      const b = BIAS + side * 0.55 * sp;
+      // The level held: what a REF-sized wave comes out as, both halves,
+      // with the feedback's lift counted in.
+      const u = REF * d / (1 - 0.6 * k);
+      const mk = 2 * REF / (Math.tanh(u + b) - Math.tanh(b - u));
+      to[ch * 3] = d; to[ch * 3 + 1] = b; to[ch * 3 + 2] = mk * lvl;
+    }
+    to[6] = k;
+    to[7] = 1 - Math.exp(-TAU * Math.min(sampleRate * 0.45, TONE[0] * Math.pow(TONE[1], clamp(P.tone, 0, 1))) / sampleRate);
+    if (this.first) { now.set(to); this.first = false; }
+    const kc = onePole(0.008), dn = this.dn, fl = this.fl, fh = this.fh, dc = this.dc;
+    let loud = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < 8; j++) now[j] += (to[j] - now[j]) * kc;
+      for (let ch = 0; ch < 2; ch++) {
+        const s = this.s[ch], x = ch ? (iR ? iR[i] : 0) : (iL ? iL[i] : 0);
+        const d = now[ch * 3], b = now[ch * 3 + 1], tb = Math.tanh(b), fb = now[6];
+        const dx = (x - s[0]) / OS;
+        let xi = s[0], y = 0;
+        for (let m = 0; m < OS; m++) {
+          xi += dx;
+          const w = Math.tanh(xi * d + fb * (s[1] - s[2]) + b) - tb;
+          s[1] += (w - s[1]) * fl; s[2] += (s[1] - s[2]) * fh;
+          y = w;
+          for (let q = 0; q < 2; q++) {
+            const z = 3 + q * 2, v3 = y - s[z + 1];
+            const v1 = dn[q * 3] * s[z] + dn[q * 3 + 1] * v3;
+            const v2 = s[z + 1] + dn[q * 3 + 1] * s[z] + dn[q * 3 + 2] * v3;
+            s[z] = 2 * v1 - s[z]; s[z + 1] = 2 * v2 - s[z + 1];
+            y = v2;
+          }
+        }
+        s[0] = x;
+        // the bias's DC off, then the tone, then the level
+        s[8] = y - s[7] + dc * s[8]; s[7] = y;
+        s[9] += (s[8] - s[9]) * now[7]; s[10] += (s[9] - s[10]) * now[7];
+        y = 1.4 * knee(s[10] * now[ch * 3 + 2] / 1.4);
+        const a = y < 0 ? -y : y;
+        if (a > loud) loud = a;
+        if (ch) { if (oR !== oL) oR[i] = y; else oL[i] = 0.5 * (oL[i] + y); } else oL[i] = y;
+      }
+    }
+    if (!any && loud < 1e-7) { this.idle = true; this.first = true; this.s[0].fill(0); this.s[1].fill(0); }
+    return true;
+  }
+}
+registerProcessor("sq-ws-distortion", Distortion);
+}`;
 
 // ---- tape stop ------------------------------------------------------------------
 // A tape of the last twelve seconds, read by a head whose speed falls to zero
@@ -1146,6 +1243,7 @@ registerProcessor("sq-ws-tapeecho", TapeEcho);
 }`;
 
 export const STAGE_SOURCES = {
+  distortion: DISTORTION,
   tapestop: TAPESTOP, pump: PUMP, resonator: RESONATOR, harmonizer: HARMONIZER,
   ott: OTT, flanger: FLANGER, granulator: GRANULATOR, rotary: ROTARY, tapeecho: TAPEECHO, shimmer: SHIMMER, talkbox: TALKBOX,
 };

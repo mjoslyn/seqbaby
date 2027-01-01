@@ -552,7 +552,7 @@ export const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]
 // two can't disagree about what counts as "on".
 export const FX_STAGE_LEVEL_KEY = {
   gain: "drive",
-  vinyl: "amount", cassette: "amount", fuzz: "amount",
+  vinyl: "amount", cassette: "amount", fuzz: "amount", distortion: "wet",
   ringmod: "wet", shaper: "wet", crush: "wet", autowah: "wet", chorus: "wet",
   phaser: "wet", flanger: "wet", pitchshift: "wet", harmonizer: "wet", talkbox: "wet", vocoder: "wet", repeat: "wet", tapestop: "wet",
   fuzzgun: "wet", resonator: "wet", rotary: "wet", prism: "wet", nam: "wet", ott: "wet", granulator: "wet", pan: "pos", delay: "wet", tapeecho: "wet", shimmer: "wet", reverb: "wet", pump: "wet",

@@ -1656,6 +1656,7 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-fx__row[data-fx="vinyl"] .sq-fx__title { color: #c79a74; }
 .sq-fx__row[data-fx="cassette"] .sq-fx__title { color: #d9c07a; }
 .sq-fx__row[data-fx="fuzz"] .sq-fx__title { color: #ff7a7a; }
+.sq-fx__row[data-fx="distortion"] .sq-fx__title { color: #ff8a80; }
 .sq-fx__row[data-fx="ringmod"] .sq-fx__title { color: #e0a8ff; }
 .sq-fx__row[data-fx="autowah"] .sq-fx__title { color: #ffd166; }
 .sq-fx__row[data-fx="chorus"] .sq-fx__title { color: #9fd7ff; }

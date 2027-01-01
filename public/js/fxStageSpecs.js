@@ -1,5 +1,5 @@
 // ---- The worklet stages, as data ---------------------------------------------
-// Eleven rack stages share one path through the app (workletStages.js): each is
+// Twelve rack stages share one path through the app (workletStages.js): each is
 // an AudioWorklet node inside the rack's linear wet/dry crossfade, every knob a
 // 0..1 k-rate AudioParam, every select a message. What each one IS lives here,
 // once: its knobs (default, label, what it does), its selects, whether it takes
@@ -13,6 +13,18 @@
 // keys ("tapestop#2") parse them with [a-z]+.
 
 export const WORKLET_STAGE_SPECS = {
+  distortion: {
+    label: "distortion", color: "#ff8a80",
+    tip: "one simple, hard-working distortion: boost for crunch, feedback for bite, and a different clip on each side for width",
+    knobs: {
+      boost:    [0.5, "boost",    "how hard the track is pushed into the clip, up to 48 dB. The level is made up as it goes, so it gets dirtier more than louder"],
+      feedback: [0.2, "feedback", "some of the distorted sound sent back into the input: thicker, more sustained and more nasal as it goes up"],
+      tone:     [0.7, "tone",     "a lowpass after the clip: low is dark and woolly, high is all the fizz"],
+      spatial:  [0,   "spatial",  "the left and right sides clipped differently, so even a mono track spreads out; zero treats both the same"],
+      output:   [0.5, "output",   "the output level, twelve dB either way"],
+    },
+    selects: {},
+  },
   tapestop: {
     label: "tape stop", color: "#c9a227", clock: true,
     tip: "the track slows to a halt like a tape machine switched off, and spins back up",
@@ -233,6 +245,9 @@ export const TAPEECHO_HEADS = {
 /** The flanger's two delay ranges, in seconds, and how much of each a full
  *  sweep covers (a doubler that swept its whole range would be a siren). */
 export const FLANGER_RANGES = { flange: [0.00035, 0.012, 1], double: [0.012, 0.05, 0.15] };
+/** The distortion's tone lowpass in Hz at a knob position. */
+export const DISTORTION_TONE = [500, 36];
+export const distortionToneHz = (v) => DISTORTION_TONE[0] * Math.pow(DISTORTION_TONE[1], Math.min(1, Math.max(0, Number(v) || 0)));
 /** The sweep's speed in Hz at a knob position: the knob it always had. */
 export const flangerHz = (v) => 0.05 + 3.95 * Math.min(1, Math.max(0, Number(v) || 0));
 export const pickFrom = (list, v) => list[Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * (list.length - 1))];
