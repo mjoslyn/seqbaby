@@ -159,7 +159,8 @@ emulator already open is taken first (see "The emulator" below).
 The panel shows `BLUETOOTH READY` and appears as a Bluetooth MIDI device
 called `FM-1` and four characters. On a Mac, connect it in Audio MIDI Setup
 (Window, Show MIDI Studio, the Bluetooth button); Chrome then sees it as it
-does a cable. Other systems need Bluetooth MIDI support of their own, and have
+does a cable. On an iPhone or iPad use the seqbaby app, not the browser: its
+`fm-1` button opens the system's Bluetooth MIDI list. Other systems need Bluetooth MIDI support of their own, and have
 not been tried. With the cable in too, the cable is used.
 
 - There is no pairing: any computer nearby can connect to it.

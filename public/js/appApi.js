@@ -16,6 +16,7 @@ import {
   applySet,
   applyTrackPatch,
   confirmDiscard,
+  onLeaveStudio,
   hasUnsavedWork,
   newSet,
   onExportSet,
@@ -112,6 +113,7 @@ export function installAppApi() {
     hasUnsavedWork,
     markSaved,
     confirmDiscard,
+    leaveStudio: onLeaveStudio,
     // Saved patches live in the account; the shell hands the engine its way
     // there and the list (app/PatchBay.tsx, catalog.js).
     setPatchBackend,

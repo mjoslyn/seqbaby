@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 
@@ -15,20 +16,38 @@ import 'package:flutter_midi_command/flutter_midi_command.dart';
 /// the MIDI system. From then on every device is kept connected, and the
 /// page hears about each one coming and going.
 ///
-/// Bluetooth is left out: pairing a BLE MIDI device needs its own screen
-/// and its own permission, and the FM-1 is on USB.
+/// Bluetooth is iOS's own: [showBluetooth] puts up Apple's Bluetooth MIDI
+/// screen (AppDelegate.swift), and a device connected there is a CoreMIDI
+/// device like any other, listed here as [MidiDeviceType.ble]. So the plugin's
+/// own BLE transport stays off, on iOS as on Android, where nothing connects
+/// one yet.
 class MidiBridge {
   MidiBridge(this._web);
 
   /// The page to talk to: null before the WebView exists and after it is gone.
   final InAppWebViewController? Function() _web;
 
+  static const _bluetooth = MethodChannel('seqbaby/bluetooth_midi');
+
   MidiCommand? _midi;
+
+  /// The devices this has connected and that are still there, by id.
+  final Map<String, MidiDevice> _open = {};
   StreamSubscription<MidiSetupChange>? _setup;
   StreamSubscription<MidiPacket>? _rx;
   bool _busy = false, _again = false;
   String _told = '';
   List<Map<String, Object>> _ports = const [];
+
+  /// The system's Bluetooth MIDI screen (iOS). False when it could not open.
+  Future<bool> showBluetooth() async {
+    try {
+      return await _bluetooth.invokeMethod<bool>('show') ?? false;
+    } catch (e) {
+      debugPrint('seqbaby midi: no Bluetooth screen: $e');
+      return false;
+    }
+  }
 
   /// The page's `requestMIDIAccess`: the devices there are now.
   Future<List<Map<String, Object>>> open() async {
@@ -64,9 +83,17 @@ class MidiBridge {
         final m = _midi;
         if (m == null) return;
         final ports = <Map<String, Object>>[];
-        for (final d in await m.devices ?? const <MidiDevice>[]) {
+        final found = await m.devices ?? const <MidiDevice>[];
+        // A Bluetooth device switched off keeps its id, and the plugin goes on
+        // calling it connected: let it go, or it is never opened again when it
+        // comes back.
+        final there = {for (final d in found) d.id};
+        for (final id in _open.keys.toList()) {
+          if (!there.contains(id)) m.disconnectDevice(_open.remove(id)!);
+        }
+        for (final d in found) {
           // Our own virtual port would be the studio talking to itself.
-          if (d.type == MidiDeviceType.ownVirtual || d.type == MidiDeviceType.ble) continue;
+          if (d.type == MidiDeviceType.ownVirtual) continue;
           if (!d.connected) {
             try {
               await m.connectToDevice(d, awaitConnectionTimeout: const Duration(seconds: 5));
@@ -75,6 +102,7 @@ class MidiBridge {
               continue;
             }
           }
+          _open[d.id] = d;
           // The plugin names a port from the device's side: its input ports
           // take what we send (a Web MIDI output), its output ports are what
           // we hear (a Web MIDI input). A device that lists neither gets both.
@@ -138,5 +166,6 @@ class MidiBridge {
     _rx?.cancel();
     _midi?.teardown();
     _midi = null;
+    _open.clear();
   }
 }

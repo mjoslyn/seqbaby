@@ -14,7 +14,7 @@
 // Runs only when NEXT_PUBLIC_ENGINE_VERSION is set — i.e. in the Cloudflare
 // build (scripts/cf-build.mjs), never in `npm run dev`. The edit-and-reload loop over public/js is untouched.
 
-import { cp, mkdir, readdir, rm } from "node:fs/promises";
+import { cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,6 +47,10 @@ for (const asset of ASSETS) {
     recursive: true,
   });
 }
+
+// What is live, for a page that has been open since an earlier deploy
+// (app/updateNotice.ts). Not under /e/: that is cached for good.
+await writeFile(join(root, "public", "engine-version.json"), JSON.stringify({ version }) + "\n");
 
 const modules = (await readdir(join(outDir, "js"))).filter((f) =>
   f.endsWith(".js"),

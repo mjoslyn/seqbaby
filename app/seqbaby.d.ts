@@ -161,6 +161,8 @@ declare global {
       /** Ask before replacing the session, when there is unsaved work in it.
        *  Resolves true when it may go ahead. */
       confirmDiscard: (opts?: { title?: string; body?: string; confirmLabel?: string }) => Promise<boolean>;
+      /** Go to `href`, asking first when there is unsaved work. */
+      leaveStudio?: (href: string) => Promise<void>;
       /** Saved patches live in the account (catalog.js); the shell hands the
        *  engine its way there and the list (app/PatchBay.tsx). */
       setPatchBackend: (backend: PatchBackend, list: PatchListEntry[]) => void;

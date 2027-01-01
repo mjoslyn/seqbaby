@@ -10,7 +10,7 @@ const dart = readFileSync(new URL("../mobile/lib/bridge.dart", import.meta.url),
 const script = dart.match(/const String bridgeScript = r'''([\s\S]*?)''';/)[1];
 
 /** A page with the bridge in it, and what it asked of Flutter. */
-function page({ devices = [] } = {}) {
+function page({ devices = [], ios = false } = {}) {
   const calls = [];
   const window = new EventTarget();
   const navigator = { userAgent: "SeqbabyApp/1" };
@@ -29,6 +29,7 @@ function page({ devices = [] } = {}) {
       },
     },
   });
+  if (ios) window.__seqbabyBluetoothMidi = true;
   vm.runInContext(script, vm.createContext(window));
   window.dispatchEvent(new Event("flutterInAppWebViewPlatformReady"));
   return { window, navigator, calls };
@@ -103,4 +104,11 @@ test("the midi permission reads as granted, so the fm-1 reconnects at load", asy
   const p = await navigator.permissions.query({ name: "midi", sysex: true });
   assert.equal(p.state, "granted");
   await assert.rejects(navigator.permissions.query({ name: "camera" }));
+});
+
+test("the Bluetooth MIDI screen is offered on iOS alone", async () => {
+  assert.equal(page().window.seqbabyApp, undefined);
+  const { window, calls } = page({ ios: true });
+  await window.seqbabyApp.bluetoothMidi();
+  assert.deepEqual(calls.at(-1), ["midiBluetooth"]);
 });

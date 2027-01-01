@@ -1386,6 +1386,7 @@ export const STUDIO_BODY = String.raw`
          the song without stopping the transport. -->
     <button id="code-btn" class="sq-btn--ghost" type="button" aria-pressed="false" title="live code: write Strudel patterns, ctrl/⌘ enter runs them into the song"><span class="sq-btn__label">code</span></button>
     <button id="fm1-btn" class="sq-btn--ghost" type="button" aria-pressed="false" title="use an M-VAVE FM-1 running seqbaby's firmware as the controller (USB or Bluetooth, Chrome or Edge), or an emulated one (right-click opens it)">fm-1</button>
+    <button id="bt-midi-btn" class="sq-btn--ghost" type="button" hidden title="connect a Bluetooth MIDI device: an FM-1, a keyboard, a synth">bluetooth</button>
     <div id="status" class="sq-status sq-status--bar">click play to unlock audio</div>
     <!-- Undo / redo. Wired and painted by history.js, which also owns the
          ctrl/cmd-Z keys; they ship disabled because at boot there is nothing

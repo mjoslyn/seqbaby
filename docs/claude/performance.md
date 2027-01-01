@@ -609,6 +609,11 @@ on Android and iOS Safari does not.
   - A list is cut into short frames (`listFrames`: LIST, then LIST_MORE),
     since one long one would be the whole window.
   - Mirrors are still sent everything at once.
+  - In the iOS app (not Safari, which has no Web MIDI) the system's Bluetooth
+    MIDI screen connects it: `bluetoothScreen()` is there only in the app
+    (`window.seqbabyApp.bluetoothMidi`, mobile/lib/bridge.dart). The `fm-1`
+    button opens it when no FM-1 is found, and `#bt-midi-btn` beside it (in
+    the `live` menu on a phone) opens it for any Bluetooth MIDI device. Not yet run on an iPhone.
   - No pairing: any computer near enough can connect to it.
   - Tests: `firmware/fm1/app/tests/ble.txt` (the simulator's BLE link) and
     `test/fm1Proto.test.js`.

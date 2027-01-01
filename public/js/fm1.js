@@ -2845,6 +2845,14 @@ function openEmulator() {
   try { window.open(EMU_URL, "seqbaby-fm1", "width=920,height=860"); } catch {}
 }
 
+/** The iOS app's Bluetooth MIDI screen (mobile/lib/bridge.dart), or null anywhere else. */
+const bluetoothScreen = () => /** @type {any} */ (window).seqbabyApp?.bluetoothMidi || null;
+async function openBluetooth() {
+  let ok = false;
+  try { ok = (await bluetoothScreen()?.()) !== false; } catch {}
+  if (!ok) setStatus("the Bluetooth MIDI screen could not open", true);
+}
+
 function findPorts() {
   // On the cable it is named for its firmware ("FM-1 seqbaby"), over Bluetooth
   // for itself ("FM-1 3A7C"): with both there, the cable.
@@ -2883,6 +2891,7 @@ function findPorts() {
   ctl.sent.clear();
   if (input) input.onmidimessage = onMessage;
   if (input) setStatus(input.emulator ? "fm-1: the emulator is connected" : output ? "fm-1 found, waiting for its firmware to answer" : "fm-1 found (input only: its lights and screen stay its own)");
+  else if (bluetoothScreen()) setStatus("fm-1: no FM-1 found. Plug it in, or tap its name in the Bluetooth list. It connects by itself");
   else setStatus(REAL_DEVICE ? `fm-1: no FM-1 found. Plug it in, connect it in your computer's Bluetooth MIDI settings, or open the emulator at ${EMU_URL}. It connects by itself`
     : "fm-1 (alpha): press Switch on in the emulator window. It connects by itself");
   syncButton();
@@ -2984,7 +2993,16 @@ export function initFm1() {
   const btn = document.getElementById("fm1-btn");
   if (!btn) return;
   if (typeof navigator === "undefined" || typeof BroadcastChannel === "undefined") { btn.hidden = true; return; }
-  btn.addEventListener("click", () => { if (ctl.on) disconnectFm1(); else connectFm1(); });
+  btn.addEventListener("click", async () => {
+    if (ctl.on) { disconnectFm1(); return; }
+    // In the iOS app, no FM-1 on a cable means the Bluetooth list.
+    if (await connectFm1() && !ctl.input && bluetoothScreen()) openBluetooth();
+  });
+  const bt = document.getElementById("bt-midi-btn");
+  if (bt && bluetoothScreen()) {
+    bt.hidden = false;
+    bt.addEventListener("click", openBluetooth);
+  }
   // The keyboard's track picked anywhere else takes the panel off a bus.
   window.addEventListener("seqbaby:activetrack", () => { ctl.busId = null; });
   window.addEventListener("seqbaby:fxadded", (e) => onFxAdded(/** @type {CustomEvent} */ (e).detail));

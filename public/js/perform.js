@@ -255,7 +255,7 @@ export function openPerformMenu() {
     ["the mix", [pick("#master-btn"), pick("#cue-btn")]],
     ["go to a track", [pick(".sq-track-switch")]],
     ["play", [pick("#perf")]],
-    ["controller", [pick("#fm1-btn:not([hidden])")]],
+    ["controller", [pick("#fm1-btn:not([hidden])"), pick("#bt-midi-btn:not([hidden])")]],
   ].map(([label, els]) => [label, els.filter(Boolean)]).filter(([, els]) => els.length);
   if (!rows.length) return;
   const moved = rows.flatMap(([, els]) => els).map(el => ({ el, parent: el.parentNode, next: el.nextSibling }));
@@ -307,7 +307,7 @@ export function openPerformMenu() {
   // track picked here is one to look at, so each closes this first. Capture
   // phase, so the buttons are back in the transport before their own
   // handlers run (a click's path is fixed when it is dispatched).
-  modal.addEventListener("click", (e) => { if (e.target.closest?.("#master-btn, #cue-btn, #fm1-btn")) close(); }, true);
+  modal.addEventListener("click", (e) => { if (e.target.closest?.("#master-btn, #cue-btn, #fm1-btn, #bt-midi-btn")) close(); }, true);
   modal.addEventListener("change", (e) => { if (e.target.id === "track-switch") close(); });
 
   overlay.appendChild(modal);

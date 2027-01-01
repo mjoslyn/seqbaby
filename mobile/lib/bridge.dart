@@ -15,7 +15,9 @@
 /// - Web MIDI: no WebView has it, so `navigator.requestMIDIAccess` is
 ///   defined here and answered by the system's MIDI through Flutter
 ///   (midi.dart). That is what lets an FM-1 on USB, and the engine's MIDI
-///   out, work in the app.
+///   out, work in the app. On iOS `window.seqbabyApp.bluetoothMidi()` opens
+///   the system's Bluetooth MIDI screen; the studio shows its `bluetooth`
+///   button where that exists (fm1.js).
 /// - Audio session: WebKit's `navigator.audioSession` (iOS 16.4+) set to
 ///   playback, the in-page half of what main.dart does for the app's session.
 /// - Playing: polled from `window.seqbaby.state.playing` so Flutter can keep
@@ -235,6 +237,13 @@ const String bridgeScript = r'''
       else Object.defineProperty(navigator, "permissions", { configurable: true, value: { query: answer } });
     } catch (e) {}
   })();
+
+  // --- bluetooth midi ---------------------------------------------------
+  // The flag is studio_page.dart's, on iOS alone. Resolves false when the
+  // screen could not open.
+  if (window.__seqbabyBluetoothMidi) {
+    window.seqbabyApp = { bluetoothMidi: function () { return call("midiBluetooth"); } };
+  }
 
   // --- audio session ----------------------------------------------------
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}

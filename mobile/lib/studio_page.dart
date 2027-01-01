@@ -76,6 +76,7 @@ class _StudioPageState extends State<StudioPage> {
     );
     // Web MIDI (bridge.dart's shim, midi.dart).
     c.addJavaScriptHandler(handlerName: 'midiOpen', callback: (_) => _midi.open());
+    c.addJavaScriptHandler(handlerName: 'midiBluetooth', callback: (_) => _midi.showBluetooth());
     c.addJavaScriptHandler(
       handlerName: 'midiSend',
       callback: (args) {
@@ -135,6 +136,12 @@ class _StudioPageState extends State<StudioPage> {
               InAppWebView(
                 initialUrlRequest: URLRequest(url: WebUri.uri(start)),
                 initialUserScripts: UnmodifiableListView([
+                  // Read by the bridge, so it goes in first.
+                  if (defaultTargetPlatform == TargetPlatform.iOS)
+                    UserScript(
+                      source: 'window.__seqbabyBluetoothMidi = true;',
+                      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+                    ),
                   UserScript(
                     source: bridgeScript,
                     injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,

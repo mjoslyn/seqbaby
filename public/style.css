@@ -3550,7 +3550,7 @@ a.sq-modal__ok:active { transform: translateY(1px); }
   #kbd-label, #kbd-record, #kbd-capture, #kbd-icon, #code-btn,
   #kbd-octave { display: none !important; }
   /* the fm-1 button is in the live menu on a phone (openPerformMenu) */
-  .sq-transport #fm1-btn { display: none !important; }
+  .sq-transport #fm1-btn, .sq-transport #bt-midi-btn { display: none !important; }
   .sq-transport #kbd-chord, .sq-transport #kbd-arp { display: none !important; }
   .sq-transport .sq-logo { padding-right: 4px; gap: 6px; }
   .sq-transport .sq-logo img { width: 26px; height: 26px; }
@@ -5572,6 +5572,7 @@ body.view-piano #scale-fold-wrap { display: inline-flex; }
 .sq-perf__menu-modal #master-btn,
 .sq-perf__menu-modal #cue-btn,
 .sq-perf__menu-modal #fm1-btn,
+.sq-perf__menu-modal #bt-midi-btn,
 .sq-perf__menu-modal #fill-btn { min-height: 44px; padding: 0 16px; flex: 1 1 0; }
 .sq-perf__menu-modal .sq-track-switch { flex: 1 1 100%; font-size: 13px; }
 .sq-perf__menu-modal .sq-track-switch select { flex: 1 1 auto; min-width: 0; max-width: none; min-height: 44px; }
@@ -5861,3 +5862,7 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
 @media (min-width: 790px) and (max-height: 500px) and (pointer: coarse) {
   body.sq-scrolled .sq-transport::before { display: none; }
 }
+
+/* a newer deploy is live and this app has been open since before it (app/updateNotice.ts) */
+.sq-update { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 9000; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; background: var(--bg-2); color: var(--fg); border: 1px solid var(--accent); border-radius: 8px; font-size: 13px; }
+.sq-update button { min-height: 36px; padding: 0 14px; }

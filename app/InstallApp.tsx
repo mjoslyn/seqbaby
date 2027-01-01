@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { engineAsset } from "@/app/engineAssets";
 import { watchInstall } from "@/app/installApp";
+import { watchForUpdate } from "@/app/updateNotice";
 
 // Mounted once, in the root layout: registers the service worker
 // (public/sw.js) and starts listening for the browser's offer to install.
@@ -12,6 +13,7 @@ import { watchInstall } from "@/app/installApp";
 // loop a cached engine module, and a worker left over from a production build
 // on localhost is taken off for the same reason.
 export default function InstallApp() {
+  useEffect(() => watchForUpdate(), []);
   useEffect(() => {
     watchInstall();
     if (!("serviceWorker" in navigator)) return;

@@ -592,6 +592,13 @@ without a network.
   a cached module, so `InstallApp` registers nothing there and unregisters
   one a production build left on localhost. `/sw.js` is served `no-cache`
   (`public/_headers`), or a browser would keep an old app.
+- **A new deploy while the app is open** (`app/updateNotice.ts`): the
+  installed app and the mobile app stay open for days with no reload button,
+  so on returning to the screen (at most once a minute) they read
+  `/engine-version.json`, which `stamp-engine-assets.mjs` writes, and offer a
+  reload when it is not the version the page loaded. Never by itself, and
+  unsaved work is asked about (`window.seqbaby.leaveStudio`). A browser tab
+  gets no notice.
 - Offline, the studio is the engine and whatever is in this browser: saving
   to the account, opening a cloud song, compose, jam and share need the
   network and fail as any request does. Sample and instrument files are kept
