@@ -56,6 +56,8 @@ export type ComposeJobInput = {
   planner?: string | null;
   /** The song has never been saved: the turn names it. */
   unnamed?: boolean;
+  /** Add to the song that is open, never replace it (a saved prompt). */
+  add?: boolean;
   /** The panel will play the song back when asked (see `listen`). */
   canHear?: boolean;
   /** Why it will not, when it will not: a short code for the turn's record. */
@@ -298,7 +300,7 @@ export class ComposeJob extends DurableObject<CloudflareEnv> {
     try {
       const obj = await this.env.BLOBS.get(inputKey(id));
       if (!obj) throw new Error("that job's details were no longer on the server.");
-      const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; planner?: string | null; unnamed?: boolean; canHear?: boolean; hearOff?: string | null; origin?: string | null };
+      const job = (await obj.json()) as { message: string; history: never[]; session: unknown; model?: string | null; planner?: string | null; unnamed?: boolean; add?: boolean; canHear?: boolean; hearOff?: string | null; origin?: string | null };
       // Something can listen: the job's own browser, or the visitor's panel.
       // The listen is off unless the deploy asks for it (COMPOSE_LISTEN=on):
       // songs came back well mixed from the loudness table alone, and each

@@ -8,10 +8,11 @@ import { normalizeTags } from "@/lib/songTags.js";
 import GroovePicker from "@/app/GroovePicker";
 import PromptChips from "@/app/prompts/PromptChips";
 import { useSavedPrompts } from "@/app/prompts/savedPrompts";
+import { addsToSong } from "@/app/prompts/promptText.js";
 import { addSongTags, loadSongChat, saveSong, saveSongChat } from "@/app/songs/actions";
 import { markSaved } from "@/app/songs/confirmDiscard";
 import { trySave } from "@/app/songs/trySave";
-import { composeModelLabel } from "@/lib/composeModels.js";
+import { asksToReplace, composeModelLabel, wantsSong } from "@/lib/composeModels.js";
 import { signupHref } from "@/lib/safeNext.js";
 import { SITE_OUT_OF_BUDGET } from "@/lib/composeKey.js";
 import { DEFAULT_COMPOSE_MODEL } from "@/lib/composeModels.js";
@@ -830,6 +831,9 @@ export default function ComposeChat({
         {
           message: sent, history, session,
           unnamed: toB ? freshB : !getOpenSong().id || getOpenSong().isTemplate,
+          // A saved prompt adds to the song, here and from the FM-1. A genre
+          // build is a new song whatever its note says.
+          add: !meta && !freshB && addsToSong(text, saved, (rest: string) => wantsSong(rest) || asksToReplace(rest)),
           ...(canPickModel ? { model: modelOverride || model } : {}),
           // This browser will play the turn's song back when asked.
           canHear: canHear(),
@@ -884,7 +888,7 @@ export default function ComposeChat({
       setSending(false);
       setLive([]);
     }
-  }, [input, sending, messages, canCompose, canPickModel, model, deck, letGo, checkToken, onFreeReply, freeBlocked, planOut]);
+  }, [input, sending, messages, canCompose, canPickModel, model, deck, letGo, checkToken, onFreeReply, freeBlocked, planOut, saved]);
 
   // ---- the review bar ------------------------------------------------------
   //

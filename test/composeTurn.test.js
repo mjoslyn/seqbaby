@@ -182,3 +182,24 @@ test("a turn's record says which tools failed and how the listen went", async ()
   out = await runComposeTurn({ client: scripted([{ content: [{ type: "text", text: "It is fine." }] }]), message: "is it fine?", session: starter(), listen: async () => null });
   assert.equal(out.stats.hearWhy, "unreached");
 });
+
+test("a turn that adds keeps every track, whatever the words or the model say", async () => {
+  const song = sb.fromBlob(starter());
+  sb.setSteps(song, 0, { steps: "x..." });
+  const session = JSON.parse(JSON.stringify(song));
+  const before = session.tracks.map((t) => t.name);
+  const replies = () => [
+    { stop_reason: "tool_use", content: [call("a", "new_song", {}), call("b", "remove_track", { track: 0 }), call("c", "load_song", { json: "{}" }),
+      call("d", "add_track", { engine: "dm:halo", name: "extra" })] },
+    { content: [{ type: "text", text: "Added." }] },
+  ];
+  const client = scripted(replies());
+  const out = await runComposeTurn({ client, message: "write me a whole new song from scratch: dub techno", session, add: true, planner: "claude-opus-5-6" });
+  assert.deepEqual(out.session.tracks.map((t) => t.name), [...before, "extra"]);
+  assert.equal(out.fresh, false);
+  assert.match(JSON.stringify(client.seen[0].at(-1)), /Add this to the song that is open/);
+  // with nothing written yet there is nothing to add to: it is the song
+  const none = scripted([{ content: [{ type: "text", text: "ok" }] }]);
+  await runComposeTurn({ client: none, message: "dub chords", session: starter(), add: true });
+  assert.ok(!/Add this to the song/.test(JSON.stringify(none.seen[0])));
+});

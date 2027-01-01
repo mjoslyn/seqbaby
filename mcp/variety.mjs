@@ -19,6 +19,7 @@
 //
 // All give way to the request. Pure, and tested in test/composeVariety.test.js.
 
+import { asksToReplace } from "../lib/composeModels.js";
 import * as sb from "../public/js/songBuilder.js";
 import { drawReference, genreOf } from "./references.mjs";
 import { NOTE_NAMES } from "../public/js/constants.js";
@@ -79,13 +80,12 @@ export function drawSparks(n = 1, random = Math.random) {
   return out;
 }
 
-const hasMusic = (session) =>
+/** Whether a session has a note in it. */
+export const hasMusic = (session) =>
   (session?.tracks || []).some((t) => (t.patterns || []).some((p) => p?.steps?.some(Boolean)));
-// A request that replaces what is open: the genre tab's, or one that says so.
-const REPLACES = /\bfrom scratch\b|\breplac(e|ing)\b|\bnew song\b|\bstart (over|again|fresh)\b/i;
 /** Whether a request starts a song rather than building on the one open. */
 export function startsFresh(message, session) {
-  return !hasMusic(session) || REPLACES.test(String(message || ""));
+  return !hasMusic(session) || asksToReplace(message);
 }
 
 // Titles are a person's own words and go into a prompt: one short line, plain.

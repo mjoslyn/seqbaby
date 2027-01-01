@@ -47,6 +47,8 @@ export async function POST(req: Request) {
     model?: string;
     /** The song has never been saved, so the turn should name it. */
     unnamed?: boolean;
+    /** Add to the song that is open, never replace it (a saved prompt). */
+    add?: boolean;
     /** The panel can play the turn's song back in a hidden engine and report
      *  the meters (mcp/hearing.mjs), so the turn may ask it to. */
     canHear?: boolean;
@@ -257,7 +259,7 @@ export async function POST(req: Request) {
   try {
     const job = env.COMPOSE_JOB.get(env.COMPOSE_JOB.idFromName(id));
     await job.start(
-      { id, userId, keyHash: null, bucket, viewToken, message, history, session: body.session, model: free ? FREE_MODEL : model, planner, unnamed: body.unnamed === true, canHear: body.canHear === true, hearOff: body.canHear === true ? null : hearWhy(body.hearOff), meta: turnMeta(body.meta), origin: new URL(req.url).origin },
+      { id, userId, keyHash: null, bucket, viewToken, message, history, session: body.session, model: free ? FREE_MODEL : model, planner, unnamed: body.unnamed === true, add: body.add === true, canHear: body.canHear === true, hearOff: body.canHear === true ? null : hearWhy(body.hearOff), meta: turnMeta(body.meta), origin: new URL(req.url).origin },
     );
   } catch (e) {
     console.error("[compose] could not start the job", e);

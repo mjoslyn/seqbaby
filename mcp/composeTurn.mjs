@@ -21,7 +21,7 @@ import { polishSong, wantsMechanical, wasLevelled } from "./polish.mjs";
 import { hearingNotes, hearingNudge, sanitizeReport } from "./hearing.mjs";
 import { balanceFromReport } from "./loudness.mjs";
 import { normalizeGroove } from "./groove.mjs";
-import { startsFresh, varietyText } from "./variety.mjs";
+import { hasMusic, startsFresh, varietyText } from "./variety.mjs";
 import { makePlan, planGaps, plannedMessage, scaffoldPlan, scaffoldedMessage } from "./planner.mjs";
 
 // What a turn runs on when its caller doesn't say, which is every compose
@@ -205,6 +205,10 @@ export function anthropicTools({ sounds = false } = {}) {
   return cachedTools.get(sounds);
 }
 
+// A turn that adds to the song (`add`): what it is told, and what it is refused.
+const ADDS = "(Add this to the song that is open: new tracks, in its tempo, key and feel, in the patterns it plays. Every track already there stays, with the notes it has, unless the words above ask to change one. Do not start a new song.)";
+const TAKES_AWAY = new Set(["new_song", "load_song", "remove_track"]);
+
 /** A context holding the studio's current session, or a blank song. */
 export function newCtx(session, { soundsKey = null } = {}) {
   return {
@@ -329,6 +333,9 @@ export async function runComposeTurn({
   // The song has no name yet (never saved): the turn is asked to give it one,
   // and hands it back as `title`, for the save box to offer.
   unnamed = false,
+  // Add to the song that is open, whatever the words say (a saved prompt):
+  // no plan, no fresh start, and no tool that takes the song or a track away.
+  add = false,
   // Play the song back and say what was heard: handed the song as it stands,
   // resolves the browser's meter report (mcp/hearing.mjs) or null when nobody
   // could listen. Called at most once a turn. Absent, the turn is not heard.
@@ -375,10 +382,12 @@ export async function runComposeTurn({
   // The plan, made first and fresh: a whole song only, on the planner's
   // model. A plan that fails or does not check out leaves the turn as it was.
   const build = builder || PLAN_BUILDER;
-  const asked = wantsSong(message) ? plannerModelFor(builder ? "" : PLAN_BUILDER, planner) : null;
+  const adding = add && hasMusic(session);
+  const whole = !adding && wantsSong(message);
+  const asked = whole ? plannerModelFor(builder ? "" : PLAN_BUILDER, planner) : null;
   const plannerModel = asked && reach(asked) && reach(build) ? asked : null;
   let plan = null;
-  const fresh = wantsSong(message) && startsFresh(message, session);
+  const fresh = whole && startsFresh(message, session);
   const varied = variety && fresh ? varietyText(variety) : "";
   // The turn's clock starts before the plan: the plan is one long request,
   // and a time that left it out read a nine minute song as four.
@@ -414,7 +423,7 @@ export async function runComposeTurn({
     if (plan.groove && !ctx.groove) ctx.groove = normalizeGroove({ feel: plan.groove });
     await onEvent({ type: "tool", name: "plan", ok: true, summary: `wrote the plan's parts: ${built.made.length} track${built.made.length === 1 ? "" : "s"}, ${plan.sections.length} section${plan.sections.length === 1 ? "" : "s"}` });
   }
-  const ask = !plan ? (varied ? `${message}\n\n${varied}` : message) : built ? scaffoldedMessage(message, plan, built) : plannedMessage(message, plan);
+  const ask = adding ? `${message}\n\n${ADDS}` : !plan ? (varied ? `${message}\n\n${varied}` : message) : built ? scaffoldedMessage(message, plan, built) : plannedMessage(message, plan);
 
   // A conversation must begin with a user turn. The transcript this comes from
   // does not reliably: a failed turn leaves a user message whose reply was an
@@ -641,6 +650,8 @@ export async function runComposeTurn({
     for (const tu of toolUses) {
       const r = tu === cutCall ? { ok: false, error: CUT_OFF_CALL }
         : built && tu.name === "new_song" ? { ok: false, error: "The song is already built from the plan: do not start it again. Set the sounds and the details." }
+        : adding && TAKES_AWAY.has(tu.name)
+        ? { ok: false, error: "Not in this turn: it adds to the song that is open. Every track there stays." }
         : await runTool(ctx, tu.name, tu.input);
       if (!r.ok) {
         toolErrors++;

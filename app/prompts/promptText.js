@@ -19,3 +19,14 @@ export function togglePrompt(box, text, sep = "\n") {
   const before = now.slice(0, at), after = now.slice(at + text.length);
   return after ? before + after.slice(sep.length) : before.slice(0, Math.max(0, before.length - sep.length));
 }
+
+/**
+ * Whether what is being sent is a saved prompt, alone or with other words that
+ * do not themselves ask for a new song: it adds to the song that is open.
+ */
+export function addsToSong(box, saved, asksForSong, sep = "\n") {
+  let rest = String(box).trim(), found = false;
+  // the longest first: one saved prompt can be a line of another
+  for (const p of [...saved].sort((a, b) => b.length - a.length)) if (hasPrompt(rest, p, sep)) { found = true; rest = togglePrompt(rest, p, sep); }
+  return found && !asksForSong(rest);
+}

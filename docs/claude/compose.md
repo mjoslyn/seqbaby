@@ -538,5 +538,11 @@ account (signed in only; 100 of them). `PromptChips` sits over both boxes, ask's
 and the genre tab's note: a chip adds its line to the box or takes it out
 (`promptText.js`, tested), and the dashed button saves what the box says, or
 forgets it when that is a saved one, which is the only way to delete one. A
-prompt has no name: its text is the key. `savedPrompts.ts` is the one list on
+prompt has no name: its text is the key. **A saved prompt adds to the song that
+is open** (`addsToSong`, the turn's `add`), from the panel or the FM-1: no plan
+and no fresh start whatever its words say, and `new_song`, `load_song` and
+`remove_track` are refused (`TAKES_AWAY`, composeTurn.mjs; the tools stay in
+the list, which is cached). Words typed beside it that ask for a new song win,
+a song with no notes has nothing to add to, and a genre build is a new song
+with the prompt as its note. `savedPrompts.ts` is the one list on
 the page, and the FM-1's MY PROMPTS reads it through `seqbaby.fm1.composer`.
