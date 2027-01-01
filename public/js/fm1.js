@@ -49,7 +49,8 @@
 //             held: HOME every page (OCT pages the list; a knob turned goes
 //             back to its default), FX a menu: the effects on the track to edit,
 //             then the rest to add (a white key, or turn a knob and let go;
-//             OCT pages it), ENV, EDIT, ARP and LFO theirs,
+//             OCT pages it), SAVE the same way: save, save and start a new
+//             song, or start one (twice, over work that is not saved), ENV, EDIT, ARP and LFO theirs,
 //             GLO the mixer (level, pan, two sends; black keys mute), SEQ
 //             the other key mode while held (knobs: pattern length, shift,
 //             copy, swing), SEL what every button does with it.
@@ -94,7 +95,8 @@ import { canFollow, conductorNow, editChord, holdChord, removeChord, resizeCondu
 import { trackWeave } from "./weaveUI.js";
 import { setFill, tapMuteScene } from "./perform.js";
 import { copyPattern } from "./patternBar.js";
-import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
+import { flushHistory, hasUnsavedChanges, markExternalEdit, undo, redo } from "./history.js";
+import { hasUnsavedWork, newSet, sessionHasNotes } from "./session.js";
 import { setStatus } from "./dom.js";
 import { SCALES, chordNotes, midiToScaleIndex, scaleIndexToMidi } from "./theory.js";
 import { FX_PICK_LABELS, fxStageAdd, ensureAutomationLane, paintDiceDensity, renderModPanel, renderAutomationPanel } from "./render.js";
@@ -1002,7 +1004,9 @@ function knobMark(t, el) {
 
 /** How long before a hold is a hold: a tap shows no list. */
 const HOLD_MS = 220;
-const LIST_BTNS = ["FX", "ENV", "EDIT", "HOME", "ARP", "LFO"];
+const LIST_BTNS = ["FX", "ENV", "EDIT", "HOME", "ARP", "LFO", "SAVE"];
+/** The lists that do something rather than go somewhere: one pick a hold, by key or by turning a knob and letting go. */
+const MENU_BTNS = ["FX", "SAVE"];
 
 const holding = (name) => ctl.hold?.name === name;
 /** The held button's list is on the screen. */
@@ -1028,13 +1032,59 @@ function fxMenu(t) {
     .map(s => ({ id: `add:${s}`, text: `+${FX_PICK_LABELS[s] || s}`, add: true, on: false, go: () => addStage(t, s) }))];
 }
 
+/** How long NEW waits for its second press over a song that is not saved. */
+const SURE_MS = 10000;
+const sureOpen = () => performance.now() < (ctl.sureUntil || 0);
+
+/** SAVE held: save, save and start a new song, or start one without saving. */
+function saveMenu() {
+  const sure = sureOpen() && hasUnsavedWork();
+  return [
+    { id: "save", text: "SAVE", foot: "LET GO: SAVE", go: () => { saveSong(); } },
+    { id: "savenew", text: "SAVE + NEW", foot: "LET GO: SAVE + NEW", go: () => { saveThenNew(); } },
+    { id: "new", text: sure ? "SURE? NEW" : "NEW SONG", colour: sure ? P.COL.WHITE : undefined, foot: "LET GO: NEW SONG", go: () => startNew() },
+  ];
+}
+
+/** Blank the studio as its `new` does. Over work that is not saved it has to be picked twice: "stay" is the first. */
+function startNew() {
+  if (hasUnsavedWork() && !sureOpen()) {
+    ctl.sureUntil = performance.now() + SURE_MS;
+    say(NOT_SAVED);
+    return "stay";
+  }
+  blankSong();
+  say("new song");
+}
+const NOT_SAVED = "NOT SAVED: AGAIN=YES";
+
+function blankSong() {
+  ctl.sureUntil = 0;
+  dropSteps();
+  ctl.busId = null;
+  newSet();
+  goPage(0);
+}
+
+/** Save, and only once it is saved start a new song. A song edited while it was being saved stays. */
+async function saveThenNew() {
+  const first = document.querySelector("[data-sq-save]")?.getAttribute("data-sq-save") !== "version";
+  const said = hasUnsavedChanges() || (first && sessionHasNotes()) ? await saveSong() : "new song";
+  if (!said) return;                            // it did not save, and the screen says so
+  if (hasUnsavedWork()) { say("EDITED: STILL HERE"); return; }
+  blankSong();
+  say(said);                                    // the name it was saved under
+}
+
+const menuItems = (t, name) => (name === "SAVE" ? saveMenu() : fxMenu(t));
+
 /** All a paged list (HOME's, FX's) holds, or null for a button whose list is one page. */
 const longList = (t, name) => (name === "HOME" ? knobPages(t) : name === "FX" ? fxMenu(t) : null);
 const lastListPage = (t, name) => Math.max(0, Math.floor(((longList(t, name)?.length || 1) - 1) / P.LIST_MAX));
 
-/** A knob turned with FX held: along the menu, to be let go on. Back past the first is none of them. */
-function turnFxMenu(t, d) {
-  const h = ctl.hold, all = fxMenu(t);
+/** A knob turned with FX or SAVE held: along the menu, to be let go on. Back past the first is none of them. */
+function turnMenu(t, d) {
+  const h = ctl.hold, all = menuItems(t, h.name);
   let at = all.findIndex(it => it.id === h.pick);
   if (at < 0 && !h.turned) at = all.findIndex(it => it.on);
   h.turned = true;
@@ -1054,6 +1104,7 @@ function holdItems(t, name) {
   const pagesOf = (want) => knobPages(t).map((pg, i) => ({ pg, i })).filter(({ pg }) => want(pg))
     .map(({ pg, i }) => ({ text: pageTitle(pg), on: !ctl.mod && !ctl.arp && knobPage(t).at === i, go: () => goPage(i) }));
   switch (name) {
+    case "SAVE": return saveMenu();
     case "FX": {
       const at = P.LIST_MAX * Math.min(ctl.hold?.page || 0, lastListPage(t, "FX"));
       return fxMenu(t).slice(at, at + P.LIST_MAX);
@@ -1085,6 +1136,7 @@ function goArp(page) {
 /** What a button does on a tap, when it is let go unspent. */
 function tapButton(t, name) {
   switch (name) {
+    case "SAVE": saveSong(); break;
     case "LFO": ctl.arp = false; toggleMod(t); break;
     case "FX": jumpPage(t, IS_FX); break;      // the effects: each stage's pages, then ADD FX
     case "ENV": case "EDIT": jumpPage(t, JUMPS[name]); break;
@@ -1565,10 +1617,14 @@ function onKey(key, down, vel) {
   }
   if (holding("GLO")) { ctl.hold.used = true; if (black >= 0) muteTrack(black); return; }
   if (ctl.hold && LIST_BTNS.includes(ctl.hold.name)) {
-    if (ctl.hold.name === "FX" && ctl.hold.used) return;   // one pick a hold: the menu is gone
+    if (MENU_BTNS.includes(ctl.hold.name) && ctl.hold.used) return;   // one pick a hold: the menu is gone
     const item = white >= 0 ? holdItems(activeTrack(), ctl.hold.name)[white] : null;
     ctl.hold.used = true;                       // whatever was pressed, letting go is no tap
-    if (item) { item.go(); if (!item.add) say(item.text); }
+    if (item) {
+      const r = item.go();
+      if (r === "stay") { ctl.hold.used = false; ctl.hold.at = -Infinity; }
+      else if (!MENU_BTNS.includes(ctl.hold.name) || ctl.hold.name === "FX" && !item.add) say(item.text);
+    }
     return;
   }
   if (holding("SEQ")) ctl.hold.used = true;
@@ -1672,7 +1728,7 @@ function onEncoder(enc, delta) {
   if (h && !ctl.shift) {
     // A button held and a knob turned: HOME resets the knob, GLO is the mixer, SEQ the pattern.
     const t = activeTrack();
-    if (h.name === "FX" && !h.used) { turnFxMenu(t, Math.sign(delta)); return; }
+    if (MENU_BTNS.includes(h.name) && !h.used) { turnMenu(t, Math.sign(delta)); return; }
     if (h.name === "HOME" && enc > 0) { h.used = true; resetKnob(t, knobPage(t).els?.[enc]); return; }
     if (h.name === "GLO" || h.name === "SEQ") {
       h.used = true;
@@ -1785,19 +1841,25 @@ const IS_FX = (pg) => !!pg.row || pg.add === "fx";
 /**
  * SAVE presses the studio's own save button (as vim's :w does): the next
  * version of the open song, or a new song, named for what is in it. How it went
- * is what the button says once it is done (`data-sq-said`).
+ * is what the button says once it is done (`data-sq-said`), and what this
+ * resolves to: null when it was not saved.
+ * @returns {Promise<string|null>}
  */
 function saveSong() {
   const btn = /** @type {HTMLButtonElement|null} */ (document.querySelector("[data-sq-save]"));
-  if (!btn || btn.disabled) { say(btn ? "saving" : "sign in to save"); return; }
+  if (!btn || btn.disabled) { say(btn ? "saving" : "sign in to save"); return Promise.resolve(null); }
   btn.click();
   say("saving");
   const t0 = performance.now();
-  const look = () => {
-    if (btn.disabled && performance.now() - t0 < 30000) { setTimeout(look, 150); return; }
-    say(btn.disabled ? "still saving" : (btn.dataset.sqSaid || "saved").replace(" · ", ", "));   // the panel has no ·
-  };
-  setTimeout(look, 150);
+  return new Promise((done) => {
+    const look = () => {
+      if (btn.disabled && performance.now() - t0 < 30000) { setTimeout(look, 150); return; }
+      const said = btn.disabled ? "still saving" : (btn.dataset.sqSaid || "saved").replace(" · ", ", ");   // the panel has no ·
+      say(said);
+      done(btn.disabled || said === "not saved" ? null : said);
+    };
+    setTimeout(look, 150);
+  });
 }
 
 /** Whether the page showing is one of a shortcut button's. */
@@ -1834,9 +1896,9 @@ function onButton(btn, down) {
     // The page buttons act when they are let go: a tap, unless the hold was spent.
     const h = ctl.hold;
     if (h?.name !== name) return;
-    const pick = h.pick && !h.used ? fxMenu(t).find(it => it.id === h.pick) : null;
+    const pick = h.pick && !h.used ? menuItems(t, h.name).find(it => it.id === h.pick) : null;
     ctl.hold = null;
-    if (pick) { pick.go(); if (!pick.add) say(pick.text); return; }
+    if (pick) { pick.go(); if (name === "FX" && !pick.add) say(pick.text); return; }
     if (!h.used && performance.now() - h.at < 2 * HOLD_MS) tapButton(t, name);
     return;
   }
@@ -1850,7 +1912,6 @@ function onButton(btn, down) {
   switch (name) {
     case "PLAY": document.getElementById("play")?.click(); break;
     case "REC": toggleRecord(); break;   // not a click: the button is disabled on a phone
-    case "SAVE": saveSong(); break;
     case "OCT-": case "OCT+": {
       const d = name === "OCT+" ? 1 : -1;
       if (holding("HOME") || (holding("FX") && !ctl.hold.used)) {
@@ -2008,7 +2069,7 @@ function paintLeds(t) {
     SCENE_BTNS.forEach((n, i) => { if (state._muteScene === i) btn.add(B[n]); else if (state.muteScenes?.[i]) midBtn.add(B[n]); });
   } else {
     if (state.playing) btn.add(state.kbdRecord ? B.PLAY : P.LED_PLAY_GREEN); else dimBtn.add(B.PLAY);
-    for (const n of ["SEQ", "FX", "ENV", "EDIT", "GLO", "HOME", "ARP", "LFO"]) dimBtn.add(B[n]);
+    for (const n of ["SEQ", "FX", "ENV", "EDIT", "GLO", "HOME", "ARP", "LFO", "SAVE"]) dimBtn.add(B[n]);
     if (mode === "steps") btn.add(B.SEQ);
     if (state.fill || onJump(t, "EDIT")) btn.add(B.EDIT);
     if (mode === "throws" || (here && IS_FX(here))) btn.add(B.FX); else if (fxRows(t).length) midBtn.add(B.FX);
@@ -2041,7 +2102,7 @@ function paintLeds(t) {
     // the mixer: a black key lit is a track that is heard
     P.BLACK_KEYS.forEach((k, i) => { if (list[i]) (list[i].muted ? dimKeys : keys).add(k); });
   } else if (ctl.hold && LIST_BTNS.includes(ctl.hold.name)) {
-    if (!(holding("FX") && ctl.hold.used)) holdItems(t, ctl.hold.name).forEach((it, i) => (it.on || (it.id && it.id === ctl.hold.pick) ? keys : it.add ? dimKeys : midKeys).add(P.WHITE_KEYS[i]));
+    if (!(MENU_BTNS.includes(ctl.hold.name) && ctl.hold.used)) holdItems(t, ctl.hold.name).forEach((it, i) => (it.on || (it.id && it.id === ctl.hold.pick) ? keys : it.add ? dimKeys : midKeys).add(P.WHITE_KEYS[i]));
   } else if (mode === "throws") {
     P.WHITE_KEYS.forEach((k, i) => (ctl.thrown.has(k) ? keys : i < 8 ? midKeys : dimKeys).add(k));
     for (const k of P.BLACK_KEYS) (ctl.throwFill === k ? keys : dimKeys).add(k);
@@ -2106,6 +2167,11 @@ function overlay(t) {
   }
   if (listOpen()) {
     const items = holdItems(t, ctl.hold.name);
+    if (ctl.hold.name === "SAVE") {
+      const it = items.find(x => x.id === ctl.hold.pick);
+      return { kind: P.LIST.KEYS, title: "SAVE: KEY OR TURN", cursor: items.indexOf(it), items,
+        foot: sureOpen() && hasUnsavedWork() && (!it || it.id === "new") ? NOT_SAVED : it ? it.foot : "PRESS A KEY OR TURN" };
+    }
     if (ctl.hold.name === "FX") {
       const { pick, turned } = ctl.hold, n = lastListPage(t, "FX") + 1, it = items.find(x => x.id === pick);
       return { kind: P.LIST.KEYS, title: `FX: EDIT, + ADDS${n > 1 ? ` ${Math.min(ctl.hold.page || 0, n - 1) + 1}/${n}` : ""}`,

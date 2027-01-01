@@ -270,8 +270,11 @@ on Android and iOS Safari does not.
   A white key picks, once a hold; any encoder moves a cursor (`hold.pick`, by
   id, so a peer's edit cannot shift it) that is acted on when FX is let go,
   and back past the first is none. A second copy of a stage is the ADD FX
-  page's. HOME held is every page, and a
-  knob turned resets it (`resetKnob`, its `defaultValue`); GLO held is the
+  page's. SAVE held is the other menu (`MENU_BTNS`, `saveMenu`): save, save
+  then new, or new. `startNew` is `newSet` without its dialog, so over
+  `hasUnsavedWork` it has to be picked twice (`SURE_MS`); `saveThenNew` blanks
+  only once the save is in and nothing was edited meanwhile. HOME held is
+  every page, and a knob turned resets it (`resetKnob`, its `defaultValue`); GLO held is the
   mixer (`mixPage`, black keys mute); SEQ held is the other key mode
   (`keyMode`) with `patternPage`'s length / shift / copy / swing; SEL held is
   `shiftMap` drawn as a legend. What is over the knobs is one function,

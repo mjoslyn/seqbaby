@@ -906,7 +906,7 @@ export const STARTER_TRACKS = [
 ];
 
 /** Is there anything written in this session? */
-function sessionHasNotes() {
+export function sessionHasNotes() {
   return state.tracks.some(t => (t.patterns || []).some(p => p?.steps?.some(Boolean)));
 }
 
