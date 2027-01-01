@@ -1,5 +1,5 @@
 // ---- The worklet stages, as data ---------------------------------------------
-// Twelve rack stages share one path through the app (workletStages.js): each is
+// Thirteen rack stages share one path through the app (workletStages.js): each is
 // an AudioWorklet node inside the rack's linear wet/dry crossfade, every knob a
 // 0..1 k-rate AudioParam, every select a message. What each one IS lives here,
 // once: its knobs (default, label, what it does), its selects, whether it takes
@@ -13,16 +13,32 @@
 // keys ("tapestop#2") parse them with [a-z]+.
 
 export const WORKLET_STAGE_SPECS = {
+  distortion: {
+    label: "distortion", color: "#ff8a80",
+    tip: "the distortion early 2000s sequencers came with: five models, from a soft crunch to all-out evil",
+    knobs: {
+      input:   [0.875, "input",   "how much of the track goes in, -24 to 0 dB. Less in is less distortion"],
+      drive:   [0.25,  "drive",   "the amount of distortion. The level is made up as it goes, so it gets dirtier more than louder"],
+      contour: [0.25,  "contour", "a lowpass with a slight peak after the distortion: zero is all the fizz, up is darker and woollier"],
+      output:  [0.875, "output",  "the output level, -24 to 0 dB"],
+    },
+    selects: {
+      model: [["soft", "crunchy", "dirty", "wracky", "evil"], "crunchy", "model",
+        "five circuits: soft rounds off, crunchy leans to one side like a tube, dirty clips flat, wracky folds the wave back on itself, evil adds an octave and tears"],
+      shape: [["linear", "non-linear 1", "non-linear 2"], "non-linear 1", "shape",
+        "how much of the signal the distortion reaches: linear leaves the quiet parts be, non-linear 1 and 2 pull them up into it, 2 the strongest"],
+    },
+  },
   overdrive: {
     label: "overdrive", color: "#e57373",
     tip: "a small guitar amp in a box, after the overdrive early 2000s sequencers came with: six styles, a three-band tone and a speaker",
     knobs: {
-      drive:  [0.52, "drive",  "how hard the amp is pushed. The level is made up as it goes, so it gets dirtier more than louder"],
+      drive:  [0.46, "drive",  "how hard the amp is pushed. The level is made up as it goes, so it gets dirtier more than louder"],
       bass:   [0.5,  "bass",   "the bottom after the drive, fifteen dB either way"],
       mid:    [0.5,  "mid",    "the middle after the drive, fifteen dB either way"],
       hi:     [0.5,  "hi",     "the top after the drive, fifteen dB either way"],
-      input:  [0.5,  "input",  "the level going into the amp, sixteen dB either way: down cleans it up"],
-      output: [0.5,  "output", "the level coming out, sixteen dB either way"],
+      input:  [0.5,  "input",  "the level going into the amp, fifteen dB either way: down cleans it up"],
+      output: [0.5,  "output", "the level coming out, fifteen dB either way"],
     },
     selects: {
       style: [["magic od", "smooth", "crunch", "bite", "heavy", "blown"], "magic od", "style",
@@ -250,6 +266,8 @@ export const TAPEECHO_HEADS = {
 /** The flanger's two delay ranges, in seconds, and how much of each a full
  *  sweep covers (a doubler that swept its whole range would be a siren). */
 export const FLANGER_RANGES = { flange: [0.00035, 0.012, 1], double: [0.012, 0.05, 0.15] };
+/** The distortion's contour lowpass: Hz at full, and how many times that at zero. */
+export const DISTORTION_CONTOUR = [500, 36];
 /** The sweep's speed in Hz at a knob position: the knob it always had. */
 export const flangerHz = (v) => 0.05 + 3.95 * Math.min(1, Math.max(0, Number(v) || 0));
 export const pickFrom = (list, v) => list[Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * (list.length - 1))];

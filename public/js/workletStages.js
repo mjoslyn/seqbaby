@@ -1,5 +1,5 @@
-// ---- The worklet stages: one path into the rack for twelve effects -------------
-// overdrive, tape stop, pump, resonator, harmonizer, ott, flanger, granulator, rotary, tape echo, shimmer, talk box. What
+// ---- The worklet stages: one path into the rack for thirteen effects -------------
+// distortion, overdrive, tape stop, pump, resonator, harmonizer, ott, flanger, granulator, rotary, tape echo, shimmer, talk box. What
 // each one is (knobs, selects, clock, notes) is fxStageSpecs.js; their DSP is
 // stageSources.js. This is the browser half: registering the processors (one
 // Blob URL for all of them), building a stage's node, the select messages, the
@@ -75,8 +75,9 @@ const degName = (d) => {
 
 /** `(value, config) -> text` for the knobs that read out in units; the rest read as a percent. */
 export const STAGE_READOUTS = {
+  distortion: { input: (v) => db(Number(v) - 0.5, 24), output: (v) => db(Number(v) - 0.5, 24) },
   overdrive: {
-    bass: (v) => db(v, 30), mid: (v) => db(v, 30), hi: (v) => db(v, 30), input: (v) => db(v, 32), output: (v) => db(v, 32),
+    bass: (v) => db(v, 30), mid: (v) => db(v, 30), hi: (v) => db(v, 30), input: (v) => db(v, 30), output: (v) => db(v, 30),
   },
   tapestop: {
     every: (v) => { const b = pickFrom(TAPESTOP_EVERY, v); return b ? `${b} bar${b === 1 ? "" : "s"}` : "off"; },

@@ -486,7 +486,7 @@ test("overdrive: bass, mid, hi, output and the speaker", () => {
     assert.ok(Math.abs(up - 12) < 1.5 && Math.abs(down + 12) < 1.5, `${k} ${up} ${down}`);
     assert.ok(Math.abs(lvl(other, { [k]: 0.9 }) - lvl(other, {})) < 2, `${k} leaves ${other} alone`);
   }
-  assert.ok(Math.abs(lvl(440, { output: 0.25 }) - lvl(440, {}) + 8) < 0.2, "output");
+  assert.ok(Math.abs(lvl(440, { output: 0.25 }) - lvl(440, {}) + 7.5) < 0.2, "output");
   const cab = (hz) => lvl(hz, {}, { speaker: "on" }) - lvl(hz, {});
   assert.ok(cab(10000) < -18 && cab(30) < -8 && Math.abs(cab(440)) < 2, `${cab(10000)} ${cab(30)} ${cab(440)}`);
 });
@@ -511,4 +511,68 @@ test("overdrive: no latency to comb the dry, little aliasing, dies, and swaps st
     at: (now, p) => { if (!sent && now > 0.3) { sent = true; send(p, { type: "set", set: { style: "crunch", speaker: "on" } }); } },
   }).L;
   assert.ok(jump(moved) < still * 1.6, `swap ${jump(moved)} against ${still}`);
+});
+
+const DIST_MODELS = WORKLET_STAGE_SPECS.distortion.selects.model[0];
+const distort = (sel, knobs, secs = 0.6, feed = sine(220, 0.16)) => render("distortion", make("distortion", sel), secs, feed, { input: 1, output: 1, contour: 0, ...knobs });
+const HD = (a, n) => tone(a, 220 * n, SR * 0.3, SR * 0.6) / tone(a, 220, SR * 0.3, SR * 0.6);
+
+test("distortion: five different models, all near one level", () => {
+  const ref = 0.16 * Math.SQRT1_2, prints = [];
+  for (const model of DIST_MODELS) {
+    for (const drive of [0, 0.3, 0.6, 1]) for (const shape of ["linear", "non-linear 2"]) {
+      const d = db(rms(distort({ model, shape }, { drive }).L, SR * 0.3) / ref);
+      assert.ok(Math.abs(d) < 2, `${model} ${shape} drive ${drive}: ${d.toFixed(1)}dB`);
+    }
+    const a = distort({ model }, { drive: 0.5 }).L;
+    prints.push([2, 3, 4, 5].map((n) => HD(a, n)));
+  }
+  for (let i = 0; i < 5; i++) for (let j = 0; j < i; j++) {
+    const far = Math.max(...prints[i].map((v, k) => Math.abs(v - prints[j][k])));
+    assert.ok(far > 0.03, `${DIST_MODELS[i]} is not ${DIST_MODELS[j]}: ${far}`);
+  }
+  assert.ok(HD(distort({ model: "soft", shape: "linear" }, { drive: 0 }).L, 3) < 0.02, "soft with no drive is clean");
+});
+
+test("distortion: drive, shape, input, contour and output do what they say", () => {
+  const soft = (k, shape = "linear") => distort({ model: "soft", shape }, k).L;
+  assert.ok(HD(soft({ drive: 0.8 }), 3) > 2 * HD(soft({ drive: 0.3 }), 3), "drive");
+  const sh = ["linear", "non-linear 1", "non-linear 2"].map((s) => HD(soft({ drive: 0.3 }, s), 3));
+  assert.ok(sh[0] < sh[1] && sh[1] < sh[2], `shape ${sh}`);
+  assert.ok(HD(soft({ drive: 0.5, input: 0.3 }), 3) < 0.5 * HD(soft({ drive: 0.5 }), 3), "input");
+  assert.ok(HD(soft({ drive: 0.8, contour: 0.9 }), 9) < 0.3 * HD(soft({ drive: 0.8 }), 9), "contour");
+  const o = db(rms(soft({ output: 0.5 }), SR * 0.3) / rms(soft({ output: 1 }), SR * 0.3));
+  assert.ok(Math.abs(o + 12) < 0.2, `output ${o}`);
+});
+
+test("distortion: no latency to comb the dry, little aliasing, dies, and swaps model without a click", () => {
+  const { L } = distort({ model: "soft" }, { drive: 0 }, 0.1, (i) => (i === 1000 ? 0.05 : 0));
+  let top = 0; for (let i = 0; i < L.length; i++) if (Math.abs(L[i]) > Math.abs(L[top])) top = i;
+  assert.ok(top >= 1000 && top <= 1003, `peak at ${top}`);
+  // 5kHz clipped flat: its ninth harmonic folds to 3000 at 48k
+  const a = distort({ model: "dirty" }, { drive: 0.6 }, 0.6, sine(5000, 0.16)).L;
+  const alias = db(tone(a, 3000, SR * 0.3, SR * 0.6) / tone(a, 5000, SR * 0.3, SR * 0.6));
+  assert.ok(alias < -40, `alias ${alias.toFixed(1)}dB`);
+  for (const model of DIST_MODELS) {
+    const t = distort({ model, shape: "non-linear 2" }, { drive: 1 }, 2, (i) => (i < SR / 2 ? sine(110, 0.9)(i) : 0));
+    assert.ok(bounded(t.L, t.R), model);
+    assert.equal(rms(t.L, 1.5 * SR), 0, `${model} silent after the note`);
+  }
+  const jump = (x) => { let m = 0; for (let i = SR * 0.2 | 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i] - x[i - 1])); return m; };
+  const still = Math.max(...["soft", "crunchy"].map((model) => jump(distort({ model }, { drive: 0.3 }).L)));
+  let sent = false;
+  const moved = render("distortion", make("distortion", { model: "soft" }), 0.6, sine(220, 0.16), { drive: 0.3, input: 1, output: 1, contour: 0 }, {
+    at: (now, p) => { if (!sent && now > 0.3) { sent = true; send(p, { type: "set", set: { model: "crunchy" } }); } },
+  }).L;
+  assert.ok(jump(moved) < still * 1.5, `swap ${jump(moved)} against ${still}`);
+});
+
+test("distortion and overdrive: evil and blown keep their octave however hard they are pushed", () => {
+  for (const drive of [0.25, 0.5, 1]) {
+    for (const shape of ["linear", "non-linear 2"]) {
+      assert.ok(HD(distort({ model: "evil", shape }, { drive }).L, 2) > 0.25, `evil ${shape} ${drive}`);
+      assert.ok(HD(distort({ model: "dirty", shape }, { drive }).L, 2) < 0.05, `dirty ${shape} ${drive}`);
+    }
+    assert.ok(H(od({ style: "blown" }, { drive }).L, 2) > 0.25, `blown ${drive}`);
+  }
 });

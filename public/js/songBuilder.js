@@ -1077,7 +1077,7 @@ const FX_SELECT = {
 };
 /**
  * An fx rack stage. `stage` is one of FX_STAGES (gain, vinyl, cassette, fuzz,
- * overdrive, ringmod, shaper, crush, autowah, chorus, phaser, flanger, pitchshift, vocoder, repeat, fuzzgun, prism, nam, granulator, pan, delay, tapeecho,
+ * distortion, overdrive, ringmod, shaper, crush, autowah, chorus, phaser, flanger, pitchshift, vocoder, repeat, fuzzgun, prism, nam, granulator, pan, delay, tapeecho,
  * reverb, or amp), or a COPY of one, "<stage>#<n>" with n from 2 ("delay#2"),
  * which is made if it is not there; `settings` its controls, or null to take a
  * copy off (with its LFOs and lanes). A stage is on when its level is off its
