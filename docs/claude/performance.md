@@ -42,9 +42,11 @@ down, they do not stack). The button is lit while any of them is on
   show.
 - **On a phone the track bar shows too** (chips and `compact`; `#perf` stays in the
   live menu), sticky under the transport, scrolling sideways. And the
-  transport folds to one row (play, set, tempo, swing) once the page has
-  scrolled (`body.sq-scrolled`, trackBar.js's `watchScroll`, thresholds 140 /
-  24 apart because folding shortens the page). The status line shows on a
+  transport gets shorter once the page has scrolled (`body.sq-scrolled`,
+  trackBar.js's `watchScroll`, thresholds 140 / 24 apart because folding
+  shortens the page): play, set, tempo and swing on a low row, with the icon
+  row (undo, scale, session ... live) kept in reach under it, or beside it on
+  a phone held sideways. The status line shows on a
   phone only when it is an error.
 - **In the groove view on desktop the cluster is in the track bar**
   (`trackBar.js`, `#track-bar`, pinned under the pattern bar at

@@ -5809,20 +5809,13 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
      shows when it has an error to report. */
   .sq-transport .sq-status:not(.is-err) { display: none; }
   /* Scrolled (body.sq-scrolled, trackBar.js): play, set, tempo and swing on
-     one short row; the icon row comes back at the top of the page. */
+     one short row, with the icon row (undo to live) still under it. */
   body.sq-scrolled .sq-transport { padding-top: 4px; padding-bottom: 4px; }
-  body.sq-scrolled .sq-transport .sq-history,
-  body.sq-scrolled .sq-transport #chord-menu-btn,
-  body.sq-scrolled .sq-transport #metronome,
-  body.sq-scrolled .sq-transport #pattern-menu-btn,
-  body.sq-scrolled .sq-transport #perf-menu-btn,
-  body.sq-scrolled .sq-transport #clip-pad-btn,
-  body.sq-scrolled .sq-transport #macro-pads,
   body.sq-scrolled .sq-transport .sq-logo,
   body.sq-scrolled .sq-transport .sq-status { display: none !important; }
   body.sq-scrolled .sq-transport button.sq-play { min-height: 40px; height: 40px; }
   body.sq-scrolled .sq-transport .sq-bpm-dial,
-  body.sq-scrolled .sq-transport .sq-field:has(#swing) { flex-direction: row; align-items: center; gap: 6px; }
+  body.sq-scrolled .sq-transport .sq-field:has(#swing) { flex-direction: row; align-items: center; gap: 6px; height: 40px; }
   body.sq-scrolled .sq-transport .sq-knob { --knob-size: 30px; }
 
   /* ---- compact tracks on a phone: every card but the open one is a line of
@@ -5863,4 +5856,9 @@ body.sq-playing .sq-pad__clip.is-now::after { content: ""; position: absolute; l
   .sq-track-bar__compact { height: 34px; min-height: 0; }
   body.sq-scrolled .sq-transport button.sq-play { min-height: 34px; height: 34px; }
   body.sq-scrolled .sq-transport .sq-knob { --knob-size: 26px; }
+}
+/* On its side there is room for the icon row beside play: one line for both
+   (the ::before is the line break between them). */
+@media (min-width: 790px) and (max-height: 500px) and (pointer: coarse) {
+  body.sq-scrolled .sq-transport::before { display: none; }
 }

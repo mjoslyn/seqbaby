@@ -19,7 +19,7 @@
 // select, a row's own fold button); the fold button on the open card shuts it.
 // The shape is all style.css's (`body.sq-compact`, `.sq-track.is-open`).
 // And on a phone, `body.sq-scrolled` once the page has moved, which the
-// stylesheet reads to draw the transport as one short row.
+// stylesheet reads to draw the transport shorter.
 //
 // The buttons are skins: each `.click()`s the track's own, so one piece of
 // code owns what mute and solo mean (bus mute, noise beds, a drone's latch),
@@ -151,7 +151,7 @@ function sync() {
   paintCompact();
 }
 
-/** A phone's transport folds to one row once the page has scrolled. The two
+/** A phone's transport gets shorter once the page has scrolled. The two
  *  thresholds are apart because folding it shortens the page under the finger. */
 function watchScroll() {
   let on = false;
