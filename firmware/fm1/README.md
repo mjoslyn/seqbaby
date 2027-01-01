@@ -128,8 +128,7 @@ directory and keeps the package as an artifact.
 It runs the tests, builds the package with that version, and publishes it as
 the release `fm1-vX.Y` with its SHA-256 and the firmware's commits since the
 last one. It refuses a version already released and any branch but `main`.
-Nothing is released on a push. To try the build alone, run `fm-1 firmware`
-with its `release` box ticked: an artifact, and nothing published.
+Nothing is released on a push, but every firmware push tries the release build.
 
 ## Flash
 

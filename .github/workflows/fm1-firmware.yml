@@ -1,8 +1,8 @@
 # seqbaby's controller firmware for the M-VAVE FM-1 (firmware/fm1): the host
 # simulator's tests, then the device build, with the package (.fwsc) kept as an
-# artifact. Only runs when the firmware changes, or by hand. With `release` on it
-# builds the package as a release's (its version and identity) and still publishes
-# nothing: that is fm1-release.yml, which calls this one.
+# artifact. Only runs when the firmware changes, or by hand. fm1-release.yml
+# calls it with `release` on, for a package with a release's version and identity;
+# any other run tries that build too, and keeps the dev one. Nothing is published here.
 name: fm-1 firmware
 
 on:
@@ -11,11 +11,6 @@ on:
       - "firmware/fm1/**"
       - ".github/workflows/fm1-firmware.yml"
   workflow_dispatch:
-    inputs:
-      release:
-        description: "Build it as a release would be (a dry run: nothing is published)"
-        type: boolean
-        default: false
   workflow_call:
     inputs:
       release:
@@ -62,9 +57,11 @@ jobs:
         env:
           RELEASE: ${{ inputs.release }}
         run: |
-          if [ "$RELEASE" = true ]; then
-            python3 platform/tools/build.py app --release "$(./version.sh)"
-          else
+          v=$(./version.sh)
+          python3 platform/tools/build.py app --release "$v"
+          test -f "app/build/seqbaby-$v.fwsc"
+          if [ "$RELEASE" != true ]; then
+            rm "app/build/seqbaby-$v.fwsc"
             python3 platform/tools/build.py app
           fi
 
