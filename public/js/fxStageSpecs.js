@@ -41,8 +41,8 @@ export const WORKLET_STAGE_SPECS = {
       output: [0.5,  "output", "the level coming out, fifteen dB either way"],
     },
     selects: {
-      style: [["magic od", "smooth", "crunch", "bite", "heavy", "blown"], "magic od", "style",
-        "six amps: magic od has a vocal mid hump, smooth is round, crunch leans like a tube, bite clips flat and tight, heavy is two stages, blown is a torn speaker"],
+      style: [["vocal", "smooth", "crunch", "bite", "heavy", "blown"], "vocal", "style",
+        "six amps: vocal has a hump in the mids, like a mouth, smooth is round, crunch leans like a tube, bite clips flat and tight, heavy is two stages, blown is a torn speaker"],
       speaker: [["on", "off"], "on", "speaker", "the speaker cabinet after the amp: on rolls off the fizz and the rumble, off is the bare amp, bright and raw"],
     },
   },

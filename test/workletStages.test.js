@@ -469,8 +469,8 @@ test("overdrive: six different styles near one level, drive and input", () => {
       const d = db(rms(od({ style }, { drive }).L, SR * 0.3) / ref);
       assert.ok(Math.abs(d) < 5, `${style} drive ${drive}: ${d.toFixed(1)}dB`);
     }
-    prints.push([2, 3, 4, 5].map((n) => H(od({ style }, { drive: 0.5 }).L, n)));
-    assert.ok(H(od({ style: "smooth" }, { drive: 0.8 }).L, 3) > 2 * H(od({ style: "smooth" }, { drive: 0.2 }).L, 3), "drive");
+    prints.push([0.2, 0.5].flatMap((drive) => { const a = od({ style }, { drive }).L; return [2, 3, 4, 5].map((n) => H(a, n)); }));
+    assert.ok(H(od({ style: "smooth" }, { drive: 0.8 }).L, 3) > 2 * H(od({ style: "smooth" }, { drive: 0 }).L, 3), "drive");
   }
   for (let i = 0; i < OD_STYLES.length; i++) for (let j = 0; j < i; j++) {
     const far = Math.max(...prints[i].map((v, k) => Math.abs(v - prints[j][k])));
@@ -522,7 +522,7 @@ test("distortion: five different models, all near one level", () => {
   for (const model of DIST_MODELS) {
     for (const drive of [0, 0.3, 0.6, 1]) for (const shape of ["linear", "non-linear 2"]) {
       const d = db(rms(distort({ model, shape }, { drive }).L, SR * 0.3) / ref);
-      assert.ok(Math.abs(d) < 2, `${model} ${shape} drive ${drive}: ${d.toFixed(1)}dB`);
+      assert.ok(Math.abs(d) < 5, `${model} ${shape} drive ${drive}: ${d.toFixed(1)}dB`);
     }
     const a = distort({ model }, { drive: 0.5 }).L;
     prints.push([2, 3, 4, 5].map((n) => HD(a, n)));
@@ -531,15 +531,15 @@ test("distortion: five different models, all near one level", () => {
     const far = Math.max(...prints[i].map((v, k) => Math.abs(v - prints[j][k])));
     assert.ok(far > 0.03, `${DIST_MODELS[i]} is not ${DIST_MODELS[j]}: ${far}`);
   }
-  assert.ok(HD(distort({ model: "soft", shape: "linear" }, { drive: 0 }).L, 3) < 0.02, "soft with no drive is clean");
+  assert.ok(HD(distort({ model: "soft", shape: "linear" }, { drive: 0 }).L, 3) < 0.08, "soft with no drive is nearly clean");
 });
 
 test("distortion: drive, shape, input, contour and output do what they say", () => {
   const soft = (k, shape = "linear") => distort({ model: "soft", shape }, k).L;
-  assert.ok(HD(soft({ drive: 0.8 }), 3) > 2 * HD(soft({ drive: 0.3 }), 3), "drive");
-  const sh = ["linear", "non-linear 1", "non-linear 2"].map((s) => HD(soft({ drive: 0.3 }, s), 3));
+  assert.ok(HD(soft({ drive: 0.5 }), 3) > 2 * HD(soft({ drive: 0 }), 3), "drive");
+  const sh = ["linear", "non-linear 1", "non-linear 2"].map((s) => HD(soft({ drive: 0 }, s), 3));
   assert.ok(sh[0] < sh[1] && sh[1] < sh[2], `shape ${sh}`);
-  assert.ok(HD(soft({ drive: 0.5, input: 0.3 }), 3) < 0.5 * HD(soft({ drive: 0.5 }), 3), "input");
+  assert.ok(HD(soft({ drive: 0.2, input: 0.3 }), 3) < 0.5 * HD(soft({ drive: 0.2 }), 3), "input");
   assert.ok(HD(soft({ drive: 0.8, contour: 0.9 }), 9) < 0.3 * HD(soft({ drive: 0.8 }), 9), "contour");
   const o = db(rms(soft({ output: 0.5 }), SR * 0.3) / rms(soft({ output: 1 }), SR * 0.3));
   assert.ok(Math.abs(o + 12) < 0.2, `output ${o}`);
@@ -574,5 +574,39 @@ test("distortion and overdrive: evil and blown keep their octave however hard th
       assert.ok(HD(distort({ model: "dirty", shape }, { drive }).L, 2) < 0.05, `dirty ${shape} ${drive}`);
     }
     assert.ok(H(od({ style: "blown" }, { drive }).L, 2) > 0.25, `blown ${drive}`);
+  }
+});
+
+test("distortion: at rest it is plainly dirty, on a quiet track too", () => {
+  for (const model of DIST_MODELS) {
+    const a = render("distortion", make("distortion", { model }), 0.6, sine(440, 0.05)).L;
+    const dirt = Math.hypot(...[2, 3, 4, 5].map((n) => HD(a, n)));
+    assert.ok(dirt > 0.18, `${model} ${dirt}`);
+  }
+});
+
+test("distortion and overdrive: a synth bass comes out with more edge, not only louder", () => {
+  // A resonant-ish falling saw: highs against the whole, wet and dry.
+  let ph = 0, lp = 0, lp2 = 0;
+  const x = new Float32Array(SR);
+  for (let i = 0; i < SR; i++) {
+    const t = (i % 12000) / SR, a = 1 - Math.exp(-2 * Math.PI * (300 + 2200 * Math.exp(-t * 14)) / SR);
+    ph = (ph + 65 / SR) % 1; lp += (2 * ph - 1 - lp) * a; lp2 += (lp - lp2) * a; x[i] = 0.1 * lp2 * Math.exp(-t * 5);
+  }
+  const top = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  for (let i = 0; i < SR; i++) x[i] *= 0.1 / top;
+  const edge = (a) => { let h = 0, e = 0, p = 0; const c = 1 - Math.exp(-2 * Math.PI * 2000 / SR); for (let i = 0; i < SR; i++) { p += (a[i] - p) * c; h += (a[i] - p) ** 2; e += a[i] ** 2; } return db(Math.sqrt(h / e)); };
+  const dry = edge(x);
+  for (const [key, sel] of [["distortion", "model"], ["overdrive", "style"]]) for (const v of WORKLET_STAGE_SPECS[key].selects[sel][0]) {
+    const more = edge(render(key, make(key, { [sel]: v }), 1, (i) => x[i] ?? 0).L) - dry;
+    assert.ok(more > 1, `${key} ${v}: ${more.toFixed(1)}dB`);
+  }
+});
+
+test("distortion and overdrive: as loud out as in, a quiet track or a hot one", () => {
+  for (const [key, sel] of [["distortion", "model"], ["overdrive", "style"]]) for (const v of WORKLET_STAGE_SPECS[key].selects[sel][0]) for (const amp of [0.04, 0.15, 0.5]) {
+    const a = render(key, make(key, { [sel]: v }), 0.6, sine(440, amp)).L;
+    const d = db(rms(a, SR * 0.3) / (amp * Math.SQRT1_2));
+    assert.ok(Math.abs(d) < 6, `${key} ${v} at ${amp}: ${d.toFixed(1)}dB`);
   }
 });

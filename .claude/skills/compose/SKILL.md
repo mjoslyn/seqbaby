@@ -461,12 +461,12 @@ rhythm, or leave it out.
   on `fx.fuzzgun` from 0 to 1 is a burst on one bar.
 - `distortion`: harsher than overdrive. `model` "soft" warms, "crunchy" for
   bass and leads, "dirty" for drums, "wracky" folds (metallic, moves with
-  `drive`), "evil" adds an octave. `drive` 0.25 crunch, 0.5 thick, 0.8+ a wall;
+  `drive`), "evil" adds an octave. `drive` 0 warm, 0.25 plainly dirty, 0.5+ a wall;
   `shape` "non-linear 2" for the most; `contour` up takes the fizz off. wet
   0.3..0.5 keeps the low end of the dry track.
 - `overdrive`: a small guitar amp, for a bass, a lead or a drum bus. `style`
-  "magic od" (vocal mids), "smooth", "crunch", "bite" (tight, flat clip),
-  "heavy", "blown" (torn, an octave up); `drive` 0.3 warm, 0.5 crunch, 0.8+ a
+  "vocal" (humped mids), "smooth", "crunch", "bite" (tight, flat clip),
+  "heavy", "blown" (torn, an octave up); `drive` 0.1 warm, 0.45 crunch, 0.7+ a
   wall; `bass` / `mid` / `hi` rest at 0.5; `speaker` "off" for raw and bright.
   wet 0.3..0.5 keeps the low end of the dry track.
 - `tapestop`: `every` 0.5 is every 2 bars, 0.75 every 4, ending on the bar

@@ -117,18 +117,19 @@ const descriptors = `
   }`;
 const J = JSON.stringify;
 
-// ---- distortion ---.*?(?=// ---- tape stop ---)','''// ---- distortion -----------------------------------------------------------------
+// ---- distortion -----------------------------------------------------------------
 // After the Distortion (Steinberg / Spectral Design) of Cubase's VST and SX
 // days: its controls, ranges and defaults, and its five factory presets, which
 // its manual says are algorithms and not settings, so they are a select here.
 // The circuits are our own.
 //
-// - It runs at four times the rate. The way up is a straight line between
+// - It runs at eight times the rate: pushed this hard, four still folds back. The way up is a straight line between
 //   samples and the way down a 4-pole Butterworth, not a linear-phase FIR: the
 //   rack mixes the dry track beside this node, and a dozen samples of latency
 //   would comb it in the mids.
-// - The level is made up from what the curve does to a REF-sized sine, worked
-//   out when a control moves, so every model comes out about as loud.
+// - The level is made up from what the curve does to a sine as loud as the
+//   track, so it comes out about as loud as it went in, a quiet track or a hot
+//   one, whatever the model and the drive.
 // - A change of model or shape dips to silence, swaps and comes back (a few
 //   ms), or the jump between two curves would click.
 const DISTORTION = `{
@@ -137,17 +138,21 @@ const CONTOUR = ${J(DISTORTION_CONTOUR)};
 const MODELS = ${J(WORKLET_STAGE_SPECS.distortion.selects.model[0])};
 const SHAPES = ${J(WORKLET_STAGE_SPECS.distortion.selects.shape[0])};
 const LIFT = [0, 3, 9];
-const OS = 4, REF = 0.16;
+// How much of what is under 500Hz is held out of each curve: a bass note left
+// whole takes all the clip for itself, and only comes out louder.
+const CUT = [0.6, 0.85, 0.75, 0.5, 0.6];
+const TRIM = [1, 1, 1, 0.6, 0.7];   // the folds sound louder than they measure
+const OS = 8, UP = 1.5;
 const BQ = [0.541196100146197, 1.306562964876377];   // 4-pole Butterworth
-const TB = Math.tanh(0.45);
 // Every curve is 0 at 0, so silence in is silence out. The last one turns the
 // lower half of the wave up (the octave), and comes up to it slowly: squared
 // off first, both halves would just be a pulse.
 const CURVES = [
-  (u) => Math.tanh(u),
-  (u) => Math.tanh(1.3 * u + 0.45) - TB,
+  (u) => Math.tanh(u) + 0.15 * Math.asinh(u),   // never quite flattens
+  // one side early, the other late, and it keeps giving: even harmonics at any drive
+  (u) => (u > 0 ? Math.tanh(2 * u) + 0.2 * Math.asinh(u) : Math.tanh(0.7 * u)),
   (u) => clamp(1.2 * u, -1, 1),
-  (u) => Math.sin(8 * Math.tanh(u / 5)),
+  (u) => Math.sin(2.4 * Math.asinh(u)),
   (u) => { const v = Math.asinh(u / 2) / 4; return Math.tanh(1.5 * (v + 1.8 * Math.abs(v))); },
 ];
 // The shape: a curve through 0 and 1 that lifts what is under 1.
@@ -159,18 +164,20 @@ class Distortion extends StageBase {
     this.idle = true; this.first = true;
     this.s = [new Float64Array(11), new Float64Array(11)];
     this.pre = 1; this.drv = 1; this.mk = 1; this.g = 1; this.duck = 1;
-    this.v = 0; this.a = 0; this.key = ""; this.mkT = 1;
+    this.v = 0; this.a = 0; this.env = 0; this.mkT = 1;
     const g = Math.tan(Math.PI * Math.min(17000, sampleRate * 0.38) / (sampleRate * OS));
     this.dn = [];
     for (const q of BQ) { const a1 = 1 / (1 + g * (g + 1 / q)); this.dn.push(a1, g * a1, g * g * a1); }
+    this.low = 1 - Math.exp(-TAU * 500 / sampleRate);
     this.dc = Math.exp(-TAU * 12 / sampleRate);
   }
-  makeup(gain) {
+  // What brings a sine of the track's own peak back out as loud as it went in.
+  makeup(gain, peak) {
     const f = CURVES[this.v];
     let m = 0, e = 0;
-    for (let i = 0; i < 64; i++) { const y = f(gain * lift(REF * Math.sin(TAU * (i + 0.5) / 64), this.a)); m += y; e += y * y; }
+    for (let i = 0; i < 64; i++) { const y = f(gain * lift(peak * Math.sin(TAU * (i + 0.5) / 64), this.a)); m += y; e += y * y; }
     m /= 64;
-    return REF * Math.SQRT1_2 / Math.sqrt(Math.max(1e-9, e / 64 - m * m));
+    return Math.SQRT1_2 / Math.sqrt(Math.max(1e-9, e / 64 - m * m));
   }
   process(inputs, outputs, parameters) {
     if (!this.alive) return false;
@@ -185,21 +192,28 @@ class Distortion extends StageBase {
     if (this.first) { this.v = wantV; this.a = wantA; this.duck = 1; }
     const swap = wantV !== this.v || wantA !== this.a;
     const preT = Math.pow(10, 1.2 * (clamp(P.input, 0, 1) - 1)), outT = Math.pow(10, 1.2 * (clamp(P.output, 0, 1) - 1));
-    const drvT = Math.pow(10, 2 * clamp(P.drive, 0, 1));
-    const key = this.v + "/" + this.a + "/" + drvT;
-    if (key !== this.key) { this.key = key; this.mkT = this.makeup(drvT); }
-    const gT = Math.tan(Math.PI * Math.min(sampleRate * 0.45, CONTOUR[0] * Math.pow(CONTOUR[1], 1 - clamp(P.contour, 0, 1))) / sampleRate);
+    const drvT = Math.pow(10, 1 + 2 * clamp(P.drive, 0, 1));   // 20 to 60 dB
+    // The track's level: up at once, down over a second or two, so a note's own
+    // decay is still squashed flat.
+    let pk = 0;
+    if (any) for (let i = 0; i < n; i++) { const a = Math.abs(iL[i]), b = Math.abs(iR[i]); if (a > pk) pk = a; if (b > pk) pk = b; }
+    this.env = Math.max(pk, this.env * Math.exp(-n / (1.5 * sampleRate)));
+    const level = clamp(this.env, 0.01, 0.7);
+    this.mkT = level * this.makeup(drvT, level * preT) * UP * TRIM[this.v];
+    const gT = Math.tan(Math.PI * Math.min(sampleRate * 0.45, CONTOUR[0] * Math.pow(CONTOUR[1], 1 - Math.pow(clamp(P.contour, 0, 1), 1.5))) / sampleRate);
     const mkT = this.mkT * outT;
     if (this.first) { this.pre = preT; this.drv = drvT; this.mk = mkT; this.g = gT; this.first = false; }
-    const kc = onePole(0.008), kd = onePole(0.0015), dn = this.dn, dc = this.dc, f = CURVES[this.v], al = this.a, kq = 1 / 1.3;
+    const kc = onePole(0.008), km = onePole(0.003), kd = onePole(0.0015), dn = this.dn, dc = this.dc, f = CURVES[this.v], al = this.a, cut = CUT[this.v], low = this.low, kq = 1 / 1.3;
     const duckT = swap ? 0 : 1;
     let loud = 0;
     for (let i = 0; i < n; i++) {
       this.pre += (preT - this.pre) * kc; this.drv += (drvT - this.drv) * kc;
-      this.mk += (mkT - this.mk) * kc; this.g += (gT - this.g) * kc; this.duck += (duckT - this.duck) * kd;
+      this.mk += (mkT - this.mk) * km; this.g += (gT - this.g) * kc; this.duck += (duckT - this.duck) * kd;
       const g = this.g, b1 = 1 / (1 + g * (g + kq)), b2 = g * b1, b3 = g * b2, lvl = this.mk * this.duck;
       for (let ch = 0; ch < 2; ch++) {
-        const s = this.s[ch], x = (ch ? (iR ? iR[i] : 0) : (iL ? iL[i] : 0)) * this.pre;
+        const s = this.s[ch], x0 = (ch ? (iR ? iR[i] : 0) : (iL ? iL[i] : 0)) * this.pre;
+        s[9] += (x0 - s[9]) * low;
+        const x = x0 - cut * s[9];
         const dx = (x - s[0]) / OS;
         let xi = s[0], y = 0;
         for (let m = 1; m <= OS; m++) {
@@ -242,14 +256,13 @@ registerProcessor("sq-ws-distortion", Distortion);
 //   between samples and the way down a 4-pole Butterworth, not a linear-phase
 //   FIR: the rack mixes the dry track beside this node, and a dozen samples of
 //   latency would comb it in the mids.
-// - The level is made up from what the curve does to a REF-sized sine, worked
-//   out when a control moves, so every style comes out about as loud.
+// - The level is made up as the distortion's is.
 // - A change of style dips to silence, swaps and comes back (a few ms), or the
 //   jump between two curves would click. The speaker crossfades.
 const OVERDRIVE = `{
 const KNOBS = ${knobsOf("overdrive")};
 const NAMES = ${J(WORKLET_STAGE_SPECS.overdrive.selects.style[0])};
-const OS = 4, REF = 0.16;
+const OS = 4, UP = 0.8;
 const BQ = [0.541196100146197, 1.306562964876377];   // 4-pole Butterworth
 // Every curve is 0 at 0, so silence in is silence out. The last one turns the
 // lower half of the wave up (the octave), and comes up to it slowly: squared
@@ -293,7 +306,7 @@ class Overdrive extends StageBase {
     this.idle = true; this.first = true;
     this.s = [new Float64Array(32), new Float64Array(32)];
     this.pre = 1; this.drv = 1; this.mk = 1; this.duck = 1; this.spk = 1;
-    this.v = 0; this.key = ""; this.mkT = 1; this.tone = [0, 0, 0]; this.eq = null;
+    this.v = 0; this.env = 0; this.mkT = 1; this.tone = [0, 0, 0]; this.eq = null;
     const g = Math.tan(Math.PI * Math.min(17000, sampleRate * 0.38) / (sampleRate * OS));
     this.dn = [];
     for (const q of BQ) { const a1 = 1 / (1 + g * (g + 1 / q)); this.dn.push(a1, g * a1, g * g * a1); }
@@ -303,12 +316,13 @@ class Overdrive extends StageBase {
     // one open-backed twelve: no rumble, a thump, a bark, and no fizz
     this.cab = [pass(75, 0.8, true), peak(130, 1, 2.5), peak(2600, 1.1, 5), pass(4800, 0.6, false), pass(5200, 1.1, false)];
   }
-  makeup(gain) {
+  // What brings a sine of the track's own peak back out as loud as it went in.
+  makeup(gain, peak) {
     const f = STYLES[this.v].f;
     let m = 0, e = 0;
-    for (let i = 0; i < 64; i++) { const y = f(gain * REF * Math.sin(TAU * (i + 0.5) / 64)); m += y; e += y * y; }
+    for (let i = 0; i < 64; i++) { const y = f(gain * peak * Math.sin(TAU * (i + 0.5) / 64)); m += y; e += y * y; }
     m /= 64;
-    return REF * Math.SQRT1_2 / Math.sqrt(Math.max(1e-9, e / 64 - m * m));
+    return Math.SQRT1_2 / Math.sqrt(Math.max(1e-9, e / 64 - m * m));
   }
   process(inputs, outputs, parameters) {
     if (!this.alive) return false;
@@ -323,9 +337,14 @@ class Overdrive extends StageBase {
     if (this.first) { this.v = want; this.duck = 1; }
     const swap = want !== this.v;
     const preT = Math.pow(10, 1.5 * (clamp(P.input, 0, 1) - 0.5)), outT = Math.pow(10, 1.5 * (clamp(P.output, 0, 1) - 0.5));
-    const drvT = Math.pow(10, 2 * clamp(P.drive, 0, 1));
-    const key = this.v + "/" + drvT;
-    if (key !== this.key) { this.key = key; this.mkT = this.makeup(drvT); }
+    const drvT = Math.pow(10, 0.45 + 2 * clamp(P.drive, 0, 1));   // 9 to 49 dB
+    // The track's level: up at once, down over a second or two, so a note's own
+    // decay is still squashed flat.
+    let pk = 0;
+    if (any) for (let i = 0; i < n; i++) { const a = Math.abs(iL[i]), b = Math.abs(iR[i]); if (a > pk) pk = a; if (b > pk) pk = b; }
+    this.env = Math.max(pk, this.env * Math.exp(-n / (1.5 * sampleRate)));
+    const level = clamp(this.env, 0.01, 0.7);
+    this.mkT = level * this.makeup(drvT, level * preT) * UP;
     const mkT = this.mkT * outT;
     if (this.first) { this.pre = preT; this.drv = drvT; this.mk = mkT; this.spk = spkT; }
     // The tone knobs, glided a block at a time.
@@ -338,13 +357,13 @@ class Overdrive extends StageBase {
     }
     if (moved) this.eq = [shelf(160, this.tone[0], false), peak(750, 0.7, this.tone[1]), shelf(2800, this.tone[2], true)];
     this.first = false;
-    const kc = onePole(0.008), kd = onePole(0.0015), dn = this.dn, dc = this.dc, low = this.low;
+    const kc = onePole(0.008), km = onePole(0.003), kd = onePole(0.0015), dn = this.dn, dc = this.dc, low = this.low;
     const f = STYLES[this.v].f, cut = STYLES[this.v].cut, amp = this.amps[this.v], eq = this.eq, cab = this.cab;
     const duckT = swap ? 0 : 1;
     let loud = 0;
     for (let i = 0; i < n; i++) {
       this.pre += (preT - this.pre) * kc; this.drv += (drvT - this.drv) * kc;
-      this.mk += (mkT - this.mk) * kc; this.spk += (spkT - this.spk) * kc; this.duck += (duckT - this.duck) * kd;
+      this.mk += (mkT - this.mk) * km; this.spk += (spkT - this.spk) * kc; this.duck += (duckT - this.duck) * kd;
       const lvl = this.mk * this.duck, spk = this.spk;
       for (let ch = 0; ch < 2; ch++) {
         const s = this.s[ch];

@@ -538,20 +538,27 @@ entry and a processor rather than fifteen files of wiring:
   selective low pass filter"), Drive, the defaults its panel shows, and five
   factory presets that are algorithms, so they are the `model` select. That
   contour UP is darker is a reading, not stated; the curves are ours. Unlike
-  the original the level is made up, as the overdrive's is (the same 4x
-  path, `REF` and duck on a swap).
+  the original the level is made up, as the overdrive's is (the same
+  path, makeup and duck on a swap). `drive` is 20 to 60dB of push (the
+  overdrive's 9 to 49): at 0 to 40 the default left a quiet track nearly clean.
+  Most of what is under 500Hz is held out of the curve (`CUT`), or a bass note
+  takes the whole clip and only comes out louder. Check a change on a synth
+  note, not a sine: a sine cannot show that. It runs at 8x for that, where the
+  overdrive is fine at 4x.
 - **The overdrive is after the Steinberg / Spectral Design Overdrive** of
   Cubase's VST and SX days: Factory Styles, Speaker Simulation, Bass / Mid /
   Hi, Drive, Input, Output, with the ranges its manual page gives (all
   ±15dB) and the drive its panel shows. The manual calls it a guitar amp
-  emulation, and the SX one says its six styles are different algorithms; only the name
-  "magic OD" is known, the other five names and every circuit and figure here
+  emulation, and the SX one says its six styles are different algorithms; the
+  names of ours are our own (none of its are kept), and every circuit and figure here
   are ours. A style is a bass cut and a peak in front of the curve, the
   curve, a lowpass after. It runs at 4x, brought down through a 4-pole IIR and
   not a linear-phase FIR: the rack's dry path runs beside the node, and an
   FIR's dozen samples of delay would comb a half-wet mix in the mids. The
-  makeup is worked out from what the curve does to a sine of `REF` (0.16), so
-  drive gets dirtier more than louder. Every curve is 0 at 0, and a change of
+  makeup follows the track's own peak (`env`, slow to fall) and asks what the
+  curve does to a sine that loud, so any track comes out near the level it
+  went in. Made up to one fixed level, a hot bass came out 5dB down and a
+  quiet one 10dB up. Every curve is 0 at 0, and a change of
   `style` ducks for a few ms around the swap.
 - **The harmonizer's window is an even number of the note's periods**
   (`onChord`): a two-tap shifter whose half window is an odd number of
