@@ -18,12 +18,17 @@
 #include "fastmath.h"
 
 #define KEY_VEL_DEF 100u
+#define PRESS_MS        12u              /* the pressure: a look this often, and a change this big */
+#define PRESS_STEP      3
+#define JACK_N          64u              /* the TRS jack's messages on their way from the render to the main loop */
 #define MASTER_WIN      8
 #define MASTER_DEADBAND 24               /* raw counts of 4096: a still hand sends nothing */
 
 static struct {
     uint32_t keys, btn;                  /* held at the last look */
-    uint32_t led[4];                     /* what plat_lights was last told (0xFFFFFFFF: nothing yet) */
+    uint32_t led[6];                     /* what plat_lights was last told (0xFFFFFFFF: nothing yet) */
+    uint8_t  press[NKEYS];               /* the pressure last sent */
+    uint32_t press_at;
     int32_t  master_last;
     int32_t  master_hist[MASTER_WIN];
     int32_t  master_n;
@@ -35,16 +40,26 @@ static struct {
     int      on;                         /* a HELLO came inside the timeout */
     uint32_t at;                         /* when the last frame of ours came */
     uint32_t session;                    /* the USB connection it came on */
-    uint32_t btn, keys, dbtn, dkeys;     /* the lights */
+    uint32_t btn, keys, dbtn, dkeys, mbtn, mkeys;   /* the lights: lit, dim, between */
     char     text[SQ_NSLOT][SQ_TEXT_MAX + 1u];
     uint8_t  col[SQ_NSLOT];
-    uint8_t  knob[NE];
-    uint8_t  step[SQ_STEPS_MAX];
+    uint8_t  knob[NE + 1];               /* the encoders', then MASTER's */
+    uint8_t  step[SQ_STEPS_MAX], mark[SQ_STEPS_MAX];
     uint8_t  nsteps, head, page;
+    uint16_t colour;                     /* the track's */
+    uint8_t  list, cursor, nlist;        /* the list over the knobs and steps (SQ_LIST_*) */
+    char     item[SQ_LIST_MAX][SQ_LIST_TEXT + 1u];
+    uint8_t  icol[SQ_LIST_MAX];
 } host;
 
+/* the TRS jack: the render puts, the main loop takes */
+static struct {
+    volatile uint32_t w, r;
+    uint32_t q[JACK_N];
+} jack;
+
 /* the screen's bands: each drawn again when what it shows changed */
-enum { R_HEAD, R_STATE, R_KNOB_A, R_KNOB_B, R_STEPS, R_FOOT, R_N };
+enum { R_HEAD, R_STATE, R_KNOB_A, R_KNOB_B, R_STEPS, R_FOOT, R_LIST, R_N };
 #define R_ALL ((1u << R_N) - 1u)
 static uint32_t dirty;
 
@@ -66,8 +81,30 @@ static void scan_keys(void)
                 out3(0x90u, SQ_KEY_NOTE0 + i, vel ? vel : KEY_VEL_DEF);
             } else
                 out3(0x80u, SQ_KEY_NOTE0 + i, 0u);
+            ctl.press[i] = 0;
         }
     ctl.keys = now;
+}
+
+/* How hard each held key is pressed, as poly aftertouch: a few times less
+ * often than the keys are read, and only when it has moved. */
+static void scan_pressure(void)
+{
+    uint32_t i, now = plat_ms();
+    if (!ctl.keys || now - ctl.press_at < PRESS_MS)
+        return;
+    ctl.press_at = now;
+    for (i = 0; i < NKEYS; i++) {
+        int32_t v, d;
+        if (!(ctl.keys >> i & 1u))
+            continue;
+        v = (int32_t)touch_pressure(i);
+        d = v - (int32_t)ctl.press[i];
+        if ((d < PRESS_STEP && d > -PRESS_STEP) && !(v == 0 && d))
+            continue;
+        ctl.press[i] = (uint8_t)v;
+        out3(0xA0u, SQ_KEY_NOTE0 + i, (uint32_t)v);
+    }
 }
 
 static void scan_buttons(void)
@@ -136,11 +173,19 @@ static uint32_t bits7(const uint8_t *p, uint32_t n)      /* n bytes of 7 bits, l
     return v;
 }
 
+static char screen_char(uint8_t c)
+{
+    if (c >= 'a' && c <= 'z')
+        c = (uint8_t)(c - 32u);          /* the faces are capitals */
+    return (char)(c >= 32u && c < 127u ? c : '?');
+}
+
 static uint32_t slot_region(uint32_t slot)
 {
     if (slot <= SQ_SLOT_INFO || slot == SQ_SLOT_ENGINE) return 1u << R_HEAD;
     if (slot <= SQ_SLOT_STATE) return 1u << R_STATE;
     if (slot == SQ_SLOT_FOOT) return 1u << R_FOOT;
+    if (slot >= SQ_SLOT_NAME7) return 1u << R_KNOB_A;
     {
         uint32_t e = slot >= SQ_SLOT_VALUE0 ? slot - SQ_SLOT_VALUE0 : slot - SQ_SLOT_NAME0;
         return e < 3u ? 1u << R_KNOB_A : 1u << R_KNOB_B;
@@ -150,13 +195,17 @@ static uint32_t slot_region(uint32_t slot)
 static void host_reset(void)
 {
     uint32_t i;
-    host.btn = host.keys = host.dbtn = host.dkeys = 0;
+    host.btn = host.keys = host.dbtn = host.dkeys = host.mbtn = host.mkeys = 0;
     for (i = 0; i < SQ_NSLOT; i++) {
         host.text[i][0] = 0;
         host.col[i] = SQ_COL_GRAY;
     }
-    for (i = 0; i < NE; i++)
+    for (i = 0; i <= (uint32_t)NE; i++)
         host.knob[i] = SQ_KNOB_NONE;
+    host.colour = C_AMB;
+    host.list = SQ_LIST_NONE;
+    host.nlist = 0;
+    host.cursor = SQ_NONE;
     host.nsteps = 0;
     host.head = host.page = SQ_NONE;
 }
@@ -190,6 +239,11 @@ int app_sysex(const uint8_t *p, uint32_t n)
         host.keys = bits7(b + 3, 4) & ((1u << NKEYS) - 1u);
         host.dbtn = bits7(b + 7, 2) & ((1u << NB) - 1u);
         host.dkeys = bits7(b + 9, 4) & ((1u << NKEYS) - 1u);
+        host.mbtn = host.mkeys = 0;
+        if (n >= SQ_LEDS_BYTES + SQ_LEDS_MID_BYTES) {
+            host.mbtn = bits7(b + 13, 2) & ((1u << NB) - 1u);
+            host.mkeys = bits7(b + 15, 4) & ((1u << NKEYS) - 1u);
+        }
         break;
     case SQ_CMD_TEXT: {
         uint32_t slot, len;
@@ -198,12 +252,8 @@ int app_sysex(const uint8_t *p, uint32_t n)
         slot = b[0];
         len = n - 2u > SQ_TEXT_MAX ? SQ_TEXT_MAX : n - 2u;
         host.col[slot] = b[1] < SQ_NCOL ? b[1] : SQ_COL_GRAY;
-        for (i = 0; i < len; i++) {
-            uint8_t c = b[2u + i];
-            if (c >= 'a' && c <= 'z')
-                c = (uint8_t)(c - 32u);  /* the faces are capitals */
-            host.text[slot][i] = (char)(c >= 32u && c < 127u ? c : '?');
-        }
+        for (i = 0; i < len; i++)
+            host.text[slot][i] = screen_char(b[2u + i]);
         host.text[slot][len] = 0;
         dirty |= slot_region(slot);
         break;
@@ -211,10 +261,10 @@ int app_sysex(const uint8_t *p, uint32_t n)
     case SQ_CMD_KNOBS:
         if (n < (uint32_t)NE)
             break;
-        for (i = 0; i < NE; i++)
+        for (i = 0; i <= (uint32_t)NE && i < n; i++)
             if (host.knob[i] != b[i]) {
                 host.knob[i] = b[i];
-                dirty |= i < 3u ? 1u << R_KNOB_A : 1u << R_KNOB_B;
+                dirty |= i < 3u || i == (uint32_t)NE ? 1u << R_KNOB_A : 1u << R_KNOB_B;
             }
         break;
     case SQ_CMD_STEPS: {
@@ -227,9 +277,40 @@ int app_sysex(const uint8_t *p, uint32_t n)
         host.nsteps = (uint8_t)cnt;
         host.head = b[1];
         host.page = b[2];
-        for (i = 0; i < cnt; i++)
+        for (i = 0; i < cnt; i++) {
             host.step[i] = b[3u + i];
+            host.mark[i] = n >= 3u + 2u * cnt ? b[3u + cnt + i] : 7u * SQ_MARK_VEL;
+        }
         dirty |= 1u << R_STEPS;
+        break;
+    }
+    case SQ_CMD_COLOUR:
+        if (n < 3u)
+            break;
+        host.colour = RGB((uint32_t)b[0] << 1, (uint32_t)b[1] << 1, (uint32_t)b[2] << 1);
+        dirty |= 1u << R_HEAD | 1u << R_STEPS | 1u << R_LIST;
+        break;
+    case SQ_CMD_LIST: {
+        uint32_t cnt, at = 3u, was = host.list;
+        if (n < 3u)
+            break;
+        host.list = b[0] <= SQ_LIST_BUTTONS ? b[0] : SQ_LIST_NONE;
+        host.cursor = b[1];
+        cnt = b[2] > SQ_LIST_MAX ? SQ_LIST_MAX : b[2];
+        for (i = 0; i < cnt && at + 2u <= n; i++) {
+            uint32_t len = b[at + 1u], k;
+            if (at + 2u + len > n)
+                break;
+            host.icol[i] = b[at] < SQ_NCOL ? b[at] : SQ_COL_GRAY;
+            for (k = 0; k < len && k < SQ_LIST_TEXT; k++)
+                host.item[i][k] = screen_char(b[at + 2u + k]);
+            host.item[i][k] = 0;
+            at += 2u + len;
+        }
+        host.nlist = (uint8_t)i;
+        dirty |= 1u << R_LIST;
+        if (was && !host.list)           /* what it covered */
+            dirty |= 1u << R_KNOB_A | 1u << R_KNOB_B | 1u << R_STEPS;
         break;
     }
     default:
@@ -239,13 +320,36 @@ int app_sysex(const uint8_t *p, uint32_t n)
 }
 
 /* Notes and CCs from the computer mean nothing here; the ring is still drained
- * (a full one stops the link's own bookkeeping). */
+ * (a full one stops the link's own bookkeeping). The TRS jack's go on to the
+ * computer: a keyboard plugged into the FM-1 plays the studio. In the render. */
 static void midi_in(void)
 {
     uint32_t pkt;
     int port;
-    while (plat_midi_in(&pkt, &port))
-        (void)pkt;
+    while (plat_midi_in(&pkt, &port)) {
+        uint32_t st = pkt >> 8 & 0xFFu, next = (jack.w + 1u) % JACK_N;
+        if (port != PORT_TRS || st < 0x80u || st >= 0xF0u)
+            continue;                    /* no clock, no SysEx */
+        if (!host.on)
+            plat_midi_send(pkt, TO_USB);
+        else if (next != jack.r) {
+            jack.q[jack.w] = pkt;
+            jack.w = next;
+        }
+    }
+}
+
+/* Main loop: seqbaby is there, so the jack's messages go wrapped. One that
+ * there is no room for waits for the next pass. */
+static void jack_out(void)
+{
+    while (jack.r != jack.w && plat_sysex_room() >= 16u) {
+        uint32_t pkt = jack.q[jack.r];
+        uint8_t f[] = {0xF0u, SQ_ID0, SQ_ID1, SQ_ID2, SQ_CMD_MIDI_IN, (uint8_t)(pkt >> 8 & 0x7Fu),
+                       (uint8_t)(pkt >> 16 & 0x7Fu), (uint8_t)(pkt >> 24 & 0x7Fu), 0xF7u};
+        jack.r = (jack.r + 1u) % JACK_N;
+        plat_sysex_send(f, sizeof f);
+    }
 }
 
 static void host_watch(void)
@@ -259,24 +363,24 @@ static void host_watch(void)
 /* ---------------------------------------------------------------- the LEDs --- */
 static void write_leds(void)
 {
-    uint32_t want[4];
-    if (host.on) {
+    uint32_t want[6] = {ctl.btn, ctl.keys, 0, 0, 0, 0}, i, same = 1;
+    if (host.on) {                       /* (alone, the panel shows what it holds) */
         want[0] = host.btn;
         want[1] = host.keys;
         want[2] = host.dbtn;
         want[3] = host.dkeys;
-    } else {                             /* alone: the panel shows what it holds */
-        want[0] = ctl.btn;
-        want[1] = ctl.keys;
-        want[2] = want[3] = 0;
+        want[4] = host.mbtn;
+        want[5] = host.mkeys;
     }
-    if (want[0] == ctl.led[0] && want[1] == ctl.led[1] && want[2] == ctl.led[2] && want[3] == ctl.led[3])
+    for (i = 0; i < 6u; i++) {
+        if (want[i] != ctl.led[i])
+            same = 0;
+        ctl.led[i] = want[i];
+    }
+    if (same)
         return;
-    ctl.led[0] = want[0];
-    ctl.led[1] = want[1];
-    ctl.led[2] = want[2];
-    ctl.led[3] = want[3];
     plat_lights(want[0], want[1], want[2], want[3], 2);
+    plat_lights_mid(want[4], want[5]);
 }
 
 /* --------------------------------------------------------------------- UI --- */
@@ -301,47 +405,145 @@ static void slot_right(int32_t right, int32_t y, const felucca_font_t *f, uint32
     cv_text(right - text_w(f, host.text[slot]), y, f, host.text[slot], colour(host.col[slot]));
 }
 
-/* one encoder: its name, its value, a bar under them */
-static void knob_cell(int32_t x, int32_t w, uint32_t e)
+/* text cut to the room it has, so a long name never runs into its neighbour */
+static void text_fit(int32_t x, int32_t y, const felucca_font_t *f, const char *s, int32_t room, uint16_t c)
+{
+    char t[SQ_TEXT_MAX + 1];
+    uint32_t len = 0;                    /* by hand: the device links no strlen */
+    while (len < SQ_TEXT_MAX && s[len]) {
+        t[len] = s[len];
+        len++;
+    }
+    t[len] = 0;
+    while (len && text_w(f, t) > room)
+        t[--len] = 0;
+    if (len)
+        cv_text(x, y, f, t, c);
+}
+
+/* One knob: the name printed on the panel, what it is now, its value, a bar.
+ * e 0..6 the encoders, 7 MASTER. */
+#define CELL_W 59
+#define CELL_H 47
+static void knob_cell(int32_t x, uint32_t e, const char *printed)
 {
     uint32_t v = host.knob[e];
-    slot_text(x + 2, 2, &FONT_XS, SQ_SLOT_NAME0 + e);
-    slot_text(x + 2, 17, &FONT_XS, SQ_SLOT_VALUE0 + e);
+    uint32_t name = e == (uint32_t)NE ? SQ_SLOT_NAME7 : SQ_SLOT_NAME0 + e;
+    uint32_t value = e == (uint32_t)NE ? SQ_SLOT_VALUE7 : SQ_SLOT_VALUE0 + e;
+    text_fit(x, 0, &FONT_T, printed, CELL_W - 4, RGB(108, 108, 118));
+    text_fit(x, 11, &FONT_XS, host.text[name], CELL_W - 4, colour(host.col[name]));
+    text_fit(x, 25, &FONT_XS, host.text[value], CELL_W - 4, colour(host.col[value]));
     if (v == SQ_KNOB_NONE)
         return;
     if (v > 100u) v = 100u;
-    cv_rect(x + 2, 36, w - 6, 3, C_LINE);
+    cv_rect(x, 41, CELL_W - 6, 3, C_LINE);
     if (v)
-        cv_rect(x + 2, 36, (int32_t)v * (w - 6) / 100, 3, C_HI);
+        cv_rect(x, 41, (int32_t)v * (CELL_W - 6) / 100, 3, C_HI);
 }
 
-#define STEPS_H 60
+/* c at n/8 of its brightness, for a note's velocity */
+static uint16_t shade(uint16_t c, uint32_t n)
+{
+    uint32_t r = c >> 11, g = c >> 5 & 63u, b = c & 31u;
+    return (uint16_t)((r * n >> 3) << 11 | (g * n >> 3) << 5 | (b * n >> 3));
+}
+
+/* The pattern: a note is a bar in the track's colour, as high as it is loud and
+ * as long as it lasts. Over it, a dash: it may not play (a chance or a
+ * condition); two: a ratchet. Under it, a dot: a knob is locked there. */
+#define STEPS_Y 142
+#define STEPS_H 72
 static void draw_steps(void)
 {
     uint32_t n = host.nsteps, rows = (n + 15u) / 16u, i;
     int32_t ch;
     cv_begin(240, STEPS_H, C_BLACK);
     if (!n) {
-        cv_blit(0, 150);
+        cv_blit(0, STEPS_Y);
         return;
     }
-    ch = STEPS_H / (int32_t)rows - 3;
-    if (ch > 24) ch = 24;
+    ch = STEPS_H / (int32_t)rows - 4;
+    if (ch > 34) ch = 34;
     for (i = 0; i < n; i++) {
-        int32_t x = 1 + (int32_t)(i % 16u) * 15, y = (int32_t)(i / 16u) * (ch + 3);
-        uint32_t s = host.step[i];
-        uint16_t c = s == SQ_STEP_ACCENT ? C_HI : s == SQ_STEP_ON ? C_AMB : s == SQ_STEP_TIE ? C_DIM : C_LINE;
-        if (!(i & 3u) && s == SQ_STEP_OFF)
-            c = C_DIM;                   /* the beats, so the eye can count */
-        if (i == host.head)
-            c = C_WHITE;
-        cv_rect(x, y, 13, ch, c);
-        if (i == host.head && s != SQ_STEP_OFF)
-            cv_rect(x + 3, y + 3, 7, ch - 6, C_BLACK);
+        int32_t x = 1 + (int32_t)(i % 16u) * 15, y = (int32_t)(i / 16u) * (ch + 4);
+        uint32_t s = host.step[i], m = host.mark[i], vel = m / SQ_MARK_VEL & 7u;
+        int on = s == SQ_STEP_ON || s == SQ_STEP_ACCENT;
+        cv_rect(x, y, 13, ch, i & 3u ? C_LINE : shade(C_DIM, 6));   /* the beats, so the eye can count */
+        if (on) {
+            int32_t h = ch * (int32_t)(vel + 2u) / 9;
+            cv_rect(x, y + ch - h, 13, h, s == SQ_STEP_ACCENT ? host.colour : shade(host.colour, 6));
+        } else if (s == SQ_STEP_TIE)
+            cv_rect(x - 2, y + ch - ch / 3, 15, ch / 3, shade(host.colour, 4));
+        if (on && m & SQ_MARK_TRIG)
+            cv_rect(x + 2, y + 1, 9, 2, C_WHITE);
+        if (on && m & SQ_MARK_RATCH) {
+            cv_rect(x + 2, y + ch / 2, 4, 2, C_WHITE);
+            cv_rect(x + 7, y + ch / 2, 4, 2, C_WHITE);
+        }
+        if (m & SQ_MARK_LOCK)
+            cv_rect(x + 5, y + ch - 4, 3, 3, C_WHITE);
+        if (i == host.head) {
+            cv_rect(x, y, 13, 2, C_WHITE);
+            cv_rect(x, y + ch - 2, 13, 2, C_WHITE);
+            cv_rect(x, y, 2, ch, C_WHITE);
+            cv_rect(x + 11, y, 2, ch, C_WHITE);
+        }
         if (host.page != SQ_NONE && i >= host.page && i < (uint32_t)host.page + 16u)
-            cv_rect(x, y + ch + 1, 13, 1, C_GRAY);   /* the sixteen on the keys */
+            cv_rect(x, y + ch + 1, 13, 2, C_GRAY);   /* the sixteen on the keys */
     }
-    cv_blit(0, 150);
+    cv_blit(0, STEPS_Y);
+}
+
+/* The list, over the knobs and the steps. */
+#define LIST_Y 48
+static void draw_list_keys(void)
+{
+    uint32_t half, i;
+    for (half = 0; half < 2u; half++) {  /* two strips: a canvas holds 144 rows */
+        cv_begin(240, 83, C_BLACK);
+        for (i = 0; i < host.nlist; i++) {
+            uint32_t row = i % 8u;
+            int32_t x = i < 8u ? 2 : 122, y = (int32_t)(row % 4u) * 20 + 2;
+            char num[3] = {0, 0, 0};
+            int here = i == host.cursor;
+            if (row / 4u != half || !host.item[i][0])
+                continue;
+            num[0] = (char)(i + 1u >= 10u ? '1' : '1' + i);
+            if (i + 1u >= 10u)
+                num[1] = (char)('0' + (i + 1u) % 10u);
+            if (here)
+                cv_rect(x - 1, y - 1, 117, 18, host.colour);
+            cv_text(x + 2, y + 2, &FONT_T, num, here ? C_BLACK : C_GRAY);
+            text_fit(x + 20, y, &FONT_XS, host.item[i], 94, here ? C_BLACK : colour(host.icol[i]));
+        }
+        cv_blit(0, LIST_Y + half * 83u);
+    }
+}
+
+/* The fourteen buttons where they are on the panel, each over what it does. */
+static void draw_list_buttons(void)
+{
+    static const struct { uint8_t b; char name[5]; } AT[14] = {
+        {B_FX, "FX"}, {B_SEL, "SEL"}, {B_ENV, "ENV"}, {B_LFO, "LFO"}, {B_EDIT, "EDIT"}, {B_GLO, "GLO"},
+        {B_HOME, "HOME"}, {B_SAVE, "SAVE"}, {B_ARP, "ARP"}, {B_SEQ, "SEQ"}, {B_PLAY, "PLAY"}, {B_REC, "REC"},
+        {B_OCTDN, "OCT-"}, {B_OCTUP, "OCT+"}};
+    uint32_t row, i;
+    for (row = 0; row < 3u; row++) {
+        uint32_t h = row == 2u ? 62u : 52u;
+        cv_begin(240, h, C_BLACK);
+        for (i = row * 6u; i < row * 6u + 6u && i < 14u; i++) {
+            int32_t x = (int32_t)(i % 6u) * 40;
+            uint32_t b = AT[i].b;
+            cv_rect(x + 1, 1, 37, 46, C_LINE);
+            cv_text(x + 4, 4, &FONT_T, AT[i].name, C_GRAY);
+            if (b < host.nlist)
+                text_fit(x + 4, 24, &FONT_T, host.item[b], 34, colour(host.icol[b]));
+        }
+        if (row == 2u)
+            for (i = 14; i < host.nlist; i++)
+                text_fit(88, 6 + (int32_t)(i - 14u) * 20, &FONT_XS, host.item[i], 150, colour(host.icol[i]));
+        cv_blit(0, LIST_Y + row * 52u);
+    }
 }
 
 static void draw_idle(void)
@@ -374,51 +576,57 @@ static void draw(void)
     }
     dirty = 0;
     if (d >> R_HEAD & 1u) {
-        cv_begin(240, 30, C_BLACK);
+        cv_begin(240, 28, C_BLACK);
+        cv_rect(0, 4, 3, 20, host.colour);
         slot_text(6, 4, &FONT_B, SQ_SLOT_TITLE);
-        slot_right(234, 9, &FONT_XS, SQ_SLOT_INFO);
+        slot_right(234, 5, &FONT_XS, SQ_SLOT_INFO);
         {   /* the engine, in what the track's name and the info leave */
-            char eng[SQ_TEXT_MAX + 1];
             int32_t x = 6 + text_w(&FONT_B, host.text[SQ_SLOT_TITLE]) + 8;
             int32_t room = 234 - text_w(&FONT_XS, host.text[SQ_SLOT_INFO]) - 8 - x;
-            uint32_t len = 0;       /* by hand: the device links no strlen */
-            while (len < SQ_TEXT_MAX && host.text[SQ_SLOT_ENGINE][len]) {
-                eng[len] = host.text[SQ_SLOT_ENGINE][len];
-                len++;
-            }
-            eng[len] = 0;
-            while (len && text_w(&FONT_XS, eng) > room)
-                eng[--len] = 0;
-            if (len)
-                cv_text(x, 9, &FONT_XS, eng, colour(host.col[SQ_SLOT_ENGINE]));
+            text_fit(x, 5, &FONT_XS, host.text[SQ_SLOT_ENGINE], room, colour(host.col[SQ_SLOT_ENGINE]));
         }
         cv_blit(0, 0);
     }
     if (d >> R_STATE & 1u) {
-        cv_begin(240, 20, C_BLACK);
-        slot_text(6, 2, &FONT_XS, SQ_SLOT_MODE);
-        slot_right(234, 2, &FONT_XS, SQ_SLOT_STATE);
-        cv_line(6, 18, 233, 18, C_LINE);
+        cv_begin(240, 18, C_BLACK);
+        slot_text(6, 0, &FONT_XS, SQ_SLOT_MODE);
+        slot_right(234, 0, &FONT_XS, SQ_SLOT_STATE);
+        cv_line(0, 16, 239, 16, C_LINE);
         cv_blit(0, 30);
     }
-    if (d >> R_KNOB_A & 1u) {            /* SELECT, ALGO, PRESET */
-        cv_begin(240, 44, C_BLACK);
-        for (e = 0; e < 3u; e++)
-            knob_cell(4 + (int32_t)e * 78, 78, e);
-        cv_blit(0, 54);
+    if (host.list) {
+        if (d >> R_LIST & 1u) {
+            if (host.list == SQ_LIST_KEYS) draw_list_keys();
+            else draw_list_buttons();
+        }
+        d &= ~(1u << R_KNOB_A | 1u << R_KNOB_B | 1u << R_STEPS);   /* under it */
     }
-    if (d >> R_KNOB_B & 1u) {            /* K1..K4 */
-        cv_begin(240, 44, C_BLACK);
+    if (d >> R_KNOB_A & 1u) {            /* the left hand's four, as they sit: top row, then bottom */
+        cv_begin(240, CELL_H, C_BLACK);
+        knob_cell(4, NE, "MASTER");
+        knob_cell(4 + CELL_W, EN_SELECT, "SELECT");
+        knob_cell(4 + 2 * CELL_W, EN_PRESET, "PRESETS");
+        knob_cell(4 + 3 * CELL_W, EN_ALGO, "ALGORITHM");
+        cv_blit(0, 48);
+    }
+    if (d >> R_KNOB_B & 1u) {            /* KNOB 1..4 */
+        static const char KN[4][7] = {"KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"};
+        cv_begin(240, CELL_H, C_BLACK);
         for (e = 3; e < (uint32_t)NE; e++)
-            knob_cell(4 + (int32_t)(e - 3u) * 58, 58, e);
-        cv_blit(0, 100);
+            knob_cell(4 + (int32_t)(e - 3u) * CELL_W, e, KN[e - 3u]);
+        cv_blit(0, 48 + CELL_H);
     }
     if (d >> R_STEPS & 1u)
         draw_steps();
-    if (d >> R_FOOT & 1u) {
-        cv_begin(240, 22, C_BLACK);
-        cv_line(6, 0, 233, 0, C_LINE);
-        slot_text(6, 5, &FONT_XS, SQ_SLOT_FOOT);
+    if (d >> R_FOOT & 1u) {              /* what was just done, big where it fits; else a hint */
+        const char *t = host.text[SQ_SLOT_FOOT];
+        cv_begin(240, 24, C_BLACK);
+        if (host.col[SQ_SLOT_FOOT] == SQ_COL_WHITE && text_w(&FONT_M, t) <= 232)
+            cv_text(4, 0, &FONT_M, t, C_WHITE);
+        else {
+            cv_line(0, 0, 239, 0, C_LINE);
+            text_fit(6, 6, &FONT_XS, t, 230, colour(host.col[SQ_SLOT_FOOT]));
+        }
         cv_blit(0, 216);
     }
 }
@@ -459,8 +667,10 @@ static void input(void)
 {
     touch_poll();                        /* first: touch_vel is this frame's */
     scan_keys();
+    scan_pressure();
     scan_buttons();
     scan_encoders();
+    jack_out();
     host_watch();
     write_leds();
 }
@@ -486,12 +696,17 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "page")) *got = host.page;
     else if (!strcmp(what, "step0")) *got = host.step[0];
     else if (!strcmp(what, "step4")) *got = host.step[4];
-    else if (!strncmp(what, "knob", 4) && what[4] >= '0' && what[4] < '0' + NE && !what[5]) *got = host.knob[what[4] - '0'];
+    else if (!strncmp(what, "knob", 4) && what[4] >= '0' && what[4] <= '0' + NE && !what[5]) *got = host.knob[what[4] - '0'];
     else if (!strcmp(what, "title_len")) *got = (int)strlen(host.text[SQ_SLOT_TITLE]);
     else if (!strcmp(what, "engine_len")) *got = (int)strlen(host.text[SQ_SLOT_ENGINE]);
     else if (!strcmp(what, "led_btn")) *got = (int)ctl.led[0];
     else if (!strcmp(what, "led_keys")) *got = (int)ctl.led[1];
     else if (!strcmp(what, "led_dkeys")) *got = (int)ctl.led[3];
+    else if (!strcmp(what, "led_mbtn")) *got = (int)ctl.led[4];
+    else if (!strcmp(what, "led_mkeys")) *got = (int)ctl.led[5];
+    else if (!strcmp(what, "list")) *got = host.list;
+    else if (!strcmp(what, "nlist")) *got = host.nlist;
+    else if (!strcmp(what, "mark0")) *got = host.mark[0];
     else return 0;
     return 1;
 }

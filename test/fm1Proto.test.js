@@ -35,7 +35,14 @@ test("the numbers are the firmware's", () => {
   assert.equal(P.NONE, def("SQ_NONE"));
   assert.equal(P.STEPS_MAX, def("SQ_STEPS_MAX"));
   for (const [k, v] of Object.entries(P.STEP)) assert.equal(v, def(`SQ_STEP_${k}`), k);
+  assert.equal(P.SLOT.NAME7, def("SQ_SLOT_NAME7"));
+  assert.equal(P.SLOT.VALUE7, def("SQ_SLOT_VALUE7"));
+  for (const [k, v] of Object.entries(P.MARK)) assert.equal(v, def(`SQ_MARK_${k}`), k);
+  for (const [k, v] of Object.entries(P.LIST)) assert.equal(v, def(`SQ_LIST_${k}`), k);
+  assert.equal(P.LIST_MAX, def("SQ_LIST_MAX"));
+  assert.equal(P.LIST_TEXT, def("SQ_LIST_TEXT"));
   assert.equal(P.LEDS_BYTES, def("SQ_LEDS_BYTES"));
+  assert.equal(P.LEDS_MID_BYTES, def("SQ_LEDS_MID_BYTES"));
   assert.equal(P.HOST_TIMEOUT_MS, def("SQ_HOST_TIMEOUT_MS"));
 });
 
@@ -51,7 +58,8 @@ test("the panel's shape", () => {
   // the slots do not overlap
   assert.equal(P.SLOT.VALUE0, P.SLOT.NAME0 + P.ENCODERS.length);
   assert.equal(P.SLOT.FOOT, P.SLOT.VALUE0 + P.ENCODERS.length);
-  assert.equal(P.NSLOT, P.SLOT.ENGINE + 1);
+  assert.equal(P.SLOT.NAME7, P.SLOT.ENGINE + 1);
+  assert.equal(P.NSLOT, P.SLOT.VALUE7 + 1);
 });
 
 const sevenBit = (f) => f.slice(1, -1).every(b => b >= 0 && b < 0x80);
@@ -63,7 +71,9 @@ test("every frame is a 7-bit SysEx of ours", () => {
     P.ledsFrame({ btn: 0x7FFF, keys: 0x7FFFFFF, dimBtn: 0x3FFF, dimKeys: 0x7FFFFFF }),
     P.textFrame(P.SLOT.TITLE, P.COL.WHITE, "açid bäss ☃ with a very long name indeed"),
     P.knobsFrame([0, 0.5, 1, null, 2, -1, NaN]),
-    P.stepsFrame(Array.from({ length: 80 }, (_, i) => i % 4), 5, 16),
+    P.stepsFrame(Array.from({ length: 80 }, (_, i) => i % 4), 5, 16, new Array(80).fill(255)),
+    P.colourFrame(0), P.colourFrame(359.9, 1, 0.5), P.colourFrame(200),
+    P.listFrame(P.LIST.KEYS, Array.from({ length: 20 }, () => ({ text: "é a very long name indeed" })), 3),
   ];
   for (const f of frames) { assert.ok(framed(f)); assert.ok(sevenBit(f), f.join(" ")); }
 });
@@ -71,8 +81,8 @@ test("every frame is a 7-bit SysEx of ours", () => {
 test("the lights frame is the one the firmware's test sends", () => {
   // firmware/fm1/app/tests/panel.txt: SEQ and PLAY's green lit, keys 0 and 4 lit, key 2 dim
   const f = P.ledsFrame({ btn: P.maskOf([P.B.SEQ, P.LED_PLAY_GREEN]), keys: P.maskOf([0, 4]), dimKeys: P.maskOf([2]) });
-  assert.deepEqual(f, [0xF0, 0x7D, 0x53, 0x51, 0x02, 0x00, 0x04, 0x01, 0x11, 0, 0, 0, 0, 0, 0x04, 0, 0, 0, 0xF7]);
-  assert.equal(f.length - 6, P.LEDS_BYTES);
+  assert.deepEqual(f, [0xF0, 0x7D, 0x53, 0x51, 0x02, 0x00, 0x04, 0x01, 0x11, 0, 0, 0, 0, 0, 0x04, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xF7]);
+  assert.equal(f.length - 6, P.LEDS_BYTES + P.LEDS_MID_BYTES);
   // the top key and the top button survive the packing
   const top = P.ledsFrame({ keys: P.maskOf([26]), dimBtn: P.maskOf([13]) });
   assert.equal(top[5 + 3 + 3], 1 << (26 - 21));
@@ -87,11 +97,28 @@ test("text is cut to what the screen holds and kept printable", () => {
 });
 
 test("knobs and steps", () => {
-  assert.deepEqual(P.knobsFrame([0, 0.5, 1, null, 2, -1]).slice(5, -1), [0, 50, 100, 127, 100, 0, 127]);
+  assert.deepEqual(P.knobsFrame([0, 0.5, 1, null, 2, -1]).slice(5, -1), [0, 50, 100, 127, 100, 0, 127, 127]);
   const s = P.stepsFrame([1, 0, 2, 3], 2, null);
-  assert.deepEqual(s.slice(5, -1), [4, 2, 127, 1, 0, 2, 3]);
+  assert.deepEqual(s.slice(5, -1), [4, 2, 127, 1, 0, 2, 3, 56, 56, 56, 56]);
   assert.equal(P.stepsFrame(new Array(100).fill(1))[5], P.STEPS_MAX);
   assert.equal(P.stepsFrame([], 70, 64).slice(5, -1).join(), "0,127,127");
+});
+
+test("what firmware 0.1 reads of a frame is where it was", () => {
+  // 0.2's bytes come after 0.1's, or as commands it passes over
+  assert.deepEqual(P.stepsFrame([1, 0], 0, 0, [P.MARK.LOCK, 0]).slice(5, -1), [2, 0, 0, 1, 0, 2, 0]);
+  const l = P.ledsFrame({ btn: 1, midBtn: P.maskOf([13]), midKeys: P.maskOf([26]) }).slice(5, -1);
+  assert.deepEqual(l.slice(0, P.LEDS_BYTES), P.ledsFrame({ btn: 1 }).slice(5, 5 + P.LEDS_BYTES));
+  assert.deepEqual(l.slice(P.LEDS_BYTES), [0, 1 << 6, 0, 0, 0, 1 << 5]);
+});
+
+test("a list goes in one frame the firmware can take", () => {
+  const f = P.listFrame(P.LIST.KEYS, [{ text: "DELAY" }, null, { text: "x", colour: P.COL.DIM }], 2);
+  assert.deepEqual(f.slice(5, -1), [1, 2, 3, 3, 5, 68, 69, 76, 65, 89, 3, 0, 0, 1, 120]);
+  assert.deepEqual(P.listFrame(P.LIST.NONE).slice(5, -1), [0, 127, 0]);
+  const full = P.listFrame(P.LIST.KEYS, Array.from({ length: 30 }, () => ({ text: "w".repeat(40) })));
+  assert.equal(full[7], P.LIST_MAX);
+  assert.ok(full.length - 2 < 640);                     // fm1-base's SysEx limit
 });
 
 test("what the panel sends is read back", () => {
@@ -106,6 +133,9 @@ test("what the panel sends is read back", () => {
   assert.deepEqual(P.parseMessage([0xB0, 40, 127]), { type: "btn", btn: P.B.FX, down: true });
   assert.deepEqual(P.parseMessage([0xB0, 53, 0]), { type: "btn", btn: P.B["OCT+"], down: false });
   assert.deepEqual(P.parseMessage([0xB0, 27, 127]), { type: "master", unit: 1 });
+  assert.deepEqual(P.parseMessage([0xA0, 60, 127]), { type: "press", key: 7, unit: 1 });
+  assert.equal(P.parseMessage([0xA0, 20, 127]), null);
+  assert.deepEqual(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 0x08, 0x12, 60, 100, 0xF7]), { type: "jack", kind: 0x90, channel: 2, d1: 60, d2: 100 });
   assert.equal(P.parseMessage([0xB0, 7, 100]), null);           // fm1-ctrl's 14-bit pair is not ours
   assert.deepEqual(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 0x01, 1, 0, 1, 0xF7]), { type: "hello", proto: 1, major: 0, minor: 1 });
   assert.equal(P.parseMessage([0xF0, 0x7D, 0x4C, 0x53, 0x01, 1, 0, 1, 0xF7]), null);

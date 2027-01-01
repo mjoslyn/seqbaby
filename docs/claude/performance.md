@@ -252,6 +252,44 @@ on Android and iOS Safari does not.
   a HELLO heartbeat the firmware answers). So what a control means is
   `fm1.js`'s, and a new mode is no reflash. `firmware/fm1/app/proto.h` and
   `fm1Proto.js` are the two ends; the test reads the header's numbers.
+- **Tap goes there, hold shows what there is** (`ctl.hold`, `holdItems`,
+  `tapButton`). The point of the panel is that nothing has to be guessed or
+  paged to, so keep this rule for anything new. FX, ENV, EDIT, HOME, ARP, LFO,
+  GLO and SEQ act when they are LET GO; held past `HOLD_MS` the screen lists
+  what the button reaches and a white key goes straight to it. A hold that was
+  used, or was long, does nothing on release. HOME held is every page, and a
+  knob turned resets it (`resetKnob`, its `defaultValue`); GLO held is the
+  mixer (`mixPage`, black keys mute); SEQ held is the other key mode
+  (`keyMode`) with `patternPage`'s length / shift / copy / swing; SEL held is
+  `shiftMap` drawn as a legend. What is over the knobs is one function,
+  `overlay`, which also lists the pages while SELECT turns and the choices
+  while ALGORITHM picks on an ADD page. Names are spelled out (`SPELLED`,
+  `CELL_NAMES`), and a turned knob is shown large with its name. **Text is 20
+  characters at most** (`TEXT_MAX`): a longer footer is cut.
+- **A step held is its own page** (`ctl.steps`, `stepPage`, `STEP_CELLS`):
+  the note goes on or off at release, so the hold is free. A later step's key
+  after `STRETCH_MS` is `extendNote`; before it, both are taps. HOME / ENV /
+  FX with a step held is `lockPage`: the knobs write that step of their
+  automation lane (`lockKnob`, under knobRecord.js's rules: no lane where an
+  lfo or a havoc pad owns it), a new lane filled with where the knob is. Each
+  cell edits every held step, one undo step per knob per hold.
+- **Throws** (SEL + FX, `setThrows`, `throwKey`; `throws.js`): momentary
+  effects, white keys 1..8 on the drums (`isDrums`), 9..16 on the rest, black
+  keys the fill. The worklet is spliced between the rack's `switchGain` and
+  `gate` (`FXRack.setThrows`) while the mode is on, and is its input bit for
+  bit with nothing held (`test/throws.test.js`), so the splice is silent and a
+  track costs nothing otherwise. It is after the cue and sidechain taps, so
+  the cue hears the track unthrown. No config: never saved, undone or shared.
+  A stutter records its slice from the next step, so a short one over a rest
+  repeats the rest.
+- **Key pressure** (`onPressure`, `bendTo`) pushes `pressTarget` (the knob
+  turned last, else the cutoff, else the second slider while the cutoff is
+  open) towards its top, or down from it when it is already up, through
+  `applyAutomationAtStep`. That writes the track's stored value, so `playParam`
+  puts the stored value back in the same call and the song never has the bend
+  in it. In throws mode it is the sweep's depth instead.
+- **The TRS jack** arrives as `jack` messages (`onJack`) and plays through the
+  same `kbdNoteDown` as the keys.
 - **The map** (the comment at the top of fm1.js is the list): keys play the
   keyboard's track; SEQ makes the 16 white keys the track's steps (OCT pages
   them) and the black keys tracks; SEL is shift (white keys patterns, black
@@ -261,8 +299,7 @@ on Android and iOS Safari does not.
   CHORD or SCALE page) and the screen's first cell is named for the page
   (the fx stage on a stage's page) over which page it is (`3/19`). **The
   controls do what is printed on them where that is possible**: FX is the
-  effects (`IS_FX`: each stage's pages in turn, then ADD FX; SEL + FX
-  straight to ADD FX), HOME the SOUND page, SAVE the studio's own save
+  effects (`IS_FX`: each stage's pages in turn, then ADD FX), HOME the SOUND page, SAVE the studio's own save
   (`saveSong`, the `[data-sq-save]` button vim's `:w` presses), ENV the
   envelope, LFO the lfo, GLO the song's scale, ARP the arp, and on SOUND
   ALGORITHM is which instrument the track plays (`instrumentCell`,
@@ -329,7 +366,7 @@ on Android and iOS Safari does not.
   (`.p-output-volume`), which `reset` leaves alone.
   PLAY, REC (`toggleRecord`, main.js, called and not clicked: the record
   button is disabled on a phone, where the FM-1 still records); ENV, EDIT and GLO are page shortcuts
-  (`JUMPS`, `jumpPage`: ENV to FILTER ENV, again FILTER, again EQ; EDIT to
+  (`JUMPS`, `jumpPage`: ENV to FILTER, again FILTER ENV, again EQ; EDIT to
   DICE, EUCLID, CHANCE; GLO the SCALE page), lit on their pages (FX and
   HOME too), and with
   SEL they are mute scene 1, the fill (held, `ctl.fillHeld`) and mute scene
@@ -399,12 +436,16 @@ on Android and iOS Safari does not.
   or shared. Not built in the `?embed` frame. `window.seqbaby.fm1`.
 - **The firmware** is C on fm1-base (MPL-2.0), fetched by
   `firmware/fm1/setup.sh` at a pinned commit (not a submodule: deploys clone
-  this repository). `firmware/fm1/test.sh` runs the real `app.c` in fm1-base's
+  this repository). **The protocol only grows** (`SQ_PROTO` stays 1): 0.2 added
+  the half-lit LEDs, the track's colour, the lists, MASTER's cell, step marks,
+  pressure and the jack as longer frames or new commands, which 0.1 skips.
+  `hasLists()` is the check; on 0.1 half-lit goes out as dim and the studio
+  says to update. `firmware/fm1/test.sh` runs the real `app.c` in fm1-base's
   host simulator; the device build needs JieLi's toolchain and runs in the
   `fm-1 firmware` GitHub Action. Not in `npm test`.
 - **The emulator** (`public/fm1/`, served at `/fm1/index.html`): the same
   `app.c` in WebAssembly on fm1-base's emulator page, built and copied there
-  by `firmware/fm1/emu.sh` (needs Emscripten; committed, since a deploy does
+  by `firmware/fm1/emu.sh` (needs Zig, `ZIG` or fm1-base's own; committed, since a deploy does
   not build it; rebuild it after changing `firmware/fm1/app`). `fm1.toml`'s
   `emu = ["midi", "port"]` gives it fm1-base's `port` part: its USB MIDI on a
   BroadcastChannel (`fm1-emu`: `here` / `who` / `gone` / `from` / `to`), same

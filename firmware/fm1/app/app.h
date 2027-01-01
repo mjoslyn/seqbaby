@@ -9,7 +9,7 @@
 #define APP_NAME "SEQBABY"
 #define APP_SPLASH_RGB RGB(255, 184, 70)
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
-#define APP_TOUCH                        /* velocity from the keys (lib/touch.h) */
+#define APP_TOUCH                        /* velocity and pressure from the keys (lib/touch.h) */
 #define APP_SYSEX                        /* seqbaby's frames: the LEDs and the screen */
 #define APP_USB_ROUTE                    /* the computer's audio is ours to play: the studio's cue, in the
                                           * headphones at the level it was sent, whatever MASTER says (the pot is

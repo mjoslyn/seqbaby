@@ -4,10 +4,23 @@
 // this module last sent. So what a control MEANS is decided here, and a new
 // mode is an edit to this file, not a firmware flash. fm1Proto.js is the wire.
 //
-//   keys      keys mode: notes on the keyboard's track (velocity, record)
-//             steps mode (SEQ): the 16 white keys are 16 steps, the black keys tracks
+//   The rule: a button TAPPED goes there, or switches it, when it is let go.
+//   HELD, the screen lists everything it reaches, numbered, and a white key
+//   goes straight to one (holdItems). Nothing has to be paged to or remembered.
+//
+//   keys      keys mode: notes on the keyboard's track (velocity, record).
+//             Leaning on one (pressure) pushes the knob turned last, for as
+//             long as it is leaned on (pressTarget)
+//             steps mode (SEQ): the 16 white keys are 16 steps, the black keys tracks.
+//             A step HELD: the seven encoders are its own (when, ratchet or
+//             strum, nudge, velocity, length, chance, pitch), a later step's
+//             key stretches its note, OCT shifts the pattern, and HOME, ENV
+//             or FX makes the knobs that page's, locked to the step (EDIT: back)
+//             throws mode (SEL + FX): effects while held, white keys 1..8 the
+//             drums, 9..16 the rest, black keys the fill (throws.js)
 //             SEL held: the white keys are patterns 1..16, the black keys tracks
-//   encoders  SELECT is the pager (two detents a page), and the other six
+//   encoders  SELECT is the pager (two detents a page, the pages listed while
+//             it turns), and the other six
 //             are a page of knobs. SOUND: ALGORITHM is which instrument
 //             the track plays (loaded once the turning stops; the cutoff
 //             on a bus), PRESETS which track the panel is on (two
@@ -33,13 +46,18 @@
 //             leaves it. On a knob with an automation lane: ALGO the lane
 //             on / off, a turn of PRESET to the left removes it
 //   buttons   named for what is printed on them where that is possible:
-//             PLAY (with SEL: cue the track, heard in the cue output alone;
+//             held: HOME every page (OCT pages the list; a knob turned goes
+//             back to its default), FX, ENV, EDIT, ARP and LFO theirs,
+//             GLO the mixer (level, pan, two sends; black keys mute), SEQ
+//             the other key mode while held (knobs: pattern length, shift,
+//             copy, swing), SEL what every button does with it.
+//             Tapped: PLAY (with SEL: cue the track, heard in the cue output alone;
 //             the cue's output is switched on in the studio's cue panel, and
 //             a CUE page is there while it is: level, cue / mix, this
 //             track, clear), REC, SEQ (steps mode), SEL (shift),
 //             FX (the effects: each stage's pages in turn, then ADD FX; with
-//             SEL: ADD FX),
-//             ENV (to FILTER ENV, again FILTER, again EQ; with SEL: mute scene 1),
+//             SEL: throws mode),
+//             ENV (to FILTER, again FILTER ENV, again EQ; with SEL: mute scene 1),
 //             GLO (the SCALE page: scale on / off, root, mode, fits song;
 //             again, or FX, closed; with SEL: mute scene 2),
 //             EDIT (to DICE, again EUCLID, again CHANCE; with SEL: fill, held),
@@ -64,22 +82,29 @@ import * as P from "./fm1Proto.js";
 import { kbdNoteDown, kbdNoteUp } from "./keyboard.js";
 import { focusTrack } from "./trackSwitch.js";
 import { writeKnobValue, readoutText } from "./knob.js";
-import { trackControl, controlUnit, unitToControl, targetsForControl, trackForControl, hasMod, hasMacroOn, refreshParamIndicators } from "./paramTargets.js";
+import { trackControl, controlUnit, unitToControl, targetsForControl, trackForControl, hasMod, hasMacroOn, modOwns, controlForKey, autoForLfo, refreshParamIndicators } from "./paramTargets.js";
 import { canModulate, syncLFO, freshLfoEntry, lfoBipolar, lfoPhase, lfoEuclid, lfoRateLabel } from "./lfo.js";
-import { anchorCovering, removeNote, startNote } from "./track.js";
+import { anchorCovering, removeNote, startNote, extendNote, maxLengthAt, resizePattern, shiftPatternEdit } from "./track.js";
 import { renderStepGrid } from "./stepGrid.js";
 import { liveGeneratorOf } from "./stepSource.js";
 import { setFill, tapMuteScene } from "./perform.js";
+import { copyPattern } from "./patternBar.js";
 import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
 import { setStatus } from "./dom.js";
 import { SCALES, midiToScaleIndex, scaleIndexToMidi } from "./theory.js";
-import { fxStageAdd, paintDiceDensity, renderModPanel, renderAutomationPanel } from "./render.js";
-import { FX_STAGE_KEYS, LFO_DIVS, lfoDivIndex, rateToSlider, sliderToRate } from "./constants.js";
+import { fxStageAdd, ensureAutomationLane, paintDiceDensity, renderModPanel, renderAutomationPanel } from "./render.js";
+import { FX_STAGE_KEYS, PATTERN_COUNT, autoLabel, fxLanePath, LFO_DIVS, lfoDivIndex, rateToSlider, sliderToRate } from "./constants.js";
 import { engineByKey, ENGINES, BUNDLED_SAMPLES, SAMPLE_KIT_LABELS } from "./catalog.js";
 import { GRANULAR_SAMPLES } from "./engineData.js";
 import { loadBundledSample, loadGranularTexture, toggleRecord } from "./main.js";
 import { createTrack } from "./track.js";
 import { activeMeter, stepsPerBarForMeter } from "./meter.js";
+import { applyAutomationAtStep, canAutomate } from "./automation.js";
+import { refreshAutIfOpen } from "./pianoRoll.js";
+import { TRIG_CONDS, trigCondLabel, normalizeProb, hasTrig } from "./trigCond.js";
+import { THROWS, loadThrowsWorklet } from "./throws.js";
+import { trackHue } from "./trackDetail.js";
+import { currentBpm } from "./lfo.js";
 import { outputVolume, setOutputVolume, cueActive, cueConfig, setCue, toggleCue, clearCues } from "./cue.js";
 
 const PREF_KEY = "seqbaby.fm1.v1";
@@ -121,6 +146,17 @@ const ctl = {
   mod: null,                 // the MOD page: the knob it is about
   arp: false,                // the ARP button's page: false | "arp" | "chord"
   fillHeld: false,           // SEL + EDIT is holding the fill
+  hold: null,                // a button held: {name, at, used, temp}: what it lists, and whether the hold was spent
+  pagerAt: 0,                // when SELECT last turned: the page list shows while it does
+  touched: { enc: -1, at: 0 },   // the knob turned last, and when: shown big
+  steps: new Map(),          // steps mode: the steps held, key -> {idx, at, used}
+  stepLock: false,           // with a step held: false its own values, true the page's knobs, locked to it
+  throws: false,             // the keys are throws
+  thrown: new Map(),         // key -> {group, index}
+  press: null,               // the knob pressure is on: {t, key, el, base, now}
+  pressed: new Map(),        // key -> how hard
+  jack: new Set(), jackPress: 0,   // the TRS jack's notes sounding, and its pressure
+  throwFill: null,           // the black key holding the fill on the throws page
   mirrors: [],               // emulator windows shown what the panel is shown: [{input, output}]
   lastChord: "",             // the chord the CHORD page's switch puts back
   modTimer: null,
@@ -393,9 +429,9 @@ function shapePages(t) {
   if (!t) return [];
   const eq = (keys) => keys.map(k => [`.p-eq-${k}`]);
   return [
-    pickedPage(t, "FILTER", [[".p-cutoff"], [".p-reson"], [".p-filtertype"]]),
+    pickedPage(t, "FILTER", [[".p-cutoff", "cutoff"], [".p-reson", "reso"], [".p-filtertype"], ...(t.engineKey === "bus" ? [] : [[".p-envamt", "env amt"]])]),
     t.engineKey === "bus" ? null
-      : pickedPage(t, "FILTER ENV", [[".p-envamt"], [".p-envatk"], [".p-envdec"], [".p-envsus"], [".p-envrel"]]),
+      : pickedPage(t, "FILTER ENV", [[".p-envamt", "env amt"], [".p-envatk", "attack"], [".p-envdec", "decay"], [".p-envsus", "sustain"], [".p-envrel", "release"]]),
     pickedPage(t, "EQ", eq(["low", "lomid", "mid", "himid", "high"])),
     pickedPage(t, "EQ FREQ", eq(["lowFreq", "lomidFreq", "midFreq", "himidFreq", "highFreq"])),
     pickedPage(t, "EQ Q", eq(["lomidQ", "midQ", "himidQ"])),
@@ -608,6 +644,9 @@ function arpPage() {
 }
 
 function knobPage(t) {
+  if (holding("GLO") && performance.now() - ctl.hold.at > HOLD_MS) return mixPage(t);
+  if (holding("SEQ") && performance.now() - ctl.hold.at > HOLD_MS) return patternPage(t);
+  if (t && ctl.steps.size && !ctl.stepLock) return stepPage(t);
   if (ctl.arp) return arpPage();
   const list = knobPages(t);
   const at = Math.min(ctl.knobPage, list.length - 1);
@@ -630,12 +669,14 @@ function addStage(t) {
   say(`${stage} added`);
 }
 
+/** The short names in full, up to what a cell fits: a letter is a guess. */
+const SPELLED = { a: "attack", d: "decay", s: "sustain", r: "release", harm: "harmonic", timb: "timbre" };
 function knobLabel(el) {
   if (el.virt) return el.name;
   const named = CELL_NAMES.get(el);
   if (named) return named;
   const own = el.closest(".sq-fx__ctl, .sq-field, label")?.querySelector("span, label")?.textContent?.trim();
-  if (own) return own;
+  if (own) return SPELLED[own.toLowerCase()] || own;
   // A bare select is named by the row label before it; a grid cell by its key.
   const prev = el.previousElementSibling;
   if (prev && /(__|-)lbl\b/.test(prev.className || "")) return prev.textContent.trim();
@@ -806,6 +847,410 @@ function knobMark(t, el) {
   return "";
 }
 
+// ---- a button held: what it reaches, as a list on the white keys -------------
+// The rule on every page button: a tap goes there (or switches it), a hold
+// shows everything it reaches, numbered, and a white key goes straight to one.
+
+/** How long before a hold is a hold: a tap shows no list. */
+const HOLD_MS = 220;
+const LIST_BTNS = ["FX", "ENV", "EDIT", "HOME", "ARP", "LFO"];
+
+const holding = (name) => ctl.hold?.name === name;
+/** The held button's list is on the screen. */
+const listOpen = () => !!ctl.hold && !ctl.hold.used && LIST_BTNS.includes(ctl.hold.name) && performance.now() - ctl.hold.at > HOLD_MS;
+
+const pageTitle = (pg) => (pg.title || "").toUpperCase();
+
+/** Go to knob page i, out of whatever else was open. */
+function goPage(i) { ctl.mod = null; ctl.arp = false; ctl.knobPage = i; }
+
+/**
+ * What a button reaches, in key order: {text, go, on}. Sixteen at most, the
+ * white keys; HOME, which is every page, is paged with OCT- and OCT+.
+ */
+function holdItems(t, name) {
+  const pagesOf = (want) => knobPages(t).map((pg, i) => ({ pg, i })).filter(({ pg }) => want(pg))
+    .map(({ pg, i }) => ({ text: pageTitle(pg), on: !ctl.mod && !ctl.arp && knobPage(t).at === i, go: () => goPage(i) }));
+  switch (name) {
+    case "FX": {
+      const all = pagesOf(IS_FX);
+      return all.length <= P.LIST_MAX ? all : [...all.slice(0, P.LIST_MAX - 1), all[all.length - 1]];   // ADD FX is always there
+    }
+    case "ENV": return pagesOf((pg) => /^(FILTER|EQ)/.test(pg.title));
+    case "EDIT": return pagesOf((pg) => /^(DICE|EUCLID|CHANCE)/.test(pg.title));
+    case "HOME": {
+      const all = pagesOf(() => true), at = P.LIST_MAX * Math.min(ctl.hold?.page || 0, Math.floor((all.length - 1) / P.LIST_MAX));
+      return all.slice(at, at + P.LIST_MAX);
+    }
+    case "ARP": return [["arp", "ARP"], ["chord", "CHORD"], ["scale", "SCALE"]]
+      .map(([v, text]) => ({ text, on: ctl.arp === v, go: () => { ctl.mod = null; ctl.arp = v; } }));
+    case "LFO": return Object.entries(t?.lfoConfig || {}).filter(([, c]) => c?.enabled)
+      .map(([key]) => ({ key, el: controlForKey(t, autoForLfo(key)) })).filter(({ el }) => el).slice(0, P.LIST_MAX)
+      .map(({ key, el }) => ({ text: SPELLED[autoLabel(autoForLfo(key))] || autoLabel(autoForLfo(key)) || knobLabel(el), on: ctl.mod === el, go: () => { ctl.arp = false; ctl.last = el; ctl.mod = el; } }));
+    default: return [];
+  }
+}
+
+/** What a button does on a tap, when it is let go unspent. */
+function tapButton(t, name) {
+  switch (name) {
+    case "LFO": ctl.arp = false; toggleMod(t); break;
+    case "FX": jumpPage(t, IS_FX); break;      // the effects: each stage's pages, then ADD FX
+    case "ENV": case "EDIT": jumpPage(t, JUMPS[name]); break;
+    case "HOME": goPage(0); break;
+    case "GLO": ctl.mod = null; ctl.arp = ctl.arp === "scale" ? false : "scale"; break;
+    case "ARP":
+      ctl.mod = null;
+      ctl.arp = ctl.arp === "arp" ? "chord" : ctl.arp === "chord" ? false : "arp";
+      break;
+    case "SEQ": setMode(ctl.throws || ctl.mode !== "steps" ? "steps" : "keys"); break;
+  }
+}
+
+/** What the keys are: "keys", "steps" or "throws". */
+function setMode(mode) {
+  dropSteps();
+  setThrows(mode === "throws");
+  if (mode !== "throws") ctl.mode = mode;
+  say(mode === "steps" ? "steps" : mode === "throws" ? "throws" : "keys");
+}
+
+/** What the keys are right now: SEQ held makes them the other of keys and steps. */
+function keyMode() {
+  if (ctl.throws && !holding("SEQ")) return "throws";
+  if (holding("SEQ") && performance.now() - ctl.hold.at > HOLD_MS) return ctl.hold.temp;
+  return ctl.mode;
+}
+
+// ---- GLO held: the mixer; SEQ held: the pattern -------------------------------
+
+/** GLO held: the track's level, pan and first two sends. A black key mutes its track. */
+function mixPage(t) {
+  const sends = t ? [...(trackControl(t, ".sq-track__volrow")?.querySelectorAll(".p-send") || [])].filter(el => !el.hidden && !el.closest("[hidden]")) : [];
+  const vol = t ? trackControl(t, ".p-vol") : null, pan = panOf(t);
+  if (vol) CELL_NAMES.set(vol, "level");
+  if (pan) CELL_NAMES.set(pan, "pan");
+  const els = onEncoders([vol, pan, sends[0] || null, sends[1] || null]);
+  els[2] = trackCell;
+  return { title: "MIX", els, at: 0, count: 1, held: true };
+}
+
+function muteTrack(i) {
+  const t = tracks()[i];
+  if (!t) return;
+  flushHistory();
+  clickOn(t, ".sq-track__mute");
+  markExternalEdit("fm-1 mute");
+  say(`${t.name || `track ${i + 1}`} ${t.muted ? "muted" : "on"}`);
+}
+
+/** SEQ held: the pattern's length, where it starts, a copy of it, the song's swing. */
+const patternCells = {
+  length: {
+    virt: true, name: "length",
+    unit: () => trackLen(activeTrack()) / P.STEPS_MAX,
+    text: () => `${trackLen(activeTrack())} steps`,
+    turn: (delta) => {
+      const t = activeTrack();
+      if (!t || isBus(t)) return;
+      const to = clamp(trackLen(t) + Math.sign(delta), 1, 128);
+      if (to === trackLen(t)) return;
+      flushHistory();
+      resizePattern(t, trackSlot(t), to);
+      markExternalEdit("fm-1 pattern length");
+    },
+  },
+  shift: {
+    virt: true, name: "shift",
+    unit: () => null, text: () => "< >",
+    turn: (delta) => shiftPatternEdit(activeTrack(), Math.sign(delta)),
+  },
+  copy: {
+    virt: true, name: "copy",
+    unit: () => null,
+    text: () => { const i = nextEmptyPattern(); return i < 0 ? "full" : `> P${i + 1}`; },
+    turn: (delta) => { if (delta > 0 && !ctl.hold?.copied) { if (ctl.hold) ctl.hold.copied = true; copyToNextEmpty(); } },
+  },
+};
+
+/** The first empty pattern after the one playing (-1: none). */
+function nextEmptyPattern() {
+  for (let i = state.activePattern + 1; i < PATTERN_COUNT; i++) if (!isPatternNonEmpty(i)) return i;
+  return -1;
+}
+
+/** Every track's pattern onto the next empty slot, and go there: the next section starts from this one. */
+function copyToNextEmpty() {
+  const from = state.activePattern, to = nextEmptyPattern();
+  if (to < 0) { say("no empty pattern"); return; }
+  flushHistory();
+  copyPattern(from, to);
+  markExternalEdit(`fm-1 copy pattern ${from + 1} to ${to + 1}`);
+  requestPatternSwitch(to);
+  say(`copied to P${to + 1}`);
+}
+
+function patternPage(t) {
+  const swing = document.getElementById("swing");
+  const els = onEncoders([patternCells.length, patternCells.shift, patternCells.copy, swing]);
+  els[2] = trackCell;
+  return { title: "PATTERN", els, at: 0, count: 1, held: true };
+}
+
+// ---- a step held: its own values, or a knob locked to it ----------------------
+
+/** A tap that is over before this never stretches a note to the next key pressed. */
+const STRETCH_MS = 250;
+
+/** The steps held, oldest first. */
+const heldSteps = () => [...ctl.steps.values()];
+/** The step the knobs are on: the first one held. */
+const heldStep = () => ctl.steps.values().next().value || null;
+function dropSteps() { ctl.steps.clear(); ctl.stepUndo = null; }
+
+/** Every held step is spent: letting go of it is not a tap. */
+function spendSteps() { for (const s of ctl.steps.values()) s.used = true; }
+
+/** The anchors of the held steps, a note put on each that has none. */
+function heldAnchors(t) {
+  const out = [];
+  for (const s of ctl.steps.values()) {
+    let a = anchorCovering(t, s.idx);
+    if (a < 0) { startNote(t, s.idx); a = s.idx; }
+    if (!out.includes(a)) out.push(a);
+  }
+  return out;
+}
+
+/** One edit of the held steps: undo takes back a whole hold of the same knob at once. */
+function editSteps(t, name, fn) {
+  if (liveGeneratorOf(t)) { say("generator: locked"); return; }
+  if (ctl.stepUndo !== name) { flushHistory(); ctl.stepUndo = name; }
+  spendSteps();
+  fn();
+  try { renderStepGrid(t); } catch {}
+  markExternalEdit(`fm-1 step ${name}`);
+}
+
+const stepCell = (name, read, unit, text, write) => ({
+  virt: true, name,
+  at: () => { const t = activeTrack(), s = heldStep(); return t && s ? { t, a: anchorCovering(t, s.idx) } : { t: null, a: -1 }; },
+  unit() { const { t, a } = this.at(); return a < 0 ? null : unit(read(t, a), t, a); },
+  text() { const { t, a } = this.at(); return a < 0 ? "-" : text(read(t, a), t, a); },
+  turn(delta, fine) {
+    const t = activeTrack();
+    if (t) editSteps(t, name, () => { for (const a of heldAnchors(t)) write(t, a, delta, fine, read(t, a)); });
+  },
+});
+
+const isStacked = (t, a) => !!t.chords?.[a] || !!t.extraNotes?.[a]?.length;
+const STEP_CELLS = {
+  vel: stepCell("velocity", (t, a) => t.velocities[a] ?? 0.5, v => v, v => `${Math.round(v * 100)}%`,
+    (t, a, d, fine, v) => { t.velocities[a] = Math.round(clamp(v + d / (fine ? 400 : 50), 0, 1) * 1000) / 1000; }),
+  len: stepCell("length", (t, a) => t.lengths[a] || 1, (v, t) => v / trackLen(t), v => `${v} step${v === 1 ? "" : "s"}`,
+    (t, a, d, _f, v) => extendNote(t, a, a + clamp(v + Math.sign(d), 1, maxLengthAt(t, a)) - 1)),
+  prob: stepCell("chance", (t, a) => normalizeProb(t.probs?.[a]), v => v, v => `${Math.round(v * 100)}%`,
+    (t, a, d, fine, v) => { t.probs[a] = clamp(Math.round((v + Math.sign(d) * (fine ? 0.01 : 0.05)) * 100) / 100, 0, 1); }),
+  pitch: stepCell("pitch", (t, a) => t.notes[a] ?? engineByKey(t.engineKey)?.defaultNote ?? 60, v => (v - 24) / 71, v => noteName(Math.round(v)),
+    (t, a, d, _f, v) => {
+      const iv = scaleIntervals(), s = Math.sign(d);
+      const to = iv ? scaleIndexToMidi((midiToScaleIndex(v, state.scale.root | 0, iv) ?? 0) + s, state.scale.root | 0, iv) : v + s;
+      const by = clamp(to, 24, 95) - v;
+      t.notes[a] = v + by;
+      if (t.extraNotes?.[a]?.length) t.extraNotes[a] = t.extraNotes[a].map(n => n + by);
+    }),
+  cond: stepCell("when", (t, a) => t.conds?.[a] || "", v => Math.max(0, TRIG_CONDS.indexOf(v)) / (TRIG_CONDS.length - 1), v => (v ? trigCondLabel(v) : "always"),
+    (t, a, d, _f, v) => { t.conds[a] = TRIG_CONDS[clamp(Math.max(0, TRIG_CONDS.indexOf(v)) + Math.sign(d), 0, TRIG_CONDS.length - 1)]; }),
+  nudge: stepCell("nudge", (t, a) => t.offsets?.[a] ?? 0, v => v + 0.5, v => (v ? `${v > 0 ? "+" : ""}${Math.round(v * 100)}%` : "on grid"),
+    (t, a, d, _f, v) => { t.offsets[a] = clamp(Math.round((v + Math.sign(d) * 0.02) * 100) / 100, -0.5, 0.5); }),
+  ratchet: stepCell("ratchet", (t, a) => t.ratchets?.[a] || 1, v => (v - 1) / 7, v => `x${v}`,
+    (t, a, d, _f, v) => { t.ratchets[a] = clamp(v + Math.sign(d), 1, 8); }),
+  strum: stepCell("strum", (t, a) => t.strums?.[a] || 0, v => (v + 80) / 160, v => (v ? `${v > 0 ? "up" : "down"} ${Math.abs(v)}ms` : "off"),
+    (t, a, d, _f, v) => { t.strums[a] = clamp(v + Math.sign(d) * 2, -80, 80); }),
+};
+
+/** A step held: seven things about it, one a knob, with no pages. A chord has a strum where a note has a ratchet. */
+function stepPage(t) {
+  const s = heldStep(), a = anchorCovering(t, s.idx), c = STEP_CELLS;
+  return { title: `STEP ${s.idx + 1}`, at: 0, count: 1, step: true,
+    els: [c.cond, c.nudge, a >= 0 && isStacked(t, a) ? c.strum : c.ratchet, c.vel, c.len, c.prob, c.pitch] };
+}
+
+/** The lane a knob would lock into, or why it has none. */
+function lockable(t, el) {
+  if (!el || el.virt || el.type !== "range") return { why: "no lock on this" };
+  const key = targetsForControl(el)?.auto;
+  if (!key || !canAutomate(t, key)) return { why: "no lock on this" };
+  if (modOwns(t, key)) return { why: hasMacroOn(t, key) ? "a havoc pad has it" : "an lfo has it" };
+  return { key };
+}
+
+/** A knob turned with a step held: that step's value in the parameter's lane. The knob itself stays. */
+function lockKnob(t, el, delta, fine) {
+  const { key, why } = lockable(t, el);
+  if (!key) { say(why); return; }
+  const base = controlUnit(el) ?? 0;
+  if (ctl.stepUndo !== key) { flushHistory(); ctl.stepUndo = key; }
+  const fresh = !t.automation?.[key];
+  const lane = ensureAutomationLane(t, key);
+  if (fresh) lane.values.fill(base);
+  lane.enabled = true;
+  spendSteps();
+  for (const s of ctl.steps.values()) lane.values[s.idx] = clamp((lane.values[s.idx] ?? base) + delta / (fine ? 400 : 100), 0, 1);
+  refreshAutIfOpen(t);
+  if (fresh) refreshParamIndicators(t);
+  markExternalEdit(`fm-1 lock ${knobLabel(el)}`);
+}
+
+/** What a control would read at a lane's value, without moving it. */
+function textAtUnit(el, u) {
+  const v = unitToControl(el, u);
+  if (el._knobText) { try { return String(el._knobText(v)); } catch {} }
+  return el._knob ? v.toFixed(el._knob.decimals) : String(Math.round(v * 100) / 100);
+}
+
+/** A knob put back to what its markup says it starts at (HOME held). */
+function resetKnob(t, el) {
+  if (!el || el.virt || el.type !== "range") { say("no default here"); return; }
+  flushHistory();
+  ctl.acc.delete(el);
+  if (el._knob) writeKnobValue(el, Number(el.defaultValue));
+  else { el.value = el.defaultValue; el.dispatchEvent(new Event("input", { bubbles: true })); }
+  markExternalEdit(`fm-1 reset ${knobLabel(el)}`);
+  say(`${knobLabel(el)} reset`);
+}
+
+// ---- throws: the keys as effects held (throws.js) -----------------------------
+// White keys 1..8 throw the drums, 9..16 everything else, the same eight in
+// the same order; a black key is the fill.
+
+/** Whether a track is drums, for which half of the keys throws it. */
+function isDrums(t) {
+  if (t.isDrumKit || t.engineKey === "sampler") return true;
+  const e = engineByKey(t.engineKey);
+  return /^plaits:1[345]$/.test(t.engineKey || "") || e?.melodic === false;
+}
+const throwGroup = (group) => tracks().filter(t => !isBus(t) && isDrums(t) === (group === 0));
+const stepSeconds = () => 60 / (currentBpm() || 120) / 4;
+
+function setThrows(on) {
+  if (!on) {
+    if (!ctl.throws) return;
+    releaseThrows();
+    ctl.throws = false;
+    for (const t of state.tracks) t.fxRack?.setThrows(false);
+    return;
+  }
+  ctl.throws = true;
+  const ctx = state.audioCtx;
+  if (ctx) loadThrowsWorklet(ctx).catch(e => { console.warn("throws", e); say("throws: no audio"); });
+}
+
+/** Every track has its insert while the page is open, one added or rebuilt since too. */
+function syncThrows() {
+  if (!ctl.throws) return;
+  for (const t of tracks()) if (!isBus(t)) t.fxRack?.setThrows(true, stepSeconds());
+}
+
+function throwKey(key, down) {
+  const white = P.WHITE_KEYS.indexOf(key);
+  if (white < 0) { if (down || ctl.throwFill === key) { ctl.throwFill = down ? key : null; setFill(down); } return; }
+  const held = ctl.thrown.get(key);
+  if (!down && !held) return;
+  const group = white >> 3, th = THROWS[white & 7];
+  if (down) { syncThrows(); ctl.thrown.set(key, { group, index: white & 7 }); } else ctl.thrown.delete(key);
+  const targets = throwGroup(group);
+  for (const t of targets) t.fxRack?.throwMessage({ type: "hold", kind: th.kind, grid: th.grid, on: down });
+  if (!down) for (const t of targets) t.fxRack?.throwMessage({ type: "press", value: throwPressure(group) });
+  if (down) say(targets.length ? `${group ? "rest" : "drums"} ${th.label.replace("stutter", "stut")}` : group ? "no other tracks" : "no drum tracks");
+}
+
+/** How hard the hardest pressed of a group's throws is. */
+function throwPressure(group) {
+  let u = 0;
+  for (const [k, h] of ctl.thrown) if (h.group === group) u = Math.max(u, ctl.pressed.get(k) || 0);
+  return u;
+}
+
+function releaseThrows() {
+  for (const t of state.tracks) t.fxRack?.throwMessage({ type: "release" });
+  ctl.thrown.clear();
+  if (ctl.throwFill != null) { ctl.throwFill = null; setFill(false); }
+}
+
+// ---- pressure: leaning on a note turns the knob turned last up -----------------
+
+/**
+ * What pressure is on: the knob turned last if a lane could move it, else the
+ * cutoff, else (the cutoff is open, as on a new track) the second slider, the
+ * brightness of most instruments.
+ */
+function pressTarget(t) {
+  const cut = trackControl(t, ".p-cutoff");
+  for (const el of [ctl.last, cut && (controlUnit(cut) ?? 1) < 0.9 ? cut : null, soundKnob(t, 4), soundKnob(t, 3)]) {
+    if (!el?.isConnected || trackForControl(el) !== t) continue;
+    const { key } = lockable(t, el);
+    if (key && !t.automation?.[key]?.enabled) return { t, key, el };
+  }
+  return null;
+}
+
+/** Where the song keeps what a lane's key moves ([object, field]), if it keeps it anywhere. */
+function storeOf(t, key) {
+  const path = key === "cutoff" || key === "reson" ? ["filter", key] : fxLanePath(key) || ["params", key];
+  let o = t;
+  for (const k of path.slice(0, -1)) o = o?.[k];
+  const last = path[path.length - 1];
+  return o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, last) ? [o, last] : null;
+}
+
+/** Play a parameter somewhere for a moment: heard, and the song's own value left as it was. */
+function playParam(t, key, u) {
+  const ctx = state.audioCtx;
+  if (!ctx) return;
+  const at = storeOf(t, key), was = at ? at[0][at[1]] : undefined;
+  try { applyAutomationAtStep(t, key, u, ctx.currentTime, u, 0.03); } catch {}
+  if (at) at[0][at[1]] = was;
+}
+
+function onPressure(key, unit) {
+  if (unit > 0) ctl.pressed.set(key, unit); else ctl.pressed.delete(key);
+  if (ctl.thrown.has(key)) {
+    const g = ctl.thrown.get(key).group, value = throwPressure(g);
+    for (const t of throwGroup(g)) t.fxRack?.throwMessage({ type: "press", value });
+    return;
+  }
+  let u = 0;
+  for (const k of ctl.sounding.keys()) u = Math.max(u, ctl.pressed.get(k) || 0);
+  if (ctl.jackPress) u = Math.max(u, ctl.jackPress);
+  bendTo(u);
+}
+
+/** The pressure now, 0..1: the knob goes from where it is towards its top (from the top, down). */
+function bendTo(u) {
+  const t = activeTrack();
+  if (ctl.press && (u <= 0 || ctl.press.t !== t)) {
+    const p = ctl.press;
+    ctl.press = null;
+    playParam(p.t, p.key, controlUnit(p.el) ?? 0);
+  }
+  if (u <= 0 || !t) return;
+  const p = ctl.press || (ctl.press = pressTarget(t));
+  if (!p) return;
+  const base = controlUnit(p.el) ?? 0;
+  p.now = base > 0.9 ? base * (1 - u) : base + (1 - base) * u;   // already up: down instead
+  playParam(p.t, p.key, p.now);
+}
+
+// ---- the TRS jack: a keyboard plugged into the FM-1 ----------------------------
+
+function onJack(m) {
+  const id = `fm1jack:${m.channel}:${m.d1}`;
+  if (m.kind === 0x90 && m.d2 > 0) { ctl.jack.add(id); kbdNoteDown(id, m.d1, m.d2 / 127); }
+  else if (m.kind === 0x90 || m.kind === 0x80) { ctl.jack.delete(id); kbdNoteUp(id); if (!ctl.jack.size) { ctl.jackPress = 0; bendTo(0); } }
+  else if (m.kind === 0xD0 || m.kind === 0xA0) { ctl.jackPress = (m.kind === 0xD0 ? m.d1 : m.d2) / 127; bendTo(ctl.jackPress); }
+}
+
 // ---- panel -> studio ---------------------------------------------------------
 
 function selectTrack(i) {
@@ -823,11 +1268,41 @@ function stepTrack(d) {
   selectTrack(Math.max(0, Math.min(list.length - 1, at + d)));
 }
 
-function toggleStep(i) {
+/**
+ * A step's key down. The note goes on or off when it is let go, so a step can
+ * be held: the knobs are then its own (stepPage), or locked to it, and a later
+ * step's key stretches its note that far.
+ */
+function stepDown(key, i) {
+  const t = activeTrack();
+  if (!t || !Array.isArray(t.steps)) return;
+  const idx = page(t) * 16 + i;
+  if (idx >= trackLen(t)) return;
+  const first = heldStep();
+  if (first && idx > first.idx && performance.now() - first.at > STRETCH_MS && !ctl.stepLock) {
+    editSteps(t, "length", () => {
+      let a = anchorCovering(t, first.idx);
+      if (a < 0) { startNote(t, first.idx); a = first.idx; }
+      extendNote(t, a, idx);
+    });
+    say(`${t.lengths[anchorCovering(t, first.idx)] || 1} steps long`);
+    return;
+  }
+  ctl.steps.set(key, { idx, at: performance.now(), used: false });
+}
+
+function stepUp(key) {
+  const s = ctl.steps.get(key);
+  ctl.steps.delete(key);
+  if (!ctl.steps.size) ctl.stepUndo = null;
+  if (!s.used) toggleStep(s.idx);
+}
+
+/** A note on step `idx`, or the one there taken away. */
+function toggleStep(idx) {
   const t = activeTrack();
   if (!t || !Array.isArray(t.steps)) return;
   if (liveGeneratorOf(t)) { say("generator: steps locked"); setStatus(`"${t.name}" is playing a live generator. Switch it off to write steps`, true); return; }
-  const idx = page(t) * 16 + i;
   if (idx >= trackLen(t)) return;
   flushHistory();                                  // each step is its own undo entry
   const anchor = anchorCovering(t, idx);
@@ -875,19 +1350,35 @@ function onKey(key, down, vel) {
   if (!down && ctl.sounding.has(key)) {
     kbdNoteUp(ctl.sounding.get(key));
     ctl.sounding.delete(key);
+    onPressure(key, 0);
     return;
   }
-  if (!down) return;
+  if (!down) {
+    ctl.pressed.delete(key);
+    if (ctl.steps.has(key)) stepUp(key);
+    else throwKey(key, false);
+    return;
+  }
   const white = P.WHITE_KEYS.indexOf(key), black = P.BLACK_KEYS.indexOf(key);
   if (ctl.shift) {
     if (white >= 0) { requestPatternSwitch(white); say(`pattern ${white + 1}`); }
     else selectTrack(black);
     return;
   }
-  if (ctl.mode === "steps") {
+  if (holding("GLO")) { ctl.hold.used = true; if (black >= 0) muteTrack(black); return; }
+  if (ctl.hold && LIST_BTNS.includes(ctl.hold.name)) {
+    const item = white >= 0 ? holdItems(activeTrack(), ctl.hold.name)[white] : null;
+    ctl.hold.used = true;                       // whatever was pressed, letting go is no tap
+    if (item) { item.go(); say(item.text); }
+    return;
+  }
+  if (holding("SEQ")) ctl.hold.used = true;
+  const mode = holding("SEQ") ? ctl.hold.temp : keyMode();
+  if (mode === "throws") { throwKey(key, true); return; }
+  if (mode === "steps") {
     if (white < 0) selectTrack(black);
     else if (isBus(activeTrack())) say("a bus has no steps");
-    else toggleStep(white);
+    else stepDown(key, white);
     return;
   }
   const midi = noteForPanelKey(key);
@@ -961,6 +1452,7 @@ function turnKnob(el, delta, fine) {
 function turnPage(t, delta) {
   if (ctl.arp) { ctl.arp = false; ctl.pageAcc = 0; return; }
   ctl.pageAcc = Math.sign(ctl.pageAcc) === -Math.sign(delta) ? delta : ctl.pageAcc + delta;
+  ctl.pagerAt = performance.now();             // the list is up from the first click
   const steps = Math.trunc(ctl.pageAcc / 2);
   if (!steps) return;
   ctl.pageAcc -= steps * 2;
@@ -972,6 +1464,27 @@ function turnPage(t, delta) {
 const panOf = (t) => (t ? trackControl(t, ".fx-pan-pos") : null);
 
 function onEncoder(enc, delta) {
+  ctl.touched = { enc, at: performance.now() };
+  if (enc !== 0) ctl.pagerAt = 0;
+  const h = ctl.hold;
+  if (h && !ctl.shift) {
+    // A button held and a knob turned: HOME resets the knob, GLO is the mixer, SEQ the pattern.
+    const t = activeTrack();
+    if (h.name === "HOME" && enc > 0) { h.used = true; resetKnob(t, knobPage(t).els?.[enc]); return; }
+    if (h.name === "GLO" || h.name === "SEQ") {
+      h.used = true;
+      h.at = -Infinity;                         // it is a hold from here on, however soon it came
+      const el = (h.name === "GLO" ? mixPage(t) : patternPage(t)).els[enc];
+      if (el) turnKnob(el, delta, false);
+      return;
+    }
+  }
+  if (ctl.steps.size) {
+    const t = activeTrack();
+    if (!t) return;
+    if (!ctl.stepLock) { stepPage(t).els[enc].turn(delta, ctl.shift); return; }
+    if (enc > 0) { lockKnob(t, knobPage(t).els?.[enc], delta, ctl.shift); return; }
+  }
   const mod = modInfo(activeTrack());
   if (mod && enc === 0 && !ctl.shift) { ctl.mod = null; ctl.pageAcc = 0; return; }   // the pager leaves MOD
   if (mod && !(ctl.shift && enc === 0)) { modTurn(activeTrack(), mod, enc, delta, ctl.shift); return; }
@@ -1049,13 +1562,13 @@ function onMaster(u) {
 function clickOn(t, sel) { trackControl(t, sel)?.click(); }
 
 /** The pages a shortcut button steps through, by title. */
-const JUMPS = { ENV: ["FILTER ENV", "FILTER", "EQ"], EDIT: ["DICE", "EUCLID", "CHANCE"] };
+const JUMPS = { ENV: ["FILTER", "FILTER ENV", "EQ"], EDIT: ["DICE", "EUCLID", "CHANCE"] };
 
 /** Go to the first of these pages, or from one of them to the next. */
-function jumpPage(t, titles) {
+function jumpPage(t, titles, ok = () => true) {
   const list = knobPages(t);
-  const at = typeof titles === "function" ? list.map((pg, i) => (titles(pg) ? i : -1)).filter(i => i >= 0)
-    : titles.map(n => list.findIndex(pg => pg.title === n)).filter(i => i >= 0);
+  const at = (typeof titles === "function" ? list.map((pg, i) => (titles(pg) ? i : -1)).filter(i => i >= 0)
+    : titles.map(n => list.findIndex(pg => pg.title === n)).filter(i => i >= 0)).filter(i => ok(list[i]));
   if (!at.length) { say(isBus(t) && titles === JUMPS.EDIT ? "a bus has no generators" : "no such page here"); return; }
   const open = !ctl.mod && !ctl.arp;
   const here = open ? at.indexOf(Math.min(ctl.knobPage, list.length - 1)) : -1;
@@ -1081,72 +1594,85 @@ function saveSong() {
 /** Whether the page showing is one of a shortcut button's. */
 const onJump = (t, name) => !ctl.mod && !ctl.arp && JUMPS[name].includes(knobPage(t).title);
 
+/** With a step held, a page button goes to the next of its pages with a knob on it a step can hold. */
+function lockPage(t, name) {
+  const ok = (pg) => pg.els.some(el => lockable(t, el).key);
+  const titles = name === "HOME" ? (pg) => !pg.row && !pg.add && !/^(FILTER|EQ|DICE|EUCLID|CHANCE|ROUTE|CUE)\b/.test(pg.title) : name === "FX" ? IS_FX : ["FILTER", "EQ"];
+  if (!knobPages(t).some((pg) => ok(pg) && (typeof titles === "function" ? titles(pg) : titles.includes(pg.title)))) {
+    say(name === "FX" ? "no effects on it" : "nothing to lock");
+    return;
+  }
+  ctl.stepLock = true;
+  jumpPage(t, titles, ok);
+}
+
+/** What each button does with SEL held, in the panel's order: the map the screen draws. */
+function shiftMap(t) {
+  const scene = (i) => (state.muteScenes?.[i] ? `MUTES ${i + 1}` : `KEEP M${i + 1}`);
+  return {
+    FX: "THROWS", ENV: scene(0), EDIT: "FILL", GLO: scene(1), HOME: "UNDO", SAVE: "REDO",
+    ARP: t?.muted ? "UNMUTE" : "MUTE", SEQ: "SOLO", PLAY: "CUE", "OCT-": "BPM -", "OCT+": "BPM +",
+  };
+}
+
 function onButton(btn, down) {
   const name = P.BUTTONS[btn];
-  if (name === "SEL") { ctl.shift = down; return; }
+  if (name === "SEL") { ctl.shift = down; ctl.shiftAt = performance.now(); return; }
   // Fill is SEL + EDIT, held: it ends when EDIT is let go, SEL down or not.
   if (name === "EDIT" && (ctl.fillHeld || (down && ctl.shift))) { ctl.fillHeld = down; setFill(down); return; }
-  if (!down) return;
   const t = activeTrack();
+  if (!down) {
+    // The page buttons act when they are let go: a tap, unless the hold was spent.
+    const h = ctl.hold;
+    if (h?.name !== name) return;
+    ctl.hold = null;
+    if (!h.used && performance.now() - h.at < 2 * HOLD_MS) tapButton(t, name);
+    return;
+  }
+  if (ctl.shift) { shiftButton(t, name); return; }
+  // With a step held: EDIT is the step's own values, a page button that page's knobs, locked to it.
+  if (ctl.steps.size) {
+    if (name === "EDIT") { spendSteps(); ctl.stepLock = false; say("the step"); return; }
+    if (["FX", "ENV", "HOME"].includes(name)) { spendSteps(); lockPage(t, name); return; }
+    if (name === "OCT-" || name === "OCT+") { spendSteps(); shiftPatternEdit(t, name === "OCT+" ? 1 : -1); say(name === "OCT+" ? "later" : "earlier"); return; }
+  }
   switch (name) {
-    case "PLAY":
-      if (ctl.shift) cueTrack(t); else document.getElementById("play")?.click();
-      break;
+    case "PLAY": document.getElementById("play")?.click(); break;
     case "REC": toggleRecord(); break;   // not a click: the button is disabled on a phone
-    case "SEQ":
-      if (ctl.shift) {
-        if (!t) break;
-        flushHistory();
-        clickOn(t, ".sq-track__solo");
-        markExternalEdit("fm-1 solo");
-        say(t.soloed ? "solo" : "solo off");
-        break;
-      }
-      ctl.mode = ctl.mode === "steps" ? "keys" : "steps";
-      say(ctl.mode === "steps" ? "steps: white keys" : "keys");
-      break;
-    case "LFO": ctl.arp = false; toggleMod(t); break;
-    case "FX":                                  // the effects: each stage's pages, then ADD FX
-      jumpPage(t, ctl.shift ? (pg) => pg.add === "fx" : IS_FX);
-      break;
-    case "ENV": case "GLO": case "EDIT": {
-      if (ctl.shift) {                         // SEL + ENV / GLO: mute scenes 1 and 2
-        const i = SCENE_BTNS.indexOf(name);
-        tapMuteScene(i); say(`mute scene ${i + 1}`);
-        markExternalEdit("fm-1 mutes");
-      } else if (name === "GLO") {             // the song's scale
-        ctl.mod = null;
-        ctl.arp = ctl.arp === "scale" ? false : "scale";
-      } else jumpPage(t, JUMPS[name]);
-      break;
-    }
-    case "HOME":
-      if (ctl.shift) { undo(); say("undo"); }
-      else { ctl.mod = null; ctl.arp = false; ctl.knobPage = 0; }
-      break;
-    case "SAVE":
-      if (ctl.shift) { redo(); say("redo"); break; }
-      saveSong();
-      break;
-    case "ARP":
-      if (ctl.shift) {
-        if (!t) break;
-        flushHistory();
-        clickOn(t, ".sq-track__mute");
-        markExternalEdit("fm-1 mute");
-        say(t.muted ? "muted" : "unmuted");
-        break;
-      }
-      ctl.mod = null;
-      ctl.arp = ctl.arp === "arp" ? "chord" : ctl.arp === "chord" ? false : "arp";
-      break;
+    case "SAVE": saveSong(); break;
     case "OCT-": case "OCT+": {
       const d = name === "OCT+" ? 1 : -1;
-      if (ctl.shift) nudgeTempo(d);
-      else if (ctl.mode === "steps") ctl.page = Math.max(0, Math.min(pages(t) - 1, page(t) + d));
-      else ctl.oct = Math.max(-4, Math.min(4, ctl.oct + d));
+      if (holding("HOME")) { ctl.hold.page = clamp((ctl.hold.page || 0) + d, 0, Math.floor((knobPages(t).length - 1) / P.LIST_MAX)); ctl.hold.at = -Infinity; }
+      else if (keyMode() === "steps") ctl.page = Math.max(0, Math.min(pages(t) - 1, page(t) + d));
+      else if (keyMode() === "keys") ctl.oct = Math.max(-4, Math.min(4, ctl.oct + d));
       break;
     }
+    default:
+      ctl.hold = { name, at: performance.now(), used: false, temp: ctl.mode === "steps" || ctl.throws ? "keys" : "steps" };
+  }
+}
+
+function shiftButton(t, name) {
+  switch (name) {
+    case "PLAY": cueTrack(t); break;
+    case "FX": setMode(ctl.throws ? ctl.mode : "throws"); break;
+    case "SEQ":
+      if (!t) break;
+      flushHistory();
+      clickOn(t, ".sq-track__solo");
+      markExternalEdit("fm-1 solo");
+      say(t.soloed ? "solo" : "solo off");
+      break;
+    case "ENV": case "GLO": {                  // mute scenes 1 and 2
+      const i = SCENE_BTNS.indexOf(name);
+      tapMuteScene(i); say(`mute scene ${i + 1}`);
+      markExternalEdit("fm-1 mutes");
+      break;
+    }
+    case "HOME": undo(); say("undo"); break;
+    case "SAVE": redo(); say("redo"); break;
+    case "ARP": if (t) muteTrack(tracks().indexOf(t)); break;
+    case "OCT-": case "OCT+": nudgeTempo(name === "OCT+" ? 1 : -1); break;
   }
 }
 
@@ -1157,13 +1683,15 @@ function onMessage(e) {
     if (m.type === "key") onKey(m.key, m.down, m.vel);
     else if (m.type === "enc") onEncoder(m.enc, m.delta);
     else if (m.type === "btn") onButton(m.btn, m.down);
-    else if (m.type === "master") onMaster(m.unit);
+    else if (m.type === "master") { ctl.touched = { enc: 7, at: performance.now() }; onMaster(m.unit); }
+    else if (m.type === "press") onPressure(m.key, m.unit);
+    else if (m.type === "jack") onJack(m);
     else if (m.type === "hello") {
       const first = !ctl.fw;
       ctl.fw = m;
       if (first) {
         setStatus(m.proto === P.PROTO
-          ? `fm-1 connected (firmware ${m.major}.${m.minor})`
+          ? `fm-1 connected (firmware ${m.major}.${m.minor})${hasLists() ? "" : ". Update it (firmware/fm1) for the lists on its screen"}`
           : `fm-1 connected, but its firmware speaks protocol ${m.proto} and this studio ${P.PROTO}: update the firmware`, m.proto !== P.PROTO);
         syncButton();
       }
@@ -1195,68 +1723,78 @@ function out(frame) {
 
 function text(slot, colour, s) { send(`t${slot}`, P.textFrame(slot, colour, s)); }
 
+/** Whether the firmware draws lists and has the third light level (0.2 on). */
+const hasLists = () => !!ctl.fw && (ctl.fw.major > 0 || ctl.fw.minor >= 2);
+
+/**
+ * The lights say three things: lit is where you are or what is on, mid is
+ * something is there, dim is you can press it. Firmware 0.1 has no mid, and is
+ * sent it as dim.
+ */
 function paintLeds(t) {
   const { B } = P;
-  let btn = 0, dimBtn = 0, keys = 0, dimKeys = 0;
-  const lit = (b) => { btn += 2 ** b; };
-  // With SEL held PLAY shows whether the track is cued.
-  if (ctl.shift && cueActive()) { if (t?._cue) lit(B.PLAY); }
-  else if (state.playing) lit(state.kbdRecord ? B.PLAY : P.LED_PLAY_GREEN);
-  else dimBtn += 2 ** B.PLAY;
-  if (state.kbdRecord) lit(B.REC);
-  if (ctl.mode === "steps") lit(B.SEQ); else dimBtn += 2 ** B.SEQ;
-  if (ctl.shift) lit(B.SEL);
-  // ENV and EDIT are lit on their pages; with SEL held they and GLO show
-  // what SEL makes them: the fill, and mute scenes 1 and 2.
-  if (ctl.shift ? state.fill : state.fill || onJump(t, "EDIT")) lit(B.EDIT);
-  const here = !ctl.mod && !ctl.arp ? knobPage(t) : null;
-  if (here && IS_FX(here)) lit(B.FX); else if (fxRows(t).length) dimBtn += 2 ** B.FX;
-  if (here && here.at === 0) lit(B.HOME);
-  if (modInfo(t)) lit(B.LFO);
-  else if (t && Object.values(t.lfoConfig || {}).some(c => c?.enabled)) dimBtn += 2 ** B.LFO;
-  if (ctl.shift) SCENE_BTNS.forEach((n, i) => {
-    if (state._muteScene === i) lit(B[n]);
-    else if (state.muteScenes?.[i]) dimBtn += 2 ** B[n];
-  });
-  else {
-    if (onJump(t, "ENV")) lit(B.ENV);
-    if (ctl.arp === "scale") lit(B.GLO);
-    else if (state.scale?.active) dimBtn += 2 ** B.GLO;
-  }
-  if (ctl.arp && ctl.arp !== "scale") lit(B.ARP);
-  else if (state.kbdChordType) dimBtn += 2 ** B.ARP;
-  if (ctl.mode === "steps") {
-    if (page(t) > 0) lit(B["OCT-"]);
-    if (page(t) < pages(t) - 1) lit(B["OCT+"]);
-  } else {
-    if (ctl.oct < 0) lit(B["OCT-"]);
-    if (ctl.oct > 0) lit(B["OCT+"]);
-  }
+  const btn = new Set(), midBtn = new Set(), dimBtn = new Set();
+  const keys = new Set(), midKeys = new Set(), dimKeys = new Set();
+  const mode = keyMode(), list = tracks();
+  const here = !ctl.mod && !ctl.arp && !ctl.hold ? knobPage(t) : null;
 
-  const list = tracks();
-  const trackKeys = () => {
-    P.BLACK_KEYS.forEach((k, i) => {
-      if (!list[i]) return;
-      if (list[i] === t) keys += 2 ** k; else dimKeys += 2 ** k;
-    });
-  };
+  // With SEL held the buttons show what SEL makes them.
   if (ctl.shift) {
-    P.WHITE_KEYS.forEach((k, i) => {
-      if (i === state.activePattern) keys += 2 ** k;
-      else if (isPatternNonEmpty(i)) dimKeys += 2 ** k;
-    });
+    btn.add(B.SEL);
+    for (const n of Object.keys(shiftMap(t))) dimBtn.add(B[n]);
+    if (t?._cue && cueActive()) btn.add(B.PLAY);
+    if (state.fill) btn.add(B.EDIT);
+    if (ctl.throws) btn.add(B.FX);
+    if (t?.muted) btn.add(B.ARP);
+    if (t?.soloed) btn.add(B.SEQ);
+    SCENE_BTNS.forEach((n, i) => { if (state._muteScene === i) btn.add(B[n]); else if (state.muteScenes?.[i]) midBtn.add(B[n]); });
+  } else {
+    if (state.playing) btn.add(state.kbdRecord ? B.PLAY : P.LED_PLAY_GREEN); else dimBtn.add(B.PLAY);
+    for (const n of ["SEQ", "FX", "ENV", "EDIT", "GLO", "HOME", "ARP", "LFO"]) dimBtn.add(B[n]);
+    if (mode === "steps") btn.add(B.SEQ);
+    if (state.fill || onJump(t, "EDIT")) btn.add(B.EDIT);
+    if (mode === "throws" || (here && IS_FX(here))) btn.add(B.FX); else if (fxRows(t).length) midBtn.add(B.FX);
+    if (onJump(t, "ENV")) btn.add(B.ENV);
+    if (here && here.at === 0 && !here.step) btn.add(B.HOME);
+    if (modInfo(t)) btn.add(B.LFO);
+    else if (t && Object.values(t.lfoConfig || {}).some(c => c?.enabled)) midBtn.add(B.LFO);
+    if (ctl.arp === "scale") btn.add(B.GLO); else if (state.scale?.active) midBtn.add(B.GLO);
+    if (ctl.arp && ctl.arp !== "scale") btn.add(B.ARP); else if (state.kbdChordType) midBtn.add(B.ARP);
+    if (ctl.hold) btn.add(B[ctl.hold.name]);
+    if (mode === "steps") {
+      if (page(t) > 0) btn.add(B["OCT-"]);
+      if (page(t) < pages(t) - 1) btn.add(B["OCT+"]);
+    } else if (mode === "keys") {
+      if (ctl.oct < 0) btn.add(B["OCT-"]);
+      if (ctl.oct > 0) btn.add(B["OCT+"]);
+    }
+  }
+  if (state.kbdRecord) btn.add(B.REC); else dimBtn.add(B.REC);
+
+  const trackKeys = () => P.BLACK_KEYS.forEach((k, i) => { if (list[i]) (list[i] === t ? keys : midKeys).add(k); });
+  if (ctl.shift) {
+    P.WHITE_KEYS.forEach((k, i) => (i === state.activePattern ? keys : isPatternNonEmpty(i) ? midKeys : dimKeys).add(k));
     trackKeys();
-  } else if (ctl.mode === "steps") {
+  } else if (holding("GLO")) {
+    // the mixer: a black key lit is a track that is heard
+    P.BLACK_KEYS.forEach((k, i) => { if (list[i]) (list[i].muted ? dimKeys : keys).add(k); });
+  } else if (ctl.hold && LIST_BTNS.includes(ctl.hold.name)) {
+    holdItems(t, ctl.hold.name).forEach((it, i) => (it.on ? keys : midKeys).add(P.WHITE_KEYS[i]));
+  } else if (mode === "throws") {
+    P.WHITE_KEYS.forEach((k, i) => (ctl.thrown.has(k) ? keys : i < 8 ? midKeys : dimKeys).add(k));
+    for (const k of P.BLACK_KEYS) (ctl.throwFill === k ? keys : dimKeys).add(k);
+  } else if (mode === "steps") {
     const base = page(t) * 16, len = trackLen(t);
     const head = state.playing && t ? t._nowIdx : -1;
     P.WHITE_KEYS.forEach((k, i) => {
       const idx = base + i;
       if (idx >= len) return;
       const on = !!t.steps?.[idx];
-      // The playing step shows as the opposite of what it holds, so the
-      // playhead reads on a full row and on an empty one.
-      if (idx === head ? !on : on) keys += 2 ** k;
-      else if (!on && anchorCovering(t, idx) >= 0) dimKeys += 2 ** k;
+      // The playhead is lit; a note it is on goes out, so it reads on a full row too.
+      if (ctl.steps.has(k)) keys.add(k);
+      else if (idx === head) { if (!on) keys.add(k); }
+      else if (on) (hasLists() ? midKeys : keys).add(k);
+      else if (anchorCovering(t, idx) >= 0) dimKeys.add(k);
     });
     trackKeys();
   } else {
@@ -1266,23 +1804,109 @@ function paintLeds(t) {
       const deg = iv ? scaleDegreeOf(k) : null;
       const isRoot = iv ? deg != null && ((deg % iv.length) + iv.length) % iv.length === 0
                         : (P.KEY_NOTE0 + k) % 12 === 0;
-      if (ctl.heldKeys.has(k) && !(iv && deg == null)) keys += 2 ** k;
-      else if (isRoot) dimKeys += 2 ** k;
+      if (ctl.heldKeys.has(k) && !(iv && deg == null)) keys.add(k);
+      else if (isRoot) dimKeys.add(k);
     }
   }
-  send("leds", P.ledsFrame({ btn, keys, dimBtn, dimKeys }));
+  const old = !hasLists(), m = (...sets) => P.maskOf([...new Set(sets.flatMap(x => [...x]))]);
+  send("leds", P.ledsFrame({
+    btn: m(btn), keys: m(keys), midBtn: m(midBtn), midKeys: m(midKeys),
+    dimBtn: old ? m(dimBtn, midBtn) : m(dimBtn), dimKeys: old ? m(dimKeys, midKeys) : m(dimKeys),
+  }));
+}
+
+/** How long a turned knob stays up big, and the page list after SELECT. */
+const TOUCH_MS = 900, PAGER_MS = 1100;
+const touchedNow = () => performance.now() - ctl.touched.at < TOUCH_MS;
+
+/** The pages around the one SELECT is on, as the list shows them: [items, cursor]. */
+function pagerList(t) {
+  const list = knobPages(t), at = Math.min(ctl.knobPage, list.length - 1);
+  const from = clamp(at - 7, 0, Math.max(0, list.length - P.LIST_MAX));
+  return [list.slice(from, from + P.LIST_MAX).map(pg => ({ text: pageTitle(pg) })), at - from];
+}
+
+/** What is over the knobs and the steps right now, if anything: {kind, items, cursor, title, foot}. */
+function overlay(t) {
+  const now = performance.now();
+  if (ctl.shift && now - (ctl.shiftAt || 0) > HOLD_MS && !(touchedNow() && ctl.touched.at > ctl.shiftAt)) {
+    const map = shiftMap(t);
+    return { kind: P.LIST.BUTTONS, title: "SEL HELD", foot: "PAN PATTERN PRESET",
+      items: [...P.BUTTONS.map(n => ({ text: map[n] || "" })),
+        { text: "WHITE: PATTERN", colour: P.COL.WHITE }, { text: "BLACK: TRACK", colour: P.COL.WHITE }] };
+  }
+  if (listOpen()) {
+    const items = holdItems(t, ctl.hold.name);
+    const empty = ctl.hold.name === "LFO" ? "NO LFO ON YET" : "NOTHING HERE";
+    return { kind: P.LIST.KEYS, title: `${ctl.hold.name}: PRESS A KEY`, cursor: items.findIndex(it => it.on),
+      items: items.length ? items : [{ text: empty, colour: P.COL.GRAY }],
+      foot: ctl.hold.name === "HOME" ? "TURN A KNOB: RESET" : items.length ? "WHITE KEY: GO THERE" : "TAP LFO: PUT ONE ON" };
+  }
+  if (!ctl.hold && !ctl.steps.size && !ctl.shift) {
+    if (now - ctl.pagerAt < PAGER_MS && !ctl.arp && !ctl.mod) {
+      const [items, cursor] = pagerList(t);
+      return { kind: P.LIST.KEYS, title: "SELECT: THE PAGES", items, cursor, foot: "OR HOLD HOME" };
+    }
+    const pg = knobPage(t);
+    if (pg.add && touchedNow() && ctl.touched.enc === 1) {       // ALGORITHM picks from a list: show it
+      const names = pg.add === "track" ? addKinds().map(k => k.label) : ADD_STAGES;
+      const at = Math.min(pg.add === "track" ? ctl.addTrackIdx : ctl.addIdx, names.length - 1);
+      const from = clamp(at - 7, 0, Math.max(0, names.length - P.LIST_MAX));
+      return { kind: P.LIST.KEYS, title: pg.title, cursor: at - from, foot: "PRESETS >: ADD IT",
+        items: names.slice(from, from + P.LIST_MAX).map(text => ({ text })) };
+    }
+    if (keyMode() === "throws" && !touchedNow()) {
+      const col = (group) => THROWS.map((th, i) => ({ text: th.label, colour: [...ctl.thrown.values()].some(h => h.group === group && h.index === i) ? P.COL.WHITE : P.COL.HI }));
+      return { kind: P.LIST.KEYS, title: "1-8 DRUMS  9-16 REST", items: [...col(0), ...col(1)], foot: "BLACK KEYS: FILL" };
+    }
+  }
+  return null;
+}
+
+/** The line under the picture when nothing has just happened: what could be done next. */
+function hintFoot(t, pg, mp) {
+  if (ctl.steps.size) return ctl.stepLock ? "EDIT: BACK TO STEP" : "FX ENV HOME: LOCKS";
+  if (holding("GLO")) return "BLACK KEYS: MUTE";
+  if (holding("SEQ")) return keyMode() === "keys" ? "KEYS PLAY WHILE HELD" : "STEPS WHILE HELD";
+  if (mp) return mp.foot;
+  const p = ctl.press?.el;
+  if (p) return `PRESS: ${knobLabel(p)}`;
+  return keyMode() === "steps" ? "HOLD A STEP: EDIT IT" : "HOLD A BUTTON: PAGES";
+}
+
+/** MASTER's cell: the volume it would move, and which way to turn until it has hold of it. */
+function masterCell(t) {
+  const vol = !ctl.shift && t ? trackControl(t, ".p-vol") : null;
+  const u = vol ? (controlUnit(vol) ?? 0) : outputVolume(), pot = ctl.pot;
+  const has = pot.key === (vol ? `t${t.id}` : "out") && pot.wrote != null && Math.abs(u - pot.wrote) <= 0.02;
+  const name = vol || !ctl.shift ? "track vol" : "output";
+  return { name, u, value: `${Math.round(u * 100)}%${has || pot.last == null ? "" : pot.last < u ? " UP" : " DOWN"}` };
+}
+
+/** The value a lane holds on most of its steps: what a locked step stands out from. */
+function commonest(values) {
+  const n = new Map();
+  let best = values[0];
+  for (const v of values) { n.set(v, (n.get(v) || 0) + 1); if (n.get(v) > (n.get(best) || 0)) best = v; }
+  return best;
 }
 
 function paintScreen(t) {
-  const { SLOT, COL } = P;
+  const { SLOT, COL, MARK } = P;
   const bpm = Math.round(Number(/** @type {HTMLInputElement|null} */ (document.getElementById("bpm"))?.value) || 0);
   text(SLOT.TITLE, t?.muted ? COL.GRAY : COL.WHITE, t ? (t.muted ? "(m) " : "") + (t._cue && cueActive() ? "(c) " : "") + (t.name || "track") : "no track");
   text(SLOT.ENGINE, COL.AMB, t ? (engineByKey(t.engineKey)?.label || t.engineKey || "") : "");
   text(SLOT.INFO, COL.GRAY, `P${(t ? trackSlot(t) : state.activePattern) + 1}  ${bpm}`);
+  send("colour", t && !isBus(t) ? P.colourFrame(trackHue(t)[0]) : P.colourFrame(0, 0, 0.6));
 
+  const over = overlay(t), keysAre = keyMode();
   let mode;
-  if (ctl.shift) mode = "SHIFT";
-  else if (ctl.mode === "steps") {
+  if (over) mode = over.title;
+  else if (ctl.shift) mode = "SEL HELD";
+  else if (holding("GLO")) mode = "MIXER";
+  else if (ctl.steps.size) mode = ctl.stepLock ? `LOCK TO STEP ${heldStep().idx + 1}` : `STEP ${heldStep().idx + 1}${ctl.steps.size > 1 ? ` +${ctl.steps.size - 1}` : ""}`;
+  else if (keysAre === "throws") mode = "THROWS";
+  else if (keysAre === "steps") {
     const a = page(t) * 16 + 1, len = trackLen(t);
     mode = `STEPS ${a}-${Math.min(a + 15, len)} OF ${len}`;
   } else {
@@ -1292,71 +1916,76 @@ function paintScreen(t) {
       : `KEYS ${noteName(P.KEY_NOTE0 + 12 * ctl.oct)}-${noteName(P.KEY_NOTE0 + 26 + 12 * ctl.oct)}`;
     if (state.kbdChordType) mode += ` ${state.kbdChordType}`;
   }
-  text(SLOT.MODE, ctl.shift ? COL.WHITE : COL.HI, mode);
+  text(SLOT.MODE, over || ctl.shift || ctl.hold || ctl.steps.size ? COL.WHITE : COL.HI, mode);
   text(SLOT.STATE, state.kbdRecord ? COL.WHITE : state.playing ? COL.HI : COL.DIM,
     state.kbdRecord ? "REC" : state.playing ? "PLAY" : "STOP");
 
-  const units = [], pg = knobPage(t);
-  const m = modInfo(t), mp = m ? modCells(m) : null;
-  for (let i = 0; i < NKNOB; i++) {
-    if (mp && i > 0) {
-      const [name, value, unit] = mp.cells[i];
-      text(SLOT.NAME0 + i, i === 1 && m.kind !== "none" ? COL.WHITE : COL.GRAY, name);
-      text(SLOT.VALUE0 + i, COL.HI, value);
-      units.push(unit);
-      continue;
-    }
+  // The knobs, each as [name, value, unit, name's colour].
+  const pg = knobPage(t), m = pg.held || pg.step ? null : modInfo(t), mp = m ? modCells(m) : null;
+  const locking = ctl.steps.size > 0 && ctl.stepLock && t;
+  const cellOf = (i) => {
     if (ctl.shift && i < 3) {
-      text(SLOT.NAME0 + i, COL.WHITE, SHIFT_NAMES[i]);
-      const pan = i === 0 ? panOf(t) : null;
-      const pre = i === 2 ? presetSelect(t) : null;
-      text(SLOT.VALUE0 + i, COL.HI, i === 0 ? (pan ? knobText(pan) : "-") : i === 1 ? String(state.activePattern + 1) : pre ? knobText(pre) : "-");
-      units.push(pan ? knobUnit(pan) : null);
-      continue;
+      const pan = i === 0 ? panOf(t) : null, pre = i === 2 ? presetSelect(t) : null;
+      return [SHIFT_NAMES[i], i === 0 ? (pan ? knobText(pan) : "-") : i === 1 ? String(state.activePattern + 1) : pre ? knobText(pre) : "-", pan ? knobUnit(pan) : null, COL.WHITE];
     }
+    if (pg.step) { const el = pg.els[i]; return [el.name, el.text(), el.unit(), COL.WHITE]; }
+    if (mp && i > 0) { const [name, value, unit] = mp.cells[i]; return [name, value, unit, i === 1 && m.kind !== "none" ? COL.WHITE : COL.GRAY]; }
     if (i === 0) {                            // SELECT: where the pager is
-      // The cell is named for the page it is on: the fx stage on an fx page.
-      const over = mp ? "MOD" : pg.arp ? pg.title : "";
-      text(SLOT.NAME0, COL.WHITE, (over || pg.title || "PAGE").toUpperCase().slice(0, 10));
-      text(SLOT.VALUE0, COL.HI, over ? "" : `${pg.at + 1}/${pg.count}`);
-      units.push(over || pg.count < 2 ? null : pg.at / (pg.count - 1));
-      continue;
+      const at = mp ? "MOD" : pg.arp || pg.held ? pageTitle(pg) : "";
+      return [at || pageTitle(pg) || "PAGE", at ? "" : `${pg.at + 1}/${pg.count}`, at || pg.count < 2 ? null : pg.at / (pg.count - 1), COL.WHITE];
     }
     if (pg.sample && i < 3) {
       const list = sampleList(t), x = list[sampleAt(t)], kits = list[0]?.kit != null, k = i - 1;
-      text(SLOT.NAME0 + i, COL.GRAY, k ? (kits ? "KIT" : "") : "SAMPLE");
-      text(SLOT.VALUE0 + i, COL.HI, k ? kitName(x) : x ? x.label : "own file");
-      units.push(null);
-      continue;
+      return [k ? (kits ? "KIT" : "") : "SAMPLE", k ? kitName(x) : x ? x.label : "own file", null, COL.GRAY];
     }
     if (pg.add && i < 3) {
       const kinds = pg.add === "track" ? addKinds() : null, k = i - 1;
-      text(SLOT.NAME0 + i, COL.GRAY, k ? "ADD" : kinds ? "KIND" : "STAGE");
-      text(SLOT.VALUE0 + i, COL.HI, k ? "TURN >" : kinds ? kinds[Math.min(ctl.addTrackIdx, kinds.length - 1)].label : ADD_STAGES[ctl.addIdx]);
-      units.push(null);
-      continue;
+      return [k ? "ADD IT" : kinds ? "KIND" : "EFFECT", k ? "TURN >" : kinds ? kinds[Math.min(ctl.addTrackIdx, kinds.length - 1)].label : ADD_STAGES[ctl.addIdx], null, COL.GRAY];
     }
     const el = pg.els[i];
-    if (!el) { text(SLOT.NAME0 + i, COL.DIM, pg.add || pg.sample ? "" : "-"); text(SLOT.VALUE0 + i, COL.DIM, ""); units.push(null); continue; }
+    if (!el) return ["", "", null, COL.DIM];
+    if (locking) {
+      const { key } = lockable(t, el), lane = key ? t.automation?.[key] : null;
+      if (!key) return [knobLabel(el), "-", null, COL.DIM];
+      const u = lane?.values[heldStep().idx] ?? controlUnit(el) ?? 0;
+      return [(lane ? "*" : "") + knobLabel(el), textAtUnit(el, u), u, lane ? COL.WHITE : COL.GRAY];
+    }
     const mark = knobMark(t, el);
-    text(SLOT.NAME0 + i, mark ? COL.WHITE : COL.GRAY, mark + knobLabel(el));
-    text(SLOT.VALUE0 + i, COL.HI, knobText(el));
-    units.push(knobUnit(el));
+    return [mark + knobLabel(el), knobText(el), knobUnit(el), mark ? COL.WHITE : COL.GRAY];
+  };
+  const units = [], cells = [];
+  for (let i = 0; i < NKNOB; i++) {
+    const [name, value, unit, colour] = cells[i] = cellOf(i);
+    const hot = ctl.touched.enc === i && touchedNow();
+    text(SLOT.NAME0 + i, colour, name);
+    text(SLOT.VALUE0 + i, hot ? COL.WHITE : COL.HI, value);
+    units.push(unit);
   }
-  send("knobs", P.knobsFrame(units));
+  const master = masterCell(t);
+  text(SLOT.NAME7, COL.GRAY, master.name);
+  text(SLOT.VALUE7, COL.HI, master.value);
+  send("knobs", P.knobsFrame([...units, master.u]));
 
-  const len = Math.min(trackLen(t), P.STEPS_MAX), states = [];
+  const len = Math.min(trackLen(t), P.STEPS_MAX), states = [], marks = [];
+  const lanes = Object.entries(t?.automation || {}).filter(([, l]) => l?.enabled).map(([, l]) => ({ v: l.values, rest: commonest(l.values) }));
   for (let i = 0; i < len; i++) {
-    if (t.steps?.[i]) states.push((t.velocities?.[i] ?? 0.8) > 0.6 && t.accents?.has?.(i) ? P.STEP.ACCENT : P.STEP.ON);
+    const vel = t.velocities?.[i] ?? 0.8;
+    if (t.steps?.[i]) states.push(vel > 0.6 && t.accents?.has?.(i) ? P.STEP.ACCENT : P.STEP.ON);
     else states.push(anchorCovering(t, i) >= 0 ? P.STEP.TIE : P.STEP.OFF);
+    // A lock is a step whose value is not what most of its lane holds.
+    const lock = lanes.some(l => l.v[i] !== l.rest);
+    marks.push((hasTrig(t.probs?.[i], t.conds?.[i]) ? MARK.TRIG : 0) | (lock ? MARK.LOCK : 0)
+      | ((t.ratchets?.[i] || 1) > 1 || t.strums?.[i] ? MARK.RATCH : 0) | Math.round(clamp(vel, 0, 1) * 7) * MARK.VEL);
   }
-  send("steps", P.stepsFrame(states, state.playing && t ? t._nowIdx : null, ctl.mode === "steps" && !ctl.shift ? page(t) * 16 : null));
+  send("steps", P.stepsFrame(states, state.playing && t ? t._nowIdx : null, keysAre === "steps" && !ctl.shift ? page(t) * 16 : null, marks));
 
-  let foot = ctl.toast && performance.now() < ctl.toastUntil ? ctl.toast : "";
-  if (!foot) {
-    foot = ctl.shift ? "KEYS: PATTERN/TRACK" : mp ? mp.foot : `FX: ${pg.title} ${pg.at + 1}/${pg.count}`;
-  }
-  text(SLOT.FOOT, ctl.toast && foot === ctl.toast ? COL.WHITE : COL.DIM, foot);
+  // What just happened, big: a message, or the knob being turned.
+  const toast = ctl.toast && performance.now() < ctl.toastUntil ? ctl.toast : "";
+  const e = ctl.touched.enc;
+  const turned = touchedNow() && e > 0 && e < NKNOB && cells[e][0] ? `${cells[e][0]} ${cells[e][1]}` : "";
+  const big = toast || turned;
+  text(SLOT.FOOT, big ? COL.WHITE : COL.GRAY, big || over?.foot || hintFoot(t, pg, mp));
+  if (hasLists()) send("list", over ? P.listFrame(over.kind, over.items, over.cursor) : P.listFrame(P.LIST.NONE));
 }
 
 function paint() {
@@ -1371,6 +2000,7 @@ function paint() {
     out(P.helloFrame());
   }
   const t = activeTrack();
+  syncThrows();
   try { paintLeds(t); paintScreen(t); } catch (err) { console.warn("fm1 paint", err); }
 }
 
@@ -1382,6 +2012,14 @@ function releaseAll() {
   ctl.heldKeys.clear();
   if (ctl.shift) ctl.shift = false;
   if (ctl.fillHeld) { ctl.fillHeld = false; setFill(false); }
+  for (const id of ctl.jack) kbdNoteUp(id);
+  ctl.jack.clear();
+  ctl.pressed.clear();
+  ctl.jackPress = 0;
+  bendTo(0);
+  ctl.hold = null;
+  dropSteps();
+  setThrows(false);
 }
 
 /** Where the emulated FM-1 is served (firmware/fm1/emu.sh publishes it there). */
@@ -1549,6 +2187,11 @@ export function fm1State() {
     // What the ADD TRACK page's ALGO is on, and the sample the SAMPLE page shows.
     adding: addKinds()[Math.min(ctl.addTrackIdx, addKinds().length - 1)]?.label ?? null,
     sample: (() => { const t = activeTrack(), list = sampleList(t); return list ? (list[sampleAt(t)]?.label ?? "own file") : null; })(), shift: ctl.shift, oct: ctl.oct, page: ctl.page, knobPage: ctl.knobPage,
+    keysAre: keyMode(), holding: ctl.hold?.name ?? null, stepsHeld: heldSteps().map(s => s.idx), stepLock: ctl.stepLock,
+    thrown: [...ctl.thrown.values()].map(h => `${h.group ? "rest" : "drums"} ${THROWS[h.index].label}`),
+    press: ctl.press ? { key: ctl.press.key, now: ctl.press.now } : null,
+    overlay: (() => { const o = overlay(activeTrack()); return o && { title: o.title, items: o.items.map(i => i.text), cursor: o.cursor ?? null }; })(),
+    cells: (() => { const t = activeTrack(); return knobPage(t).els.map(el => (el ? `${knobLabel(el)} ${knobText(el)}` : null)); })(),
     mirrors: ctl.mirrors.length,
     cued: state.tracks.filter(t => t._cue).map(t => t.name),
     arpPage: ctl.arp || null,

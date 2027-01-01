@@ -40,6 +40,7 @@ class Fm1 extends AudioWorkletProcessor {
           return 0;
         },
         fd_write: (fd, iov, n, out) => { new DataView(this.mem.buffer).setUint32(out, 0, true); return 0; },
+        fd_prestat_get: () => 8,                      // (no folders: WASI's EBADF; 0 would be one, without end)
         proc_exit: () => {},
       };
       const stub = new Proxy(wasi, { get: (t, k) => (k in t ? t[k] : () => 0) });
@@ -95,6 +96,7 @@ class Fm1 extends AudioWorkletProcessor {
     const blits = ex.web_blits();
     const msg = { type: "frame", buttons: ex.web_lit_buttons() >>> 0, keys: ex.web_lit_keys() >>> 0,
                   dimButtons: ex.web_dim_buttons() >>> 0, dimKeys: ex.web_dim_keys() >>> 0 };
+    if (ex.web_backlight) msg.backlight = ex.web_backlight() >>> 0;   // plat_backlight, 0 .. 16
     if (ex.web_dim_ns) msg.dimOp = dimOpacity(ex.web_dim_ns() >>> 0);   // only an app with APP_DIM_LEVELS
     if (this.frames >= 44100) {                       // the share of real time spent running the device
       msg.load = Math.round(100 * this.busy / (this.frames / 44.1));

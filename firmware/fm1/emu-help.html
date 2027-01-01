@@ -61,15 +61,32 @@
         <kbd>z</kbd> <kbd>x</kbd> octave, <kbd>esc</kbd> HOME.</li>
     </ul>
   </section>
+  <section class="wide">
+    <h2>Hold a button to see what it reaches</h2>
+    <p>Tap a button and it goes there. Hold it and the screen lists everything it reaches, numbered: a white key goes straight
+      to one. Turning any knob shows its name and value large.</p>
+    <table>
+      <tbody>
+        <tr><th scope="row">HOME</th><td>every page of knobs (OCT for more than sixteen). Turn a knob while holding it: back to its default</td></tr>
+        <tr><th scope="row">FX, ENV, EDIT, ARP, LFO</th><td>the track's effects and ADD FX; filter and eq; the generators; ARP, CHORD, SCALE; the lfos running</td></tr>
+        <tr><th scope="row">GLO</th><td>a mixer: level, pan and two sends on KNOB1 to 4, the track on PRESETS. Black keys mute</td></tr>
+        <tr><th scope="row">SEQ</th><td>the other key mode while held. KNOB1 pattern length, KNOB2 shift, KNOB3 to the right copies the pattern to the next empty one, KNOB4 swing</td></tr>
+        <tr><th scope="row" class="sel">SEL</th><td>what every button does with SEL</td></tr>
+        <tr><th scope="row">a step</th><td>in steps mode, its own values: velocity, length, chance, pitch on KNOB1 to 4, nudge on ALGORITHM, ratchet (strum on a chord) on PRESETS, when it plays on SELECT. Press a later step to stretch the note. OCT shifts the pattern. HOME, ENV or FX: the knobs are that page's, locked to this step; EDIT: back</td></tr>
+      </tbody>
+    </table>
+  </section>
   <section>
     <h2>Keys</h2>
     <table>
       <tbody>
         <tr><th scope="row">Keys mode</th><td>All 27 keys play the track's instrument, F3 to G5. OCT- / OCT+ move the octave.
-          With REC lit, what is played is recorded (or written a step at a time while stopped).</td></tr>
+          With REC lit, what is played is recorded (or written a step at a time while stopped). On a real FM-1, leaning on a key pushes the knob turned last.</td></tr>
         <tr><th scope="row">Steps mode (SEQ)</th><td>The 16 white keys are 16 steps of the track's pattern: press one to put a note
           there or take it away. Their lights show the pattern and the playhead. OCT- / OCT+ page through a longer
           pattern. The black keys pick tracks 1 to 11.</td></tr>
+        <tr><th scope="row">Throws (SEL + FX)</th><td>Effects while a key is held: white keys 1 to 8 on the drums, 9 to 16 on everything
+          else. Stutter 1/4, 1/8, 1/16, 1/32, chop, sweep down, sweep up, mute. Black keys: the fill. SEQ leaves. The song is not changed.</td></tr>
         <tr><th scope="row" class="sel">SEL held</th><td>The white keys pick patterns 1 to 16, the black keys tracks 1 to 11.</td></tr>
       </tbody>
     </table>
@@ -83,10 +100,10 @@
         <tr><td>REC</td><td>record on / off</td><td></td></tr>
         <tr><td>SEQ</td><td>steps mode on / off</td><td class="sel">solo the track</td></tr>
         <tr><td>SEL</td><td>shift, while held</td><td></td></tr>
-        <tr><td>FX</td><td>the effects: the first one on the track, again its next page or the next effect, then ADD FX</td><td class="sel">straight to ADD FX</td></tr>
+        <tr><td>FX</td><td>the effects: the first one on the track, again its next page or the next effect, then ADD FX</td><td class="sel">throws: the keys are effects, while held</td></tr>
         <tr><td>LFO</td><td>the MOD page of the knob turned last</td><td></td></tr>
         <tr><td>EDIT</td><td>jump to the generators: DICE, again EUCLID, again CHANCE</td><td class="sel">fill, while held</td></tr>
-        <tr><td>ENV</td><td>jump to FILTER ENV (the envelope), again FILTER, again EQ</td><td class="sel">mute scene 1 (again: back)</td></tr>
+        <tr><td>ENV</td><td>jump to FILTER, again FILTER ENV (the envelope), again EQ</td><td class="sel">mute scene 1 (again: back)</td></tr>
         <tr><td>GLO</td><td>the SCALE page (scale on / off, root, mode, fits song on KNOB 1 to 4); again, or FX, closes it. With the scale on the white keys play its degrees, the root on middle C's key, and the black keys are silent</td><td class="sel">mute scene 2 (again: back)</td></tr>
         <tr><td>HOME</td><td>back to the SOUND page</td><td class="sel">undo</td></tr>
         <tr><td>SAVE</td><td>save the song (the studio's own save)</td><td class="sel">redo</td></tr>
@@ -104,7 +121,7 @@
       <tbody>
         <tr><th scope="row">SOUND</th><td>page</td><td>which instrument the track plays (it loads when the turning stops)</td><td>which track (two clicks a track)</td><td colspan="4">the instrument's four sliders, by their own names</td></tr>
         <tr><th scope="row">the instrument</th><td colspan="7">every control of the track's own panel, a page per row of it (a hexop: the algorithm and voice, the globals, the lfo, two pages per operator; a guitar: tone, string, hands, amp, cab). On KNOB 1 to 4 first, then ALGORITHM, PRESETS. ALGORITHM is still the instrument, and PRESETS the track, on a page that leaves them free. A dropdown or a switch turns one choice a click, a preset dropdown loading each one it passes</td></tr>
-        <tr><th scope="row">FILTER, FILTER ENV</th><td colspan="7">the track's filter: cutoff, resonance and type; then its envelope: amount, attack, decay, sustain, release</td></tr>
+        <tr><th scope="row">FILTER, FILTER ENV</th><td colspan="7">the track's filter: cutoff, resonance, type and envelope amount; then its envelope: amount, attack, decay, sustain, release</td></tr>
         <tr><th scope="row">EQ, EQ FREQ, EQ Q</th><td colspan="7">the five bands' gains (low, lo mid, mid, hi mid on KNOB 1 to 4, high on ALGORITHM), then their frequencies, then the three bells' Q</td></tr>
         <tr><th scope="row">an fx stage</th><td colspan="7">the effects on the track, in chain order: an effect's knobs in its row's order, six a page, on KNOB 1 to 4 first, then ALGORITHM, PRESETS; its dropdowns and switches are on a page after them (a vocoder's carrier and the track it speaks through, a prism's characters)</td></tr>
         <tr><th scope="row">SAMPLE</th><td>page</td><td>the next / last sample</td><td>the next / last kit</td><td colspan="4">on a sampler or granular track, after SOUND: the bundled samples, or the textures. It loads when the turning stops</td></tr>
@@ -171,9 +188,9 @@
     };
   }
   // buttons: the name, what it does, what it does with SEL
-  const ROWS = [[["FX", "effects", "add fx"], ["SEL", "shift", "(hold)"], ["ENV", "filter / eq", "mutes 1"], ["LFO", "mod page", ""],
-                 ["EDIT", "dice / euclid", "fill"], ["GLO", "scale", "mutes 2"]],
-                [["HOME", "sound page", "undo"], ["SAVE", "save song", "redo"], ["ARP", "arp / chord", "mute"], ["SEQ", "steps", "solo"],
+  const ROWS = [[["FX", "effects", "throws"], ["SEL", "shift", "(hold)"], ["ENV", "filter / eq", "mutes 1"], ["LFO", "mod page", ""],
+                 ["EDIT", "dice / euclid", "fill"], ["GLO", "scale / mix", "mutes 2"]],
+                [["HOME", "all pages", "undo"], ["SAVE", "save song", "redo"], ["ARP", "arp / chord", "mute"], ["SEQ", "steps", "solo"],
                  ["PLAY", "play / stop", "cue"], ["REC", "record", ""]]];
   const plain = { SEL: 1 };      // their third line is not a SEL function
   ROWS.forEach((row, r) => row.forEach(([n, a, s], i) =>
@@ -184,7 +201,7 @@
   const x0 = 36, y0 = 340, w = 928, h = 270, pitch = (w - 24) / 16, kw = pitch * 0.78;
   for (let i = 0; i < 16; i++) put(x0 + 12 + i * pitch + (pitch - kw) / 2, y0 + h * 0.43, kw, h * 0.52, String(i + 1), "w");
   [0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14].forEach((a, k) => put(x0 + 12 + (a + 1) * pitch - kw / 2, y0 + h * 0.06, kw, h * 0.33, "T" + (k + 1), "t"));
-  put(x0, y0 + h - 1, w, 22, "white keys: notes · steps 1-16 in steps mode · <i>&nbsp;patterns 1-16 with SEL</i>&nbsp;&nbsp;|&nbsp;&nbsp;black keys: notes · tracks T1-T11 in steps mode and with SEL", "k note");
+  put(x0, y0 + h - 1, w, 22, "white keys: notes · steps 1-16 in steps mode · the list while a button is held · <i>&nbsp;patterns 1-16 with SEL</i>&nbsp;&nbsp;|&nbsp;&nbsp;black keys: notes · tracks T1-T11 in steps mode and with SEL", "k note");
   device.insertBefore(map, document.getElementById("controls"));
 
   const KEY = "seqbaby-emu-map";

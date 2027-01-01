@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")"
 REPO=https://github.com/charlesvestal/fm1-base
-REV=0a31f39f6cf4d263e34debda6ebf03375c799ffb
+REV=30ec73719322a81822e74907e08712e9a22a92f3
 if [ ! -d platform/.git ]; then
     git clone "$REPO" platform
 fi

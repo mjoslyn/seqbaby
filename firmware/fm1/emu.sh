@@ -2,7 +2,8 @@
 # The firmware as a browser emulator, published into the site at /fm1/:
 # fm1-base's page running this same app.c in WebAssembly, with its USB MIDI
 # offered to the studio (the "port" part: a BroadcastChannel, same origin).
-# Needs emcc (Emscripten, a current one: emsdk). Run it after changing app/.
+# Needs Zig at the version fm1-base pins (platform/tools/setup_toolchain.sh fetches
+# it, or point ZIG at one: the ziglang package on PyPI has it). Run it after changing app/.
 set -e
 cd "$(dirname "$0")"
 [ -d platform/tools ] || ./setup.sh

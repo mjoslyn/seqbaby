@@ -14,14 +14,29 @@ are MPL-2.0.
 
 ## What it does
 
+One rule covers the page buttons: **tap one and it goes there; hold it and the
+screen lists everything it reaches, numbered, and a white key goes straight to
+one.** Turning any knob shows its full name and value large.
+
+| held | the screen, and the keys |
+| --- | --- |
+| HOME | every page of knobs (OCT- / OCT+ for more than sixteen). Turn a knob while holding it: back to its default |
+| FX, ENV, EDIT, ARP, LFO | the effects on the track and ADD FX; the filter and eq pages; the generators; ARP, CHORD, SCALE; the track's running lfos |
+| GLO | a mixer: KNOB 1 level, KNOB 2 pan, KNOB 3 and 4 the first two sends, PRESETS the track. Black keys mute their track |
+| SEQ | the other key mode while held (steps from keys, keys from steps). KNOB 1 the pattern's length, KNOB 2 shifts it, KNOB 3 to the right copies it to the next empty pattern and goes there, KNOB 4 the song's swing |
+| SEL | what every button does with SEL |
+| a step (steps mode) | its own values: KNOB 1 velocity, 2 length, 3 chance, 4 pitch, ALGO nudge, PRESETS ratchet (strum on a chord), SELECT when it plays. Press a later step to stretch the note to it. OCT- / OCT+ shift the pattern. HOME, ENV or FX: the knobs are that page's and write to this step alone (an automation lane); EDIT: back to the step's own |
+
 | control | in the studio |
 | --- | --- |
-| 27 keys | notes on the keyboard's track, with velocity; recorded when record is armed |
-| SEQ | steps mode: the 16 white keys are 16 steps of the track, the black keys pick a track |
+| 27 keys | notes on the keyboard's track, with velocity; recorded when record is armed. Lean on a key and the knob turned last follows the pressure (the cutoff, or the timbre while the cutoff is open, until one has been turned), only while it is leaned on: nothing is saved |
+| SEQ | steps mode: the 16 white keys are 16 steps of the track (on or off when the key is let go), the black keys pick a track |
+| SEL + FX | throws: effects while a key is held. White keys 1 to 8 throw the drums, 9 to 16 everything else: stutter 1/4, 1/8, 1/16, 1/32, chop, sweep down, sweep up, mute; leaning on a sweep takes it further. Black keys: the fill. SEQ, or SEL + FX, leaves. None of it is the song's |
+| TRS MIDI in | a keyboard on the jack plays the track too, pressure included |
 | SEL (held) | shift: white keys pick pattern 1..16, black keys a track |
 | SELECT | the pager: two clicks a page, stopping at the first and the last. The screen's first cell says which page. On the ARP, CHORD or SCALE page a turn closes it |
 | the other 6 encoders | a page of knobs. SOUND: ALGO switches the track's instrument (it loads when the turning stops; a sampler or granular track comes with the first sample of its list; one undo step), PRESETS steps through the tracks (two detents a track; the instrument's own presets, voices, tones, kicks, are SEL + PRESETS), and the engine's four sliders are on KNOB 1 to 4. ALGO is the instrument, and PRESETS the track, on the instrument's own pages too, wherever a page leaves them free. The track's volume is MASTER, and the cutoff and resonance are always on the FILTER page |
-| FX | the effects: the first stage on the track, again the next of its pages or the next stage, then ADD FX (SEL + FX: straight to ADD FX). SELECT turns through every page in this order: SOUND, the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then FILTER (cutoff, resonance, type), FILTER ENV and the eq (EQ the five gains, EQ FREQ, EQ Q); then the fx stages on the track, each stage's knobs six a page (KNOB 1 to 4 first, then the top row) and its dropdowns and switches on a page after them (a vocoder's carrier and the track it comes from, a prism's characters), then ADD FX |
+| FX | the effects: the first stage on the track, again the next of its pages or the next stage, then ADD FX. SELECT turns through every page in this order: SOUND, the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then FILTER (cutoff, resonance, type, envelope amount), FILTER ENV and the eq (EQ the five gains, EQ FREQ, EQ Q); then the fx stages on the track, each stage's knobs six a page (KNOB 1 to 4 first, then the top row) and its dropdowns and switches on a page after them (a vocoder's carrier and the track it comes from, a prism's characters), then ADD FX |
 | ADD FX page | ALGO picks a stage, a turn of PRESET to the right puts it on the track |
 | DICE, EUCLID, CHANCE pages | after ADD FX. DICE: density on KNOB 1, a turn of KNOB 2 to the right rolls, note length on KNOB 3. EUCLID: pulses, steps, rotate, live on KNOB 1 to 4, gate on ALGO, then accent and write on EUCLID b. CHANCE: note value, variation, legato, rest, then live and the two rolls; CHANCE b: range, window, how long each throw is held, write. A button is pressed by a turn to the right |
 | ROUTE page | once the song has an fx bus: the track's output, and a send to each bus |
@@ -32,7 +47,7 @@ are MPL-2.0.
 | SEL + SELECT / ALGO / PRESET | pan, pattern, the instrument's presets. SEL + another encoder: fine |
 | PLAY, REC | play / stop (with SEL: cue the track, heard in the cue output alone; its name on the screen starts `(c)`), record |
 | EDIT | jump to the generators: DICE, again EUCLID, again CHANCE (not on a bus). SEL + EDIT, held: fill |
-| ENV | jump to FILTER ENV (the envelope), again FILTER, again EQ. SEL + ENV: mute scene 1 (again: back) |
+| ENV | jump to FILTER, again FILTER ENV (the envelope), again EQ. SEL + ENV: mute scene 1 (again: back) |
 | GLO | the SCALE page (the studio's scale on / off on KNOB 1, root on KNOB 2, mode on KNOB 3, fits song on KNOB 4); GLO again, or FX, closes it. With the scale on, the white keys play its degrees in order, the root on middle C's key, the keys that play the root lit dim, and the black keys are silent; the screen names the scale. SEL + GLO: mute scene 2. Scenes are stored in the studio |
 | LFO | the MOD page of the knob turned last (LFO again, or FX, leaves it): ALGO the shape, with off as the stop before the first shape, PRESET amount, K1 length (rate when free), K2 phase, K3 sync, K4 polarity; SEL: fine. On a knob with an automation lane: ALGO the lane on / off, PRESET to the left removes it |
 | HOME | back to the SOUND page (SEL + HOME: undo) |
@@ -44,12 +59,17 @@ A knob's name starts with `~` while an lfo is on it and `*` while an
 automation lane is. With REC on and the transport playing, turning a knob
 records its lane.
 
-The screen shows the track, its engine, pattern and tempo, the page and its six knobs with their
-names and values, and the track's steps with the playhead. MASTER is sent
+The screen shows the track in its colour, its engine, pattern and tempo, then
+MASTER and the seven encoders under the names printed on them, each with what
+it does now and its value, and the track's steps: a bar as high as its
+velocity and as long as its note, with marks for a chance or condition, a lock
+and a ratchet. The lights have three levels: lit is where you are or what is
+on, half is something is there, dim can be pressed. MASTER is sent
 as CC 27.
 
 Without the studio the panel is a plain MIDI controller (fm1-ctrl's map: notes
-53..79, encoders CC 20..26 relative, buttons CC 40..53).
+53..79 with poly pressure, encoders CC 20..26 relative, buttons CC 40..53), and
+the TRS jack's input is passed to USB.
 
 ## The mapping
 
@@ -109,7 +129,8 @@ tools put stock firmware back.
 ## The emulator
 
 `./emu.sh` builds the same `app.c` as a browser emulator (fm1-base's
-`build.py --web`, which needs Emscripten) and publishes it into the site at
+`build.py --web`, which needs Zig: `platform/tools/setup_toolchain.sh`, or `ZIG`
+pointing at one) and publishes it into the site at
 `public/fm1/`, so it is served at `/fm1/index.html`. Run it after changing
 `app/` and commit the result: deploys do not build it.
 

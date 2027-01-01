@@ -11,7 +11,7 @@
 export const PROTO = 1;
 export const SYSEX_ID = [0x7D, 0x53, 0x51];          // non-commercial, "SQ"
 
-export const CMD = { HELLO: 0x00, HELLO_ACK: 0x01, LEDS: 0x02, TEXT: 0x03, KNOBS: 0x04, STEPS: 0x05 };
+export const CMD = { HELLO: 0x00, HELLO_ACK: 0x01, LEDS: 0x02, TEXT: 0x03, KNOBS: 0x04, STEPS: 0x05, COLOUR: 0x06, LIST: 0x07, MIDI_IN: 0x08 };
 
 export const NKEYS = 27;                             // F3 .. G5
 export const KEY_NOTE0 = 53;
@@ -30,8 +30,8 @@ export const ENCODERS = ["SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"];
 export const WHITE_KEYS = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];
 export const BLACK_KEYS = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25];
 
-export const SLOT = { TITLE: 0, INFO: 1, MODE: 2, STATE: 3, NAME0: 4, VALUE0: 11, FOOT: 18, ENGINE: 19 };
-export const NSLOT = 20;
+export const SLOT = { TITLE: 0, INFO: 1, MODE: 2, STATE: 3, NAME0: 4, VALUE0: 11, FOOT: 18, ENGINE: 19, NAME7: 20, VALUE7: 21 };
+export const NSLOT = 22;
 export const TEXT_MAX = 20;
 export const COL = { DIM: 0, GRAY: 1, AMB: 2, HI: 3, WHITE: 4 };
 
@@ -39,7 +39,14 @@ export const KNOB_NONE = 127;
 export const NONE = 127;
 export const STEPS_MAX = 64;
 export const STEP = { OFF: 0, ON: 1, ACCENT: 2, TIE: 3 };
+/** What is drawn on a step: bits, and the velocity 0..7 above them. */
+export const MARK = { TRIG: 1, LOCK: 2, RATCH: 4, VEL: 8 };
+/** The list over the knobs: lines numbered for the white keys, or the buttons where they are. */
+export const LIST = { NONE: 0, KEYS: 1, BUTTONS: 2 };
+export const LIST_MAX = 16;
+export const LIST_TEXT = 14;
 export const LEDS_BYTES = 13;
+export const LEDS_MID_BYTES = 6;
 export const HOST_TIMEOUT_MS = 3000;
 
 const frame = (cmd, body = []) => [0xF0, ...SYSEX_ID, cmd, ...body, 0xF7];
@@ -52,22 +59,25 @@ function bits7(v, n) {
 }
 
 /** Text as the firmware can show it: printable ASCII, TEXT_MAX at most. */
-export function plainText(text) {
+export function plainText(text, max = TEXT_MAX) {
   return String(text ?? "")
     .normalize("NFKD").replace(/[̀-ͯ]/g, "")
     .replace(/[^\x20-\x7E]/g, "?")
-    .slice(0, TEXT_MAX);
+    .slice(0, max);
 }
 
 export function helloFrame() { return frame(CMD.HELLO); }
 
 /**
  * The lights: bit b of a button mask is BUTTONS[b] (lit bit 14: PLAY's green),
- * bit k of a key mask is key k.
- * @param {{btn?: number, keys?: number, dimBtn?: number, dimKeys?: number}} l
+ * bit k of a key mask is key k. `mid` is the level between dim and lit, which
+ * firmware 0.1 has not got (it ignores those bytes, so a caller that minds
+ * falls back: see litFor in fm1.js).
+ * @param {{btn?: number, keys?: number, dimBtn?: number, dimKeys?: number, midBtn?: number, midKeys?: number}} l
  */
-export function ledsFrame({ btn = 0, keys = 0, dimBtn = 0, dimKeys = 0 } = {}) {
-  return frame(CMD.LEDS, [...bits7(btn & 0x7FFF, 3), ...bits7(keys & 0x7FFFFFF, 4), ...bits7(dimBtn & 0x3FFF, 2), ...bits7(dimKeys & 0x7FFFFFF, 4)]);
+export function ledsFrame({ btn = 0, keys = 0, dimBtn = 0, dimKeys = 0, midBtn = 0, midKeys = 0 } = {}) {
+  return frame(CMD.LEDS, [...bits7(btn & 0x7FFF, 3), ...bits7(keys & 0x7FFFFFF, 4), ...bits7(dimBtn & 0x3FFF, 2), ...bits7(dimKeys & 0x7FFFFFF, 4),
+    ...bits7(midBtn & 0x3FFF, 2), ...bits7(midKeys & 0x7FFFFFF, 4)]);
 }
 
 /** A line of the screen. An empty text clears the slot. */
@@ -76,10 +86,10 @@ export function textFrame(slot, colour, text) {
   return frame(CMD.TEXT, [slot & 0x7F, colour & 0x7F, ...Array.from(t, c => c.charCodeAt(0))]);
 }
 
-/** The bar under each encoder: seven of 0..1, or null for no knob there. */
+/** The bar under each encoder and then MASTER's: eight of 0..1, or null for no knob there. */
 export function knobsFrame(units) {
   const body = [];
-  for (let i = 0; i < ENCODERS.length; i++) {
+  for (let i = 0; i < ENCODERS.length + 1; i++) {
     const u = units?.[i];
     body.push(u == null || !Number.isFinite(u) ? KNOB_NONE : Math.round(Math.max(0, Math.min(1, u)) * 100));
   }
@@ -89,11 +99,35 @@ export function knobsFrame(units) {
 /**
  * The step picture. `states` are STEP.* (STEPS_MAX at most), `head` the step
  * being heard and `page` the first of the sixteen on the keys (null: none).
+ * `marks` are MARK bits a step, its velocity 0..7 in them x MARK.VEL.
  */
-export function stepsFrame(states, head = null, page = null) {
+export function stepsFrame(states, head = null, page = null, marks = []) {
   const s = Array.from(states || []).slice(0, STEPS_MAX).map(v => v & 3);
   const idx = (v) => (v == null || v < 0 || v >= STEPS_MAX ? NONE : v | 0);
-  return frame(CMD.STEPS, [s.length, idx(head), idx(page), ...s]);
+  return frame(CMD.STEPS, [s.length, idx(head), idx(page), ...s, ...s.map((_, i) => (marks[i] ?? 7 * MARK.VEL) & 0x7F)]);
+}
+
+/** The track's colour, from an hsl (degrees, 0..1, 0..1). */
+export function colourFrame(h, s = 0.75, l = 0.62) {
+  const a = s * Math.min(l, 1 - l);
+  const ch = (n) => { const k = (n + h / 30) % 12; return Math.round((l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 127); };
+  return frame(CMD.COLOUR, [ch(0), ch(8), ch(4)]);
+}
+
+/**
+ * The list over the knobs and the steps, as one frame.
+ * @param {number} kind  LIST.*
+ * @param {Array<{text: string, colour?: number}|null>} items
+ * @param {number|null} [cursor]
+ */
+export function listFrame(kind, items = [], cursor = null) {
+  const list = items.slice(0, LIST_MAX);
+  const body = [kind, cursor == null || cursor < 0 || cursor >= LIST_MAX ? NONE : cursor, list.length];
+  for (const it of list) {
+    const t = plainText(it?.text, LIST_TEXT);
+    body.push((it?.colour ?? COL.HI) & 0x7F, t.length, ...Array.from(t, c => c.charCodeAt(0)));
+  }
+  return frame(CMD.LIST, body);
 }
 
 /**
@@ -103,6 +137,8 @@ export function stepsFrame(states, head = null, page = null) {
  *   | {type: "enc", enc: number, delta: number}
  *   | {type: "btn", btn: number, down: boolean}
  *   | {type: "master", unit: number}
+ *   | {type: "press", key: number, unit: number}
+ *   | {type: "jack", kind: number, channel: number, d1: number, d2: number}
  *   | {type: "hello", proto: number, major: number, minor: number}
  *   | null}
  */
@@ -111,6 +147,8 @@ export function parseMessage(d) {
   const st = d[0];
   if (st === 0xF0) {
     if (d.length < 9 || d[1] !== SYSEX_ID[0] || d[2] !== SYSEX_ID[1] || d[3] !== SYSEX_ID[2]) return null;
+    // the TRS jack's: its status without the top bit, which SysEx cannot carry
+    if (d[4] === CMD.MIDI_IN) return { type: "jack", kind: (d[5] | 0x80) & 0xF0, channel: d[5] & 0x0F, d1: d[6] & 0x7F, d2: d[7] & 0x7F };
     if (d[4] !== CMD.HELLO_ACK) return null;
     return { type: "hello", proto: d[5], major: d[6], minor: d[7] };
   }
@@ -121,6 +159,10 @@ export function parseMessage(d) {
     if (key < 0 || key >= NKEYS) return null;
     const down = kind === 0x90 && d2 > 0;
     return { type: "key", key, down, vel: down ? d2 / 127 : 0 };
+  }
+  if (kind === 0xA0) {
+    const key = d1 - KEY_NOTE0;
+    return key < 0 || key >= NKEYS ? null : { type: "press", key, unit: d2 / 127 };
   }
   if (kind !== 0xB0) return null;
   if (d1 >= ENC_CC0 && d1 < ENC_CC0 + ENCODERS.length) {

@@ -208,6 +208,9 @@ note says "see the X section", X is a heading in one of these files.
 - `repeat.js` — the repeat: a beat repeat and a live slicer as one
   AudioWorklet rack stage, clocked by the transport's steps. Same file shape
   again. See the repeat section below.
+- `throws.js` — the FM-1's momentary effects (stutter, chop, sweeps, mute): one
+  AudioWorklet spliced into every rack only while its throws page is open. No
+  config, never the song's. See the FM-1 section.
 - `fuzzgun.js` — the fuzz gun: the track fired as shots of octave fuzz on
   the transport's grid, each with a falling zap, one AudioWorklet rack
   stage clocked as repeat.js is. See the fuzz gun section below.
@@ -598,7 +601,7 @@ npm test               # node --test: the pure modules (session format, chance g
                        #   version tree, song names, share card copy, the song builder, the jam diff,
                        #   song previews, a compose turn's change summary, grid avatars, the songs and people explorers,
                        #   the Strudel bridge, the reverb, the filter models, the guitar, the contagion,
-                       #   the vox and its phonetic reader, the breath, the lancet, the halo, the squall, the prism, the repeat, the fuzz gun, the worklet stages, the vocoder,
+                       #   the vox and its phonetic reader, the breath, the lancet, the halo, the squall, the prism, the repeat, the fuzz gun, the throws, the worklet stages, the vocoder,
                        #   the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold, the foundry, the leviathan, the trellis, the nam stage, the arrangement, the piano view's notes,
                        #   the data layer's access rules, auth, the Supabase importer,
                        #   the compose turn's polish pass and hearing notes, the OpenRouter client)
@@ -824,7 +827,7 @@ saved)` — plus runtime slots added by the unlock architecture
   do the same, or use `currentBpm()` (lfo.js) as the sync helpers do.
 - **Worklet processor sources are template literals** (`silverbox.js`,
   `contagion.js`, `hexop.js`, `guitar.js`, `bass.js`, `subbass.js`,
-  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `squall.js`, `ladder.js`, `oracle.js`, `aurora.js`, `hellsine.js`, `cartridge.js`, `gloss.js`, `creature.js`, `manifold.js`, `foundry.js`, `leviathan.js`, `trellis.js`, `voiceFilter.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`, `stageSources.js`,
+  `drone.js`, `vox.js`, `breath.js`, `lancet.js`, `halo.js`, `siege.js`, `squall.js`, `ladder.js`, `oracle.js`, `aurora.js`, `hellsine.js`, `cartridge.js`, `gloss.js`, `creature.js`, `manifold.js`, `foundry.js`, `leviathan.js`, `trellis.js`, `voiceFilter.js`, `crusher.js`, `reverb.js`, `prism.js`, `repeat.js`, `fuzzgun.js`, `throws.js`, `stageSources.js`,
   `filterModels.js`),
   so a stray backtick or `${` inside one — including in a comment — truncates
   the string. The module still parses, `node --check` still passes, and the
@@ -953,7 +956,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 134 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 135 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.

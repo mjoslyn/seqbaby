@@ -3,6 +3,7 @@ import { buildCrusherNode } from "./crusher.js";
 import { buildReverbNode } from "./reverb.js";
 import { buildPrismNode, prismNodeModes } from "./prism.js";
 import { buildRepeatNode, repeatModeIndex } from "./repeat.js";
+import { buildThrowsNode } from "./throws.js";
 import { buildFuzzGunNode, fuzzgunPatternIndex } from "./fuzzgun.js";
 import { WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, buildStageNode, stageScaleMask, stageSelectSet, workletStageKnobs } from "./workletStages.js";
 import { buildVocoderNode, vocoderNodeSet } from "./vocoder.js";
@@ -1254,15 +1255,48 @@ export class FXRack {
    */
   clockStep(time, step, stepDur) {
     for (const id in this._extra) this._extra[id].clockStep(time, step, stepDur);
+    this._throws?.port.postMessage({ type: "clock", time, step, stepDur });
     // sixteen steps: more than the longest lookahead (lookahead.js) at any tempo
     this._tell(CLOCK_STAGES, this._clockLog, { type: "clock", time, step, stepDur }, 16);
   }
   /** The transport stopped: the repeat stage lets go of whatever it holds. */
   clockStop() {
+    this._throws?.port.postMessage({ type: "stop" });
     for (const id in this._extra) this._extra[id].clockStop();
     this._clockLog.length = 0;
     for (const key of CLOCK_STAGES) this._post(key, { type: "stop" });
   }
+  /**
+   * The throws insert (throws.js), between the chain and the gate, in or out.
+   * With nothing held it is the input exactly, so the new path is connected
+   * and the old one cut in one task and neither is heard. Taken out a moment
+   * after its last throw is let go, for the fade. Runtime only: no config.
+   * @returns {boolean} whether it is as asked
+   */
+  setThrows(on, stepDur = 0.125) {
+    if (this._sub || this._disposed) return false;
+    clearTimeout(this._throwsTimer);
+    if (!on) {
+      const node = this._throws;
+      if (!node) return true;
+      node.port.postMessage({ type: "release" });
+      this._throwsTimer = setTimeout(() => {
+        if (this._throws !== node) return;
+        this._throws = null;
+        try { this.switchGain.connect(this.gate); this.switchGain.disconnect(node); node.port.postMessage({ type: "dispose" }); node.disconnect(); } catch {}
+      }, 150);
+      return true;
+    }
+    if (this._throws) return true;
+    const node = buildThrowsNode(this.ctx, stepDur);
+    if (!node) return false;
+    this._throws = node;
+    try { node.connect(this.gate); this.switchGain.connect(node); this.switchGain.disconnect(this.gate); } catch {}
+    return true;
+  }
+  /** A throw held or let go: { type: "hold", kind, grid, on }, or its pressure. */
+  throwMessage(msg) { this._throws?.port.postMessage(msg); }
+
   /**
    * Partial configs welcome, as applyPrism. The capture (`model`, packed by
    * nam.js) goes to the node only when it is a different one: it is tens of
@@ -1481,6 +1515,8 @@ export class FXRack {
     if (this._reverbTimer) { try { clearTimeout(this._reverbTimer); } catch {} this._reverbTimer = null; }
     if (this._softTimer) { try { clearTimeout(this._softTimer); } catch {} this._softTimer = null; this._softQueue = null; }
     this._sleep?.dispose();
+    clearTimeout(this._throwsTimer);
+    if (this._throws) { try { this._throws.port.postMessage({ type: "dispose" }); this._throws.disconnect(); } catch {} this._throws = null; }
     try { this.switchGain.disconnect(); } catch {}
     try { this.gate.disconnect(); } catch {}
     if (this._bands) { for (const n of this._bands.nodes) { try { n.disconnect(); } catch {} } this._bands = null; }

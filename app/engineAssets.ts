@@ -173,6 +173,7 @@ export const ENGINE_MODULES = [
   "subbass.js",
   "theory.js",
   "theoryData.js",
+  "throws.js",
   "track.js",
   "trackDetail.js",
   "trackSleep.js",
