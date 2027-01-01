@@ -265,6 +265,8 @@ on Android and iOS Safari does not.
   used, or was long, does nothing on release. FX held is one menu, `fxMenu`:
   the effects on the track (white, to edit), then every stage not on it (`+`,
   to add: `addStage`, one undo step), paged with OCT like HOME's (`longList`).
+  An effect put on the panel's track, from here or in the studio
+  (`seqbaby:fxadded`, from `fxStageAdd`), opens its page (`onFxAdded`).
   A white key picks, once a hold; any encoder moves a cursor (`hold.pick`, by
   id, so a peer's edit cannot shift it) that is acted on when FX is let go,
   and back past the first is none. A second copy of a stage is the ADD FX

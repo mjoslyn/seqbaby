@@ -806,13 +806,16 @@ function addStage(t, stage = ADD_STAGES[ctl.addIdx]) {
   flushHistory();
   fxStageAdd(t, stage);
   markExternalEdit(`fm-1 add ${stage}`);
-  // the newest row of that stage, on the first of its pages
-  const pages = knobPages(t);
-  let row = null;
-  for (const pg of pages) if (pg.row?.dataset.fx === stage) row = pg.row;
-  const at = row ? pages.findIndex(pg => pg.row === row) : -1;
+}
+
+/** An effect was just put on a track, from here or in the studio: if it is the panel's track, its knobs are next. */
+function onFxAdded({ trackId, id }) {
+  const t = activeTrack();
+  if (!ctl.on || t?.id !== trackId) return;
+  const at = knobPages(t).findIndex(pg => pg.row && (pg.row.dataset.fxId || pg.row.dataset.fx) === id);
   if (at >= 0) goPage(at);
-  say(`${FX_PICK_LABELS[stage] || stage} added`);
+  const [stage, n] = id.split("#");
+  say(`${FX_PICK_LABELS[stage] || stage}${n ? ` ${n}` : ""} added`);
 }
 
 /** The short names in full, up to what a cell fits: a letter is a guess. */
@@ -2505,6 +2508,7 @@ export function initFm1() {
   btn.addEventListener("click", () => { if (ctl.on) disconnectFm1(); else connectFm1(); });
   // The keyboard's track picked anywhere else takes the panel off a bus.
   window.addEventListener("seqbaby:activetrack", () => { ctl.busId = null; });
+  window.addEventListener("seqbaby:fxadded", (e) => onFxAdded(/** @type {CustomEvent} */ (e).detail));
   // A right-click opens the emulated FM-1 in a window of its own and connects to it.
   btn.addEventListener("contextmenu", (e) => {
     e.preventDefault();

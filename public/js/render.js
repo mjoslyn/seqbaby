@@ -3339,6 +3339,7 @@ export function fxStageAdd(t, stage) {
   }
   writeChain(t, [...ids.filter(x => x !== id), id]);
   syncFxRows(t);
+  window.dispatchEvent(new CustomEvent("seqbaby:fxadded", { detail: { trackId: t.id, id } }));   // the FM-1 opens it
 }
 
 /** Take a stage off the track: its level to 0 (glide / amp: neutral), its row gone. An instance is deleted. */
