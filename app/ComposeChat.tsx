@@ -6,6 +6,8 @@ import { addComposedTags, setComposedTitle, suggestNewSongName } from "@/app/son
 import { GENRES, GENRE_FAMILIES, genreAsk, genreById } from "@/app/songs/genres";
 import { normalizeTags } from "@/lib/songTags.js";
 import GroovePicker from "@/app/GroovePicker";
+import PromptChips from "@/app/prompts/PromptChips";
+import { useSavedPrompts } from "@/app/prompts/savedPrompts";
 import { addSongTags, loadSongChat, saveSong, saveSongChat } from "@/app/songs/actions";
 import { markSaved } from "@/app/songs/confirmDiscard";
 import { trySave } from "@/app/songs/trySave";
@@ -497,6 +499,7 @@ export default function ComposeChat({
   // turn that failed for it since.
   const [siteDry, setSiteDry] = useState(budgetOut);
   const [open, setOpen] = useState(false);
+  const saved = useSavedPrompts(signedIn);
   // What the drawer shows: the conversation, or the genre picker.
   const [tab, setTab] = useState<"chat" | "genre">("chat");
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -664,8 +667,11 @@ export default function ComposeChat({
     // A different song is open, so changes offered against the last one are
     // not about what is loaded now -- and `before` describes a session that is
     // no longer there. What the last keep saved was said about another song.
-    letGo("dropped");
-    setReview(null);
+    // (A first save names the session and changes nothing in it: they stay.)
+    if (!getOpenSong().sameSession) {
+      letGo("dropped");
+      setReview(null);
+    }
     setSaveNote("");
     setOpenLogs(new Set());
     if (!songId || isTemplate) {
@@ -1139,13 +1145,13 @@ export default function ComposeChat({
   // The FM-1's GENRE SONG menu (public/js/fm1.js) is this panel's genre tab and
   // review bar on a controller's screen: the same calls, the same order, the
   // same questions first. It reads the last render's.
-  const fm1Ref = useRef<{ state: Fm1ComposeState; build: (id: string) => void } | null>(null);
+  const fm1Ref = useRef<{ state: Fm1ComposeState; build: (id: string) => void; send: (text: string) => void } | null>(null);
   useEffect(() => {
-    const saved = signedIn && !!songId && !isTemplate && !review?.deck;
+    const hasSong = signedIn && !!songId && !isTemplate && !review?.deck;
     const actions: Fm1ComposeAction[] = !review ? [] : [
       { id: "audition", text: review.fresh ? "LOAD TO A DECK" : review.before ? "STOP AUDITION" : "AUDITION", said: review.fresh ? "on a new deck" : review.before ? "your song again" : "playing the new one", run: () => void (review.before ? stopAudition() : audition()) },
-      ...(!review.fresh && review.newSong && saved ? [{ id: "keepnew", text: "KEEP: NEW SONG", run: () => void keepChanges("new") }] : []),
-      ...(!review.fresh ? [{ id: "keep", text: saved && review.newSong ? "KEEP: VERSION" : "KEEP", run: () => void keepChanges("version") }] : []),
+      ...(!review.fresh && review.newSong && hasSong ? [{ id: "keepnew", text: "KEEP: NEW SONG", run: () => void keepChanges("new") }] : []),
+      ...(!review.fresh ? [{ id: "keep", text: hasSong && review.newSong ? "KEEP: VERSION" : "KEEP", run: () => void keepChanges("version") }] : []),
       { id: "discard", text: "DISCARD", said: "discarded", run: discardChanges },
     ];
     fm1Ref.current = {
@@ -1161,11 +1167,13 @@ export default function ComposeChat({
           { id: "cancel", text: "CANCEL", run: () => void resolveBuild("cancel") },
         ] : null,
         actions,
+        prompts: saved,
       },
       build: (id) => {
         const g = genreById(id);
         if (g && !sending) buildGroove(genreAsk(g), { genre: g.id, shown: `build a ${g.name} song` });
       },
+      send: (text) => { if (!sending) startBuild(text); },
     };
   });
   useEffect(() => {
@@ -1175,6 +1183,7 @@ export default function ComposeChat({
       genres: GENRES,
       state: () => fm1Ref.current?.state ?? null,
       build: (id) => fm1Ref.current?.build(id),
+      send: (text) => fm1Ref.current?.send(text),
     });
     return () => window.seqbaby?.fm1?.composer?.(null);
   }, [ready]);
@@ -1302,7 +1311,7 @@ export default function ComposeChat({
               </div>
             </div>
           )}
-          {tab === "genre" && <GroovePicker onBuild={buildGroove} busy={sending || composeOff || freeBlocked || planOut} />}
+          {tab === "genre" && <GroovePicker onBuild={buildGroove} busy={sending || composeOff || freeBlocked || planOut} saved={signedIn ? saved : null} />}
           <div className={styles.chatLog} ref={logRef} hidden={tab !== "chat"}>
             {messages.length === 0 && !sending && (
               <div className={styles.cxEmpty}>
@@ -1478,6 +1487,7 @@ export default function ComposeChat({
             </section>
           )}
           <div className={styles.cxComposer} hidden={tab !== "chat"}>
+            {signedIn && <PromptChips saved={saved} value={input} onChange={setInput} disabled={sending} />}
             <textarea
               ref={inputRef}
               className={styles.chatTextarea}

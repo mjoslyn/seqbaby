@@ -762,6 +762,10 @@ a.bylineLike { text-decoration: none; }
 }
 .grooveChip:hover { border-color: #4a4f5c; color: #e8e8ea; }
 .grooveChipOn { border-color: #6ee7b7; color: #6ee7b7; }
+/* saved prompts (app/prompts): a few lines of them at most, then they scroll */
+.promptChips { max-height: 84px; overflow-y: auto; }
+.promptChip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.promptSave { border-style: dashed; }
 /* The family filter is chips on desktop and a select beside the search on a
    phone (below), where the wrapper becomes a row. */
 .grooveTop { display: contents; }

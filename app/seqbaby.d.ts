@@ -28,6 +28,8 @@ declare global {
     /** The open song has changes not saved, and a build waits on what to do with them. */
     ask: Fm1ComposeAction[] | null;
     actions: Fm1ComposeAction[];
+    /** The account's saved prompts, newest first. */
+    prompts: string[];
   };
 
   interface Window {
@@ -61,6 +63,8 @@ declare global {
             genres: Array<{ id: string; name: string; family: string }>;
             state: () => Fm1ComposeState | null;
             build: (id: string) => void;
+            /** Ask compose for this, of the open song. */
+            send: (text: string) => void;
           } | null,
         ) => void;
       };

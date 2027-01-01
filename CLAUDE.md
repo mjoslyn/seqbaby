@@ -97,6 +97,7 @@ note says "see the X section", X is a heading in one of these files.
 │   ├── set/[id]/              the set player: a recorded live set replayed in the studio (SetPlayer.tsx, forkStore.ts)
 │   ├── GroovePicker.tsx + songs/genres.js  the compose panel's `genre` tab: search 184 genres by name / alias / family, pick one, and a compose turn builds a whole song in it
 │   ├── ComposeChat.tsx        the in-studio compose panel: ask for a song, in words; a turn's changes land in a review bar (audition / keep), never straight in
+│   ├── prompts/               saved prompts: the chips over both compose boxes, and the one list they and the FM-1 read
 │   ├── JamPanel.tsx           the jam room: who is in it, the connection (a WebSocket to workers/jamRoom.ts), the invite link. The engine half is public/js/jam.js
 │   ├── shareCard.ts + shareCopy.js  the link preview, and its sentences (who shared what)
 │   ├── api/share/route.ts     anonymous ?s=<slug> share endpoint
@@ -149,7 +150,8 @@ note says "see the X section", X is a heading in one of these files.
                              0011_turn_ears.sql: effort, the critic's model and cost, listens;
                              0012_turn_planner.sql: the planner's model and cost, whether a plan was used;
                              0013_playlists.sql: saved playlists;
-                             0014_playlist_share.sql: a saved playlist's share id)
+                             0014_playlist_share.sql: a saved playlist's share id;
+                             0015_prompts.sql: saved prompts)
 ├── worker.ts                  the Worker's entry: OpenNext's handler + the jam socket route + the Durable Objects
 ├── workers/                   jamRoom.ts (a jam room), composeJob.ts (a compose turn, and the usage limits),
 │                              bounceJob.ts (a song rendered on the server to a file behind a link)

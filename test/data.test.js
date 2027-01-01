@@ -17,6 +17,7 @@ import { SET_MAX_BYTES, SET_MAX_PER_ACCOUNT } from "../lib/setRecording.js";
 import * as admin from "../lib/data/admin.js";
 import * as proRequests from "../lib/data/proRequests.js";
 import * as playlists from "../lib/data/playlists.js";
+import * as prompts from "../lib/data/prompts.js";
 
 async function user(env, id, email) {
   env.DB.sqlite
@@ -510,6 +511,24 @@ test("a playlist is its owner's alone: saved by name, read and deleted only by t
   assert.deepEqual(await playlists.listPlaylists(env, alice), {});
   assert.ok((await playlists.putPlaylist(env, null, "x", { items: [] })).error);
   assert.ok((await playlists.putPlaylist(env, alice, " ", { items: [] })).error);
+});
+
+test("saved prompts are their owner's alone, one of each, newest first", async () => {
+  const { env, alice, bob } = await world();
+  assert.deepEqual(await prompts.addPrompt(env, alice, " intricate breakbeats "), { ok: true });
+  assert.deepEqual(await prompts.addPrompt(env, alice, "dub chords"), { ok: true });
+  assert.deepEqual(await prompts.addPrompt(env, alice, "dub chords"), { ok: true }, "twice is once");
+  assert.deepEqual(await prompts.listPrompts(env, alice), ["dub chords", "intricate breakbeats"]);
+  assert.deepEqual(await prompts.listPrompts(env, bob), []);
+  assert.deepEqual(await prompts.listPrompts(env, null), []);
+  await prompts.removePrompt(env, bob, "dub chords");
+  assert.equal((await prompts.listPrompts(env, alice)).length, 2, "bob's delete does not reach alice's");
+  await prompts.removePrompt(env, alice, "dub chords");
+  assert.deepEqual(await prompts.listPrompts(env, alice), ["intricate breakbeats"]);
+  for (const [who, text] of [[null, "x"], [alice, "  "], [alice, "x".repeat(prompts.PROMPT_MAX_CHARS + 1)]]) assert.ok((await prompts.addPrompt(env, who, text)).error);
+  for (let i = 1; i < prompts.PROMPT_MAX_PER_ACCOUNT; i++) assert.ok((await prompts.addPrompt(env, alice, `p${i}`)).ok);
+  assert.ok((await prompts.addPrompt(env, alice, "one more")).error);
+  assert.ok((await prompts.addPrompt(env, alice, "p1")).ok, "one it has is not one more");
 });
 
 test("a shared playlist is read by its share id and nothing else", async () => {

@@ -109,7 +109,7 @@ export default function SaveButton() {
     if (res.error) return showFlash({ text: "not saved", err: res.error }, 4000);
     markSaved(data);
     const saved = res.title ?? name;
-    setOpenSong({ id: res.id ?? null, title: saved, versionId: res.versionId ?? null, isTemplate: false });
+    setOpenSong({ id: res.id ?? null, title: saved, versionId: res.versionId ?? null, isTemplate: false, sameSession: true });
     // Held longer than a version's: the name is news.
     showFlash({ text: `saved \u201c${saved}\u201d`, name: saved }, 5000);
   }, [saving, showFlash]);
@@ -132,7 +132,7 @@ export default function SaveButton() {
     markSaved(data);
     const saved = res.title ?? t;
     setTitle(saved);
-    setOpenSong({ id: res.id ?? null, title: saved, versionId: res.versionId ?? null, isTemplate: false });
+    setOpenSong({ id: res.id ?? null, title: saved, versionId: res.versionId ?? null, isTemplate: false, sameSession: true });
     setOpen(false);
     setStatus({ text: "" });
     showFlash({ text: `saved \u201c${saved}\u201d` }, 4000);

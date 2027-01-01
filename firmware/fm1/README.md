@@ -68,7 +68,9 @@ and the same key again builds it. OCT- and OCT+ page a long family, a black key
 picks one at random, any page button leaves. It takes a few minutes and a
 compose turn of the account's, with the keys free meanwhile and the time on the
 bottom line. When it says READY, hold SAVE to audition it, keep it or discard
-it: until it is kept, the song is the one that was there.
+it: until it is kept, the song is the one that was there. MY PROMPTS, under
+GENRE SONG, has the prompts saved in the compose panel: a key picks one, and
+the same key again asks for it, of the open song.
 
 The screen shows the track in its colour, its engine, pattern and tempo, then
 MASTER and the seven encoders under the names printed on them, each with what

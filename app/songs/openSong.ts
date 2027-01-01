@@ -28,6 +28,13 @@ export type OpenSong = {
    * nobody opened -- `new` starts from the account's default one.
    */
   isTemplate: boolean;
+  /**
+   * The last change only gave what the studio already holds a row (a first
+   * save, a save under another name): nothing was loaded, so what is about the
+   * session (the compose panel's waiting changes) still is. True for the one
+   * change that says so.
+   */
+  sameSession?: boolean;
 };
 
 let current: OpenSong = {
@@ -43,7 +50,7 @@ export function getOpenSong(): OpenSong {
 }
 
 export function setOpenSong(next: Partial<OpenSong>): void {
-  current = { ...current, ...next };
+  current = { ...current, ...next, sameSession: !!next.sameSession };
   // a template is a starting point, which a playlist opened over it may
   // replace (public/js/automix.js's deckAEmpty)
   if (next.isTemplate) window.seqbaby?.playlist?.markStarter?.();

@@ -530,3 +530,13 @@ optional "anything else" box, `surprise me` and `build`.
   `.grooveFoot`).
 - `test/genres.test.js` holds the table (ids unique, families known, tempos
   sane), the search, and the request.
+
+## Saved prompts (`app/prompts/`, `lib/data/prompts.js`)
+
+Words said to compose again and again ("intricate breakbeats"), kept in the
+account (signed in only; 100 of them). `PromptChips` sits over both boxes, ask's
+and the genre tab's note: a chip adds its line to the box or takes it out
+(`promptText.js`, tested), and the dashed button saves what the box says, or
+forgets it when that is a saved one, which is the only way to delete one. A
+prompt has no name: its text is the key. `savedPrompts.ts` is the one list on
+the page, and the FM-1's MY PROMPTS reads it through `seqbaby.fm1.composer`.

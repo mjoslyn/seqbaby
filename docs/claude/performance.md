@@ -298,6 +298,8 @@ on Android and iOS Safari does not.
   since a turn costs one of the account's, and NEW SONG and DISCARD do while
   a song waits (`atRisk`). Texts fit the list's 14 letters; the full genre
   name is the title line once picked (`test/genres.test.js` holds the widths).
+  MY PROMPTS beside it is the same menu (`ctl.genre.prompts`, `genreList`) over
+  the account's saved prompts, sent about the open song (`send`).
 - **A colour is the button a thing belongs to** (`FAMILY`, `pageColour`): its
   page's line and values, its menu, the tag on the second line, SEL's legend.
   Give anything new its family's, not one that looks nice; red is recording and

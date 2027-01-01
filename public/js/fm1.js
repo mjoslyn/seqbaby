@@ -152,7 +152,7 @@ const ctl = {
   pot: { last: null, key: null, wrote: null },   // MASTER: where it was, what it has hold of
   last: null,                // the knob an encoder turned last
   mod: null,                 // the MOD page: the knob it is about
-  genre: null,               // the GENRE SONG menu: {fam, at, page, picking, turnedAt, pressedAt}
+  genre: null,               // the GENRE SONG menu, or MY PROMPTS (`prompts`): {prompts, fam, at, page, picking, turnedAt, pressedAt}
   arp: false,                // the ARP button's page: false | "arp" | "chord" | "chords" (the song's) | "scale"
   chordAt: 0,                // the SONG CHORDS page: which chord (one past the last: add)
   chordCut: false,           // its beats turned below one: the next turn takes the chord out
@@ -1065,7 +1065,7 @@ const sureOpen = () => performance.now() < (ctl.sureUntil || 0);
 // and its buttons (`setFm1Composer`): a build from here is the same turn, and
 // what it writes waits for the same audition / keep / discard.
 
-/** @type {null | {families: {id: string, name: string}[], genres: {id: string, name: string, family: string}[], state: () => any, build: (id: string) => void}} */
+/** @type {null | {families: {id: string, name: string}[], genres: {id: string, name: string, family: string}[], state: () => any, build: (id: string) => void, send: (text: string) => void}} */
 let composer = null;
 export function setFm1Composer(c) { composer = c; if (!c) ctl.genre = null; }
 
@@ -1075,13 +1075,17 @@ const familyList = (fam) => composer.genres.filter(g => g.family === composer.fa
 const familyName = (f) => f.name.split(" & ")[0].toUpperCase();
 const since = (at) => { const s = Math.max(0, Math.round((Date.now() - at) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
-function openGenres() {
+/** What the menu picks from: one family's genres, or the account's saved prompts. */
+const genreList = (g) => (g.prompts ? (composing()?.prompts || []).map(s => ({ id: s, name: s.replace(/\s+/g, " ") })) : familyList(g.fam));
+
+function openGenres(prompts = false) {
   const why = composing()?.why;
   if (why) { say(why); return; }
+  if (prompts && !composing().prompts?.length) { say("SAVE ONE IN COMPOSE"); return; }
   dropSteps();
   setThrows(false);
   goPage(ctl.knobPage);
-  ctl.genre = { fam: ctl.lastFamily || 0, at: -1, page: 0, picking: true, turnedAt: 0, pressedAt: 0 };
+  ctl.genre = { prompts, fam: ctl.lastFamily || 0, at: -1, page: 0, picking: !prompts, turnedAt: 0, pressedAt: 0 };
 }
 
 function goFamily(i, picking) {
@@ -1095,13 +1099,14 @@ function genreKey(white) {
   // The press that built it may have been one of several: the question is read before it is answered.
   if (ask) { if (g.askedAt && now - g.askedAt > 800) ask[white]?.run(); return; }
   if (g.picking) { if (composer.families[white]) goFamily(white, false); return; }
-  const list = familyList(g.fam);
+  const list = genreList(g);
+  if (white < 0 && g.prompts) return;
   // A black key is one at random, not built until a white key says so.
   const at = white < 0 ? Math.floor(Math.random() * list.length) : g.page * P.LIST_MAX + white;
   if (!list[at]) return;
   if (white >= 0 && at === g.at) {
     if (now - g.pressedAt < 200) return;        // a key that bounced
-    composer.build(list[at].id);
+    if (g.prompts) composer.send(list[at].id); else composer.build(list[at].id);
     return;
   }
   Object.assign(g, { at, page: Math.floor(at / P.LIST_MAX), pressedAt: now });
@@ -1112,30 +1117,30 @@ function turnGenre(enc, delta) {
   const g = ctl.genre, d = Math.sign(delta);
   ctl.touched.at = -Infinity;                   // the bottom line is the menu's
   if (composing()?.ask) return;
-  if (enc === 0) {
+  if (enc === 0 && !g.prompts) {
     ctl.genreAcc = Math.sign(ctl.genreAcc || 0) === -d ? delta : (ctl.genreAcc || 0) + delta;
     const steps = Math.trunc(ctl.genreAcc / 2);
     ctl.genreAcc -= steps * 2;
     goFamily(g.fam + steps, true);
     return;
   }
-  g.at = clamp(g.at + d, 0, familyList(g.fam).length - 1);
+  g.at = clamp(g.at + d, 0, genreList(g).length - 1);
   g.page = Math.floor(g.at / P.LIST_MAX);
   g.picking = false;
   g.pressedAt = 0;
 }
 
-const genrePages = () => Math.ceil(familyList(ctl.genre.fam).length / P.LIST_MAX);
+const genrePages = () => Math.ceil(genreList(ctl.genre).length / P.LIST_MAX);
 
 /** What the menu shows: a question the build has to ask first, the families, or one family's genres. */
 function genreScreen() {
   const g = ctl.genre, ask = composing()?.ask, kind = P.LIST.KEYS, colour = P.COL.CYAN, soft = tint(P.COL.SOFT);
   if (ask) return { kind, colour: P.COL.RED, title: "SONG IS NOT SAVED", cursor: null, foot: "PRESS A KEY", items: ask.map(a => ({ text: a.text, colour: tint(P.COL.CYAN) })) };
   if (g.picking) return { kind, colour, title: "PICK A GENRE", cursor: g.fam, foot: "KEY, OR TURN SELECT", items: composer.families.map(f => ({ text: familyName(f), colour: tint(P.COL.CYAN) })) };
-  const list = familyList(g.fam), n = genrePages(), from = g.page * P.LIST_MAX, on = list[g.at];
-  return { kind, colour, title: on ? on.name.toUpperCase() : `GENRE ${familyName(composer.families[g.fam])}${n > 1 ? ` ${g.page + 1}/${n}` : ""}`,
+  const list = genreList(g), n = genrePages(), from = g.page * P.LIST_MAX, on = list[g.at];
+  return { kind, colour, title: on ? on.name.toUpperCase() : `${g.prompts ? "MY PROMPTS" : `GENRE ${familyName(composer.families[g.fam])}`}${n > 1 ? ` ${g.page + 1}/${n}` : ""}`,
     cursor: on ? g.at - from : null, items: list.slice(from, from + P.LIST_MAX).map(x => ({ text: x.name.toUpperCase(), colour: soft })),
-    foot: on ? "KEY AGAIN: BUILD IT" : n > 1 ? "PICK ONE. OCT: MORE" : "BLACK KEY: SURPRISE" };
+    foot: on ? (g.prompts ? "KEY AGAIN: SEND IT" : "KEY AGAIN: BUILD IT") : g.prompts && n < 2 ? "PRESS A KEY OR TURN" : n > 1 ? "PICK ONE. OCT: MORE" : "BLACK KEY: SURPRISE" };
 }
 
 /** Once a paint: the menu settles on the family SELECT stopped at, and a turn that began or ended says so. */
@@ -1157,7 +1162,8 @@ function composeItems() {
   const c = composing();
   if (!c) return [];
   if (c.phase === "busy") return [{ id: "genre", text: `WRITING ${since(c.startedAt)}`, colour: tint(P.COL.GRAY), foot: "WRITING YOUR SONG", go: () => "stay" }];
-  if (c.phase !== "review") return [{ id: "genre", text: "GENRE SONG", colour: tint(c.why ? P.COL.GRAY : P.COL.PURPLE), foot: c.why || "LET GO: GENRES", go: openGenres }];
+  if (c.phase !== "review") return [{ id: "genre", text: "GENRE SONG", colour: tint(c.why ? P.COL.GRAY : P.COL.PURPLE), foot: c.why || "LET GO: GENRES", go: () => openGenres() },
+    { id: "prompts", text: "MY PROMPTS", colour: tint(c.why ? P.COL.GRAY : P.COL.PURPLE), foot: c.why || "LET GO: PROMPTS", go: () => openGenres(true) }];
   const sure = performance.now() < (ctl.dropUntil || 0);
   return c.actions.map(a => {
     const drop = a.id === "discard";
@@ -1217,6 +1223,7 @@ function blankSong() {
 
 /** Save, and only once it is saved start a new song. A song edited while it was being saved stays. */
 async function saveThenNew() {
+  if (composing()?.phase === "review") { say("KEEP IT OR DISCARD"); return; }   // the new song nobody has answered yet would go
   const first = document.querySelector("[data-sq-save]")?.getAttribute("data-sq-save") !== "version";
   const said = hasUnsavedChanges() || (first && sessionHasNotes()) ? await saveSong() : "new song";
   if (!said) return;                            // it did not save, and the screen says so
@@ -2307,7 +2314,7 @@ function paintLeds(t) {
   } else if (mode === "genre") {
     const { items, cursor } = genreScreen();
     items.forEach((_, i) => (i === cursor ? keys : midKeys).add(P.WHITE_KEYS[i]));
-    if (!ctl.genre.picking && !composing()?.ask) for (const k of P.BLACK_KEYS) dimKeys.add(k);
+    if (!ctl.genre.picking && !ctl.genre.prompts && !composing()?.ask) for (const k of P.BLACK_KEYS) dimKeys.add(k);
   } else if (mode === "chords") {
     // Lit: the chord being heard. Mid: one the progression uses. Dim: the rest of the key's.
     const heard = conductorNow().chord, is = (a, b) => !!a && !!b && a.root === b.root && a.type === b.type;

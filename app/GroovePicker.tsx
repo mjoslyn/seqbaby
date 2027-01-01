@@ -10,6 +10,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GENRES, GENRE_FAMILIES, genreById, genreAsk, genreBlurb, searchGenres } from "@/app/songs/genres.js";
+import PromptChips from "@/app/prompts/PromptChips";
 import styles from "@/app/ui.module.css";
 
 type Genre = (typeof GENRES)[number];
@@ -41,11 +42,14 @@ function writeSaved(v: Saved) {
 export default function GroovePicker({
   onBuild,
   busy = false,
+  saved = null,
 }: {
   /** The request for the picked genre: the panel sends it. */
   onBuild: (prompt: string, meta?: { genre: string; shown?: string }) => void;
   /** A turn is running: nothing can be built until it is done. */
   busy?: boolean;
+  /** The account's saved prompts, for the note; null signed out. */
+  saved?: string[] | null;
 }) {
   const [query, setQuery] = useState("");
   const [family, setFamily] = useState("");
@@ -241,6 +245,7 @@ export default function GroovePicker({
         ) : (
           <div className={styles.grooveBrief}>pick a genre from the list, or let it surprise you.</div>
         )}
+        {saved && <PromptChips saved={saved} value={extra} onChange={setExtra} sep=", " />}
         <input
           className={styles.grooveSearch}
           placeholder="anything else? (optional: “in D minor”, “add a vocal”)"
