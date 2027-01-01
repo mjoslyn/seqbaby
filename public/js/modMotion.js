@@ -111,8 +111,22 @@ function autoUnit(t, key, audibleNow) {
 
 /** @type {Set<HTMLInputElement>} */
 const painted = new Set();
+/** Where each driven control was last drawn, for a second screen (the FM-1's). @type {WeakMap<Element, {u: number, at: number}>} */
+const live = new WeakMap();
 /** Draw `u` (or nothing) on a control: its knob, or its own sink. */
-const paint = (el, u) => (el._motion ? el._motion(u) : setKnobMotion(el, u));
+const paint = (el, u) => {
+  if (u == null) live.delete(el); else live.set(el, { u: clamp01(u), at: performance.now() });
+  if (el._motion) el._motion(u); else setKnobMotion(el, u);
+};
+/**
+ * Where modulation has a control now, 0..1 of its travel, or null when nothing
+ * moves it. Null as well once the drawing has stopped (a hidden tab), rather
+ * than a place it was left at. @param {Element} el
+ */
+export function liveUnit(el) {
+  const m = live.get(el);
+  return m && performance.now() - m.at < 500 ? m.u : null;
+}
 let started = false;
 let lastT = 0;
 

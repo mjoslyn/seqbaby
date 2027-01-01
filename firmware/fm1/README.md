@@ -58,8 +58,11 @@ one.** Turning any knob shows its full name and value large.
 | ARP | the ARP page: chord on KNOB 1, arp on / off, rate, range on KNOB 2 to 4, direction and voicing on ALGO and PRESET (strum is on the CHORD page). It plays chord mode, so pick a chord first. ARP again: the CHORD page (chord mode on / off on KNOB 1, which remembers the chord, then type, voicing, strum; the keys play chords while it is on, and the screen names the chord). ARP again: the song's chords, a progression the melodic tracks follow. KNOB 1 picks a chord (past the last: `ADD >`), KNOB 2 its root, KNOB 3 its kind, KNOB 4 its beats (under one: `< REMOVE`), ALGO switches the chords on, PRESETS says what this track does (moves with them, chord notes, root, off). The white keys are the key's own chords: hold one to play it over the progression, or with REC lit write it there. ARP again, or FX, closes it. SEL + ARP: mute the track. SEL + SEQ: solo it |
 | OCT-, OCT+ | the keys' octave; in steps mode, which sixteen steps. SEL + one: the tempo down / up a bpm |
 
-A knob's name starts with `~` while an lfo is on it and `*` while an
-automation lane is. With REC on and the transport playing, turning a knob
+A knob's name starts with `^` while an lfo is on it (`~` on firmware 0.5 and
+older) and `*` while an automation lane is. Its bar moves with the lfo or the
+lane, and the number stays what the knob is set to; while you turn it, the bar
+is the setting too. VOLUME's bar does the same, and on the LFO page the bar
+under MOD is the knob being moved. With REC on and the transport playing, turning a knob
 records its lane.
 
 SAVE held, then LOAD SONG, lists the account's songs, the last saved first and

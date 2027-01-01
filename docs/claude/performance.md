@@ -493,8 +493,11 @@ on Android and iOS Safari does not.
   as the mod row writes it, then `syncLFO`; the mod panel is redrawn and the
   edit marked once the turning stops (`modSettle`). A knob an automation
   lane owns shows the lane instead (on / off, remove), a havoc pad's says so,
-  as one owner per parameter has it. A knob's name on the screen starts `~`
-  with an lfo on it and `*` with a lane (`knobMark`). Lanes are written by
+  as one owner per parameter has it. A knob's name on the screen starts `^`
+  with an lfo on it (`~` before 0.6, whose condensed faces end at `_`) and
+  `*` with a lane (`knobMark`). Its bar is where the modulation has it, the
+  studio's own second needle (`liveUnit`, modMotion.js), and the number the
+  setting; a knob being turned shows the setting in both. Lanes are written by
   knob recording, which hears the encoders as any knob.
 - **Every edit goes the way a hand's does**: a knob through `writeKnobValue`
   (its own `input` event), a step through `startNote` / `removeNote` plus

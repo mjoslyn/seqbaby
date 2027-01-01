@@ -115,6 +115,7 @@ import { TRIG_CONDS, trigCondLabel, normalizeProb, hasTrig } from "./trigCond.js
 import { THROWS, loadThrowsWorklet } from "./throws.js";
 import { trackHue } from "./trackDetail.js";
 import { currentBpm } from "./lfo.js";
+import { liveUnit } from "./modMotion.js";
 import { outputVolume, setOutputVolume, cueActive, cueConfig, setCue, toggleCue, clearCues } from "./cue.js";
 
 const PREF_KEY = "seqbaby.fm1.v1";
@@ -994,12 +995,12 @@ function modCells(m) {
   };
 }
 
-/** What is on a knob, for its name on the screen: "~" an lfo, "*" a lane. */
+/** What is on a knob, for its name on the screen: "^" an lfo, "*" a lane. */
 function knobMark(t, el) {
   if (el.virt || isAct(el)) return "";
   const spec = targetsForControl(el);
   if (!spec || !t) return "";
-  if (hasMod(t, spec.lfo)) return "~";
+  if (hasMod(t, spec.lfo)) return P.drawsSteps(ctl.fw) ? "~" : "^";   // 0.6's faces end at _, and draw ~ as ?
   if (spec.auto && t.automation?.[spec.auto]?.enabled) return "*";
   return "";
 }
@@ -2547,7 +2548,7 @@ function masterCell(t) {
   const u = vol ? (controlUnit(vol) ?? 0) : outputVolume(), pot = ctl.pot;
   const has = pot.key === (vol ? `t${t.id}` : "out") && pot.wrote != null && Math.abs(u - pot.wrote) <= 0.02;
   const name = vol || !ctl.shift ? (P.drawsSteps(ctl.fw) ? "track vol" : "volume") : "output";
-  return { name, u, value: `${Math.round(u * 100)}%${has || pot.last == null ? "" : pot.last < u ? " UP" : " DOWN"}` };
+  return { name, u: (vol && liveUnit(vol)) ?? u, value: `${Math.round(u * 100)}%${has || pot.last == null ? "" : pot.last < u ? " UP" : " DOWN"}` };
 }
 
 /** Whether more of this knob is more, so its bar is a gradient: not a choice, and not one with a middle. */
@@ -2680,7 +2681,7 @@ function paintScreen(t) {
     if (mp && i > 0) { const [name, value, unit] = mp.cells[i]; return [name, value, unit, i === 1 && m.kind !== "none" ? COL.WHITE : COL.GRAY]; }
     if (i === 0) {                            // SELECT: where the pager is
       const at = mp ? "MOD" : pg.arp || pg.held ? pageTitle(pg) : "";
-      return [strip && !at ? "PAGE" : at || pageTitle(pg) || "PAGE", at ? "" : `${pg.at + 1}/${pg.count}`, at || pg.count < 2 ? null : pg.at / (pg.count - 1), COL.WHITE];
+      return [strip && !at ? "PAGE" : at || pageTitle(pg) || "PAGE", at ? "" : `${pg.at + 1}/${pg.count}`, mp ? liveUnit(m.el) : at || pg.count < 2 ? null : pg.at / (pg.count - 1), COL.WHITE];
     }
     if (pg.sample && i < 3) {
       const list = sampleList(t), x = list[sampleAt(t)], kits = list[0]?.kit != null, k = i - 1;
@@ -2699,7 +2700,9 @@ function paintScreen(t) {
       return [(lane ? "*" : "") + knobLabel(el), textAtUnit(el, u), u, lane ? COL.WHITE : COL.GRAY];
     }
     const mark = knobMark(t, el);
-    return [mark + knobLabel(el), knobText(el), knobUnit(el), mark ? COL.WHITE : COL.GRAY];
+    // The bar is where the lfo or the lane has it, the number what it is set to; being turned, both are the setting.
+    const moved = mark && !(ctl.touched.enc === i && touchedNow()) ? liveUnit(el) : null;
+    return [mark + knobLabel(el), knobText(el), moved ?? knobUnit(el), mark ? COL.WHITE : COL.GRAY];
   };
   const units = [], cells = [];
   for (let i = 0; i < NKNOB; i++) {

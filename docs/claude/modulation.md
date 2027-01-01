@@ -201,7 +201,8 @@ knob as one sitting still. One rAF loop resolves each driven parameter's current
 value and hands it to `setKnobMotion`, which draws a second needle in the same
 colour as the label's dot. Nothing here writes a value: the slider, the stored
 sound and a save are all untouched, and a macro pad is left out because a pad
-moves the real knob already.
+moves the real knob already. `liveUnit(el)` is the same value for a second
+screen: the FM-1's knob bars.
 
 - **The list of what to draw is built by `refreshParamIndicators`**
   (`t._motionCtls`), not by modMotion: that walk already resolves every
