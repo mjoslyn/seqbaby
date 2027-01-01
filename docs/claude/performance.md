@@ -289,7 +289,9 @@ on Android and iOS Safari does not.
   `CELL_NAMES`), and a turned knob is shown large with its name. **Text is 20
   characters at most** (`TEXT_MAX`): a longer footer is cut.
 - **A step held is its own page** (`ctl.steps`, `stepPage`, `STEP_CELLS`):
-  the note goes on or off at release, so the hold is free. A later step's key
+  the note goes on or off at release, so the hold is free. It shows after
+  `STEP_SHOW_MS`, or at once when a knob is turned (`stepsShown`): a tap does
+  not flash it. A later step's key
   after `STRETCH_MS` is `extendNote`; before it, both are taps. HOME / ENV /
   FX with a step held is `lockPage`: the knobs write that step of their
   automation lane (`lockKnob`, under knobRecord.js's rules: no lane where an

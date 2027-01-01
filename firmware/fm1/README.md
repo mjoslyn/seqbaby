@@ -28,7 +28,7 @@ one.** Turning any knob shows its full name and value large.
 | GLO | a mixer: KNOB 1 level, KNOB 2 pan, KNOB 3 and 4 the first two sends, PRESETS the track. Black keys mute their track |
 | SEQ | the other key mode while held (steps from keys, keys from steps). KNOB 1 the pattern's length, KNOB 2 shifts it, KNOB 3 to the right copies it to the next empty pattern and goes there, KNOB 4 the song's swing |
 | SEL | what every button does with SEL |
-| a step (steps mode) | its own values: KNOB 1 velocity, 2 length, 3 chance, 4 pitch, ALGO nudge, PRESETS ratchet (strum on a chord), SELECT when it plays. Press a later step to stretch the note to it. OCT- / OCT+ shift the pattern. HOME, ENV or FX: the knobs are that page's and write to this step alone (an automation lane); EDIT: back to the step's own |
+| a step (steps mode) | its own values, after half a second or as soon as a knob turns: KNOB 1 velocity, 2 length, 3 chance, 4 pitch, ALGO nudge, PRESETS ratchet (strum on a chord), SELECT when it plays. Press a later step to stretch the note to it. OCT- / OCT+ shift the pattern. HOME, ENV or FX: the knobs are that page's and write to this step alone (an automation lane); EDIT: back to the step's own |
 
 | control | in the studio |
 | --- | --- |

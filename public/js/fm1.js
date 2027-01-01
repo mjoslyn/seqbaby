@@ -796,7 +796,7 @@ function arpPage() {
 function knobPage(t) {
   if (holding("GLO") && performance.now() - ctl.hold.at > HOLD_MS) return mixPage(t);
   if (holding("SEQ") && performance.now() - ctl.hold.at > HOLD_MS) return patternPage(t);
-  if (t && ctl.steps.size && !ctl.stepLock) return stepPage(t);
+  if (t && stepsShown() && !ctl.stepLock) return stepPage(t);
   if (ctl.arp) return arpPage();
   const list = knobPages(t);
   const at = Math.min(ctl.knobPage, list.length - 1);
@@ -1279,6 +1279,12 @@ function patternPage(t) {
 
 /** A tap that is over before this never stretches a note to the next key pressed. */
 const STRETCH_MS = 250;
+
+/** A step held this long shows its own values: a tap, or a slow press writing notes, does not. */
+const STEP_SHOW_MS = 500;
+/** The held step's page is on the screen: held long enough, or already turned, stretched or locked. */
+const stepsShown = () => !!ctl.steps.size && (ctl.stepLock
+  || [...ctl.steps.values()].some(s => s.used || performance.now() - s.at > STEP_SHOW_MS));
 
 /** The steps held, oldest first. */
 const heldSteps = () => [...ctl.steps.values()];
@@ -2245,7 +2251,7 @@ function overlay(t) {
 
 /** The line under the picture when nothing has just happened: what could be done next. */
 function hintFoot(t, pg, mp) {
-  if (ctl.steps.size) return ctl.stepLock ? "EDIT: BACK TO STEP" : "FX ENV HOME: LOCKS";
+  if (stepsShown()) return ctl.stepLock ? "EDIT: BACK TO STEP" : "FX ENV HOME: LOCKS";
   if (holding("GLO")) return "BLACK KEYS: MUTE";
   if (holding("SEQ")) return keyMode() === "keys" ? "KEYS PLAY WHILE HELD" : "STEPS WHILE HELD";
   if (mp) return mp.foot;
@@ -2286,7 +2292,7 @@ function paintScreen(t) {
   if (over) mode = over.title;
   else if (ctl.shift) mode = "SEL HELD";
   else if (holding("GLO")) mode = "MIXER";
-  else if (ctl.steps.size) mode = ctl.stepLock ? `LOCK TO STEP ${heldStep().idx + 1}` : `STEP ${heldStep().idx + 1}${ctl.steps.size > 1 ? ` +${ctl.steps.size - 1}` : ""}`;
+  else if (stepsShown()) mode = ctl.stepLock ? `LOCK TO STEP ${heldStep().idx + 1}` : `STEP ${heldStep().idx + 1}${ctl.steps.size > 1 ? ` +${ctl.steps.size - 1}` : ""}`;
   else if (keysAre === "throws") mode = "THROWS";
   else if (keysAre === "chords") {
     const now = conductorNow().chord;
@@ -2302,7 +2308,7 @@ function paintScreen(t) {
       : `KEYS ${noteName(P.KEY_NOTE0 + 12 * ctl.oct)}-${noteName(P.KEY_NOTE0 + 26 + 12 * ctl.oct)}`;
     if (state.kbdChordType) mode += ` ${state.kbdChordType}`;
   }
-  text(SLOT.MODE, over || ctl.shift || ctl.hold || ctl.steps.size ? COL.WHITE : COL.HI, mode);
+  text(SLOT.MODE, over || ctl.shift || ctl.hold || stepsShown() ? COL.WHITE : COL.HI, mode);
   text(SLOT.STATE, state.kbdRecord ? COL.WHITE : state.playing ? COL.HI : COL.DIM,
     state.kbdRecord ? "REC" : state.playing ? "PLAY" : "STOP");
 
