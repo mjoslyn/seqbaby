@@ -1767,6 +1767,12 @@ TRIG ─▶ randomizer ─▶ MODEL (one of seven) ─▶ that model's FX ─▶
 - **A hit is not finished before it is 60ms old**: the physical model's lines
   have not come round once inside a control block, and the exciter alone
   read as finished, which silenced the model after its first block.
+- **The physical model's lines may not couple past a loop gain of 1**: the
+  coupling (color) adds to each line's own feedback, so it is held to half of
+  what a line loses a trip. Unheld, a high note or a long decay grew to NaN,
+  which stays in every biquad downstream: one lancet silenced a whole song
+  through its bus and the master. `process` also drops a voice whose sample
+  is not finite.
 - **Controls** — the four sliders are TIMBRE / COLOR / FX / DECAY (the pitch
   is the note). The rest is `sq-param-group--lancet`: the strike dropdown
   (filled at runtime from `LANCET_TONE_NAMES`), the model select

@@ -152,6 +152,29 @@ test("lancet: every model sounds at every corner, finite, under full scale, and 
   }
 });
 
+test("lancet: the physical model dies away on any note, however long and however coupled", () => {
+  // Its lines feed each other; past a loop gain of 1 they overflowed to NaN,
+  // which stuck in the filters downstream and silenced the whole song.
+  for (const midi of [24, 48, 72, 84]) {
+    for (const decay of [0, 0.5, 1]) {
+      for (const color of [0.5, 1]) {
+        const { L, inst } = render({ model: "physical", params: { decay, color, fx: 0.35 }, hits: [[0, midi, 1]], secs: 4 });
+        const label = `note ${midi} decay ${decay} color ${color}`;
+        assert.ok(finite(L), `${label}: not finite`);
+        for (const line of inst.voices[0].res) assert.ok(line.every(v => Math.abs(v) < 20), `${label}: a line grew`);
+        assert.ok(!inst.voices[0].on, `${label}: still sounding after 4s`);
+      }
+    }
+  }
+});
+
+test("lancet: a hit that goes bad ends there and the next one sounds", () => {
+  const poison = [0.1, { type: "note", when: 0.1, id: 99, freq: NaN, vel: 1 }];
+  const { L } = render({ model: "analog", hits: [[0.5, 36, 1]], events: [poison], secs: 1 });
+  assert.ok(finite(L));
+  assert.ok(peak(L, 0.5, 1) > 0.1);
+});
+
 test("lancet: the model select changes the sound and not the level", () => {
   const levels = LANCET_MODELS.map(model => db(rms(render({ model, params: { fx: 0 } }).L, 0.05, 0.4)));
   const spread = Math.max(...levels) - Math.min(...levels);
