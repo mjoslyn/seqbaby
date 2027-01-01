@@ -10,8 +10,7 @@ import {
 import { saveSong } from "@/app/songs/actions";
 import { markSaved } from "@/app/songs/confirmDiscard";
 import { trySave } from "@/app/songs/trySave";
-import { generateSongName } from "@/app/songs/songName";
-import { suggestNewSongName, suggestSongName, suggestSongTags } from "@/app/songs/suggestName";
+import { nameSession, suggestNewSongName, suggestSongName, suggestSongTags } from "@/app/songs/suggestName";
 import TagInput from "@/app/TagInput";
 import {
   getOpenSong,
@@ -98,7 +97,7 @@ export default function SaveButton() {
     setFlash({ text: "saving…" });
     const data = window.seqbaby.serializeSet();
     const now = getOpenSong();
-    const name = (!now.isTemplate && now.title.trim()) || suggestSongName() || generateSongName(data);
+    const name = (!now.isTemplate && now.title.trim()) || suggestSongName() || nameSession(data);
     const res = await trySave(data, () => saveSong({
       title: name,
       data,
@@ -126,7 +125,7 @@ export default function SaveButton() {
     setStatus({ text: "saving…" });
     const data = window.seqbaby.serializeSet();
     const now = getOpenSong();
-    const t = title.trim() || now.title.trim() || generateSongName(data);
+    const t = title.trim() || now.title.trim() || nameSession(data);
     const res = await trySave(data, () => saveSong({ title: t, data, titleGenerated: true, tags }));
     setSaving(false);
     if (res.error) return setStatus({ text: res.error, err: true });

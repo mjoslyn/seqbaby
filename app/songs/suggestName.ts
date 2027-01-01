@@ -26,14 +26,29 @@ let composedTitle: string | null = null;
 // The same for its tags: a kept turn's genre, offered in the save box of a
 // session that has no song to put it on yet.
 let composedTags: string[] = [];
+// This session's own draw of a name. What is in it picks the words' pools, and
+// alone it would pick the words: every blank new song would be one name. Kept
+// while the session is, so the name does not change under a save tried again.
+let nameSalt = 0;
 let listening = false;
 
 function listen(): void {
   if (listening || typeof window === "undefined") return;
   listening = true;
-  const clear = () => { composedTitle = null; composedTags = []; };
+  const clear = () => { composedTitle = null; composedTags = []; nameSalt = 0; };
   window.addEventListener("seqbaby:newset", clear);
   window.addEventListener("seqbaby:setapplied", clear);
+}
+
+function salt(): number {
+  listen();
+  if (!nameSalt) nameSalt = 1 + Math.floor(Math.random() * 0x7fffffff);
+  return nameSalt;
+}
+
+/** A name for this session, drawn for it: another new song with the same things in it gets another. */
+export function nameSession(data: unknown): string {
+  return generateSongName(data, salt());
 }
 
 export function setComposedTitle(title: string | null): void {
@@ -56,7 +71,7 @@ export function suggestSongName(): string {
   if (composedTitle) return composedTitle;
   try {
     const data = window.seqbaby?.serializeSet();
-    return data ? generateSongName(data) : "";
+    return data ? nameSession(data) : "";
   } catch {
     return "";
   }
@@ -73,8 +88,8 @@ export function suggestNewSongName(avoid: string): string {
   try {
     const data = window.seqbaby?.serializeSet();
     if (!data) return "";
-    for (let salt = 0; salt < 12; salt++) {
-      const name = generateSongName(data, salt);
+    for (let i = 0; i < 12; i++) {
+      const name = generateSongName(data, salt() + i);
       if (name && name.toLowerCase() !== not) return name;
     }
   } catch {

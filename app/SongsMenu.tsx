@@ -26,8 +26,7 @@ import {
   subscribeOpenSong,
   syncSongUrl,
 } from "@/app/songs/openSong";
-import { generateSongName } from "@/app/songs/songName";
-import { suggestSongName } from "@/app/songs/suggestName";
+import { nameSession, suggestSongName } from "@/app/songs/suggestName";
 import VersionTree from "@/app/VersionTree";
 import TagInput from "@/app/TagInput";
 import { adoptRemix } from "@/app/songs/adoptRemix";
@@ -189,7 +188,7 @@ export default function SongsMenu() {
       // as it stood, and an empty field. A name typed over the offer is the
       // user's own.
       const generated = !carried && (!typed || typed === suggestedRef.current);
-      const t = typed || carried || generateSongName(data);
+      const t = typed || carried || nameSession(data);
       setStatus({ text: "saving…" });
       const fromTemplate = openSong.isTemplate;
       const res = await trySave(data, () => saveSong({

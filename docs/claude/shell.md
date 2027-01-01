@@ -626,8 +626,7 @@ v1 ──▶ v2 ──▶ v3 ──▶ v5      (kept editing)
   name + public box. `data-sq-said` is how it went, for the FM-1's screen.
   **`save new` sits beside it** while a song of yours is open: a name field
   (a freshly generated name, selected, never the open song's:
-  `suggestNewSongName`, which draws `generateSongName(data, salt)` again
-  until it differs) and `saveSong` with no id and no parent,
+  `suggestNewSongName`, which draws the name again until it differs) and `saveSong` with no id and no parent,
   always `titleGenerated`, so the name goes through `freeTitle` and keeping
   it gives `cold squelch 2` rather than landing on the song it came from
   (the songs menu's `new` does the same). The new song is what the studio
@@ -799,8 +798,11 @@ derived from the session itself: `<adjective> <noun>`, e.g. `basement squelch`,
   least distinguishing thing about any of them; it names the song only when it is
   all there is. A bus is never what a song is named for, and a session with
   nothing written in it gets told so (`shadow blank`).
-- **Deterministic on the session's content**, so saving one session twice cannot
-  invent two songs. The seed is a digest of tempo, swing, scale and each track's
+- **Deterministic on the session's content and a salt.** The studio's saves draw
+  a random salt per session (`nameSession`, suggestName.ts; a new one on
+  `seqbaby:newset` / `setapplied`), since without it every blank new song had
+  the same name (`disco sketch`, then `disco sketch 2`). Quick shares pass none,
+  so sharing one session twice names it the same. The seed is a digest of tempo, swing, scale and each track's
   engine key, name, length and written steps (note, length and velocity per
   hit, not the mask alone: every song written over one template's drums seeded
   the same name) -- deliberately NOT a hash of the whole blob, which carries
