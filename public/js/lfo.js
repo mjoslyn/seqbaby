@@ -10,6 +10,7 @@ import { setParam } from "./params.js";
 import { hasMasterFeed, masterFeedParam, sendKeyOrdinal, sendOrdinals, sendParam } from "./signal.js";
 import { VOICE_FILTER_MODS } from "./engineData.js";
 import { fanOf } from "./paramHold.js";
+import { lastTrig, pushTrig, trigSeed } from "./lfoTrig.js";
 import { aliasPattern, state } from "./state.js";
 import { GRAN_DEFAULTS, granFromUnit, granToUnit } from "./voices.js";
 
@@ -726,11 +727,22 @@ export function evalLfoShape(type, phase, cfg, seed = 0) {
   return 0;
 }
 
+/** The note a retriggered LFO is counting from at `now`, or null: free running. */
+const trigOf = (t, cfg, now) => (cfg?.retrig ? lastTrig(t._lfoTrigs, now) : null);
+
 /** Steps elapsed at `now`. Absolute rather than accumulated, so a stepped shape
  *  can't drift away from the bar over a long session. */
-function steppedPhase(cfg, now) {
+function steppedPhase(t, cfg, now) {
   const stepHz = Math.max(0.01, effectiveRate(cfg));
-  return (now - stepOrigin(cfg)) * stepHz;
+  return (now - (trigOf(t, cfg, now) ?? stepOrigin(cfg))) * stepHz;
+}
+
+/** A waveform's phase, moved on by `dt`: back to the start when a note has gone by. */
+function runningPhase(t, key, cfg, phase, now, dt) {
+  const trig = trigOf(t, cfg, now), seen = t._trigSeen || (t._trigSeen = {});
+  const hz = effectiveRate(cfg), fresh = trig != null && seen[key] !== trig;
+  seen[key] = trig;
+  return fresh ? (now - trig) * hz : (phase ?? 0) + dt * hz;
 }
 
 /** A step's peak-to-peak: the whole amount knob. Where it hangs relative to the
@@ -764,19 +776,22 @@ function makeStepGate(param) {
   };
 }
 
-/** Place every step that starts inside the lookahead window. */
-function scheduleSteppedTaps(t, key, cfg, now) {
+/** Place every step that starts inside the lookahead window, counted from `trig`
+ *  (the newest note, retriggered) or the transport. */
+function scheduleSteppedTaps(t, key, cfg, now, until = now + STEP_LOOKAHEAD) {
+  const trig = trigOf(t, cfg, Infinity);
   const g = t.lfos[key];
   if (!g?.isStepped) return;
   const isRing = cfg.type === "euclid";
   const e = isRing ? lfoEuclid(cfg) : null;
   const ring = isRing ? lfoRing(e) : null;
-  const seed = isRing ? 0 : lfoSeed(t, key);
+  const seed = isRing ? 0 : trigSeed(lfoSeed(t, key), trig);
   const stepDur = 1 / Math.max(0.01, effectiveRate(cfg));
   // The phase knob moves the steps in time rather than changing their values,
   // which is the same offset the waveforms get, expressed the only way a
   // scheduled edge can express it.
-  const origin = stepOrigin(cfg) - lfoPhase(cfg) * stepDur;
+  const origin = (trig ?? stepOrigin(cfg)) - lfoPhase(cfg) * stepDur;
+  const from = Math.max(now, trig ?? 0);           // what an earlier note placed stays until this one
   const peak = steppedAmp(key, cfg);
   // Unipolar (the ring's default): rests sit on the knob and taps lift off it.
   // Bipolar: the same peak-to-peak, hung half either side, so a rest pulls the
@@ -790,14 +805,14 @@ function scheduleSteppedTaps(t, key, cfg, now) {
   if (g.origin !== origin) {
     g.origin = origin;
     g.nextStep = null;
-    try { g.signal.cancelScheduledValues(now); } catch {}
+    try { g.signal.cancelScheduledValues(from); } catch {}
   }
-  let n = g.nextStep ?? Math.floor((now - origin) / stepDur);
+  let n = g.nextStep ?? Math.floor((from - origin) / stepDur + 1e-9);
   for (let guard = 0; guard < 256; guard++) {
     const at = origin + n * stepDur;
-    if (at > now + STEP_LOOKAHEAD) break;
-    if (at >= now - stepDur) {
-      const when = Math.max(at, now);
+    if (at > until) break;
+    if (at >= from - stepDur) {
+      const when = Math.max(at, from);
       if (isRing) {
         const on = ring[((n % ring.length) + ring.length) % ring.length];
         try {
@@ -817,6 +832,79 @@ function scheduleSteppedTaps(t, key, cfg, now) {
   g.nextStep = n;
 }
 
+// A retriggered waveform on an AudioParam. A Tone.LFO cannot be restarted on a
+// note to the sample, so this is one cycle of the shape as a looped buffer: a
+// note stops the copy that is running and starts another, at the phase knob's
+// place in the cycle, at the note's own time.
+const WAVE_N = 16384;
+const _waves = new WeakMap();
+function waveBuffer(ctx, type) {
+  let set = _waves.get(ctx);
+  if (!set) _waves.set(ctx, set = {});
+  if (!set[type]) {
+    const b = ctx.createBuffer(1, WAVE_N, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < WAVE_N; i++) d[i] = evalLfoShape(type, i / WAVE_N);
+    set[type] = b;
+  }
+  return set[type];
+}
+function makeRetrigWave(param) {
+  const ctx = Tone.getContext().rawContext;
+  const out = ctx.createGain(), depth = ctx.createGain(), lift = ctx.createConstantSource();
+  out.gain.value = 1;
+  depth.connect(out); lift.connect(out); lift.start();
+  connectMod(out, param);
+  return {
+    isRetrig: true, nodes: new Set(), cur: null, type: "sine", hz: 1, phase: 0,
+    set(type, hz, phase, lo, hi) {
+      const turned = this.cur && type !== this.type;
+      this.type = type; this.hz = hz; this.phase = phase;
+      depth.gain.value = (hi - lo) / 2; lift.offset.value = (hi + lo) / 2;
+      for (const n of this.nodes) n.playbackRate.value = hz * WAVE_N / ctx.sampleRate;
+      return turned;
+    },
+    // `into`: cycles already gone by at `at`
+    start(at, into = 0) {
+      const n = ctx.createBufferSource(), p = this.phase + into;
+      n.buffer = waveBuffer(ctx, this.type); n.loop = true;
+      n.playbackRate.value = this.hz * WAVE_N / ctx.sampleRate;
+      n.connect(depth);
+      n.start(at, (p - Math.floor(p)) * n.buffer.duration);
+      try { this.cur?.stop(at); } catch {}
+      this.cur = n; this.nodes.add(n);
+      n.onended = () => { this.nodes.delete(n); try { n.disconnect(); } catch {} };
+    },
+    stop() { for (const n of this.nodes) { try { n.stop(); } catch {} } try { lift.stop(); } catch {} this.cur = null; },
+    disconnect() { try { out.disconnect(); } catch {} },
+    dispose() { try { depth.disconnect(); lift.disconnect(); } catch {} },
+  };
+}
+
+/** Which of the three sources an LFO on an AudioParam is played by. */
+const sourceKind = (lfo) => (lfo.isStepped ? "stepped" : lfo.isRetrig ? "retrig" : "wave");
+
+/**
+ * A note starts on this track at `at`: every LFO set to retrigger starts its
+ * cycle again there. Called for a step that plays and for a live key.
+ * @param {Track} t @param {number} at audio time
+ */
+export function retriggerLFOs(t, at) {
+  const now = state.audioCtx?.currentTime ?? 0;
+  const list = t._lfoTrigs || (t._lfoTrigs = []);
+  const hit = Object.keys(t.lfos || {}).filter(k => t.lfos[k] && t.lfoConfig[k]?.enabled && t.lfoConfig[k].retrig);
+  const newest = lastTrig(list);
+  if (newest == null || at > newest) {
+    // The steps before this note still belong to the last one.
+    for (const k of hit) if (t.lfos[k].isStepped) scheduleSteppedTaps(t, k, t.lfoConfig[k], now, at - 1e-4);
+  }
+  if (!pushTrig(list, at, now)) return;
+  for (const k of hit) {
+    const lfo = t.lfos[k];
+    if (lfo.isStepped) scheduleSteppedTaps(t, k, t.lfoConfig[k], now, Math.max(at, now + STEP_LOOKAHEAD));
+    else if (lfo.isRetrig) lfo.start(Math.max(at, now));
+  }
+}
+
 /**
  * Where an LFO's shape is right now, as a 0..1 lift, so the knob it is moving
  * can draw a needle at the value the parameter has actually been pushed to
@@ -834,14 +922,14 @@ function scheduleSteppedTaps(t, key, cfg, now) {
 export function lfoLiftNow(t, key, now, dt) {
   const cfg = t.lfoConfig?.[key];
   if (!cfg?.enabled) return null;
-  const seed = lfoSeed(t, key);
+  const seed = trigSeed(lfoSeed(t, key), trigOf(t, cfg, now));
   if (isSteppedShape(cfg.type)) {
-    const v = evalLfoShape(cfg.type, steppedPhase(cfg, now), cfg, seed);
+    const v = evalLfoShape(cfg.type, steppedPhase(t, cfg, now), cfg, seed);
     // The ring is already a 0..1 lift; the random square is a wave's -1..1.
     return cfg.type === "euclid" ? v : (v + 1) * 0.5;
   }
   const phases = t._modPhase || (t._modPhase = {});
-  const phase = (phases[key] ?? 0) + dt * effectiveRate(cfg);
+  const phase = runningPhase(t, key, cfg, phases[key], now, dt);
   phases[key] = phase;
   return (evalLfoShape(cfg.type || "sine", phase, cfg, seed) + 1) * 0.5;
 }
@@ -882,12 +970,12 @@ export function startSetterLfoLoopIfNeeded() {
         // is what lets its rate change without a jump.
         let phase;
         if (isSteppedShape(cfg.type)) {
-          phase = steppedPhase(cfg, now);
+          phase = steppedPhase(t, cfg, now);
         } else {
-          phase = (t._setterLfoPhase[key] ?? 0) + dt * effectiveRate(cfg);
+          phase = runningPhase(t, key, cfg, t._setterLfoPhase[key], now, dt);
         }
         t._setterLfoPhase[key] = phase;
-        const shape = evalLfoShape(cfg.type || "sine", phase, cfg, lfoSeed(t, key));
+        const shape = evalLfoShape(cfg.type || "sine", phase, cfg, trigSeed(lfoSeed(t, key), trigOf(t, cfg, now)));
         const base = setterLfoBase(t, key);
         // Normalize every shape to a 0..1 lift first — the waveforms and the
         // random square come back bipolar, the ring unipolar — then place that
@@ -1045,7 +1133,7 @@ export function syncLFO(t, key, { refresh = true } = {}) {
   // summed onto the same param. Switching between a stepped shape and a
   // waveform therefore means rebuilding, not retuning.
   const wantStepped = isSteppedShape(cfg.type);
-  if (lfo && !!lfo.isStepped !== wantStepped) {
+  if (lfo && sourceKind(lfo) !== (wantStepped ? "stepped" : cfg.retrig ? "retrig" : "wave")) {
     try { lfo.stop(); } catch {}
     try { lfo.disconnect(); } catch {}
     try { lfo.dispose(); } catch {}
@@ -1074,6 +1162,17 @@ export function syncLFO(t, key, { refresh = true } = {}) {
   // written when it has actually moved — every other control on the row calls
   // through here too, and a depth nudge shouldn't restart the oscillator.
   const phaseDeg = lfoPhase(cfg) * 360;
+  if (cfg.retrig) {
+    const made = !lfo;
+    if (made) lfo = t.lfos[key] = makeRetrigWave(param);
+    // A new phase is heard from the next note; a new shape at once.
+    if (lfo.set(cfg.type, hz, lfoPhase(cfg), lo, hi) || made) {
+      const now = state.audioCtx?.currentTime ?? 0, trig = trigOf(t, cfg, now);
+      lfo.start(now, trig == null ? 0 : (now - trig) * hz);
+      for (const at of t._lfoTrigs || []) if (at > now) lfo.start(at);
+    }
+    return;
+  }
   if (!lfo) {
     lfo = new Tone.LFO({ frequency: hz, min: lo, max: hi, type: cfg.type, phase: phaseDeg });
     lfo.start();

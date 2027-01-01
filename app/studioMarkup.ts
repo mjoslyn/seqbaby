@@ -2253,7 +2253,13 @@ ${BREATH_PANEL}
       <div class="sq-field sq-lfo__phase-field">
         <label>phase</label>
         <input class="lfo-phase" type="range" min="0" max="1" step="0.005" value="0" title="where in its cycle the shape starts. A quarter turn between two lfos at the same rate is a circular pan, half a turn is the same sweep inverted. On the euclid ring the cycle is one step, so this nudges taps off the grid where rotate moves whole steps" />
-        <span class="sq-lfo__phase-label">0°</span>
+        <span class="sq-lfo__depth-line">
+          <span class="sq-lfo__phase-label">0°</span>
+          <label class="sq-lfo__bip sq-lfo__retrig" title="retrigger: every note on this track starts the cycle again, from the phase. Off, the lfo runs on across the notes. An fx bus has no notes, so nothing restarts there">
+            <input type="checkbox" class="lfo-retrig" />
+            retrig
+          </label>
+        </span>
       </div>
       <button class="sq-lfo__remove sq-btn--ghost" type="button" title="remove this modulation">×</button>
       <div class="sq-lfo__euc" hidden>

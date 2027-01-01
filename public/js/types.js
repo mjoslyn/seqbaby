@@ -76,6 +76,8 @@
  * @property {number} [phase]  Where in its cycle the shape starts, 0..1 turns.
  *   Written lazily (see lfoPhase); absent means 0, which is what every shape did
  *   before the knob existed.
+ * @property {boolean} [retrig]  Every note on the track starts the cycle again
+ *   (retriggerLFOs). Written only when on.
  * @property {number} [epulses]  Euclid shape only, written lazily (see lfoEuclid).
  * @property {number} [esteps]
  * @property {number} [erotate]

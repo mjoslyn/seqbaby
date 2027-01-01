@@ -56,7 +56,7 @@ import { loadNamWorklet } from "./nam.js";
 import { loadReverbWorklet } from "./reverb.js";
 import { loadFilterModelsWorklet } from "./filterModels.js";
 import { loadGuitarWorklet } from "./guitar.js";
-import { currentBpm, syncAllLFOs } from "./lfo.js";
+import { currentBpm, retriggerLFOs, syncAllLFOs } from "./lfo.js";
 import { init, needsResume, primeAudioForIOS } from "./main.js";
 import { applyBusMute, updateMidiUI } from "./render.js";
 import { ensureFxRack, fireFilterEnv, refreshAllTrackOutputs, refreshNoiseBeds, routeVoiceToRack, soloAudibleTracks } from "./signal.js";
@@ -774,6 +774,7 @@ export async function startPlayback(opts = {}) {
           : 0;
         const envDur = Math.max(duration, sampleDur);
         try { fireFilterEnv(t, hitTime, envDur); } catch (e) { console.warn(e); }
+        try { retriggerLFOs(t, hitTime); } catch (e) { console.warn("lfo retrig", e); }
         if (arp && notes.length > 1) {
           // classic arpeggiator: rate (beats per note) × range (octaves) × direction
           const rateBeats = p.arpRates?.[idx] ?? 0.25;

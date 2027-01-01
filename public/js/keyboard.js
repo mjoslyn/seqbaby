@@ -14,7 +14,7 @@
 // reached from the keyboard, and vim.js drives its cursor.
 
 import { samplePitchMode } from "./buffers.js";
-import { currentBpm } from "./lfo.js";
+import { currentBpm, retriggerLFOs } from "./lfo.js";
 import { invertChord, state } from "./state.js";
 import { paintStepCursor, renderStepGrid } from "./stepGrid.js";
 import { liveGeneratorOf } from "./stepSource.js";
@@ -262,6 +262,7 @@ async function pressNote(k, midi) {
   const opts = { ...hitOptsFor(t), stack: 1 };
   const rec = held.get(k);
   rec.t = t; rec.midi = midi;
+  retriggerLFOs(t, now);
   const vel = rec.vel ?? 0.85;         // a computer key has no velocity; a MIDI key brings its own
   // The track is playing for as long as this key is down: its vinyl / cassette
   // beds open with the note and close a moment after the release (signal.js).

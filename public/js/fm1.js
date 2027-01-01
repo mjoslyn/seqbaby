@@ -133,7 +133,10 @@ const NCELL = NKNOB - 1;
 const ADD_STAGES = FX_STAGE_KEYS.slice().sort();
 const SCENE_BTNS = ["ENV", "GLO"];
 const MOD_SHAPES = [["sine", "SINE"], ["triangle", "TRI"], ["sawtooth", "SAW"], ["square", "SQUARE"], ["randsq", "RND SQ"], ["euclid", "EUCLID"]];
-const MOD_NAMES = ["LFO", "SHAPE", "AMOUNT", "LENGTH", "PHASE", "SYNC", "POLAR"];
+const MOD_NAMES = ["LFO", "SHAPE", "AMOUNT", "LENGTH", "PHASE", "TIMING", "POLAR"];
+// One knob for the tempo and the retrigger: [its word, sync, every note restarts it].
+const LFO_TIMING = [["FREE", false, false], ["SYNC", true, false], ["SYNC TRG", true, true], ["FREE TRG", false, true]];
+const lfoTiming = (cfg) => LFO_TIMING.findIndex(([, sync, trig]) => sync === !!cfg.sync && trig === !!cfg.retrig);
 const SHIFT_NAMES = ["PAN", "PATTERN", "PRESET"];
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const noteName = (m) => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
@@ -956,7 +959,13 @@ function modTurn(t, m, enc, delta, fine) {
       else cfg.rate = sliderToRate(clamp(rateToSlider(cfg.rate) + delta * (fine ? 0.0025 : 0.01), 0, 1));
       break;
     case 4: cfg.phase = clamp(Math.round(lfoPhase(cfg) * 360) + delta * (fine ? 1 : 5), 0, 360) / 360; break;
-    case 5: if (!!cfg.sync === up) return; cfg.sync = up; break;
+    case 5: {
+      const at = lfoTiming(cfg), to = clamp(at + s, 0, LFO_TIMING.length - 1);
+      if (to === at) return;
+      cfg.sync = LFO_TIMING[to][1];
+      if (LFO_TIMING[to][2]) cfg.retrig = true; else delete cfg.retrig;
+      break;
+    }
     case 6: if (lfoBipolar(cfg) === up) return; cfg.bipolar = up; break;
     default: return;
   }
@@ -988,7 +997,7 @@ function modCells(m) {
       [cfg.sync ? "LENGTH" : "RATE", String(lfoRateLabel(cfg)).split("·")[0].trim(),
         cfg.sync ? lfoDivIndex(cfg.div) / (LFO_DIVS.length - 1) : rateToSlider(cfg.rate)],
       ["PHASE", `${Math.round(lfoPhase(cfg) * 360)}`, lfoPhase(cfg)],
-      ["SYNC", cfg.sync ? "ON" : "FREE", null],
+      ["TIMING", LFO_TIMING[lfoTiming(cfg)][0], null],
       ["POLAR", lfoBipolar(cfg) ? "+/-" : "+", null],
     ],
     foot: `MOD: ${m.label}`,

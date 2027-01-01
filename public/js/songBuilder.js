@@ -1182,10 +1182,11 @@ function lfoDiv(length) {
  * (0..1 of the target's range); `length` the cycle when synced ("4 steps",
  * "1 bar", "2 beats"); `rate` in Hz with `sync: false`. `bipolar` hangs the
  * swing either side of the slider (default for waveforms) or lifts from it
- * (default for euclid). `phase` is 0..1 turns. For the euclid shape, `euclid`
+ * (default for euclid). `phase` is 0..1 turns. `retrig` starts the
+ * cycle again on every note. For the euclid shape, `euclid`
  * is { pulses, steps, rotate, decay }.
  */
-export function addLfo(song, index, { target, shape = "sine", amount = 0.5, length = "4 steps", rate, sync, bipolar, phase, euclid } = {}) {
+export function addLfo(song, index, { target, shape = "sine", amount = 0.5, length = "4 steps", rate, sync, bipolar, phase, retrig, euclid } = {}) {
   const t = trackAt(song, index);
   const key = String(target || "");
   if (!LFO_KEYS.includes(baseModKey(key))) {
@@ -1207,6 +1208,7 @@ export function addLfo(song, index, { target, shape = "sine", amount = 0.5, leng
     div: lfoDiv(length),
   };
   if (bipolar != null) cfg.bipolar = !!bipolar;
+  if (retrig) cfg.retrig = true;
   if (phase != null) cfg.phase = num(phase, "phase", 0, 1);
   if (cfg.type === "euclid") {
     const e = euclid || {};

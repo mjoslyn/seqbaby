@@ -122,7 +122,7 @@ const obj = (v) => (v && typeof v === "object") ? v : (v == null ? {} : { _raw: 
 //   .fxchain("gain fuzz delay#2 reverb")   the order the fx run in
 //   .filter("type", "squelch")    any filter field: type, cutoff (0..1), reson, env, attack ...
 //   .eq("low", -3)  .comp("threshold", -24)  .comp("source", "kick")
-//   .lfo("cutoff", "sine", 0.4, 16)          target, shape, amount, length (beats, or "2hz"), phase, bipolar
+//   .lfo("cutoff", "sine", 0.4, 16)          target, shape, amount, length (beats, or "2hz"), phase, bipolar, retrig
 //   .aut("fx.delay", "0 0.2 0.5 1")          an automation lane, one value per step, 0..1
 //   .p("my track")                name the track (Strudel's own .p)
 export const NATIVE_METHODS = ["knob", "preset", "fx", "fxchain", "filter", "eq", "comp", "lfo", "aut"];
@@ -157,7 +157,7 @@ function nativeSetting(kind, args, ctx) {
   }
   if (kind === "lfo") {
     return [key, { shape: String(plainArg(args[1]) ?? "sine"), amount: plainArg(args[2]) ?? 0.5, length: plainArg(args[3]) ?? 4,
-      phase: plainArg(args[4]), bipolar: plainArg(args[5]) }];
+      phase: plainArg(args[4]), bipolar: plainArg(args[5]), retrig: plainArg(args[6]) }];
   }
   if (args[1] == null) throw new CodeError(`.${kind}("${key}", ...) needs a value`);
   return [key, plainArg(args[1])];
@@ -1549,9 +1549,9 @@ function lockedSound(first, snd, say) {
   return fullSound(scratch.tracks[0]);
 }
 
-/** `.lfo(target, shape, amount, length, phase, bipolar)` as addLfo's options. */
+/** `.lfo(target, shape, amount, length, phase, bipolar, retrig)` as addLfo's options. */
 function nativeLfo(target, l) {
-  const out = { target, amount: Number(l.amount), phase: l.phase != null ? Number(l.phase) : undefined, bipolar: l.bipolar == null ? undefined : !!l.bipolar && l.bipolar !== 0 };
+  const out = { target, amount: Number(l.amount), phase: l.phase != null ? Number(l.phase) : undefined, bipolar: l.bipolar == null ? undefined : !!l.bipolar && l.bipolar !== 0, retrig: !!l.retrig };
   const eu = /^euclid\((\d+),\s*(\d+)(?:,\s*(\d+))?(?:,\s*([\d.]+))?\)$/.exec(String(l.shape));
   if (eu) { out.shape = "euclid"; out.euclid = { pulses: +eu[1], steps: +eu[2], rotate: +(eu[3] || 0), decay: eu[4] != null ? +eu[4] : undefined }; }
   else out.shape = { tri: "triangle", saw: "sawtooth", rand: "randsq", "rnd": "randsq" }[l.shape] || l.shape;
@@ -1960,8 +1960,9 @@ function partCode(t, k, { native, sound, withSound = true, label = null, lock = 
           : (shape || l.type);
         const len = l.sync ? round3(Number(l.div) || 4) : `${round3(l.rate)}hz`;
         const args = [key, sh, round3(Number(l.depth) || 0), len];
-        if (l.phase != null || l.bipolar != null) args.push(round3(l.phase ?? 0));
-        if (l.bipolar != null) args.push(!!l.bipolar);
+        if (l.phase != null || l.bipolar != null || l.retrig) args.push(round3(l.phase ?? 0));
+        if (l.bipolar != null || l.retrig) args.push(!!bip);
+        if (l.retrig) args.push(true);
         ctl.push(["lfo", args]);
         continue;
       }

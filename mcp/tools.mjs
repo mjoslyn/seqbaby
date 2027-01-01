@@ -405,9 +405,9 @@ export const TOOLS = [
   // ---- modulation --------------------------------------------------------------------
   {
     name: "add_lfo", title: "Add LFO",
-    description: "Modulate a parameter. target: an LFO key (cutoff, reson, vol, harm, delay, verb, fuzz_drive, gtr_pick, hexop_3lvl, sub_drop, euclid_rotate ...; describe_engine lists the engine's). shape: sine triangle sawtooth square randsq (sample-and-hold) euclid (a rhythm of taps). amount: peak-to-peak depth 0..1. length: the synced cycle (\"4 steps\", \"1 bar\", \"2 beats\"), or rate in Hz with sync false. bipolar: swing either side of the slider (waveform default) or lift from it (euclid default). For shape euclid, euclid: { pulses, steps, rotate, decay }.",
+    description: "Modulate a parameter. target: an LFO key (cutoff, reson, vol, harm, delay, verb, fuzz_drive, gtr_pick, hexop_3lvl, sub_drop, euclid_rotate ...; describe_engine lists the engine's). shape: sine triangle sawtooth square randsq (sample-and-hold) euclid (a rhythm of taps). amount: peak-to-peak depth 0..1. length: the synced cycle (\"4 steps\", \"1 bar\", \"2 beats\"), or rate in Hz with sync false. bipolar: swing either side of the slider (waveform default) or lift from it (euclid default). retrig: every note starts the cycle again (a wobble or a sweep that lands the same on each note). For shape euclid, euclid: { pulses, steps, rotate, decay }.",
     inputSchema: { track: trackArg, target: z.string(), shape: z.enum(sb.LFO_SHAPES).optional(), amount: z.number().min(0).max(1).optional(), length: z.union([z.string(), z.number()]).optional(),
-      rate: z.number().optional(), sync: z.boolean().optional(), bipolar: z.boolean().optional(), phase: z.number().min(0).max(1).optional(),
+      rate: z.number().optional(), sync: z.boolean().optional(), bipolar: z.boolean().optional(), phase: z.number().min(0).max(1).optional(), retrig: z.boolean().optional(),
       euclid: z.object({ pulses: z.number().int().optional(), steps: z.number().int().optional(), rotate: z.number().int().optional(), decay: z.number().optional() }).optional() },
     handler: (ctx, { track, ...a }) => sb.addLfo(ctx.song, track, a),
   },

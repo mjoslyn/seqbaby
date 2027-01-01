@@ -80,7 +80,7 @@ running engine ◀── mergeSet ◀── writeTracks(fromBlob(serializeSet())
   panel control), `.preset(name)`, `.fx("stage.control", v)`, `.filter(field,
   v)`, `.eq(band, dB)`, `.comp(field, v)` (`source` is a track NAME, resolved
   after every track exists), `.lfo(target, shape, amount, length, phase,
-  bipolar)` (length in beats or `"2hz"`, shape `euclid(p,s,r,decay)` for the
+  bipolar, retrig)` (length in beats or `"2hz"`, shape `euclid(p,s,r,decay)` for the
   ring) and `.aut(target, "values")` (a lane, read per step). They ride the
   events as `_native` and `writeTracks` applies them through the song builder,
   so every key and range is checked against the engine's own tables and a bad

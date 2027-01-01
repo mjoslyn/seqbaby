@@ -105,6 +105,7 @@ export const ENGINE_MODULES = [
   "ladder.js",
   "lancet.js",
   "lfo.js",
+  "lfoTrig.js",
   "liveSet.js",
   "lookahead.js",
   "macro.js",

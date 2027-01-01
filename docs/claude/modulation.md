@@ -158,6 +158,17 @@ it; the input is still the value, the focus target and the pointer target.
     field repaints it too. Unsynced, the same slot shows the hz knob and the
     field's label says "rate"; `setKnobReadout` (knob.js) is what makes the
     length knob's drag bubble say "16 steps" instead of "5".
+  - **Retrigger** (`cfg.retrig`, the row's `retrig` switch, written only when
+    on): every note on the track starts the cycle again from the phase.
+    `retriggerLFOs(t, at)` is called once per step that plays (not per
+    ratchet or arp note, as the filter envelope) and per live key, with the
+    note's audio time, and keeps the times in `t._lfoTrigs` (`lfoTrig.js`,
+    pure). A waveform then is not a Tone.LFO, which cannot restart on a sample,
+    but a looped one-cycle buffer, started afresh at the note
+    (`makeRetrigWave`). The stepped shapes count from the newest note, and
+    rnd square folds the note's time into its seed, or every note would draw
+    the same values. The setter loop and the needle count from the last note
+    heard, so those land on a frame. An fx bus has no notes: it runs free.
 - **Automation** (`automation.js`, aut panel): per-step value lanes stored in
   the pattern (`automation` field), applied at step time via `setParam`-style
   setters. `canAutomate` is broader than `canModulate` since it doesn't need

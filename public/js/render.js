@@ -3577,6 +3577,7 @@ export function buildLfoRow(t, key, onRemove) {
   const syncCb = row.querySelector(".lfo-sync");
   const divKnob = row.querySelector(".sq-lfo__div");
   const bipCb = row.querySelector(".lfo-bip");
+  const trigCb = row.querySelector(".lfo-retrig");
   const rateField = row.querySelector(".sq-lfo__rate-field");
   const rateName = row.querySelector(".sq-lfo__rate-name");
   const removeBtn = row.querySelector(".sq-lfo__remove");
@@ -3605,6 +3606,7 @@ export function buildLfoRow(t, key, onRemove) {
   divKnob.value = String(lfoDivIndex(cfg.div));
   setKnobReadout(divKnob, (i) => LFO_DIVS[i]?.label ?? "");
   bipCb.checked = lfoBipolar(cfg);
+  trigCb.checked = !!cfg.retrig;
   rateField.dataset.mode = cfg.sync ? "sync" : "hz";
   row.classList.toggle("is-active", cfg.enabled);
 
@@ -3689,6 +3691,8 @@ export function buildLfoRow(t, key, onRemove) {
     syncLFO(t, key);
   });
   bipCb.addEventListener("change", () => { cfg.bipolar = bipCb.checked; syncLFO(t, key); });
+  // Written only when touched, as the polarity is.
+  trigCb.addEventListener("change", () => { if (trigCb.checked) cfg.retrig = true; else delete cfg.retrig; syncLFO(t, key); });
   syncCb.addEventListener("change", () => { cfg.sync = syncCb.checked; rateField.dataset.mode = cfg.sync ? "sync" : "hz"; refreshLbl(); syncLFO(t, key); });
   divKnob.addEventListener("input", () => {
     const i = Math.max(0, Math.min(LFO_DIVS.length - 1, Math.round(Number(divKnob.value))));
