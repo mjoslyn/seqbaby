@@ -47,7 +47,9 @@
 //             on / off, a turn of PRESET to the left removes it
 //   buttons   named for what is printed on them where that is possible:
 //             held: HOME every page (OCT pages the list; a knob turned goes
-//             back to its default), FX, ENV, EDIT, ARP and LFO theirs,
+//             back to its default), FX a menu: the effects on the track to edit,
+//             then the rest to add (a white key, or turn a knob and let go;
+//             OCT pages it), ENV, EDIT, ARP and LFO theirs,
 //             GLO the mixer (level, pan, two sends; black keys mute), SEQ
 //             the other key mode while held (knobs: pattern length, shift,
 //             copy, swing), SEL what every button does with it.
@@ -95,7 +97,7 @@ import { copyPattern } from "./patternBar.js";
 import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
 import { setStatus } from "./dom.js";
 import { SCALES, chordNotes, midiToScaleIndex, scaleIndexToMidi } from "./theory.js";
-import { fxStageAdd, ensureAutomationLane, paintDiceDensity, renderModPanel, renderAutomationPanel } from "./render.js";
+import { FX_PICK_LABELS, fxStageAdd, ensureAutomationLane, paintDiceDensity, renderModPanel, renderAutomationPanel } from "./render.js";
 import { FX_STAGE_KEYS, PATTERN_COUNT, autoLabel, fxLanePath, LFO_DIVS, lfoDivIndex, rateToSlider, sliderToRate } from "./constants.js";
 import { engineByKey, ENGINES, BUNDLED_SAMPLES, SAMPLE_KIT_LABELS } from "./catalog.js";
 import { GRANULAR_SAMPLES } from "./engineData.js";
@@ -798,9 +800,8 @@ function knobPage(t) {
   return { ...list[at], at, count: list.length };
 }
 
-/** Put the stage ALGO is on onto the track, and go to its page. */
-function addStage(t) {
-  const stage = ADD_STAGES[ctl.addIdx];
+/** Put a stage on the track (the one ALGO is on, on the ADD FX page), and go to its page. */
+function addStage(t, stage = ADD_STAGES[ctl.addIdx]) {
   if (!t || !stage) return;
   flushHistory();
   fxStageAdd(t, stage);
@@ -810,8 +811,8 @@ function addStage(t) {
   let row = null;
   for (const pg of pages) if (pg.row?.dataset.fx === stage) row = pg.row;
   const at = row ? pages.findIndex(pg => pg.row === row) : -1;
-  if (at >= 0) ctl.knobPage = at;
-  say(`${stage} added`);
+  if (at >= 0) goPage(at);
+  say(`${FX_PICK_LABELS[stage] || stage} added`);
 }
 
 /** The short names in full, up to what a cell fits: a letter is a guess. */
@@ -1010,21 +1011,54 @@ const pageTitle = (pg) => (pg.title || "").toUpperCase();
 function goPage(i) { ctl.mod = null; ctl.arp = false; ctl.knobPage = i; }
 
 /**
+ * FX held: one menu of the effects to edit and to add. The ones on the track
+ * in chain order, each opening its first page, then every other stage ("+"),
+ * which puts it on and opens it. A second copy of one is the ADD FX page's.
+ */
+function fxMenu(t) {
+  if (!t) return [];
+  const pages = knobPages(t), rows = fxRows(t), open = !ctl.mod && !ctl.arp ? knobPage(t).row : null;
+  const on = rows.map(row => ({ row, i: pages.findIndex(pg => pg.row === row) })).filter(({ i }) => i >= 0)
+    .map(({ row, i }) => ({ id: `edit:${row.dataset.fxId || row.dataset.fx}`, text: rowTitle(row), colour: P.COL.WHITE, on: row === open, go: () => goPage(i) }));
+  const have = new Set(rows.map(row => row.dataset.fx));
+  return [...on, ...ADD_STAGES.filter(s => !have.has(s))
+    .map(s => ({ id: `add:${s}`, text: `+${FX_PICK_LABELS[s] || s}`, add: true, on: false, go: () => addStage(t, s) }))];
+}
+
+/** All a paged list (HOME's, FX's) holds, or null for a button whose list is one page. */
+const longList = (t, name) => (name === "HOME" ? knobPages(t) : name === "FX" ? fxMenu(t) : null);
+const lastListPage = (t, name) => Math.max(0, Math.floor(((longList(t, name)?.length || 1) - 1) / P.LIST_MAX));
+
+/** A knob turned with FX held: along the menu, to be let go on. Back past the first is none of them. */
+function turnFxMenu(t, d) {
+  const h = ctl.hold, all = fxMenu(t);
+  let at = all.findIndex(it => it.id === h.pick);
+  if (at < 0 && !h.turned) at = all.findIndex(it => it.on);
+  h.turned = true;
+  at = clamp(at + d, -1, all.length - 1);
+  h.pick = all[at]?.id ?? null;
+  h.page = Math.floor(Math.max(0, at) / P.LIST_MAX);
+  h.at = -Infinity;                             // it is a hold from here on
+  ctl.touched.at = -Infinity;                   // the bottom line is the menu's: what letting go does
+  ctl.toastUntil = 0;
+}
+
+/**
  * What a button reaches, in key order: {text, go, on}. Sixteen at most, the
- * white keys; HOME, which is every page, is paged with OCT- and OCT+.
+ * white keys; HOME (every page) and FX are paged with OCT- and OCT+.
  */
 function holdItems(t, name) {
   const pagesOf = (want) => knobPages(t).map((pg, i) => ({ pg, i })).filter(({ pg }) => want(pg))
     .map(({ pg, i }) => ({ text: pageTitle(pg), on: !ctl.mod && !ctl.arp && knobPage(t).at === i, go: () => goPage(i) }));
   switch (name) {
     case "FX": {
-      const all = pagesOf(IS_FX);
-      return all.length <= P.LIST_MAX ? all : [...all.slice(0, P.LIST_MAX - 1), all[all.length - 1]];   // ADD FX is always there
+      const at = P.LIST_MAX * Math.min(ctl.hold?.page || 0, lastListPage(t, "FX"));
+      return fxMenu(t).slice(at, at + P.LIST_MAX);
     }
     case "ENV": return pagesOf((pg) => /^(FILTER|EQ)/.test(pg.title));
     case "EDIT": return pagesOf((pg) => /^(DICE|EUCLID|CHANCE|WEAVE)/.test(pg.title));
     case "HOME": {
-      const all = pagesOf(() => true), at = P.LIST_MAX * Math.min(ctl.hold?.page || 0, Math.floor((all.length - 1) / P.LIST_MAX));
+      const all = pagesOf(() => true), at = P.LIST_MAX * Math.min(ctl.hold?.page || 0, lastListPage(t, "HOME"));
       return all.slice(at, at + P.LIST_MAX);
     }
     case "ARP": return [["arp", "ARP"], ["chord", "CHORD"], ["chords", "SONG CHORDS"], ["scale", "SCALE"]]
@@ -1528,9 +1562,10 @@ function onKey(key, down, vel) {
   }
   if (holding("GLO")) { ctl.hold.used = true; if (black >= 0) muteTrack(black); return; }
   if (ctl.hold && LIST_BTNS.includes(ctl.hold.name)) {
+    if (ctl.hold.name === "FX" && ctl.hold.used) return;   // one pick a hold: the menu is gone
     const item = white >= 0 ? holdItems(activeTrack(), ctl.hold.name)[white] : null;
     ctl.hold.used = true;                       // whatever was pressed, letting go is no tap
-    if (item) { item.go(); say(item.text); }
+    if (item) { item.go(); if (!item.add) say(item.text); }
     return;
   }
   if (holding("SEQ")) ctl.hold.used = true;
@@ -1634,6 +1669,7 @@ function onEncoder(enc, delta) {
   if (h && !ctl.shift) {
     // A button held and a knob turned: HOME resets the knob, GLO is the mixer, SEQ the pattern.
     const t = activeTrack();
+    if (h.name === "FX" && !h.used) { turnFxMenu(t, Math.sign(delta)); return; }
     if (h.name === "HOME" && enc > 0) { h.used = true; resetKnob(t, knobPage(t).els?.[enc]); return; }
     if (h.name === "GLO" || h.name === "SEQ") {
       h.used = true;
@@ -1789,7 +1825,9 @@ function onButton(btn, down) {
     // The page buttons act when they are let go: a tap, unless the hold was spent.
     const h = ctl.hold;
     if (h?.name !== name) return;
+    const pick = h.pick && !h.used ? fxMenu(t).find(it => it.id === h.pick) : null;
     ctl.hold = null;
+    if (pick) { pick.go(); if (!pick.add) say(pick.text); return; }
     if (!h.used && performance.now() - h.at < 2 * HOLD_MS) tapButton(t, name);
     return;
   }
@@ -1806,7 +1844,11 @@ function onButton(btn, down) {
     case "SAVE": saveSong(); break;
     case "OCT-": case "OCT+": {
       const d = name === "OCT+" ? 1 : -1;
-      if (holding("HOME")) { ctl.hold.page = clamp((ctl.hold.page || 0) + d, 0, Math.floor((knobPages(t).length - 1) / P.LIST_MAX)); ctl.hold.at = -Infinity; }
+      if (holding("HOME") || (holding("FX") && !ctl.hold.used)) {
+        ctl.hold.page = clamp((ctl.hold.page || 0) + d, 0, lastListPage(t, ctl.hold.name));
+        ctl.hold.pick = null;
+        ctl.hold.at = -Infinity;
+      }
       else if (keyMode() === "steps") ctl.page = Math.max(0, Math.min(pages(t) - 1, page(t) + d));
       else if (keyMode() === "keys") ctl.oct = Math.max(-4, Math.min(4, ctl.oct + d));
       break;
@@ -1968,7 +2010,11 @@ function paintLeds(t) {
     if (ctl.arp === "scale") btn.add(B.GLO); else if (state.scale?.active) midBtn.add(B.GLO);
     if (ctl.arp && ctl.arp !== "scale") btn.add(B.ARP); else if (state.kbdChordType) midBtn.add(B.ARP);
     if (ctl.hold) btn.add(B[ctl.hold.name]);
-    if (mode === "steps") {
+    if (ctl.hold && !ctl.hold.used && longList(t, ctl.hold.name)) {      // lit: the list goes on that way
+      const p = ctl.hold.page || 0;
+      if (p > 0) btn.add(B["OCT-"]);
+      if (p < lastListPage(t, ctl.hold.name)) btn.add(B["OCT+"]);
+    } else if (mode === "steps") {
       if (page(t) > 0) btn.add(B["OCT-"]);
       if (page(t) < pages(t) - 1) btn.add(B["OCT+"]);
     } else if (mode === "keys") {
@@ -1986,7 +2032,7 @@ function paintLeds(t) {
     // the mixer: a black key lit is a track that is heard
     P.BLACK_KEYS.forEach((k, i) => { if (list[i]) (list[i].muted ? dimKeys : keys).add(k); });
   } else if (ctl.hold && LIST_BTNS.includes(ctl.hold.name)) {
-    holdItems(t, ctl.hold.name).forEach((it, i) => (it.on ? keys : midKeys).add(P.WHITE_KEYS[i]));
+    if (!(holding("FX") && ctl.hold.used)) holdItems(t, ctl.hold.name).forEach((it, i) => (it.on || (it.id && it.id === ctl.hold.pick) ? keys : it.add ? dimKeys : midKeys).add(P.WHITE_KEYS[i]));
   } else if (mode === "throws") {
     P.WHITE_KEYS.forEach((k, i) => (ctl.thrown.has(k) ? keys : i < 8 ? midKeys : dimKeys).add(k));
     for (const k of P.BLACK_KEYS) (ctl.throwFill === k ? keys : dimKeys).add(k);
@@ -2051,6 +2097,12 @@ function overlay(t) {
   }
   if (listOpen()) {
     const items = holdItems(t, ctl.hold.name);
+    if (ctl.hold.name === "FX") {
+      const { pick, turned } = ctl.hold, n = lastListPage(t, "FX") + 1, it = items.find(x => x.id === pick);
+      return { kind: P.LIST.KEYS, title: `FX: EDIT, + ADDS${n > 1 ? ` ${Math.min(ctl.hold.page || 0, n - 1) + 1}/${n}` : ""}`,
+        cursor: items.findIndex(x => (turned ? x === it : x.on)), items: items.length ? items : [{ text: "NO TRACK", colour: P.COL.GRAY }],
+        foot: it ? (it.add ? "LET GO: ADD IT" : "LET GO: EDIT IT") : n > 1 ? "KEY, TURN. OCT: MORE" : "PRESS A KEY OR TURN" };
+    }
     const empty = ctl.hold.name === "LFO" ? "NO LFO ON YET" : "NOTHING HERE";
     return { kind: P.LIST.KEYS, title: `${ctl.hold.name}: PRESS A KEY`, cursor: items.findIndex(it => it.on),
       items: items.length ? items : [{ text: empty, colour: P.COL.GRAY }],

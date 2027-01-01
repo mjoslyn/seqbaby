@@ -262,7 +262,13 @@ on Android and iOS Safari does not.
   paged to, so keep this rule for anything new. FX, ENV, EDIT, HOME, ARP, LFO,
   GLO and SEQ act when they are LET GO; held past `HOLD_MS` the screen lists
   what the button reaches and a white key goes straight to it. A hold that was
-  used, or was long, does nothing on release. HOME held is every page, and a
+  used, or was long, does nothing on release. FX held is one menu, `fxMenu`:
+  the effects on the track (white, to edit), then every stage not on it (`+`,
+  to add: `addStage`, one undo step), paged with OCT like HOME's (`longList`).
+  A white key picks, once a hold; any encoder moves a cursor (`hold.pick`, by
+  id, so a peer's edit cannot shift it) that is acted on when FX is let go,
+  and back past the first is none. A second copy of a stage is the ADD FX
+  page's. HOME held is every page, and a
   knob turned resets it (`resetKnob`, its `defaultValue`); GLO held is the
   mixer (`mixPage`, black keys mute); SEQ held is the other key mode
   (`keyMode`) with `patternPage`'s length / shift / copy / swing; SEL held is
