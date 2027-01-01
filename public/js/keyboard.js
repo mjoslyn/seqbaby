@@ -23,6 +23,7 @@ import { patternMeter, stepsPerBeatForMeter } from "./meter.js";
 import { PHONE_MQ, setStatus } from "./dom.js";
 import { CHORD_TYPES, SCALES, chordNotes, chordTypeForTones, diatonicChordNotes, midiToScaleIndex, quantizeToScale, scaleIndexToMidi } from "./theory.js";
 import { strumOffsets } from "./theoryData.js";
+import { stepsHeld } from "./rollNotes.js";
 import { holdNoiseBed, releaseNoiseBed } from "./signal.js";
 import { ensureAudio, wakeMasterBus } from "./transport.js";
 
@@ -373,6 +374,7 @@ function releaseNote(k) {
   const rec = held.get(k);
   held.delete(k);
   stopLiveArp(rec);
+  endLiveNote(rec);
   if (rec?.bedHeld) { rec.bedHeld = false; releaseNoiseBed(rec.t); }
   if (rec?.capture) {
     const now = captureNow();
@@ -388,19 +390,30 @@ function releaseNote(k) {
 }
 
 // Live-record onto the active track's currently-playing step (round-to-current-
-// step quantize). In chord mode the pressed key writes root + chord type + cpx.
-// Otherwise every held key is recorded as its own note — the lowest is the step's
-// root, the rest go into the step's polyphonic extras (t.extraNotes).
-function captureNote(pressedMidi, vel = KBD_REC_VEL) {
+// step quantize), one step long until the key is let go: then it is as long as
+// it was held (endLiveNote). In chord mode the pressed key writes root + chord
+// type + cpx. Otherwise keys that go down together are one step: the lowest is
+// its root, the rest its polyphonic extras (t.extraNotes). A key still down
+// from an earlier step is that step's long note, and stays out of this one.
+
+/** The step the last live key wrote, which a key landing with it joins. */
+let liveEntry = null;
+/** Keys this close (seconds) are one chord even when a step line falls between them. */
+const LIVE_CHORD_SEC = 0.04;
+
+function captureNote(k, pressedMidi, vel = KBD_REC_VEL) {
   if (!state.kbdRecord || !state.playing) return;
-  const t = targetTrack();
-  if (!t || !Array.isArray(t.steps)) return;
+  const t = targetTrack(), p = t?.patterns?.[t._patternIdx];
+  if (!p || !Array.isArray(t.steps)) return;
   const len = t.length || t.steps.length;
   if (!len) return;
-  const idx = (((t.trackTick ?? 0) - 1) % len + len) % len;
-  const noteLen = Array.isArray(t.lengths) ? Math.max(1, t.lengths[idx] || 1) : 1;
+  const count = (t.trackTick ?? 0) - 1, now = captureNow();
+  const joins = liveEntry && liveEntry.p === p && (liveEntry.count === count || now - liveEntry.at < LIVE_CHORD_SEC);
+  if (!joins) liveEntry = { t, p, count, at: now, idx: ((count % len) + len) % len, len };
+  const entry = liveEntry, idx = entry.idx;
+  held.get(k).live = { entry, at: now, chord: !!state.kbdChordType };
   t.steps[idx] = 1;
-  if (Array.isArray(t.lengths)) t.lengths[idx] = noteLen;
+  if (Array.isArray(t.lengths)) t.lengths[idx] = 1;
   if (Array.isArray(t.velocities)) t.velocities[idx] = vel;
   if (Array.isArray(t.extraNotes))   t.extraNotes[idx]   = null;
   if (Array.isArray(t.extraLengths)) t.extraLengths[idx] = null;
@@ -412,22 +425,52 @@ function captureNote(pressedMidi, vel = KBD_REC_VEL) {
     if (Array.isArray(t.chords)) t.chords[idx] = sel.chord;
     if (Array.isArray(t.complexities)) t.complexities[idx] = sel.cpx;
     if (Array.isArray(t.extraNotes))   t.extraNotes[idx]   = sel.extras;
-    if (Array.isArray(t.extraLengths)) t.extraLengths[idx] = sel.extras ? sel.extras.map(() => noteLen) : null;
+    if (Array.isArray(t.extraLengths)) t.extraLengths[idx] = sel.extras ? sel.extras.map(() => 1) : null;
     applyKbdArpToStep(t, idx, !!sel.chord);
     if (!t.isDrumKit) t.lastEditedNote = sel.root;
   } else {
-    const notes = [...new Set([...held.values()].map(r => Math.round(r.midi)).filter(Number.isFinite))].sort((a, b) => a - b);
-    if (!notes.length) return;
+    const notes = [...new Set([...held.values()].filter(r => r.live?.entry === entry).map(r => Math.round(r.midi)))].sort((a, b) => a - b);
     const root = notes[0];
     const extras = notes.slice(1);
     if (Array.isArray(t.notes)) t.notes[idx] = root;
     if (Array.isArray(t.chords)) t.chords[idx] = "";
     if (Array.isArray(t.complexities)) t.complexities[idx] = 0;
     if (Array.isArray(t.extraNotes))   t.extraNotes[idx]   = extras.length ? extras : null;
-    if (Array.isArray(t.extraLengths)) t.extraLengths[idx] = extras.length ? extras.map(() => noteLen) : null;
+    if (Array.isArray(t.extraLengths)) t.extraLengths[idx] = extras.length ? extras.map(() => 1) : null;
     if (!t.isDrumKit) t.lastEditedNote = root;
   }
   try { renderStepGrid(t); } catch {}
+}
+
+/** A live-recorded key was let go: its note is as long as it was held, to the pattern's end at most. */
+function endLiveNote(rec) {
+  const live = rec?.live;
+  if (!live) return;
+  rec.live = null;
+  const { t, p, idx, len } = live.entry, midi = Math.round(rec.midi);
+  if (!p.steps?.[idx] || !Array.isArray(p.lengths)) return;      // cleared meanwhile
+  const n = Math.min(Math.min(len, p.steps.length) - idx, stepsHeld(captureNow() - live.at, currentBpm(), t.speed));
+  if (!(n >= 1)) return;
+  const extras = p.extraNotes?.[idx] || [], lens = p.extraLengths?.[idx];
+  if (live.chord) { p.lengths[idx] = n; if (lens) p.extraLengths[idx] = lens.map(() => n); }
+  else if (p.notes?.[idx] === midi) p.lengths[idx] = n;
+  else if (lens && extras.includes(midi)) lens[extras.indexOf(midi)] = n;
+  else return;                                                  // written over by a later key
+  // A stack's root is its longest note (rollNotes.js): the key held longest takes the place.
+  if (!live.chord && lens) {
+    const i = lens.indexOf(Math.max(...lens));
+    if (lens[i] > p.lengths[idx]) {
+      [p.notes[idx], extras[i]] = [extras[i], p.notes[idx]];
+      [p.lengths[idx], lens[i]] = [lens[i], p.lengths[idx]];
+    }
+  }
+  if (t.patterns?.[t._patternIdx] === p) { try { renderStepGrid(t); } catch {} }
+}
+
+/** The transport is stopping: keys still down are notes that end here. */
+export function endLiveNotes() {
+  for (const rec of held.values()) endLiveNote(rec);
+  liveEntry = null;
 }
 
 // ---- step input ------------------------------------------------------------
@@ -621,7 +664,7 @@ export function kbdNoteDown(k, midi, vel) {
       : tonesFor(midi).map(n => bufferForCapture(n, now));
   }
   if (stepInputActive()) stepInputNote(k, midi, v);
-  else captureNote(midi, v);
+  else captureNote(k, midi, v);
   pressNote(k, midi);
 }
 

@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BLANK_STEP, NOTE_STEP_KEYS, pitchesAt, readNotes, stepSnapshot, writeNotes } from "../public/js/rollNotes.js";
+import { BLANK_STEP, NOTE_STEP_KEYS, pitchesAt, readNotes, stepSnapshot, stepsHeld, writeNotes } from "../public/js/rollNotes.js";
 
 function pattern(len) {
   const p = {};
@@ -128,4 +128,13 @@ test("a note moved from another pattern brings its step's fields", () => {
   assert.equal(b.ratchets[5], 3);
   assert.equal(b.chords[5], "min");
   assert.equal(b.lengths[5], 2);
+});
+
+test("a held key in steps: the nearest, one at least, by tempo and track speed", () => {
+  assert.equal(stepsHeld(0.02, 120), 1);
+  assert.equal(stepsHeld(0.5, 120), 4);
+  assert.equal(stepsHeld(0.5, 60), 2);
+  assert.equal(stepsHeld(0.5, 120, 2), 8);
+  assert.equal(stepsHeld(0.18, 120), 1);
+  assert.equal(stepsHeld(0.2, 120), 2);
 });

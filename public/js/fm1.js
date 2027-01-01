@@ -79,7 +79,7 @@
 
 import { state, trackSlot, requestPatternSwitch, inSong, isPatternNonEmpty } from "./state.js";
 import * as P from "./fm1Proto.js";
-import { kbdNoteDown, kbdNoteUp } from "./keyboard.js";
+import { hearNotes, kbdNoteDown, kbdNoteUp } from "./keyboard.js";
 import { focusTrack } from "./trackSwitch.js";
 import { writeKnobValue, readoutText } from "./knob.js";
 import { trackControl, controlUnit, unitToControl, targetsForControl, trackForControl, hasMod, hasMacroOn, modOwns, controlForKey, autoForLfo, refreshParamIndicators } from "./paramTargets.js";
@@ -90,7 +90,6 @@ import { liveGeneratorOf, stepGates } from "./stepSource.js";
 import { CONDUCTOR_MAX, CONDUCTOR_TYPES, FOLLOWS, degreeChord, progressionBeats, startingChords } from "./conductor.js";
 import { canFollow, conductorNow, editChord, holdChord, removeChord, resizeConductor, setConductorOn, setFollow, trackFollow } from "./conductorUI.js";
 import { trackWeave } from "./weaveUI.js";
-import { hearNotes } from "./keyboard.js";
 import { setFill, tapMuteScene } from "./perform.js";
 import { copyPattern } from "./patternBar.js";
 import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
@@ -154,6 +153,7 @@ const ctl = {
   chordKeys: new Map(),      // key -> the chord it is holding
   fillHeld: false,           // SEL + EDIT is holding the fill
   hold: null,                // a button held: {name, at, used, temp}: what it lists, and whether the hold was spent
+  instrAt: 0,                // when ALGO last turned through the instruments: their list shows while it does
   pagerAt: 0,                // when SELECT last turned: the page list shows while it does
   touched: { enc: -1, at: 0 },   // the knob turned last, and when: shown big
   steps: new Map(),          // steps mode: the steps held, key -> {idx, at, used}
@@ -239,6 +239,7 @@ function instrumentCell(t) {
       unit: () => { const n = instrumentKinds().length, at = instrumentAt(t); return n > 1 && at >= 0 ? at / (n - 1) : 0; },
       text: () => { const at = instrumentAt(t); return at >= 0 ? instrumentKinds()[at].label : (engineByKey(t.engineKey)?.label || t.engineKey); },
       turn: (delta) => {
+        ctl.instrAt = performance.now();
         const kinds = instrumentKinds(), cur = instrumentAt(t);
         const at = clamp((cur < 0 ? 0 : cur) + Math.sign(delta), 0, kinds.length - 1);
         if (at === cur) return;
@@ -1401,8 +1402,8 @@ function bendTo(u) {
 
 function onJack(m) {
   const id = `fm1jack:${m.channel}:${m.d1}`;
-  if (m.kind === 0x90 && m.d2 > 0) { ctl.jack.add(id); kbdNoteDown(id, m.d1, m.d2 / 127); }
-  else if (m.kind === 0x90 || m.kind === 0x80) { ctl.jack.delete(id); kbdNoteUp(id); if (!ctl.jack.size) { ctl.jackPress = 0; bendTo(0); } }
+  if (m.kind === 0x90 && m.d2 > 0) { ctl.jack.add(id); kbdNoteDown(id, m.d1, m.d2 / 127); recorded(); }
+  else if (m.kind === 0x90 || m.kind === 0x80) { ctl.jack.delete(id); kbdNoteUp(id); recorded(); if (!ctl.jack.size) { ctl.jackPress = 0; bendTo(0); } }
   else if (m.kind === 0xD0 || m.kind === 0xA0) { ctl.jackPress = (m.kind === 0xD0 ? m.d1 : m.d2) / 127; bendTo(ctl.jackPress); }
 }
 
@@ -1499,12 +1500,16 @@ function noteForPanelKey(key) {
   return midi < 0 || midi > 127 ? null : midi;
 }
 
+/** With REC lit a key wrote a note, or its length: history and a jam are told, a run of them as one edit. */
+function recorded() { if (state.kbdRecord) markExternalEdit("fm-1 record", "fm1rec"); }
+
 function onKey(key, down, vel) {
   if (down) ctl.heldKeys.add(key); else ctl.heldKeys.delete(key);
   // A note this key started is let go whatever the keys mean by now.
   if (!down && ctl.sounding.has(key)) {
     kbdNoteUp(ctl.sounding.get(key));
     ctl.sounding.delete(key);
+    recorded();
     onPressure(key, 0);
     return;
   }
@@ -1543,6 +1548,7 @@ function onKey(key, down, vel) {
   const id = `fm1:${key}`;
   ctl.sounding.set(key, id);
   kbdNoteDown(id, midi, vel);
+  recorded();
 }
 
 /** A select or a checkbox under an encoder: one choice a detent, through its own change event. */
@@ -1623,6 +1629,7 @@ const panOf = (t) => (t ? trackControl(t, ".fx-pan-pos") : null);
 function onEncoder(enc, delta) {
   ctl.touched = { enc, at: performance.now() };
   if (enc !== 0) ctl.pagerAt = 0;
+  if (enc !== 1) ctl.instrAt = 0;
   const h = ctl.hold;
   if (h && !ctl.shift) {
     // A button held and a knob turned: HOME resets the knob, GLO is the mixer, SEQ the pattern.
@@ -2025,11 +2032,10 @@ function paintLeds(t) {
 const TOUCH_MS = 900, PAGER_MS = 1100;
 const touchedNow = () => performance.now() - ctl.touched.at < TOUCH_MS;
 
-/** The pages around the one SELECT is on, as the list shows them: [items, cursor]. */
-function pagerList(t) {
-  const list = knobPages(t), at = Math.min(ctl.knobPage, list.length - 1);
-  const from = clamp(at - 7, 0, Math.max(0, list.length - P.LIST_MAX));
-  return [list.slice(from, from + P.LIST_MAX).map(pg => ({ text: pageTitle(pg) })), at - from];
+/** A long list as the screen has room for it, around the one it is on. `at` -1: none of them. */
+function listAround(names, at) {
+  const from = clamp(at - 7, 0, Math.max(0, names.length - P.LIST_MAX));
+  return { items: names.slice(from, from + P.LIST_MAX).map(text => ({ text })), cursor: at < 0 ? null : at - from };
 }
 
 /** What is over the knobs and the steps right now, if anything: {kind, items, cursor, title, foot}. */
@@ -2050,16 +2056,17 @@ function overlay(t) {
   }
   if (!ctl.hold && !ctl.steps.size && !ctl.shift) {
     if (now - ctl.pagerAt < PAGER_MS && !ctl.arp && !ctl.mod) {
-      const [items, cursor] = pagerList(t);
-      return { kind: P.LIST.KEYS, title: "SELECT: THE PAGES", items, cursor, foot: "OR HOLD HOME" };
+      const list = knobPages(t);
+      return { kind: P.LIST.KEYS, title: "SELECT: THE PAGES", ...listAround(list.map(pageTitle), Math.min(ctl.knobPage, list.length - 1)), foot: "OR HOLD HOME" };
+    }
+    if (t && now - ctl.instrAt < PAGER_MS) {
+      return { kind: P.LIST.KEYS, title: "ALGO: INSTRUMENT", ...listAround(instrumentKinds().map(k => k.label), instrumentAt(t)), foot: "STOP ON ONE: LOADS" };
     }
     const pg = knobPage(t);
     if (pg.add && touchedNow() && ctl.touched.enc === 1) {       // ALGORITHM picks from a list: show it
       const names = pg.add === "track" ? addKinds().map(k => k.label) : ADD_STAGES;
       const at = Math.min(pg.add === "track" ? ctl.addTrackIdx : ctl.addIdx, names.length - 1);
-      const from = clamp(at - 7, 0, Math.max(0, names.length - P.LIST_MAX));
-      return { kind: P.LIST.KEYS, title: pg.title, cursor: at - from, foot: "PRESETS >: ADD IT",
-        items: names.slice(from, from + P.LIST_MAX).map(text => ({ text })) };
+      return { kind: P.LIST.KEYS, title: pg.title, ...listAround(names, at), foot: "PRESETS >: ADD IT" };
     }
     if (keyMode() === "throws" && !touchedNow()) {
       const col = (group) => THROWS.map((th, i) => ({ text: th.label, colour: [...ctl.thrown.values()].some(h => h.group === group && h.index === i) ? P.COL.WHITE : P.COL.HI }));

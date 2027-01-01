@@ -7,6 +7,7 @@ import { setStatus } from "./dom.js";
 import { euclidFallbackNote } from "./euclid.js";
 import { liveGeneratorOf, stepGateAt } from "./stepSource.js";
 import { conductNotes, holdChord } from "./conductorUI.js";
+import { endLiveNotes } from "./keyboard.js";
 import { stepFires } from "./trigCond.js";
 import { initMasterChain } from "./master.js";
 import { loadBassWorklet } from "./bass.js";
@@ -468,6 +469,7 @@ export async function stopPlayback() {
   // voice *releases* it, and a long-release patch would then fade back in
   // over the top of the silence you just asked for.
   silenceAllVoices();
+  endLiveNotes();                                  // while the tempo and the patterns are still the take's
   holdChord(null);
   for (const t of state.tracks) t.fxRack?.clockStop();
   // The lanes let go: each field one wrote goes back to its knob (automation.js).

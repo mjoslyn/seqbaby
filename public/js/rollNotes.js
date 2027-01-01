@@ -194,3 +194,9 @@ export function restoreSteps(t, snap) {
   t.lastEditedNote = snap.lastEditedNote;
   return true;
 }
+
+/** A note held this many seconds, in steps of a track at `speed`: the nearest whole step, one at least. */
+export function stepsHeld(seconds, bpm, speed = 1) {
+  const step = 60 / (bpm || 120) / 4 / (speed || 1);
+  return Math.max(1, Math.round(Math.max(0, seconds) / step));
+}

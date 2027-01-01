@@ -105,7 +105,10 @@ the chromatic fills only when nothing else fits). A refresh (after every
 `seqbaby:songedited`) only narrows the lists and keeps the current pick, marked
 `(doesn't fit)`; only ticking the box or picking a root moves the song's root /
 mode. UI state, not saved. Live
-record onto the playing pattern, plus retroactive **Capture** (32s rolling
+record onto the playing pattern (a note is one step until its key is let go,
+then as long as it was held, to the pattern's end at most: `endLiveNote`; keys
+that land together are one step, and a key still down from an earlier step
+stays that step's long note), plus retroactive **Capture** (32s rolling
 buffer, slices back to the last 1.5s silence gap and writes a clip).
 
 **Step input.** Record armed (vim's insert, or the button) with the transport STOPPED:
@@ -264,7 +267,8 @@ on Android and iOS Safari does not.
   mixer (`mixPage`, black keys mute); SEQ held is the other key mode
   (`keyMode`) with `patternPage`'s length / shift / copy / swing; SEL held is
   `shiftMap` drawn as a legend. What is over the knobs is one function,
-  `overlay`, which also lists the pages while SELECT turns and the choices
+  `overlay`, which also lists the pages while SELECT turns, the instruments while
+  ALGORITHM turns through them (`ctl.instrAt`, `listAround`) and the choices
   while ALGORITHM picks on an ADD page. Names are spelled out (`SPELLED`,
   `CELL_NAMES`), and a turned knob is shown large with its name. **Text is 20
   characters at most** (`TEXT_MAX`): a longer footer is cut.
