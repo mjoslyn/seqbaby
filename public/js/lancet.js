@@ -420,7 +420,13 @@ class LancetProcessor extends AudioWorkletProcessor {
     }
     V.rw = 0;
     V.rLPc = lpc(sr, 1500 * Math.pow(6, tim));
-    V.rCoup = col * 0.12;
+    // The coupling adds to each line's own feedback, and past a loop gain of 1
+    // the lines grow until they overflow: a high note or a long decay (gains
+    // near 1) has little room. It may take at most half of what a line loses a
+    // trip, so the three together always die away.
+    let room = 1;
+    for (let n = 0; n < NRES; n++) room = Math.min(room, (1 - V.rG[n]) / V.rG[(n + NRES - 1) % NRES]);
+    V.rCoup = Math.min(col * 0.06, room * 0.5);
     V.xEnv = 1; V.wEnv = 0;
     bqSet(V.f2, 2, sr, 3800, 2.5);
     V.tK = dk(sr, 0.002);
@@ -438,7 +444,7 @@ class LancetProcessor extends AudioWorkletProcessor {
       const read = V.res[n][rp];
       V.rLP[n] += V.rLPc * (read - V.rLP[n]);
       const fb = V.rLP[n] * V.rG[n];
-      const inp = x + fb + prev * V.rCoup * 0.5;
+      const inp = x + fb + prev * V.rCoup;
       V.res[n][w] = inp;
       prev = fb;
       V.rOut[n] = fb;
@@ -771,7 +777,14 @@ class LancetProcessor extends AudioWorkletProcessor {
       const fxLive = this.pv(P, "fx", base);
       for (let s = 0; s < blk; s++) {
         let y = 0;
-        for (let v = 0; v < NV; v++) { const V = this.voices[v]; if (V.on) y += this.voice(V, fxLive); }
+        for (let v = 0; v < NV; v++) {
+          const V = this.voices[v];
+          if (!V.on) continue;
+          const x = this.voice(V, fxLive);
+          // One bad sample would stay in every filter after this, up to the
+          // master: a hit that is not a number ends here.
+          if (x - x === 0) y += x; else V.on = 0;
+        }
         // a soft ceiling: four hits on one voice and a driven fx stage can add up
         y = y / Math.sqrt(1 + y * y);
         o0[base + s] = y; if (o1) o1[base + s] = y;
