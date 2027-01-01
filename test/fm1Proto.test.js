@@ -43,6 +43,8 @@ test("the numbers are the firmware's", () => {
   assert.equal(P.LIST_TEXT, def("SQ_LIST_TEXT"));
   assert.equal(P.LEDS_BYTES, def("SQ_LEDS_BYTES"));
   assert.equal(P.LEDS_MID_BYTES, def("SQ_LEDS_MID_BYTES"));
+  for (const [k, v] of Object.entries(P.LINK)) assert.equal(v, def(`SQ_LINK_${k}`), k);
+  assert.equal(P.BLE_WINDOW, def("SQ_BLE_WINDOW"));
   assert.equal(P.HOST_TIMEOUT_MS, def("SQ_HOST_TIMEOUT_MS"));
 });
 
@@ -137,7 +139,7 @@ test("what the panel sends is read back", () => {
   assert.equal(P.parseMessage([0xA0, 20, 127]), null);
   assert.deepEqual(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 0x08, 0x12, 60, 100, 0xF7]), { type: "jack", kind: 0x90, channel: 2, d1: 60, d2: 100 });
   assert.equal(P.parseMessage([0xB0, 7, 100]), null);           // fm1-ctrl's 14-bit pair is not ours
-  assert.deepEqual(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 0x01, 1, 0, 1, 0xF7]), { type: "hello", proto: 1, major: 0, minor: 1 });
+  assert.deepEqual(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 0x01, 1, 0, 1, 0xF7]), { type: "hello", proto: 1, major: 0, minor: 1, link: 0 });
   assert.equal(P.parseMessage([0xF0, 0x7D, 0x4C, 0x53, 0x01, 1, 0, 1, 0xF7]), null);
   assert.equal(P.parseMessage([0xF8]), null);
   assert.equal(P.parseMessage(new Uint8Array(0)), null);
@@ -146,4 +148,27 @@ test("what the panel sends is read back", () => {
 test("an FM-1's port by name", () => {
   for (const n of ["FM-1 seqbaby", "FM-1 Midi", "FM-1 CTRL", "fm1 something"]) assert.ok(P.isFm1Port(n), n);
   for (const n of ["USB-Midi", "IAC Driver Bus 1", "", null]) assert.ok(!P.isFm1Port(n), String(n));
+});
+
+test("a list for Bluetooth: short frames that carry the whole list, in order", () => {
+  const items = Array.from({ length: 16 }, (_, i) => ({ text: `LINE NUMBER ${i}` }));
+  const frames = P.listFrames(P.LIST.KEYS, items, 3);
+  assert.ok(frames.length > 1);
+  let n = 0;
+  frames.forEach((f, i) => {
+    assert.ok(P.packetsOf(f) <= P.BLE_WINDOW);
+    assert.equal(f[4], i ? P.CMD.LIST_MORE : P.CMD.LIST);
+    if (i) { assert.equal(f[5], n); n += f[6]; } else n = f[7];
+  });
+  assert.equal(n, 16);
+  assert.deepEqual(P.listFrames(P.LIST.KEYS, items.slice(0, 2), 1), [P.listFrame(P.LIST.KEYS, items.slice(0, 2), 1)]);
+  assert.deepEqual(P.listFrames(P.LIST.NONE), [P.listFrame(P.LIST.NONE)]);
+  // the longest picture fits the window too
+  assert.ok(P.packetsOf(P.stepsFrame(Array(64).fill(1))) <= P.BLE_WINDOW);
+});
+
+test("hello says the link, and an ack counts", () => {
+  assert.equal(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 1, 1, 0, 2, 0xF7]).link, P.LINK.USB);
+  assert.equal(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 1, 1, 0, 3, 1, 0xF7]).link, P.LINK.BLE);
+  assert.deepEqual(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 0x0A, 3, 0xF7]), { type: "ack", count: 3 });
 });

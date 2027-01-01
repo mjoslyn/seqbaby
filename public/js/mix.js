@@ -41,6 +41,8 @@
  * and the synced delays stay on the song's tempo until the mix lands.
  */
 
+import { normalizeConductor } from "./conductor.js";
+import { refreshWeaveUI, resolveWeave } from "./weaveUI.js";
 import { PATTERN_COUNT } from "./constants.js";
 import { announceClips, restartTrackCount, seedTrackCount } from "./clips.js";
 import { refreshChanceScale } from "./chance.js";
@@ -307,6 +309,7 @@ function loadDeckBInner(blob, info = {}) {
     globals: {
       bpm: sum.bpm, swing: Number.isFinite(s.swing) ? s.swing : null,
       scale: s.scale ? { active: !!s.scale.active, root: s.scale.root | 0, mode: s.scale.mode || "minor" } : { active: false, root: 0, mode: "minor" },
+      conductor: normalizeConductor(s.conductor),
       patternMeters: Array.isArray(s.patternMeters) ? s.patternMeters : null,
       patternMode: s.patternMode, macroPads: Array.isArray(s.macroPads) ? s.macroPads : [],
       meter: meterOf(s, startSlot(s)),
@@ -324,7 +327,7 @@ function loadDeckBInner(blob, info = {}) {
     bus: null,
     loading: true,
     pending: tds.slice(), made: [], _recBlob: blob,
-    refs: tds.map(td => ({ out: td.outIndex, comp: td.compSourceIndex, sends: td.sends, vocSourceIndex: td.vocSourceIndex, vocHide: td.vocHide })),
+    refs: tds.map(td => ({ out: td.outIndex, comp: td.compSourceIndex, sends: td.sends, vocSourceIndex: td.vocSourceIndex, vocHide: td.vocHide, weave: td.weave })),
   };
   // read by the transport for every note this deck plays (noteForStep)
   d.scale = d.globals.scale;
@@ -458,6 +461,7 @@ function finishLoad(d) {
     const src = Number.isInteger(ref.comp) && ref.comp >= 0 ? made[ref.comp] : null;
     t.comp.source = src && src !== t ? String(src.id) : "self";
     resolveVocoderRefs(t, ref, made);
+    if (resolveWeave(t, ref, made)) refreshWeaveUI(t);
   });
   for (const t of deckBTracks(d.id)) if (t.out !== "master" && wouldFeedback(t, t.out)) t.out = "master";
   placeBusesLast();
@@ -526,6 +530,7 @@ export function serializeDeckB(id) {
     bpm: d.bpm,
     swing: d.globals.swing ?? s.swing,
     scale: { ...d.scale },
+    conductor: d.globals.conductor || undefined,
     activePattern: d.scene,
     patternMode: d.chain ? "chain" : "repeat",
     patternRepeats: d.repeats.slice(),
@@ -555,6 +560,7 @@ export function mergeDeckB(session, id) {
       if (target.scale) {
         d.scale = d.globals.scale = { active: !!target.scale.active, root: target.scale.root | 0, mode: target.scale.mode || "minor" };
       }
+      d.globals.conductor = normalizeConductor(target.conductor);
       if (Array.isArray(target.patternRepeats)) {
         for (let i = 0; i < PATTERN_COUNT; i++) d.repeats[i] = Math.max(1, Number(target.patternRepeats[i]) || 1);
       }
@@ -1560,6 +1566,9 @@ function keepBothDecksInner() {
     syncScaleUI();
     refreshChanceScale();
   }
+  // One song has one progression, and it is the open one's: a deck's tracks
+  // played another or none, so they stay out of it.
+  for (const { tracks } of decks) for (const t of tracks) if (state.conductor?.on) t.follow = "off";
   // Each deck's scene moves to the song's: a swap in each of its tracks' banks,
   // so nothing is lost and a reload (which puts every track on the scene)
   // plays what is playing now.
@@ -1755,6 +1764,7 @@ function finishLanding(m, d, land, bpm) {
     bpm,
     swing: g.swing ?? cur.swing,
     scale: g.scale,
+    conductor: g.conductor || undefined,
     patternMode: d.chain ? "chain" : "repeat",
     patternRepeats: d.repeats,
     patternMeters: g.patternMeters || cur.patternMeters,
@@ -1903,6 +1913,7 @@ function promoteDeckInner(d) {
     bpm,
     swing: g.swing ?? cur.swing,
     scale: g.scale,
+    conductor: g.conductor || undefined,
     patternMode: d.chain ? "chain" : "repeat",
     patternRepeats: d.repeats,
     patternMeters: g.patternMeters || cur.patternMeters,

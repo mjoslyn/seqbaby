@@ -446,6 +446,23 @@ export const TOOLS = [
     handler: (ctx, { track, ...c }) => sb.setChance(ctx.song, track, c),
   },
 
+  {
+    name: "set_weave", title: "Set weave",
+    description: "Cross a track's pattern with another one, live, with nothing written: with = another track's index (or null for this track itself, then give slot), slot = which of its patterns (null: whatever it is playing). rule: rhythm (their rhythm, this track's notes in order), notes (this track's rhythm, their notes), beats (a beat of each in turn), passes (once through each in turn). Locks a bassline to the kick, or lends a lead's melody to another sound. Turning it on turns euclid and chance off.",
+    inputSchema: { track: trackArg, on: z.boolean().optional(), with: z.number().int().min(0).nullable().optional(), slot: z.number().int().min(0).max(31).nullable().optional(), rule: z.enum(["rhythm", "notes", "beats", "passes"]).optional() },
+    handler: (ctx, { track, ...w }) => sb.setWeave(ctx.song, track, w),
+  },
+  {
+    name: "set_chords", title: "Set chords",
+    description: "The song's chord progression, which the melodic tracks follow as they play: write each part once on the key's home chord and it is moved under every chord, instead of writing a pattern per chord. chords: names in order ([\"Am\",\"F\",\"C\",\"G7\"]) or {name, beats}; beats: how long each lasts (4). It counts from play and goes round. Set the scale first. null takes it off. follow sets what tracks do, by track index: move (the part moves along the scale, the default), chord (nearest chord notes: pads), root (the chord's root: bass), off (plays what is written; samplers' default). Drums never follow.",
+    inputSchema: { chords: z.array(z.union([z.string(), z.object({ name: z.string(), beats: z.number().int().optional() })])).nullable().optional(), beats: z.number().int().min(1).max(64).optional(), on: z.boolean().optional(),
+      follow: z.array(z.object({ track: trackArg, follow: z.enum(["move", "chord", "root", "off"]) })).optional() },
+    handler: (ctx, { follow, ...c }) => {
+      const set = c.chords !== undefined || c.on != null ? sb.setConductor(ctx.song, c) : ctx.song.conductor ?? null;
+      return { chords: set, follow: (follow || []).map(f => ({ track: f.track, follow: sb.setFollow(ctx.song, f.track, f.follow) })) };
+    },
+  },
+
   // ---- code ---------------------------------------------------------------------------
   {
     name: "write_code", title: "Write code",

@@ -232,7 +232,7 @@ code, text on desktop and icon over its
 
 An M-VAVE FM-1 (a pocket FM synth: 27 keys, 14 buttons, 7 encoders, 41 LEDs, a
 240x240 screen) flashed with the firmware in `firmware/fm1` is the studio's
-controller over USB. The transport's `fm-1 alpha` button (note row, desktop)
+controller over USB or Bluetooth. The transport's `fm-1 alpha` button (note row, desktop)
 connects it. On a phone the button is in the `live` menu
 (`openPerformMenu`, its `controller` row), where a tap is the same
 click. The emulator opens on `contextmenu` alone, which a long press sends
@@ -381,9 +381,9 @@ on Android and iOS Safari does not.
   (`cueCells`, virt cells over `cueConfig` / `setCue`) follows ROUTE: level,
   cue / mix, this track in or out, and clear (a turn to the right,
   `clearCues`). This browser's, so never an edit. `fm1.state().cued`.
-- **ARP opens the ARP page, again the CHORD page, again closes; GLO opens
-  and closes the SCALE page** (`ctl.arp`: false / "arp" / "chord" /
-  "scale"; FX closes any). SCALE is the scale row's own controls by id (`#scale-on`,
+- **ARP opens the ARP page, again the CHORD page, again the SONG page (the
+  song's chords), again closes; GLO opens and closes the SCALE page**
+  (`ctl.arp`: false / "arp" / "chord" / "chords" / "scale"; FX closes any). SCALE is the scale row's own controls by id (`#scale-on`,
   `#scale-root`, `#scale-mode`, `#scale-fit`), so it is the song's scale.
   With the scale on, the panel's white keys play its degrees in order
   (`noteForPanelKey`, `scaleDegreeOf`: the root nearest C4 on middle C's
@@ -399,6 +399,19 @@ on Android and iOS Safari does not.
   the arp the computer keyboard and a tapped step use. A control chord mode
   is hiding (no chord picked, arp off) reads `-`. Not the song's, like
   chord mode.
+- **The SONG page is the conductor** (`chordCells`, `chordKey`; see
+  transport-views.md). KNOB 1 to 4 are which chord, root, kind, beats; ALGO
+  the chords on / off; PRESETS what this track does with them. Both ends of a
+  list are spelled out where the knob is: past the last chord it reads
+  `ADD >`, under one beat `< REMOVE`, and the next click does it. The white
+  keys are the key's own chords in order, sevenths an octave up, held as long
+  as the key (`keyMode()` is "chords", over `ctl.mode`); stopped, the track
+  plays the chord (`hearNotes`). With REC lit a key writes its chord into the
+  slot shown and moves on. The steps' picture is the progression in beats.
+  SEQ and the throws leave the page, since they want the keys.
+- **WEAVE is the fourth EDIT page**: with, pattern, takes, live, write. The
+  line under the picture says the rule in words (`WEAVE_FOOT`), and the
+  picture is the woven result while it is live.
 - **LFO opens the MOD page of the knob turned last** (`ctl.mod`, `modInfo`,
   `modTurn`, `modCells`): that knob's lfo on six encoders, SELECT leaving it (shape on ALGO with
   off as the stop before the first shape, then
@@ -485,6 +498,23 @@ on Android and iOS Safari does not.
   holds that in the host simulator at three MASTER positions. A real FM-1
   only: the emulator has no audio device. Its USB input carries the same
   audio back to the computer, unused.
-- Known limits: USB only (the firmware's SysEx hook is USB's, so no
-  Bluetooth); the vox's lyric is switched from its saved lyrics, not typed; fx copies and removal are the
+- **Bluetooth** (firmware 0.3: `ble = true`, fm1-base's own stack). The panel
+  advertises as `FM-1 XXXX`, a standard BLE MIDI device, and the computer's
+  MIDI settings connect it; Web MIDI then lists it like a cable, so
+  `findPorts` needs only to prefer the cable when both are there. The
+  firmware answers on one link at a time, USB first, and its HELLO_ACK says
+  which (`ctl.fw.link`); nothing is painted before that answer.
+  - The link is slow and its receive queue drops what does not fit. So over
+    BLE the studio keeps at most `P.BLE_WINDOW` (48) packets of three bytes
+    unanswered, and the firmware counts frames back with ACK. What waits is a
+    map by region (`ctl.ble.queue`), so a knob turned fast sends its latest
+    value, not every one. 600ms without an answer means frames were lost:
+    `checkBle` forgets what was sent and everything is said again.
+  - A list is cut into short frames (`listFrames`: LIST, then LIST_MORE),
+    since one long one would be the whole window.
+  - Mirrors are still sent everything at once.
+  - No pairing: any computer near enough can connect to it.
+  - Tests: `firmware/fm1/app/tests/ble.txt` (the simulator's BLE link) and
+    `test/fm1Proto.test.js`. Not yet run over a real radio.
+- Known limits: the cue's audio needs the cable; the vox's lyric is switched from its saved lyrics, not typed; fx copies and removal are the
   studio's; mix decks are not reachable; not yet run on a real FM-1.

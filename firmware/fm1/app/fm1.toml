@@ -10,4 +10,7 @@ tagline = "the FM-1 as seqbaby's controller"
 repo = "https://github.com/mjoslyn/seqbaby"
 licence = "MPL-2.0"
 credits = "built on fm1-base and felucca-bsp, after fm1-ctrl"
+ble = true                     # and over Bluetooth, for a panel with no cable (no cue audio there). No pairing:
+ble_stack = "own"              # any computer near enough can connect. fm1-base's own stack, no JieLi library in it
+ble_diag = false
 emu = ["midi", "port"]         # the browser emulator (--web): its USB MIDI, and as a port for the studio

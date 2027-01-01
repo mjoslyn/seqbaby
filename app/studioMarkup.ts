@@ -1295,6 +1295,7 @@ export const STUDIO_BODY = String.raw`
       <select id="scale-mode"></select>
       <label id="scale-fold-wrap" class="sq-scale__toggle" title="scale only: fold the piano roll to the scale's rows, so every note drawn is in key and dragging up or down moves by scale degree. Switch the scale on to use it"><input id="scale-fold" type="checkbox" /> scale only</label>
       <label id="scale-fit-wrap" class="sq-scale__toggle" title="only list the roots and scales that hold every note the song's instruments play (drum kits left out)"><input id="scale-fit" type="checkbox" /> <span id="scale-fit-lbl">fits song</span></label>
+      <button id="conductor-btn" class="sq-btn--ghost" type="button" aria-haspopup="dialog" aria-pressed="false" title="chords: a progression the melodic tracks follow">chords</button>
       <button id="note-colors" class="sq-btn--ghost sq-icon-btn" aria-pressed="false" aria-label="note colors" title="toggle diatonic note coloring on the piano roll + step grid"></button>
     </div>
     <span id="kbd-octave" class="sq-kbd-oct" title="keyboard base octave. z / x shift it down and up">C4</span>
@@ -1675,6 +1676,7 @@ ${BREATH_PANEL}
         <button class="track-dice sq-icon-btn sq-btn--ghost" data-label="dice" type="button" aria-label="random pattern, drag up or down to set density, left or right to set note length" title="random pattern. Drag up and down for density, left and right for note length"></button>
         <button class="track-euclid sq-icon-btn sq-btn--ghost" data-label="euclid" type="button" aria-pressed="false" aria-label="euclidean rhythm generator" title="euclidean rhythm: N hits spread as evenly as possible over the pattern"></button>
         <button class="track-chance sq-icon-btn sq-btn--ghost" data-label="chance" type="button" aria-pressed="false" aria-label="chance melody generator" title="chance: a part from probabilities. Note lengths, rests, ties, and how likely each of the twelve semitones is"></button>
+        <button class="track-weave sq-icon-btn sq-btn--ghost" data-label="weave" type="button" aria-pressed="false" aria-label="weave with another pattern" title="weave: cross this pattern with another track's, live. Their rhythm with these notes, this rhythm with their notes, or taking turns"></button>
         <button class="sq-track__copy sq-btn--ghost" type="button" title="copy this track's current pattern, to paste on any track in any pattern">copy</button>
         <button class="sq-track__paste sq-btn--ghost" type="button" title="paste a copied track pattern here (copy one first)" disabled>paste</button>
         <button class="sq-track__dup sq-btn--ghost" type="button" title="duplicate this track">dup</button>
@@ -1749,6 +1751,19 @@ ${BREATH_PANEL}
         <div class="sq-euclid__actions">
           <label class="sq-euclid__live" title="generate this track's rhythm live instead of playing the written steps. Nothing is written, so pulses, steps and rotate can take an LFO, an automation lane or a macro pad. Switch it off and the pattern is exactly as you left it. The step grid shows what is generated and goes read-only while this is on"><input class="sq-euclid__on" type="checkbox" /> live</label>
           <button class="sq-euclid__write sq-btn--ghost" type="button" title="print this rhythm into the pattern as ordinary steps, replacing what is there. Hits landing on an existing note keep its pitch">write to pattern</button>
+        </div>
+      </div>
+      <div class="sq-track__weave-panel" hidden>
+        <div class="sq-euclid__title">weave: cross two patterns</div>
+        <div class="sq-weave__ctls">
+          <label title="the track whose pattern this one is crossed with">with <select class="sq-weave__with"></select></label>
+          <label title="which of its patterns. The one playing follows it as it moves on">pattern <select class="sq-weave__slot"></select></label>
+          <label title="what each side gives">how <select class="sq-weave__rule"></select></label>
+        </div>
+        <div class="sq-weave__says" aria-live="polite"></div>
+        <div class="sq-euclid__actions">
+          <label class="sq-euclid__live" title="play the weave instead of the written steps. Nothing is written, so switch it off and the pattern is as you left it"><input class="sq-weave__on" type="checkbox" /> live</label>
+          <button class="sq-weave__write sq-btn--ghost" type="button" title="print the weave into this pattern as ordinary steps, replacing what is there">write to pattern</button>
         </div>
       </div>
       <div class="sq-track__chance-panel" hidden>

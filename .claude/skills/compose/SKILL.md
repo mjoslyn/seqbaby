@@ -535,7 +535,14 @@ rhythm, or leave it out.
 - `set_chance` for melodies and basslines from probabilities: `scale`, `lo`
   / `hi`, `note` ("1/8" a running line), `rest` 0.2..0.4, `legato`. Its
   notes bypass the session scale. Change a seed to re-throw. A track has one
-  rhythm source, so euclid and chance switch each other off.
+  rhythm source, so euclid, chance and weave switch each other off.
+- `set_weave` to make two parts agree: `rule: "rhythm"` with the kick puts a
+  bassline on the kick's hits, `"notes"` lends a lead's melody to another
+  sound, `"beats"` and `"passes"` trade a phrase between two tracks.
+- `set_chords` for a progression over a loop: write every part on the home
+  chord, then `["Am","F","C","G"]` moves them as they play. `follow: "root"`
+  for the bass, `"chord"` for a pad, `"move"` for the rest. Do not also write
+  the chord changes into the patterns: they would be moved twice.
 
 ## Song structure
 

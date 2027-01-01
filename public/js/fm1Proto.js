@@ -11,7 +11,12 @@
 export const PROTO = 1;
 export const SYSEX_ID = [0x7D, 0x53, 0x51];          // non-commercial, "SQ"
 
-export const CMD = { HELLO: 0x00, HELLO_ACK: 0x01, LEDS: 0x02, TEXT: 0x03, KNOBS: 0x04, STEPS: 0x05, COLOUR: 0x06, LIST: 0x07, MIDI_IN: 0x08 };
+export const CMD = { HELLO: 0x00, HELLO_ACK: 0x01, LEDS: 0x02, TEXT: 0x03, KNOBS: 0x04, STEPS: 0x05, COLOUR: 0x06, LIST: 0x07, MIDI_IN: 0x08, LIST_MORE: 0x09, ACK: 0x0A };
+
+/** What the panel is on, as its hello says (firmware 0.3 on). */
+export const LINK = { USB: 0, BLE: 1 };
+/** Over Bluetooth, the USB-MIDI packets (three bytes each) of frames that may be unanswered at once. */
+export const BLE_WINDOW = 48;
 
 export const NKEYS = 27;                             // F3 .. G5
 export const KEY_NOTE0 = 53;
@@ -122,13 +127,32 @@ export function colourFrame(h, s = 0.75, l = 0.62) {
  */
 export function listFrame(kind, items = [], cursor = null) {
   const list = items.slice(0, LIST_MAX);
-  const body = [kind, cursor == null || cursor < 0 || cursor >= LIST_MAX ? NONE : cursor, list.length];
-  for (const it of list) {
-    const t = plainText(it?.text, LIST_TEXT);
-    body.push((it?.colour ?? COL.HI) & 0x7F, t.length, ...Array.from(t, c => c.charCodeAt(0)));
-  }
-  return frame(CMD.LIST, body);
+  return frame(CMD.LIST, [...listHead(kind, cursor), list.length, ...list.flatMap(listLine)]);
 }
+const listHead = (kind, cursor) => [kind, cursor == null || cursor < 0 || cursor >= LIST_MAX ? NONE : cursor];
+function listLine(it) {
+  const t = plainText(it?.text, LIST_TEXT);
+  return [(it?.colour ?? COL.HI) & 0x7F, t.length, ...Array.from(t, c => c.charCodeAt(0))];
+}
+
+/** The same list as short frames, for Bluetooth: the first lines, then LIST_MORE for the rest. */
+export function listFrames(kind, items = [], cursor = null) {
+  const list = items.slice(0, LIST_MAX), out = [];
+  let at = 0;
+  do {
+    const lines = [], from = at;
+    for (let n = 0; at < list.length; at++) {
+      const line = listLine(list[at]);
+      if (n + line.length > 100) break;
+      lines.push(...line); n += line.length;
+    }
+    out.push(from ? frame(CMD.LIST_MORE, [from, at - from, ...lines]) : frame(CMD.LIST, [...listHead(kind, cursor), at, ...lines]));
+  } while (at < list.length);
+  return out;
+}
+
+/** How many USB-MIDI packets a frame is. */
+export const packetsOf = (f) => Math.ceil(f.length / 3);
 
 /**
  * One MIDI message from the FM-1, read.
@@ -139,18 +163,21 @@ export function listFrame(kind, items = [], cursor = null) {
  *   | {type: "master", unit: number}
  *   | {type: "press", key: number, unit: number}
  *   | {type: "jack", kind: number, channel: number, d1: number, d2: number}
- *   | {type: "hello", proto: number, major: number, minor: number}
+ *   | {type: "hello", proto: number, major: number, minor: number, link: number}
+ *   | {type: "ack", count: number}
  *   | null}
  */
 export function parseMessage(d) {
   if (!d || !d.length) return null;
   const st = d[0];
   if (st === 0xF0) {
-    if (d.length < 9 || d[1] !== SYSEX_ID[0] || d[2] !== SYSEX_ID[1] || d[3] !== SYSEX_ID[2]) return null;
+    if (d.length < 7 || d[1] !== SYSEX_ID[0] || d[2] !== SYSEX_ID[1] || d[3] !== SYSEX_ID[2]) return null;
+    if (d[4] === CMD.ACK) return { type: "ack", count: d[5] & 0x7F };
+    if (d.length < 9) return null;
     // the TRS jack's: its status without the top bit, which SysEx cannot carry
     if (d[4] === CMD.MIDI_IN) return { type: "jack", kind: (d[5] | 0x80) & 0xF0, channel: d[5] & 0x0F, d1: d[6] & 0x7F, d2: d[7] & 0x7F };
     if (d[4] !== CMD.HELLO_ACK) return null;
-    return { type: "hello", proto: d[5], major: d[6], minor: d[7] };
+    return { type: "hello", proto: d[5], major: d[6], minor: d[7], link: d.length > 9 ? d[8] : LINK.USB };
   }
   if (d.length < 3) return null;
   const kind = st & 0xF0, d1 = d[1] & 0x7F, d2 = d[2] & 0x7F;

@@ -1,7 +1,7 @@
 # seqbaby on an M-VAVE FM-1
 
 Custom firmware that turns the FM-1 pocket synth into seqbaby's controller,
-over USB. The firmware is a thin panel: every key, button and encoder is sent
+over USB or Bluetooth. The firmware is a thin panel: every key, button and encoder is sent
 as its own MIDI event, and the studio sends back what the 41 LEDs and the
 240x240 screen show. What a control means is decided in the studio
 (`public/js/fm1.js`), so a new mode needs no new firmware.
@@ -21,7 +21,7 @@ one.** Turning any knob shows its full name and value large.
 | held | the screen, and the keys |
 | --- | --- |
 | HOME | every page of knobs (OCT- / OCT+ for more than sixteen). Turn a knob while holding it: back to its default |
-| FX, ENV, EDIT, ARP, LFO | the effects on the track and ADD FX; the filter and eq pages; the generators; ARP, CHORD, SCALE; the track's running lfos |
+| FX, ENV, EDIT, ARP, LFO | the effects on the track and ADD FX; the filter and eq pages; the generators; ARP, CHORD, SONG CHORDS, SCALE; the track's running lfos |
 | GLO | a mixer: KNOB 1 level, KNOB 2 pan, KNOB 3 and 4 the first two sends, PRESETS the track. Black keys mute their track |
 | SEQ | the other key mode while held (steps from keys, keys from steps). KNOB 1 the pattern's length, KNOB 2 shifts it, KNOB 3 to the right copies it to the next empty pattern and goes there, KNOB 4 the song's swing |
 | SEL | what every button does with SEL |
@@ -38,7 +38,7 @@ one.** Turning any knob shows its full name and value large.
 | the other 6 encoders | a page of knobs. SOUND: ALGO switches the track's instrument (it loads when the turning stops; a sampler or granular track comes with the first sample of its list; one undo step), PRESETS steps through the tracks (two detents a track; the instrument's own presets, voices, tones, kicks, are SEL + PRESETS), and the engine's four sliders are on KNOB 1 to 4. ALGO is the instrument, and PRESETS the track, on the instrument's own pages too, wherever a page leaves them free. The track's volume is MASTER, and the cutoff and resonance are always on the FILTER page |
 | FX | the effects: the first stage on the track, again the next of its pages or the next stage, then ADD FX. SELECT turns through every page in this order: SOUND, the instrument's own panel, a page per row of it, with dropdowns and switches turned a choice a click; then FILTER (cutoff, resonance, type, envelope amount), FILTER ENV and the eq (EQ the five gains, EQ FREQ, EQ Q); then the fx stages on the track, each stage's knobs six a page (KNOB 1 to 4 first, then the top row) and its dropdowns and switches on a page after them (a vocoder's carrier and the track it comes from, a prism's characters), then ADD FX |
 | ADD FX page | ALGO picks a stage, a turn of PRESET to the right puts it on the track |
-| DICE, EUCLID, CHANCE pages | after ADD FX. DICE: density on KNOB 1, a turn of KNOB 2 to the right rolls, note length on KNOB 3. EUCLID: pulses, steps, rotate, live on KNOB 1 to 4, gate on ALGO, then accent and write on EUCLID b. CHANCE: note value, variation, legato, rest, then live and the two rolls; CHANCE b: range, window, how long each throw is held, write. A button is pressed by a turn to the right |
+| DICE, EUCLID, CHANCE, WEAVE pages | after ADD FX. DICE: density on KNOB 1, a turn of KNOB 2 to the right rolls, note length on KNOB 3. EUCLID: pulses, steps, rotate, live on KNOB 1 to 4, gate on ALGO, then accent and write on EUCLID b. CHANCE: note value, variation, legato, rest, then live and the two rolls; CHANCE b: range, window, how long each throw is held, write. WEAVE crosses this pattern with another: which track on KNOB 1, which of its patterns on KNOB 2, what it takes on KNOB 3 (their hits with my notes, my hits with their notes, or turns; the bottom line says which), live on KNOB 4, write on ALGO. A button is pressed by a turn to the right |
 | ROUTE page | once the song has an fx bus: the track's output, and a send to each bus |
 | CUE page | while a cue output is on (the studio's cue panel picks it): KNOB 1 cue level, KNOB 2 cue / mix, KNOB 3 this track in or out of the cue, KNOB 4 to the right clears every cue. The FM-1 can be that output: it shows on the computer as a sound card, so pick it in the cue panel (`device`, `find devices`) and the cue plays in its headphones, as sent, whatever MASTER says. A real FM-1 only, not the emulator |
 | SAMPLE page | on a sampler or granular track, after SOUND: ALGO steps through the bundled samples (or textures), PRESET jumps a kit at a time |
@@ -46,13 +46,13 @@ one.** Turning any knob shows its full name and value large.
 | MASTER | the track's volume; with SEL, the studio's output volume. It takes hold once it passes the value, so nothing jumps |
 | SEL + SELECT / ALGO / PRESET | pan, pattern, the instrument's presets. SEL + another encoder: fine |
 | PLAY, REC | play / stop (with SEL: cue the track, heard in the cue output alone; its name on the screen starts `(c)`), record |
-| EDIT | jump to the generators: DICE, again EUCLID, again CHANCE (not on a bus). SEL + EDIT, held: fill |
+| EDIT | jump to the generators: DICE, again EUCLID, again CHANCE, again WEAVE (not on a bus). SEL + EDIT, held: fill |
 | ENV | jump to FILTER, again FILTER ENV (the envelope), again EQ. SEL + ENV: mute scene 1 (again: back) |
 | GLO | the SCALE page (the studio's scale on / off on KNOB 1, root on KNOB 2, mode on KNOB 3, fits song on KNOB 4); GLO again, or FX, closes it. With the scale on, the white keys play its degrees in order, the root on middle C's key, the keys that play the root lit dim, and the black keys are silent; the screen names the scale. SEL + GLO: mute scene 2. Scenes are stored in the studio |
 | LFO | the MOD page of the knob turned last (LFO again, or FX, leaves it): ALGO the shape, with off as the stop before the first shape, PRESET amount, K1 length (rate when free), K2 phase, K3 sync, K4 polarity; SEL: fine. On a knob with an automation lane: ALGO the lane on / off, PRESET to the left removes it |
 | HOME | back to the SOUND page (SEL + HOME: undo) |
 | SAVE | saves the song, as the studio's save button does: the next version of the open song, or its name box when there is none yet (SEL + SAVE: redo) |
-| ARP | the ARP page: chord on KNOB 1, arp on / off, rate, range on KNOB 2 to 4, direction and voicing on ALGO and PRESET (strum is on the CHORD page). It plays chord mode, so pick a chord first. ARP again: the CHORD page (chord mode on / off on KNOB 1, which remembers the chord, then type, voicing, strum; the keys play chords while it is on, and the screen names the chord). ARP again, or FX, closes it. SEL + ARP: mute the track. SEL + SEQ: solo it |
+| ARP | the ARP page: chord on KNOB 1, arp on / off, rate, range on KNOB 2 to 4, direction and voicing on ALGO and PRESET (strum is on the CHORD page). It plays chord mode, so pick a chord first. ARP again: the CHORD page (chord mode on / off on KNOB 1, which remembers the chord, then type, voicing, strum; the keys play chords while it is on, and the screen names the chord). ARP again: the song's chords, a progression the melodic tracks follow. KNOB 1 picks a chord (past the last: `ADD >`), KNOB 2 its root, KNOB 3 its kind, KNOB 4 its beats (under one: `< REMOVE`), ALGO switches the chords on, PRESETS says what this track does (moves with them, chord notes, root, off). The white keys are the key's own chords: hold one to play it over the progression, or with REC lit write it there. ARP again, or FX, closes it. SEL + ARP: mute the track. SEL + SEQ: solo it |
 | OCT-, OCT+ | the keys' octave; in steps mode, which sixteen steps. SEL + one: the tempo down / up a bpm |
 
 A knob's name starts with `~` while an lfo is on it and `*` while an
@@ -85,9 +85,22 @@ same map as tables, and how to connect it.
 emulator already open is taken first (see "The emulator" below).
 
 1. Flash the firmware (below).
-2. Plug the FM-1 in over USB and open the studio in Chrome or Edge.
+2. Plug the FM-1 in over USB, or connect it over Bluetooth (below), and open
+   the studio in Chrome or Edge.
 3. Press `fm-1 alpha` on the studio's note row and allow MIDI with SysEx. It
    reconnects by itself after that.
+
+### Bluetooth
+
+The panel shows `BLUETOOTH READY` and appears as a Bluetooth MIDI device
+called `FM-1` and four characters. On a Mac, connect it in Audio MIDI Setup
+(Window, Show MIDI Studio, the Bluetooth button); Chrome then sees it as it
+does a cable. Other systems need Bluetooth MIDI support of their own, and have
+not been tried. With the cable in too, the cable is used.
+
+- There is no pairing: any computer nearby can connect to it.
+- The screen is a little slower than over the cable.
+- The cue in the FM-1's headphones needs the cable.
 
 ## Build
 

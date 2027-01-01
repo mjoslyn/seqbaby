@@ -899,6 +899,7 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-track.is-bus .sq-track__paste,
 .sq-track.is-bus .track-dice,
 .sq-track.is-bus .track-euclid,
+.sq-track.is-bus .track-weave,
 .sq-track.is-bus .sq-track__oct,
 .sq-track.is-bus .sq-track__len-extend,
 /* +1 / /2 leave .sq-track__len-extend for the phone-only quick row
@@ -1140,6 +1141,7 @@ body.view-mix .sq-add-track-row { display: none; }
    the modal (460 / 520px); in the grid the column decides. */
 .sq-track .sq-track__euclid-panel.is-live { border-left: 3px solid #8ab4ff; max-width: none; }
 .sq-track .sq-track__chance-panel.is-live { border-left: 3px solid #ff8fb1; max-width: none; }
+.sq-track .sq-track__weave-panel.is-live { border-left: 3px solid #7fd8d8; max-width: none; }
 /* The rack and the mod matrix read off the track's own identity colour
    (--track-hue, set per nth-child above) instead of a fixed accent, and no
    longer as a left-edge stripe: the whole border takes the colour, so a card
@@ -1539,6 +1541,7 @@ body.view-mix .sq-add-track-row { display: none; }
   .sq-track .sq-track__live > .sq-track__comp-panel.is-live,
   .sq-track .sq-track__live > .sq-track__euclid-panel.is-live,
   .sq-track .sq-track__live > .sq-track__chance-panel.is-live,
+  .sq-track .sq-track__live > .sq-track__weave-panel.is-live,
   .sq-track .sq-track__live > .sq-track__fx-panel.is-live > .sq-fx__row.is-live,
   .sq-track .sq-track__live > .sq-track__mod-panel.is-live .sq-lfo__row.is-live {
     position: relative;
@@ -2505,12 +2508,54 @@ body.kbd-recording:not(.sq-playing) .sq-track.is-kbd-active .sq-step.is-cursor {
    generator is about to overwrite on its next turn. Read-only and visibly so,
    until live goes off and the written pattern (untouched all along) comes back. */
 .sq-track.is-euclid .sq-steps,
+.sq-track.is-weave .sq-steps,
 .sq-track.is-chance .sq-steps { pointer-events: none; opacity: 0.85; }
 .sq-track.is-euclid .sq-step.is-on,
+.sq-track.is-weave .sq-step.is-on,
 .sq-track.is-chance .sq-step.is-on {
   background-image: repeating-linear-gradient(
     135deg, transparent 0 5px, color-mix(in oklab, var(--accent-2) 30%, transparent) 5px 7px);
 }
+
+/* Weave panel (weaveUI.js): three pickers and a sentence saying what plays. */
+.sq-track__weave-panel {
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 10px;
+  max-width: 460px;
+}
+.sq-track__weave-panel[hidden] { display: none; }
+.track-weave[aria-pressed="true"] { background: var(--accent); color: #0b0d10; border-color: var(--accent); }
+.track-weave.is-live { box-shadow: 0 0 0 1px var(--accent-2) inset; color: var(--accent-2); }
+.sq-weave__ctls { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: var(--fg-dim); }
+.sq-weave__ctls label { display: inline-flex; align-items: center; gap: 6px; }
+.sq-weave__says { font-size: 12px; line-height: 1.4; color: var(--fg); }
+
+#conductor-btn { text-transform: none; }
+/* The conductor's panel (conductorUI.js): the song's chords, and who follows. */
+.sq-conductor { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow-y: auto; }
+.sq-conductor__body { display: grid; gap: 12px; }
+.sq-conductor__onlabel, .sq-conductor__key { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.sq-conductor__chords { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.sq-conductor__chord {
+  display: grid;
+  gap: 4px;
+  width: 118px;
+  padding: 6px;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.sq-conductor__chord select { width: 100%; min-width: 0; }
+.sq-conductor__chord.is-now { border-color: var(--accent); }
+.sq-conductor__chord.is-now .sq-conductor__name { color: var(--accent); }
+.sq-conductor__name { font-size: 16px; text-align: center; }
+.sq-conductor__head { font-size: 12px; color: var(--fg-dim); }
+.sq-conductor__follow { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; font-size: 13px; }
+.sq-conductor__follow label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 
 /* Chance panel. Two sections stacked, each with its own dice, and the generated
    part drawn above them as pitch against time — which is the only picture in
@@ -2965,6 +3010,7 @@ body.kbd-recording:not(.sq-playing) .sq-track.is-kbd-active .sq-step.is-cursor {
 .sq-panel__modal > .sq-track__eq-panel,
 .sq-panel__modal > .sq-track__comp-panel,
 .sq-panel__modal > .sq-track__euclid-panel,
+.sq-panel__modal > .sq-track__weave-panel,
 .sq-panel__modal > .sq-track__chance-panel {
   padding: 0;
   background: transparent;
@@ -3067,7 +3113,7 @@ body.kbd-recording:not(.sq-playing) .sq-track.is-kbd-active .sq-step.is-cursor {
   min-height: 44px;
 }
 
-.euclid-modal { width: min(94vw, 460px); }
+.euclid-modal, .weave-modal { width: min(94vw, 460px); }
 .chance-modal { width: min(94vw, 540px); }
 /* the roll modal hosts the piano editor (pianoEditor.js) on one track: the
    scroller takes what the window leaves after the toolbar, the velocity lane
@@ -3852,6 +3898,7 @@ a.sq-modal__ok:active { transform: translateY(1px); }
   .sq-track__head .track-dice,
   .sq-track__head .track-euclid,
   .sq-track__head .track-chance,
+  .sq-track__head .track-weave,
   .sq-track__head .sq-panel__btn-group { order: 30; }
 
   /* The "more" toggle (opens the track menu) reads as this row's own menu
@@ -4154,6 +4201,7 @@ a.sq-modal__ok:active { transform: translateY(1px); }
   .sq-track__head .track-dice,
   .sq-track__head .track-euclid,
   .sq-track__head .track-chance,
+  .sq-track__head .track-weave,
   .sq-track__head .sq-panel__btn-group,
   .sq-track__head .sq-track__more { flex: 1 1 44px; min-width: 44px; }
   .sq-track__head .sq-panel__btn-group > .sq-track__roll { width: 100%; min-width: 0; min-height: 54px; padding: 5px 2px; }

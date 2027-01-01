@@ -31,7 +31,8 @@ import { euclideanRhythm, refreshEuclidUI, renderEuclidPanel, wireEuclidPanel } 
 import { refreshChanceUI, renderChancePanel, wireChancePanel } from "./chance.js";
 import { randomizeMelody, randomizeTimbre } from "./generate.js";
 import { GUITAR_DEFAULTS, GUITAR_NUM_KEYS, GUITAR_SEL_KEYS, GUITAR_TONE_NAMES, guitarTone, guitarToneDescription } from "./guitar.js";
-import { ICON_CHANCE, ICON_CLEAR, ICON_DICE, ICON_EUCLID, ICON_FILTER, ICON_FX, ICON_LOAD, ICON_ROLL, ICON_SAVE, ICON_SLIDERS, ICON_WAV, ICON_AUT, ICON_EQ, ICON_INSTRUMENT, ICON_MOD } from "./icons.js";
+import { wireWeavePanel } from "./weaveUI.js";
+import { ICON_WEAVE, ICON_CHANCE, ICON_CLEAR, ICON_DICE, ICON_EUCLID, ICON_FILTER, ICON_FX, ICON_LOAD, ICON_ROLL, ICON_SAVE, ICON_SLIDERS, ICON_WAV, ICON_AUT, ICON_EQ, ICON_INSTRUMENT, ICON_MOD } from "./icons.js";
 import { refreshKnobRange, setKnobReadout, upgradeKnobs } from "./knob.js";
 import { canModulate, freshLfoEntry, lfoBipolar, lfoEuclid, lfoPhase, lfoRateLabel, syncAllLFOs, syncLFO, trackLfoKeys } from "./lfo.js";
 import { autoOwns, fxShown, modOwns, refreshPanelBadges, refreshParamIndicators, trackControl } from "./paramTargets.js";
@@ -59,7 +60,7 @@ import { mountEqDraw } from "./eqDraw.js";
 import { state, trackSlot } from "./state.js";
 import { launchClip } from "./clips.js";
 import { markExternalEdit } from "./history.js";
-import { openAutAsModal, openChanceAsModal, openCompAsModal, openEnvAsModal, openEqAsModal, openFilterAsModal, openFxAsModal, openGranularWavModal, openInstrumentAsModal, openModAsModal, openEuclidAsModal, openRollAsModal, openSampleEditorModal, openTrackMenu } from "./stepEditor.js";
+import { openAutAsModal, openChanceAsModal, openWeaveAsModal, openCompAsModal, openEnvAsModal, openEqAsModal, openFilterAsModal, openFxAsModal, openGranularWavModal, openInstrumentAsModal, openModAsModal, openEuclidAsModal, openRollAsModal, openSampleEditorModal, openTrackMenu } from "./stepEditor.js";
 import { openWavetableEditor } from "./wavetableEditor.js";
 import { attachGridInteraction, paintStepCursor, renderStepGrid } from "./stepGrid.js";
 import { copyTrackPattern, duplicateTrack, hasTrackClip, pasteTrackPattern, extendPatternByDuplicate, removeTrack, resizePattern, resizeTrack, shiftPatternEdit, shiftTrackOctave, truncatePattern } from "./track.js";
@@ -2186,6 +2187,7 @@ export function renderTrack(t) {
   t._compPanelEl   = node.querySelector(".sq-track__comp-panel");
   t._euclidPanelEl = node.querySelector(".sq-track__euclid-panel");
   t._chancePanelEl = node.querySelector(".sq-track__chance-panel");
+  t._weavePanelEl = node.querySelector(".sq-track__weave-panel");
   t._modModal    = null;
   t._autModal    = null;
   t._rollModal   = null;
@@ -2196,6 +2198,7 @@ export function renderTrack(t) {
   t._compModal   = null;
   t._euclidModal = null;
   t._chanceModal = null;
+  t._weaveModal = null;
   t._instModal   = null;
 
   // Same idea for the synth row and its sub-groups — the row is reparented
@@ -2238,7 +2241,7 @@ export function renderTrack(t) {
   // so stamp each one rather than relying on the track node being an ancestor.
   for (const el of [t._modPanelEl, t._autPanelEl, t._rollPanelEl, t._filterPanelEl,
                     t._envPanelEl, t._fxPanelEl, t._eqPanelEl, t._compPanelEl,
-                    t._euclidPanelEl, t._chancePanelEl, t._synthRowEl,
+                    t._euclidPanelEl, t._chancePanelEl, t._weavePanelEl, t._synthRowEl,
                     t._timbreGroupEl, t._oscMixGroupEl, t._oscModGroupEl,
                     t._ladderOscGroupEl, t._silverboxGroupEl, t._contagionGroupEl,
                     ...Object.values(t._patchGroupEls),
@@ -2286,12 +2289,13 @@ export function renderTrack(t) {
   bindModalOpen(".sq-track__comp",   openCompAsModal,   "_compModal");
   bindModalOpen(".track-euclid",     openEuclidAsModal, "_euclidModal");
   bindModalOpen(".track-chance",     openChanceAsModal, "_chanceModal");
+  bindModalOpen(".track-weave",      openWeaveAsModal, "_weaveModal");
 
   // On a phone a live generator's card stays on the track as a summary (the
   // ring or the part, and its formula), with its controls left to the modal.
   // The summary opens it: the modal has the knobs and the `done`, which the
   // card inline never had, so it read as a panel that could not be closed.
-  for (const [panelKey, btnSel] of [["_euclidPanelEl", ".track-euclid"], ["_chancePanelEl", ".track-chance"]]) {
+  for (const [panelKey, btnSel] of [["_euclidPanelEl", ".track-euclid"], ["_chancePanelEl", ".track-chance"], ["_weavePanelEl", ".track-weave"]]) {
     const panel = t[panelKey];
     panel?.addEventListener("click", (e) => {
       if (!isPhoneLayout() || !panel.closest(".sq-track__live")) return;
@@ -2311,7 +2315,7 @@ export function renderTrack(t) {
   t._panelBtns = {};
   for (const sel of [".sq-track__filter", ".sq-track__env", ".sq-track__fx",
                      ".sq-track__eq", ".sq-track__comp", ".sq-track__mod", ".track-aut",
-                     ".track-euclid", ".track-chance"]) {
+                     ".track-euclid", ".track-chance", ".track-weave"]) {
     const btn = node.querySelector(sel);
     if (btn) t._panelBtns[sel] = btn;
   }
@@ -2354,6 +2358,8 @@ export function renderTrack(t) {
   if (euclidBtn) euclidBtn.innerHTML = ICON_EUCLID;
   const chanceBtn = node.querySelector(".track-chance");
   if (chanceBtn) chanceBtn.innerHTML = ICON_CHANCE;
+  const weaveBtn = node.querySelector(".track-weave");
+  if (weaveBtn) weaveBtn.innerHTML = ICON_WEAVE;
   // roll: icon + label — desktop shows the label (matches its text siblings),
   // mobile shows the icon (see the roll rules in the mobile media block)
   const rollBtn = node.querySelector(".sq-track__roll");
@@ -2443,6 +2449,7 @@ export function renderTrack(t) {
   // Same for the chance generator, and for the same reason.
   wireChancePanel(t, t._chancePanelEl);
   renderChancePanel(t, t._chancePanelEl);
+  wireWeavePanel(t);
   refreshChanceUI(t);
   refreshParamIndicators(t);
   applyQuickRow(t);

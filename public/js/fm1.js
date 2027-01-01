@@ -86,12 +86,16 @@ import { trackControl, controlUnit, unitToControl, targetsForControl, trackForCo
 import { canModulate, syncLFO, freshLfoEntry, lfoBipolar, lfoPhase, lfoEuclid, lfoRateLabel } from "./lfo.js";
 import { anchorCovering, removeNote, startNote, extendNote, maxLengthAt, resizePattern, shiftPatternEdit } from "./track.js";
 import { renderStepGrid } from "./stepGrid.js";
-import { liveGeneratorOf } from "./stepSource.js";
+import { liveGeneratorOf, stepGates } from "./stepSource.js";
+import { CONDUCTOR_MAX, CONDUCTOR_TYPES, FOLLOWS, degreeChord, progressionBeats, startingChords } from "./conductor.js";
+import { canFollow, conductorNow, editChord, holdChord, removeChord, resizeConductor, setConductorOn, setFollow, trackFollow } from "./conductorUI.js";
+import { trackWeave } from "./weaveUI.js";
+import { hearNotes } from "./keyboard.js";
 import { setFill, tapMuteScene } from "./perform.js";
 import { copyPattern } from "./patternBar.js";
 import { flushHistory, markExternalEdit, undo, redo } from "./history.js";
 import { setStatus } from "./dom.js";
-import { SCALES, midiToScaleIndex, scaleIndexToMidi } from "./theory.js";
+import { SCALES, chordNotes, midiToScaleIndex, scaleIndexToMidi } from "./theory.js";
 import { fxStageAdd, ensureAutomationLane, paintDiceDensity, renderModPanel, renderAutomationPanel } from "./render.js";
 import { FX_STAGE_KEYS, PATTERN_COUNT, autoLabel, fxLanePath, LFO_DIVS, lfoDivIndex, rateToSlider, sliderToRate } from "./constants.js";
 import { engineByKey, ENGINES, BUNDLED_SAMPLES, SAMPLE_KIT_LABELS } from "./catalog.js";
@@ -144,7 +148,10 @@ const ctl = {
   pot: { last: null, key: null, wrote: null },   // MASTER: where it was, what it has hold of
   last: null,                // the knob an encoder turned last
   mod: null,                 // the MOD page: the knob it is about
-  arp: false,                // the ARP button's page: false | "arp" | "chord"
+  arp: false,                // the ARP button's page: false | "arp" | "chord" | "chords" (the song's) | "scale"
+  chordAt: 0,                // the SONG CHORDS page: which chord (one past the last: add)
+  chordCut: false,           // its beats turned below one: the next turn takes the chord out
+  chordKeys: new Map(),      // key -> the chord it is holding
   fillHeld: false,           // SEL + EDIT is holding the fill
   hold: null,                // a button held: {name, at, used, temp}: what it lists, and whether the hold was spent
   pagerAt: 0,                // when SELECT last turned: the page list shows while it does
@@ -162,7 +169,8 @@ const ctl = {
   modTimer: null,
   heldKeys: new Set(),       // keys down on the panel
   sounding: new Map(),       // key -> the kbdNoteDown id it started
-  fw: null,                  // the firmware's hello: {proto, major, minor}
+  fw: null,                  // the firmware's hello: {proto, major, minor, link}
+  ble: { queue: new Map(), flying: [] },   // over Bluetooth: frames waiting by region, and frames sent and not answered
   sent: new Map(),           // what the panel was last told, by region
   lastPaint: 0, lastHello: 0,
   timer: null,
@@ -495,7 +503,136 @@ const cueCells = [
   },
 ];
 
-/** The dice, the euclid ring and the chance generator. A bus plays no notes and has none. */
+/** The WEAVE page's two lists in words a cell has room for; the line under the picture says the rule out. */
+const WEAVE_SHORT = { rhythm: "RHYTHM", notes: "NOTES", beats: "BEATS", passes: "PASSES" };
+const WEAVE_FOOT = { rhythm: "THEIR HITS, MY NOTES", notes: "MY HITS, THEIR NOTES", beats: "TURNS: EACH BEAT", passes: "TURNS: EACH PASS" };
+const weaveSelect = (name, sel, text) => ({
+  virt: true, name,
+  el: () => { const t = activeTrack(); return /** @type {HTMLSelectElement|null} */ (t ? trackControl(t, sel) : null); },
+  unit() { const el = this.el(); return el && el.options.length > 1 ? Math.max(0, el.selectedIndex) / (el.options.length - 1) : 0; },
+  text() { const el = this.el(); return el ? text(el.value) : "-"; },
+  turn(delta) { const el = this.el(); if (el) turnPick(el, delta); },
+});
+const weaveCells = {
+  slot: weaveSelect("pattern", ".sq-weave__slot", v => (Number(v) >= 0 ? `P${Number(v) + 1}` : "PLAYING")),
+  rule: weaveSelect("takes", ".sq-weave__rule", v => WEAVE_SHORT[v] || v),
+};
+
+// ---- the song's chords, on the keys -------------------------------------------
+// ARP's SONG CHORDS page (conductorUI.js is what it edits). Its white keys are
+// the key's own chords in order, held for as long as the key is; with REC lit
+// one is written into the chord the page is on, which moves on by itself.
+
+/** The song's, or the ones it would start with: looking at the page is not an edit. */
+const songChords = () => state.conductor?.chords || startingChords(state.scale.mode);
+const chordSlot = () => clamp(ctl.chordAt, 0, songChords().length);
+const editSong = (label, fn) => { flushHistory(); fn(); markExternalEdit(`fm-1 ${label}`); };
+const chordCell = (name, unit, text, turn) => ({
+  virt: true, name,
+  unit: () => { const c = songChords()[chordSlot()]; return c ? unit(c) : null; },
+  text: () => { const c = songChords()[chordSlot()]; return c ? text(c) : "-"; },
+  turn: (delta) => { const c = songChords()[chordSlot()]; if (c) turn(c, Math.sign(delta)); },
+});
+const FOLLOW_SHORT = { move: "MOVES", chord: "CHORD", root: "ROOT", off: "OFF" };
+const chordCells = {
+  // One past the last is where a chord is added: turn on once more.
+  slot: {
+    virt: true, name: "chord",
+    unit: () => (songChords().length > 1 ? Math.min(1, chordSlot() / (songChords().length - 1)) : null),
+    text: () => (chordSlot() < songChords().length ? `${chordSlot() + 1} OF ${songChords().length}` : "ADD >"),
+    turn: (delta) => {
+      const n = songChords().length, at = chordSlot(), d = Math.sign(delta);
+      ctl.chordCut = false;
+      if (d > 0 && at === n) { if (n < CONDUCTOR_MAX) editSong("add chord", () => resizeConductor(n + 1)); else say("16 is the most"); return; }
+      ctl.chordAt = clamp(at + d, 0, n < CONDUCTOR_MAX ? n : n - 1);
+    },
+  },
+  root: chordCell("root", c => c.root / 11, c => NOTE_NAMES[(c.root + (state.scale.root | 0)) % 12],
+    (c, d) => { const to = clamp(c.root + d, 0, 11); if (to !== c.root) editSong("chord root", () => editChord(chordSlot(), { root: to })); }),
+  kind: chordCell("kind", c => Math.max(0, CONDUCTOR_TYPES.indexOf(c.type)) / (CONDUCTOR_TYPES.length - 1), c => c.type,
+    (c, d) => {
+      const to = CONDUCTOR_TYPES[clamp(CONDUCTOR_TYPES.indexOf(c.type) + d, 0, CONDUCTOR_TYPES.length - 1)];
+      if (to !== c.type) editSong("chord kind", () => editChord(chordSlot(), { type: to }));
+    }),
+  // Under one beat is the chord taken out: it says so, and the next turn does it.
+  beats: chordCell("beats", c => (ctl.chordCut ? 0 : Math.min(1, c.beats / 16)), c => (ctl.chordCut ? "< REMOVE" : String(c.beats)),
+    (c, d) => {
+      if (d < 0 && c.beats === 1) {
+        if (!ctl.chordCut) { ctl.chordCut = songChords().length > 1; return; }
+        ctl.chordCut = false;
+        editSong("remove chord", () => removeChord(chordSlot()));
+        ctl.chordAt = Math.min(chordSlot(), songChords().length - 1);
+        return;
+      }
+      if (ctl.chordCut) { ctl.chordCut = false; return; }
+      editSong("chord beats", () => editChord(chordSlot(), { beats: clamp(c.beats + d, 1, 64) }));
+    }),
+  on: {
+    virt: true, name: "chords",
+    unit: () => (state.conductor?.on ? 1 : 0),
+    text: () => (state.conductor?.on ? "ON" : "OFF"),
+    turn: (delta) => { if (!!state.conductor?.on !== delta > 0) { editSong("song chords", () => setConductorOn(delta > 0)); say(delta > 0 ? "tracks follow" : "chords off"); } },
+  },
+  follow: {
+    virt: true, name: "this trk",
+    unit: () => null,
+    text: () => { const t = activeTrack(); return canFollow(t) ? FOLLOW_SHORT[trackFollow(t)] : "-"; },
+    turn: (delta) => {
+      const t = activeTrack();
+      if (!canFollow(t)) { say("drums never follow"); return; }
+      const to = FOLLOWS[clamp(FOLLOWS.indexOf(trackFollow(t)) + Math.sign(delta), 0, FOLLOWS.length - 1)];
+      if (to !== trackFollow(t)) editSong("follow", () => setFollow(t, to));
+    },
+  },
+};
+
+/** The chord a white key plays: the scale's degrees from the root, and its sevenths an octave up. */
+function chordOfKey(key) {
+  const deg = scaleDegreeOf(key);
+  return deg == null ? null : degreeChord(state.scale.mode, deg, deg >= 7);
+}
+/** A chord's name on a screen with capitals only, where Cm and CM would read the same. */
+const keyName = (c) => `${NOTE_NAMES[(c.root + (state.scale.root | 0)) % 12]} ${c.type}`;
+
+function chordKey(key) {
+  const chord = chordOfKey(key);
+  if (!chord) return;
+  if (state.kbdRecord) {
+    const at = chordSlot();
+    editSong("write chord", () => {
+      if (at >= songChords().length) resizeConductor(at + 1);
+      editChord(at, chord);
+      if (!state.conductor?.on) setConductorOn(true);
+    });
+    ctl.chordAt = at + 1 < CONDUCTOR_MAX ? at + 1 : at;
+    say(`chord ${at + 1}: ${keyName(chord)}`);
+  }
+  ctl.chordKeys.set(key, chord);
+  holdChord(chord);
+  // With the song stopped there is nothing for it to move, so this track says it.
+  const t = activeTrack();
+  if (!state.playing && canFollow(t)) {
+    const root = 48 + (state.scale.root | 0) + chord.root;
+    hearNotes(t, chordNotes(root, chord.type));
+  }
+}
+
+function chordKeyUp(key) {
+  ctl.chordKeys.delete(key);
+  holdChord([...ctl.chordKeys.values()].pop() || null);
+}
+
+/** The progression as the picture of steps: a bar where a chord starts, as long as its beats. */
+function chordPicture() {
+  const states = [], marks = [], at = chordSlot();
+  let head = null;
+  const now = conductorNow(), total = progressionBeats(songChords());
+  songChords().forEach((c, i) => { for (let b = 0; b < c.beats; b++) { states.push(b ? P.STEP.TIE : i === at ? P.STEP.ACCENT : P.STEP.ON); marks.push((i === at ? 7 : 4) * P.MARK.VEL); } });
+  if (now.index >= 0 && total) head = Math.floor((state._nowTick ?? 0) / 4) % total;
+  return P.stepsFrame(states, head, null, marks);
+}
+
+/** The dice, the euclid ring, the chance generator and the weave. A bus plays no notes and has none. */
 function generatorPages(t) {
   if (!t || t.engineKey === "bus") return [];
   return [
@@ -512,6 +649,9 @@ function generatorPages(t) {
       [".p-chnlo"], [".p-chnhi"], [".p-chnfirst"], [".p-chnlast"],
       [".sq-chance__dice-m", "roll mel"], [".sq-chance__mrep", "mel hold"]]),
     pickedPage(t, "CHANCE c", [[".sq-chance__rrep", "rhy hold"], [".sq-chance__write", "write"]]),
+    pickedPage(t, "WEAVE", [
+      [".sq-weave__with", "with"], [weaveCells.slot], [weaveCells.rule], [".sq-weave__on", "live"],
+      [".sq-weave__write", "write"]]),
   ].filter(Boolean);
 }
 
@@ -628,6 +768,10 @@ function arpPage() {
     CELL_NAMES.set(el, name);
     return el;
   };
+  if (ctl.arp === "chords") {
+    const c = chordCells;
+    return { title: "SONG", at: 0, count: 1, arp: true, els: onEncoders([c.slot, c.root, c.kind, c.beats, c.on, c.follow]) };
+  }
   if (ctl.arp === "scale") {
     // The scale row's own controls. The fold and fit boxes hide themselves
     // (scale off / scale on), so one of them reads "-" at a time.
@@ -877,18 +1021,27 @@ function holdItems(t, name) {
       return all.length <= P.LIST_MAX ? all : [...all.slice(0, P.LIST_MAX - 1), all[all.length - 1]];   // ADD FX is always there
     }
     case "ENV": return pagesOf((pg) => /^(FILTER|EQ)/.test(pg.title));
-    case "EDIT": return pagesOf((pg) => /^(DICE|EUCLID|CHANCE)/.test(pg.title));
+    case "EDIT": return pagesOf((pg) => /^(DICE|EUCLID|CHANCE|WEAVE)/.test(pg.title));
     case "HOME": {
       const all = pagesOf(() => true), at = P.LIST_MAX * Math.min(ctl.hold?.page || 0, Math.floor((all.length - 1) / P.LIST_MAX));
       return all.slice(at, at + P.LIST_MAX);
     }
-    case "ARP": return [["arp", "ARP"], ["chord", "CHORD"], ["scale", "SCALE"]]
-      .map(([v, text]) => ({ text, on: ctl.arp === v, go: () => { ctl.mod = null; ctl.arp = v; } }));
+    case "ARP": return [["arp", "ARP"], ["chord", "CHORD"], ["chords", "SONG CHORDS"], ["scale", "SCALE"]]
+      .map(([v, text]) => ({ text, on: ctl.arp === v, go: () => { ctl.mod = null; goArp(v); } }));
     case "LFO": return Object.entries(t?.lfoConfig || {}).filter(([, c]) => c?.enabled)
       .map(([key]) => ({ key, el: controlForKey(t, autoForLfo(key)) })).filter(({ el }) => el).slice(0, P.LIST_MAX)
       .map(({ key, el }) => ({ text: SPELLED[autoLabel(autoForLfo(key))] || autoLabel(autoForLfo(key)) || knobLabel(el), on: ctl.mod === el, go: () => { ctl.arp = false; ctl.last = el; ctl.mod = el; } }));
     default: return [];
   }
+}
+
+/** Open one of ARP's pages. The song's chords have the white keys while theirs is open. */
+function goArp(page) {
+  ctl.arp = page;
+  if (page !== "chords") return;
+  ctl.chordCut = false;
+  dropSteps();
+  setThrows(false);
 }
 
 /** What a button does on a tap, when it is let go unspent. */
@@ -901,15 +1054,16 @@ function tapButton(t, name) {
     case "GLO": ctl.mod = null; ctl.arp = ctl.arp === "scale" ? false : "scale"; break;
     case "ARP":
       ctl.mod = null;
-      ctl.arp = ctl.arp === "arp" ? "chord" : ctl.arp === "chord" ? false : "arp";
+      goArp(ctl.arp === "arp" ? "chord" : ctl.arp === "chord" ? "chords" : ctl.arp === "chords" ? false : "arp");
       break;
     case "SEQ": setMode(ctl.throws || ctl.mode !== "steps" ? "steps" : "keys"); break;
   }
 }
 
-/** What the keys are: "keys", "steps" or "throws". */
+/** What the keys are: "keys", "steps" or "throws" ("chords" while the SONG CHORDS page is open). */
 function setMode(mode) {
   dropSteps();
+  if (ctl.arp === "chords") ctl.arp = false;   // the keys are no longer chords
   setThrows(mode === "throws");
   if (mode !== "throws") ctl.mode = mode;
   say(mode === "steps" ? "steps" : mode === "throws" ? "throws" : "keys");
@@ -919,6 +1073,7 @@ function setMode(mode) {
 function keyMode() {
   if (ctl.throws && !holding("SEQ")) return "throws";
   if (holding("SEQ") && performance.now() - ctl.hold.at > HOLD_MS) return ctl.hold.temp;
+  if (ctl.arp === "chords" && !ctl.mod) return "chords";
   return ctl.mode;
 }
 
@@ -1355,7 +1510,8 @@ function onKey(key, down, vel) {
   }
   if (!down) {
     ctl.pressed.delete(key);
-    if (ctl.steps.has(key)) stepUp(key);
+    if (ctl.chordKeys.has(key)) chordKeyUp(key);
+    else if (ctl.steps.has(key)) stepUp(key);
     else throwKey(key, false);
     return;
   }
@@ -1375,6 +1531,7 @@ function onKey(key, down, vel) {
   if (holding("SEQ")) ctl.hold.used = true;
   const mode = holding("SEQ") ? ctl.hold.temp : keyMode();
   if (mode === "throws") { throwKey(key, true); return; }
+  if (mode === "chords") { if (white >= 0) chordKey(key); else selectTrack(black); return; }
   if (mode === "steps") {
     if (white < 0) selectTrack(black);
     else if (isBus(activeTrack())) say("a bus has no steps");
@@ -1562,7 +1719,7 @@ function onMaster(u) {
 function clickOn(t, sel) { trackControl(t, sel)?.click(); }
 
 /** The pages a shortcut button steps through, by title. */
-const JUMPS = { ENV: ["FILTER", "FILTER ENV", "EQ"], EDIT: ["DICE", "EUCLID", "CHANCE"] };
+const JUMPS = { ENV: ["FILTER", "FILTER ENV", "EQ"], EDIT: ["DICE", "EUCLID", "CHANCE", "WEAVE"] };
 
 /** Go to the first of these pages, or from one of them to the next. */
 function jumpPage(t, titles, ok = () => true) {
@@ -1597,7 +1754,7 @@ const onJump = (t, name) => !ctl.mod && !ctl.arp && JUMPS[name].includes(knobPag
 /** With a step held, a page button goes to the next of its pages with a knob on it a step can hold. */
 function lockPage(t, name) {
   const ok = (pg) => pg.els.some(el => lockable(t, el).key);
-  const titles = name === "HOME" ? (pg) => !pg.row && !pg.add && !/^(FILTER|EQ|DICE|EUCLID|CHANCE|ROUTE|CUE)\b/.test(pg.title) : name === "FX" ? IS_FX : ["FILTER", "EQ"];
+  const titles = name === "HOME" ? (pg) => !pg.row && !pg.add && !/^(FILTER|EQ|DICE|EUCLID|CHANCE|WEAVE|ROUTE|CUE)\b/.test(pg.title) : name === "FX" ? IS_FX : ["FILTER", "EQ"];
   if (!knobPages(t).some((pg) => ok(pg) && (typeof titles === "function" ? titles(pg) : titles.includes(pg.title)))) {
     say(name === "FX" ? "no effects on it" : "nothing to lock");
     return;
@@ -1686,12 +1843,16 @@ function onMessage(e) {
     else if (m.type === "master") { ctl.touched = { enc: 7, at: performance.now() }; onMaster(m.unit); }
     else if (m.type === "press") onPressure(m.key, m.unit);
     else if (m.type === "jack") onJack(m);
+    else if (m.type === "ack") { ctl.ble.flying.splice(0, m.count); pumpBle(); return; }
     else if (m.type === "hello") {
-      const first = !ctl.fw;
+      const first = !ctl.fw || ctl.fw.link !== m.link;
       ctl.fw = m;
       if (first) {
+        dropBle();
+        ctl.sent.clear();
+        if (overBle()) ctl.ble.flying.push({ packets: 2, at: performance.now() });   // the hello just answered: its ack is on the way
         setStatus(m.proto === P.PROTO
-          ? `fm-1 connected (firmware ${m.major}.${m.minor})${hasLists() ? "" : ". Update it (firmware/fm1) for the lists on its screen"}`
+          ? `fm-1 connected${overBle() ? " over Bluetooth" : ""} (firmware ${m.major}.${m.minor})${hasLists() ? "" : ". Update it (firmware/fm1) for the lists on its screen"}`
           : `fm-1 connected, but its firmware speaks protocol ${m.proto} and this studio ${P.PROTO}: update the firmware`, m.proto !== P.PROTO);
         syncButton();
       }
@@ -1702,23 +1863,60 @@ function onMessage(e) {
 
 /** A mirror's controls work as the panel's do; its hello is not the panel's. */
 function onMirrorMessage(e) {
-  if (P.parseMessage(e.data)?.type === "hello") return;
+  if (["hello", "ack"].includes(P.parseMessage(e.data)?.type)) return;
   onMessage(e);
 }
 
 // ---- studio -> panel ---------------------------------------------------------
 
-function send(key, frame) {
-  const sig = frame.join(",");
+function send(key, ...frames) {
+  const sig = frames.join(";");
   if (ctl.sent.get(key) === sig) return;
   ctl.sent.set(key, sig);
-  out(frame);
+  out(key, frames);
 }
 
-/** A frame to the panel, and to every emulator window mirroring it. */
-function out(frame) {
+/** A region's frames to the panel, and to every emulator window mirroring it. */
+function out(key, frames) {
+  for (const m of ctl.mirrors) for (const f of frames) { try { m.output.send(f); } catch {} }
+  if (overBle()) { ctl.ble.queue.set(key, frames.slice()); pumpBle(); return; }
+  for (const f of frames) toPanel(f);
+}
+
+function toPanel(frame) {
   try { ctl.output?.send(frame); } catch (err) { console.warn("fm1 send", err); }
-  for (const m of ctl.mirrors) { try { m.output.send(frame); } catch {} }
+}
+
+// The panel over Bluetooth. Its queue is short and drops what does not fit, so
+// only so much is ever unanswered (P.BLE_WINDOW); the rest waits here, a region
+// painted again meanwhile taking the place of what was waiting for it. Nothing
+// answered for a while means frames were lost: everything is said again.
+const overBle = () => ctl.fw?.link === P.LINK.BLE;
+const BLE_LOST_MS = 600;
+
+function pumpBle() {
+  const { queue, flying } = ctl.ble;
+  let room = P.BLE_WINDOW - flying.reduce((n, f) => n + f.packets, 0);
+  for (const [key, frames] of queue) {
+    while (frames.length && P.packetsOf(frames[0]) <= room) {
+      const f = frames.shift(), packets = P.packetsOf(f);
+      flying.push({ packets, at: performance.now() });
+      room -= packets;
+      toPanel(f);
+    }
+    if (frames.length) return;
+    queue.delete(key);
+  }
+}
+
+function dropBle() { ctl.ble.queue.clear(); ctl.ble.flying.length = 0; }
+
+/** Once a paint: frames unanswered too long were lost. */
+function checkBle() {
+  const first = ctl.ble.flying[0];
+  if (!first || performance.now() - first.at < BLE_LOST_MS) return;
+  dropBle();
+  ctl.sent.clear();
 }
 
 function text(slot, colour, s) { send(`t${slot}`, P.textFrame(slot, colour, s)); }
@@ -1783,6 +1981,14 @@ function paintLeds(t) {
   } else if (mode === "throws") {
     P.WHITE_KEYS.forEach((k, i) => (ctl.thrown.has(k) ? keys : i < 8 ? midKeys : dimKeys).add(k));
     for (const k of P.BLACK_KEYS) (ctl.throwFill === k ? keys : dimKeys).add(k);
+  } else if (mode === "chords") {
+    // Lit: the chord being heard. Mid: one the progression uses. Dim: the rest of the key's.
+    const heard = conductorNow().chord, is = (a, b) => !!a && !!b && a.root === b.root && a.type === b.type;
+    for (const k of P.WHITE_KEYS) {
+      const c = chordOfKey(k);
+      (ctl.chordKeys.has(k) || is(heard, c) ? keys : songChords().some(x => is(x, c)) ? midKeys : dimKeys).add(k);
+    }
+    trackKeys();
   } else if (mode === "steps") {
     const base = page(t) * 16, len = trackLen(t);
     const head = state.playing && t ? t._nowIdx : -1;
@@ -1871,6 +2077,8 @@ function hintFoot(t, pg, mp) {
   if (mp) return mp.foot;
   const p = ctl.press?.el;
   if (p) return `PRESS: ${knobLabel(p)}`;
+  if (keyMode() === "chords") return state.kbdRecord ? (chordSlot() < CONDUCTOR_MAX ? `KEY: WRITES CHORD ${chordSlot() + 1}` : "") : "HOLD A KEY: PLAY IT";
+  if (pg.title === "WEAVE") return WEAVE_FOOT[trackWeave(t).rule];
   return keyMode() === "steps" ? "HOLD A STEP: EDIT IT" : "HOLD A BUTTON: PAGES";
 }
 
@@ -1906,6 +2114,10 @@ function paintScreen(t) {
   else if (holding("GLO")) mode = "MIXER";
   else if (ctl.steps.size) mode = ctl.stepLock ? `LOCK TO STEP ${heldStep().idx + 1}` : `STEP ${heldStep().idx + 1}${ctl.steps.size > 1 ? ` +${ctl.steps.size - 1}` : ""}`;
   else if (keysAre === "throws") mode = "THROWS";
+  else if (keysAre === "chords") {
+    const now = conductorNow().chord;
+    mode = now ? `CHORD ${keyName(now)}` : `CHORDS IN ${NOTE_NAMES[state.scale.root | 0] ?? ""} ${state.scale.mode}`;
+  }
   else if (keysAre === "steps") {
     const a = page(t) * 16 + 1, len = trackLen(t);
     mode = `STEPS ${a}-${Math.min(a + 15, len)} OF ${len}`;
@@ -1968,16 +2180,20 @@ function paintScreen(t) {
 
   const len = Math.min(trackLen(t), P.STEPS_MAX), states = [], marks = [];
   const lanes = Object.entries(t?.automation || {}).filter(([, l]) => l?.enabled).map(([, l]) => ({ v: l.values, rest: commonest(l.values) }));
+  const gateAt = t?.weave?.on ? stepGates(t) : null;       // a weave is drawn as it plays
+  let until = 0;
   for (let i = 0; i < len; i++) {
-    const vel = t.velocities?.[i] ?? 0.8;
-    if (t.steps?.[i]) states.push(vel > 0.6 && t.accents?.has?.(i) ? P.STEP.ACCENT : P.STEP.ON);
-    else states.push(anchorCovering(t, i) >= 0 ? P.STEP.TIE : P.STEP.OFF);
+    const gate = gateAt?.(i);
+    const vel = gate?.vel ?? t.velocities?.[i] ?? 0.8;
+    if (gate) until = i + gate.span;
+    if (gateAt ? gate : t.steps?.[i]) states.push(vel > 0.6 && t.accents?.has?.(i) ? P.STEP.ACCENT : P.STEP.ON);
+    else states.push((gateAt ? i < until : anchorCovering(t, i) >= 0) ? P.STEP.TIE : P.STEP.OFF);
     // A lock is a step whose value is not what most of its lane holds.
     const lock = lanes.some(l => l.v[i] !== l.rest);
     marks.push((hasTrig(t.probs?.[i], t.conds?.[i]) ? MARK.TRIG : 0) | (lock ? MARK.LOCK : 0)
       | ((t.ratchets?.[i] || 1) > 1 || t.strums?.[i] ? MARK.RATCH : 0) | Math.round(clamp(vel, 0, 1) * 7) * MARK.VEL);
   }
-  send("steps", P.stepsFrame(states, state.playing && t ? t._nowIdx : null, keysAre === "steps" && !ctl.shift ? page(t) * 16 : null, marks));
+  send("steps", pg.arp && ctl.arp === "chords" ? chordPicture() : P.stepsFrame(states, state.playing && t ? t._nowIdx : null, keysAre === "steps" && !ctl.shift ? page(t) * 16 : null, marks));
 
   // What just happened, big: a message, or the knob being turned.
   const toast = ctl.toast && performance.now() < ctl.toastUntil ? ctl.toast : "";
@@ -1985,7 +2201,7 @@ function paintScreen(t) {
   const turned = touchedNow() && e > 0 && e < NKNOB && cells[e][0] ? `${cells[e][0]} ${cells[e][1]}` : "";
   const big = toast || turned;
   text(SLOT.FOOT, big ? COL.WHITE : COL.GRAY, big || over?.foot || hintFoot(t, pg, mp));
-  if (hasLists()) send("list", over ? P.listFrame(over.kind, over.items, over.cursor) : P.listFrame(P.LIST.NONE));
+  if (hasLists()) send("list", ...(!over ? [P.listFrame(P.LIST.NONE)] : overBle() ? P.listFrames(over.kind, over.items, over.cursor) : [P.listFrame(over.kind, over.items, over.cursor)]));
 }
 
 function paint() {
@@ -1995,10 +2211,13 @@ function paint() {
   // hello (a throttled tab), so after a long gap everything is said again.
   if (now - ctl.lastPaint > P.HOST_TIMEOUT_MS - 500) ctl.sent.clear();
   ctl.lastPaint = now;
-  if (now - ctl.lastHello >= HELLO_MS || !ctl.sent.size) {
+  checkBle();
+  if (now - ctl.lastHello >= HELLO_MS) {
     ctl.lastHello = now;
-    out(P.helloFrame());
+    out("hello", [P.helloFrame()]);
   }
+  // Nothing is painted before the panel has said which link it is on.
+  if (!ctl.fw) { syncThrows(); return; }
   const t = activeTrack();
   syncThrows();
   try { paintLeds(t); paintScreen(t); } catch (err) { console.warn("fm1 paint", err); }
@@ -2010,6 +2229,7 @@ function releaseAll() {
   for (const id of ctl.sounding.values()) kbdNoteUp(id);
   ctl.sounding.clear();
   ctl.heldKeys.clear();
+  if (ctl.chordKeys.size) { ctl.chordKeys.clear(); holdChord(null); }
   if (ctl.shift) ctl.shift = false;
   if (ctl.fillHeld) { ctl.fillHeld = false; setFill(false); }
   for (const id of ctl.jack) kbdNoteUp(id);
@@ -2077,8 +2297,13 @@ function openEmulator() {
 }
 
 function findPorts() {
-  const pick = (ports) => { for (const p of ports?.values() || []) if (P.isFm1Port(p.name) && p.state !== "disconnected") return p; return null; };
-  // A real FM-1 on USB first, else an emulated one.
+  // On the cable it is named for its firmware ("FM-1 seqbaby"), over Bluetooth
+  // for itself ("FM-1 3A7C"): with both there, the cable.
+  const pick = (ports) => {
+    const fm1 = [...(ports?.values() || [])].filter(p => P.isFm1Port(p.name) && p.state !== "disconnected");
+    return fm1.find(p => /seqbaby/i.test(p.name)) || fm1[0] || null;
+  };
+  // A real FM-1 first, else an emulated one.
   let input = REAL_DEVICE ? pick(ctl.access?.inputs) : null, output = REAL_DEVICE ? pick(ctl.access?.outputs) : null;
   if (!input && ctl.emu?.inputs.size) {
     const emu = ctl.emu.inputs.keys().next().value;
@@ -2104,10 +2329,12 @@ function findPorts() {
   ctl.input = input;
   ctl.output = output;
   ctl.fw = null;
+  ctl.lastHello = 0;
+  dropBle();
   ctl.sent.clear();
   if (input) input.onmidimessage = onMessage;
   if (input) setStatus(input.emulator ? "fm-1: the emulator is connected" : output ? "fm-1 found, waiting for its firmware to answer" : "fm-1 found (input only: its lights and screen stay its own)");
-  else setStatus(REAL_DEVICE ? `fm-1: no FM-1 on USB. Plug it in, or open the emulator at ${EMU_URL}. It connects by itself`
+  else setStatus(REAL_DEVICE ? `fm-1: no FM-1 found. Plug it in, connect it in your computer's Bluetooth MIDI settings, or open the emulator at ${EMU_URL}. It connects by itself`
     : "fm-1 (alpha): press Switch on in the emulator window. It connects by itself");
   syncButton();
   paint();
@@ -2118,11 +2345,11 @@ function syncButton() {
   if (!btn) return;
   btn.setAttribute("aria-pressed", String(ctl.on && !!ctl.input));
   btn.classList.toggle("is-waiting", ctl.on && !ctl.input);
-  btn.title = !ctl.on ? (REAL_DEVICE ? `use an M-VAVE FM-1 running seqbaby's firmware as the controller (USB, Chrome or Edge), or an emulated one (right-click opens it)`
+  btn.title = !ctl.on ? (REAL_DEVICE ? `use an M-VAVE FM-1 running seqbaby's firmware as the controller (USB or Bluetooth, Chrome or Edge), or an emulated one (right-click opens it)`
       : "alpha: an emulated M-VAVE FM-1 as the studio's controller. click opens it in a window and connects (a real FM-1 on USB is not switched on yet)")
-    : !ctl.input ? (REAL_DEVICE ? "fm-1: waiting for an FM-1 on USB or the emulator. click to stop looking" : "fm-1: waiting for the emulator window. click to stop looking")
+    : !ctl.input ? (REAL_DEVICE ? "fm-1: waiting for an FM-1 on USB or Bluetooth, or the emulator. click to stop looking" : "fm-1: waiting for the emulator window. click to stop looking")
     : ctl.input.emulator ? "fm-1 emulator connected. click to disconnect"
-    : ctl.fw ? `fm-1 connected (firmware ${ctl.fw.major}.${ctl.fw.minor}). click to disconnect`
+    : ctl.fw ? `fm-1 connected${overBle() ? " over Bluetooth" : ""} (firmware ${ctl.fw.major}.${ctl.fw.minor}). click to disconnect`
     : "fm-1 connected. click to disconnect";
 }
 
@@ -2195,6 +2422,7 @@ export function fm1State() {
     mirrors: ctl.mirrors.length,
     cued: state.tracks.filter(t => t._cue).map(t => t.name),
     arpPage: ctl.arp || null,
+    link: overBle() ? "ble" : "usb", unanswered: ctl.ble.flying.length, waiting: ctl.ble.queue.size,
     keyNotes: Array.from({ length: P.NKEYS }, (_, k) => noteForPanelKey(k)),
     arp: ctl.arp ? arpPage().els.map(el => el ? knobLabel(el) : null) : null,
     // The knob pages of the keyboard's track, each encoder's control by name.

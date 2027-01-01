@@ -1389,6 +1389,7 @@ export function writeTracks(song, realized, { previous = [], pattern, touched: p
         fresh.outIndex = old.outIndex ?? -1;
         fresh.compSourceIndex = old.compSourceIndex ?? -1;
         if (old.vocSourceIndex >= 0) { fresh.vocSourceIndex = old.vocSourceIndex; if (old.vocHide) fresh.vocHide = true; }
+        if (old.follow) fresh.follow = old.follow;
         fresh.patterns = old.patterns || [];
         song.tracks[i] = fresh;
         changed.push(name);
@@ -1397,6 +1398,7 @@ export function writeTracks(song, realized, { previous = [], pattern, touched: p
     const t = song.tracks[i];
     if (t.euclid?.on) t.euclid.on = false;
     if (t.chance?.on) t.chance.on = false;
+    if (t.weave?.on) t.weave.on = false;
     // Start from the track's SHARED sound. With the active pattern locked, the
     // track-level fields of a saved session are that pattern's sound instead.
     const act = song.activePattern ?? 0;

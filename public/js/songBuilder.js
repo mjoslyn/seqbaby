@@ -36,6 +36,8 @@
 //   - cross-track references (a send to an fx bus, a sidechain source) are
 //     track indices, as in the serialized format
 
+import { CONDUCTOR_MAX, CONDUCTOR_TYPES, FOLLOWS, chordName } from "./conductor.js";
+import { WEAVE_RULES } from "./weave.js";
 import { WORKLET_STAGE_KEYS, workletStageSelects } from "./fxStageSpecs.js";
 import {
   BASS_NUM_CTLS, BASS_SEL_CTLS, BASS_TONE_NAMES, bassTone, bassToneDescription,
@@ -536,6 +538,7 @@ export function removeTrack(song, index) {
   for (const t of song.tracks) {
     t.outIndex = fix(t.outIndex ?? -1); t.compSourceIndex = fix(t.compSourceIndex ?? -1);
     if (t.vocSourceIndex != null) { t.vocSourceIndex = fix(t.vocSourceIndex); if (t.vocSourceIndex < 0) { delete t.vocSourceIndex; delete t.vocHide; } }
+    if (t.weave?.withIndex >= 0) { const to = fix(t.weave.withIndex); if (to < 0) delete t.weave; else t.weave.withIndex = to; }
     if (t.sends) {
       t.sends = t.sends.filter(s => s.busIndex !== i).map(s => ({ ...s, busIndex: fix(s.busIndex) }));
       if (!t.sends.length) delete t.sends;
@@ -1273,7 +1276,66 @@ export function setEuclid(song, index, e = {}) {
   };
   t.euclid = cfg;
   if (on && t.chance?.on) t.chance.on = false;
+  if (on && t.weave?.on) t.weave.on = false;
   return { ...cfg, ring: euclidRing(cfg.pulses, cfg.steps, cfg.rotate) };
+}
+
+/**
+ * Weave: the track's pattern crossed live with another track's, or with another
+ * slot of its own (weave.js). `slot` left out is whatever the other track is
+ * playing. A track has one rhythm source, so it switches the generators off.
+ */
+export function setWeave(song, index, w = {}) {
+  const t = trackAt(song, index), me = song.tracks.indexOf(t);
+  if (t.engineKey === "bus") fail("an fx bus plays no notes to weave");
+  const cur = t.weave || { on: true, rule: "rhythm", withIndex: -1, slot: -1 };
+  let withIndex = cur.withIndex;
+  if (w.with !== undefined) {
+    withIndex = w.with == null ? -1 : song.tracks.indexOf(trackAt(song, w.with));
+    if (withIndex === me) withIndex = -1;
+    if (withIndex >= 0 && song.tracks[withIndex].engineKey === "bus") fail("an fx bus has no pattern to weave with");
+  }
+  const slot = w.slot === undefined ? cur.slot : w.slot == null ? -1 : int(w.slot, "slot", 0, PATTERN_COUNT - 1);
+  const on = w.on != null ? !!w.on : true;
+  if (withIndex < 0 && slot < 0) fail("weave needs `with` (another track), or `slot` (another pattern of this track)");
+  t.weave = { on, rule: w.rule != null ? oneOf(w.rule, "rule", WEAVE_RULES) : cur.rule, withIndex, slot };
+  if (on) { if (t.euclid?.on) t.euclid.on = false; if (t.chance?.on) t.chance.on = false; }
+  return t.weave;
+}
+
+/**
+ * The song's chords, which the melodic tracks follow (conductor.js). A chord
+ * is a name ("Am", "F", "G7") or {root, type, beats}; `beats` is the length of
+ * the ones that do not say. null takes the progression off.
+ */
+export function setConductor(song, c) {
+  if (c == null || c.chords === null) { delete song.conductor; return null; }
+  const key = song.scale?.root | 0, beats = int(c.beats ?? 4, "beats", 1, 64);
+  let chords = song.conductor?.chords;
+  if (c.chords !== undefined) {
+    if (!Array.isArray(c.chords) || !c.chords.length || c.chords.length > CONDUCTOR_MAX) fail(`chords is 1 to ${CONDUCTOR_MAX} chords`);
+    chords = c.chords.map((x) => {
+      const spec = typeof x === "string" ? { name: x } : x || {};
+      const m = /^([A-Ga-g])([#b]?)(.*)$/.exec(String(spec.name ?? spec.root ?? "").trim());
+      if (!m) fail(`${JSON.stringify(x)} is not a chord: "Am", "F", "G7", "Bbmaj7"`);
+      const said = String(spec.type ?? m[3]).trim();
+      const type = { "": "maj", m: "min", M: "maj", 7: "dom7", m7: "min7", "-": "min", M7: "maj7" }[said] ?? canonicalChord(said);
+      if (!CONDUCTOR_TYPES.includes(type)) fail(`unknown chord type ${JSON.stringify(said)}; one of ${CONDUCTOR_TYPES.join(", ")}`);
+      const pc = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+      return { root: ((pc - key) % 12 + 12) % 12, type, beats: int(spec.beats ?? beats, "beats", 1, 64) };
+    });
+  }
+  if (!chords?.length) fail("the conductor needs `chords`");
+  song.conductor = { on: c.on != null ? !!c.on : true, chords };
+  return describeConductor(song);
+}
+const describeConductor = (song) => ({ on: song.conductor.on, chords: song.conductor.chords.map(c => `${chordName(c, song.scale?.root | 0)} x${c.beats}`).join(" | ") });
+
+/** What a track does with the song's chords: move, chord, root or off; null its default. */
+export function setFollow(song, index, follow) {
+  const t = trackAt(song, index);
+  if (follow == null) delete t.follow; else t.follow = oneOf(follow, "follow", FOLLOWS);
+  return t.follow ?? "default";
 }
 
 /** Bjorklund proper, as euclid.js: E(5,8) is x.xx.xx., not a rotation of it. */
@@ -1357,6 +1419,7 @@ export function setChance(song, index, c = {}) {
   if (c.melodyRepeat != null) cfg.mrep = int(c.melodyRepeat, "melodyRepeat", 0, CHANCE_REPEAT_MAX);
   t.chance = cfg;
   if (cfg.on && t.euclid?.on) t.euclid.on = false;
+  if (t.chance.on && t.weave?.on) t.weave.on = false;
   return { ...cfg, noteValue: CHANCE_NOTE_VALUES[cfg.note].label };
 }
 export const CHANCE_NOTE_LABELS = CHANCE_NOTE_VALUES.map(v => v.label);
@@ -1478,6 +1541,8 @@ export function summarizeTrack(song, index) {
     ...(t.glide ? { glide: t.glide } : {}), ...(t.speed !== 1 ? { speed: t.speed } : {}),
     out: (t.outIndex ?? -1) >= 0 ? t.outIndex : "master",
     ...(t.vocSourceIndex >= 0 ? { vocoderSource: t.vocSourceIndex, ...(t.vocHide ? { vocoderHide: true } : {}) } : {}),
+    ...(t.weave?.on ? { weave: { rule: t.weave.rule, with: t.weave.withIndex >= 0 ? t.weave.withIndex : "itself", slot: t.weave.slot >= 0 ? t.weave.slot : "playing" } } : {}),
+    ...(t.follow ? { follow: t.follow } : {}),
     ...(t.sends?.length ? { sends: t.sends.map(s => ({ bus: s.busIndex, amount: s.amt })) } : {}),
     patterns,
   };
@@ -1528,6 +1593,7 @@ export function summarize(song) {
         : undefined,
       meters: song.patternMeters.map((m, i) => (m.num !== 4 || m.den !== 4) ? `${i}: ${m.num}/${m.den}` : null).filter(Boolean),
       sections: songSections(song) },
+    ...(song.conductor ? { chords: describeConductor(song) } : {}),
     ...(song.master ? { master: song.master } : {}),
     ...(song.muteScenes?.some(Boolean) ? { muteScenes: song.muteScenes } : {}),
     tracks: song.tracks.map((_, i) => summarizeTrack(song, i)),
@@ -1542,7 +1608,7 @@ export function validate(song) {
   if (!song.tracks?.length) warnings.push("the song has no tracks");
   song.tracks?.forEach((t, i) => {
     if ((t.outIndex ?? -1) >= 0 && song.tracks[t.outIndex]?.engineKey !== "bus") errors.push(`track ${i} sends to track ${t.outIndex}, which is not an fx bus`);
-    if (t.engineKey !== "bus" && !(t.patterns || []).some(p => p && p.steps?.some(Boolean)) && !t.euclid?.on && !t.chance?.on)
+    if (t.engineKey !== "bus" && !(t.patterns || []).some(p => p && p.steps?.some(Boolean)) && !t.euclid?.on && !t.chance?.on && !t.weave?.on)
       warnings.push(`track ${i} (${t.name}) has no steps, no euclid and no chance: it will be silent`);
     for (const s of t.sends || []) {
       if (song.tracks[s.busIndex]?.engineKey !== "bus") errors.push(`track ${i} has a send to track ${s.busIndex}, which is not an fx bus`);
@@ -1560,7 +1626,7 @@ export function validate(song) {
     if (!song.tracks.some(t => t.arrangement?.length)) warnings.push(`arrange mode with no blocks on any track: nothing plays (set_blocks)`);
     song.tracks.forEach((t, i) => {
       for (const b of t.arrangement || []) {
-        if (t.engineKey !== "bus" && !t.patterns?.[b.slot]?.steps?.some(Boolean) && !t.euclid?.on && !t.chance?.on)
+        if (t.engineKey !== "bus" && !t.patterns?.[b.slot]?.steps?.some(Boolean) && !t.euclid?.on && !t.chance?.on && !t.weave?.on)
           warnings.push(`track ${i} (${t.name}) plays pattern ${b.slot} from bar ${b.start + 1}, which has no steps on it`);
       }
     });

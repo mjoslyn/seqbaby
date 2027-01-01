@@ -37,7 +37,7 @@ export function planBounce(mode = "pattern", pattern = null) {
     for (const t of session.tracks || []) {
       if (t.engineKey === "bus") continue;
       const p = t.patterns?.[slot];
-      const live = t.euclid?.on || t.chance?.on;
+      const live = t.euclid?.on || t.chance?.on || t.weave?.on;
       if (!p || !(live || p.steps?.some(Boolean))) continue;
       steps = Math.max(steps, (p.steps?.length || perBar) / (t.speed > 0 ? t.speed : 1));
     }

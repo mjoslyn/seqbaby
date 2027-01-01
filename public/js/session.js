@@ -10,6 +10,9 @@ import { hasUnsavedChanges, markSaved } from "./history.js";
 import { ICON_FINISH, ICON_NOW } from "./icons.js";
 import { applySampleSpeed, defaultLFOConfig, disposeLFOs, syncAllLFOs } from "./lfo.js";
 import { guessIsDrumKit, parseMeter } from "./meter.js";
+import { normalizeFollow } from "./conductor.js";
+import { refreshConductorUI, setConductor } from "./conductorUI.js";
+import { refreshWeaveUI, resolveWeave, serializeWeave } from "./weaveUI.js";
 import { updatePlaitsControlsVisibility } from "./params.js";
 import { renderPatternGrid, setPatternMode } from "./patternBar.js";
 import { refreshEuclidUI, renderEuclidPanel } from "./euclid.js";
@@ -72,6 +75,8 @@ function serializeSongNow() {
     bpm: Number(document.getElementById("bpm").value),
     swing: Number(document.getElementById("swing").value),
     scale: { ...state.scale },
+    // The song's chords (conductorUI.js): written only when it has some.
+    conductor: state.conductor ? { on: state.conductor.on, chords: state.conductor.chords.map(c => ({ ...c })) } : undefined,
     activePattern: state.activePattern,
     patternMode: state.patternMode,
     patternSwitchMode: state.patternSwitchMode,
@@ -201,6 +206,10 @@ function serializeTrackFields(t) {
     // seed, so a saved song replays note for note without the notes being in
     // it (chanceGen.js). cloneChance, not a spread: `pcs` is an array.
     chance: cloneChance(t.chance),
+    // Crossed with another pattern (weaveUI.js), and what the track does with
+    // the song's chords: written only once set.
+    weave: serializeWeave(t),
+    follow: t.follow || undefined,
     lfoConfig: JSON.parse(JSON.stringify(t.lfoConfig)),
     patterns: t.patterns.map(p => ({
       steps: p.steps.slice(),
@@ -580,6 +589,8 @@ export function loadTrackFromData(t, td) {
   t.euclid = td.euclid ? { ...td.euclid } : null;
   t._euclidMod = null;                // live overrides are never saved
   t.chance = cloneChance(td.chance);
+  t.weave = null;                     // names another track: resolveWeave, once they all exist
+  t.follow = normalizeFollow(td.follow);
   t._chanceMod = null;
   t._chancePlan = null;               // built on demand; nothing to carry in
   t.arrangement = normalizeBlocks(td.arrangement);   // none, or sorted and non-overlapping
@@ -755,6 +766,8 @@ export function applySet(s) {
   if (Number.isFinite(s.bpm))   document.getElementById("bpm").value = s.bpm;
   if (Number.isFinite(s.swing)) document.getElementById("swing").value = s.swing;
   if (s.scale) { Object.assign(state.scale, s.scale); syncScaleUI(); refreshChanceScale(); }
+  state._conductHeld = null;
+  setConductor(s.conductor);
   state.activePattern = Math.max(0, Math.min(PATTERN_COUNT - 1, s.activePattern ?? 0));
   // Hoist pattern meters: prefer the new global array; otherwise salvage the
   // first track's per-pattern meter from legacy saves.
@@ -820,6 +833,7 @@ export function applySet(s) {
     const src = k >= 0 ? made[k] : null;
     t.comp.source = src && src !== t ? String(src.id) : "self";
     resolveVocoderRefs(t, td, made);
+    if (resolveWeave(t, td, made)) refreshWeaveUI(t);
     // ...and the same for each p-lock sound's own, which a locked pattern
     // would otherwise recall as an id from the session that wrote it.
     resolveSoundSources(t, made, true);
@@ -839,6 +853,7 @@ export function applySet(s) {
   // Re-populate comp-source dropdowns now that every track exists, so cross-
   // track sidechain selections from the saved set resolve to a real option.
   refreshCompSourceDropdowns();
+  refreshConductorUI();
   if (state.ready) for (const t of state.tracks) applyCompressorConfig(t);
   // MIDI access is lazy (only requested when a track uses a MIDI engine); a
   // loaded set may introduce the first MIDI track after audio init already ran.

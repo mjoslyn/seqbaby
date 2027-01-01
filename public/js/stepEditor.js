@@ -1,3 +1,4 @@
+import { renderWeavePanel } from "./weaveUI.js";
 import { FX_STAGE_LEVEL_KEY } from "./constants.js";
 import { BUNDLED_SAMPLES, GRANULAR_SAMPLES, GRANULAR_SAMPLE_BASE, SAMPLE_KIT_LABELS, bundledSampleUrl, engineByKey } from "./catalog.js";
 import { openSampleFinder } from "./main.js";
@@ -327,6 +328,16 @@ export function openChanceAsModal(t) {
     btnSel: ".track-chance",
     modalKey: "_chanceModal",
     afterMount: () => renderChancePanel(t, t._chancePanelEl),
+  });
+}
+
+export function openWeaveAsModal(t) {
+  openPanelAsModal(t, {
+    panel: t._weavePanelEl,
+    modalClass: "weave-modal",
+    btnSel: ".track-weave",
+    modalKey: "_weaveModal",
+    afterMount: () => renderWeavePanel(t),
   });
 }
 

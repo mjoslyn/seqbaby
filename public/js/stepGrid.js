@@ -1,4 +1,5 @@
-import { liveGeneratorOf, stepGateAt } from "./stepSource.js";
+import { liveGeneratorOf, stepGates } from "./stepSource.js";
+import { repaintWoven } from "./weaveUI.js";
 import { updatePatternCell } from "./patternBar.js";
 import { refreshRollIfOpen } from "./pianoRoll.js";
 import { restoreSteps, snapshotSteps } from "./rollNotes.js";
@@ -14,9 +15,10 @@ export function stepGridCols() { return window.innerWidth <= 768 ? 8 : 16; }
 
 /**
  * Render a track's step cells for the active pattern.
- * @param {Track} t
+ * @param {Track} t @param {{woven?: boolean}} [opts] `woven: false` leaves the
+ *   tracks woven with this one alone (weaveUI.js is redrawing them already)
  */
-export function renderStepGrid(t) {
+export function renderStepGrid(t, { woven = true } = {}) {
   const grid = t.el.querySelector(".sq-steps");
   const total = t.length;
   const cols = Math.min(stepGridCols(), total);
@@ -31,10 +33,10 @@ export function renderStepGrid(t) {
   // picture of what the track is doing would be a lie. It goes read-only with
   // it (see `.sq-track.is-euclid` / `.is-chance` in style.css); the pattern
   // underneath is untouched and comes straight back when live mode goes off.
-  const live = !!liveGeneratorOf(t);
+  const live = !!liveGeneratorOf(t), gateAt = stepGates(t);
   let i = 0;
   while (i < total) {
-    const gate = stepGateAt(t, i);
+    const gate = gateAt(i);
     if (gate) {
       // Drawn to the next note at most, since the grid has one cell per
       // step. The written length is left alone: a note may overlap the next
@@ -49,7 +51,7 @@ export function renderStepGrid(t) {
       while (remaining > 0) {
         const colInRow = visualIdx % cols;
         const chunkSpan = Math.min(remaining, cols - colInRow);
-        grid.appendChild(makeCell(t, i, chunkSpan, true, /* continuation */ !first, gate.vel, gate.note));
+        grid.appendChild(makeCell(t, i, chunkSpan, true, /* continuation */ !first, gate.vel, gate.note, gate.from));
         remaining -= chunkSpan;
         visualIdx += chunkSpan;
         first = false;
@@ -62,6 +64,7 @@ export function renderStepGrid(t) {
   }
   paintStepCursor(t);
   refreshRollIfOpen(t);
+  if (woven) repaintWoven(t);
 }
 
 /**
@@ -153,14 +156,15 @@ export function paintStepCursor(t) {
 }
 
 // One cell of the step grid: a hit (and the steps it holds for), or a rest.
-export function makeCell(t, idx, span, on, isContinuation = false, velOverride, noteOverride) {
+export function makeCell(t, idx, span, on, isContinuation = false, velOverride, noteOverride, from = t) {
   const cell = document.createElement("div");
   cell.className = "sq-step";
   cell.dataset.idx = String(idx);
   cell.dataset.span = String(span);
   // A generator that decides the pitch (chance.js) is what the cell has to
   // show — the note under it in the pattern is not what you are hearing.
-  const note = noteOverride ?? t.notes[idx];
+  // A weave hands over the whole pattern it made (`from`).
+  const note = noteOverride ?? from.notes[idx];
   if (on) {
     cell.classList.add("is-on");
     const vel = velOverride ?? t.velocities[idx] ?? 0.5;
@@ -179,13 +183,13 @@ export function makeCell(t, idx, span, on, isContinuation = false, velOverride, 
   if (span > 1) cell.style.setProperty("--hspan", String(span));
   if (idx % 4 === 0 && !isContinuation) cell.classList.add("is-beat");
   if (t.accents.has(idx) && !isContinuation) cell.classList.add("is-accent");
-  markNudge(cell, on && !isContinuation ? t.offsets?.[idx] : 0);
+  markNudge(cell, on && !isContinuation ? from.offsets?.[idx] : 0);
   // not under a live generator: its steps are not the written ones
-  if (on && !isContinuation && !liveGeneratorOf(t)) markTrig(cell, t.probs?.[idx], t.conds?.[idx]);
+  if (on && !isContinuation && (from !== t || !liveGeneratorOf(t))) markTrig(cell, from.probs?.[idx], from.conds?.[idx]);
   if (on && note != null && !isContinuation) {
     const label = document.createElement("span");
     label.className = "sq-step__note";
-    paintNoteLabel(label, t, idx);
+    paintNoteLabel(label, from, idx);
     cell.appendChild(label);
   }
   return cell;

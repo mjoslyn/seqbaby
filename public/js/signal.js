@@ -1,3 +1,5 @@
+import { refreshWeaveSources } from "./weaveUI.js";
+import { refreshConductorUI } from "./conductorUI.js";
 import { deferred } from "./batch.js";
 import { setCueResync, syncCue } from "./cue.js";
 import { setStatus } from "./dom.js";
@@ -1357,6 +1359,8 @@ export function refreshVocoderSourceDropdowns() {
 export function refreshCompSourceDropdowns() {
   if (deferred("sources", null, refreshCompSourceDropdowns)) return;
   refreshVocoderSourceDropdowns();
+  refreshWeaveSources();
+  refreshConductorUI();
   for (const t of state.tracks) {
     const sel = t.el?.querySelector(".sq-comp__source");
     if (!sel) continue;

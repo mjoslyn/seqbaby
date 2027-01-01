@@ -30,18 +30,26 @@
  *                               SQ_LIST_NONE takes it away, SQ_LIST_KEYS numbers the lines 1..16 for the
  *                               white keys, SQ_LIST_BUTTONS names the fourteen buttons where they are on
  *                               the panel (two more items: lines of text). cursor SQ_NONE: none
+ *   LIST_MORE  first, count, then count x (colour, length, text)   the lines of a list from `first` on (0.3),
+ *                               for a link that takes no long frames
  * FM-1 -> seqbaby, SysEx:
- *   HELLO_ACK  proto, major, minor   what this firmware speaks
+ *   HELLO_ACK  proto, major, minor   what this firmware speaks. Then, from 0.3, the link: SQ_LINK_USB or _BLE
  *   MIDI_IN    status - 128, data 1, data 2   a message from the TRS jack (0.2)
  *
- * What 0.2 added is added at the end of a frame or as a new command, both of which 0.1 passes over, so
- * the protocol number is the same and the studio drives either.
+ *   ACK        count            over Bluetooth only (0.3): that many more frames were read
+ *
+ * Over Bluetooth (0.3) the radio's queue holds 64 USB-MIDI packets, three bytes each, and drops what does not
+ * fit. So seqbaby keeps at most SQ_BLE_WINDOW packets of frames unanswered, and sends again what no ACK came
+ * for. USB wins: with seqbaby on the cable, frames over Bluetooth are not read.
+ *
+ * What 0.2 and 0.3 added is added at the end of a frame or as a new command, both of which an older one passes over, so
+ * the protocol number is the same and the studio drives any of them.
  */
 #pragma once
 
 #define SQ_PROTO      1u
 #define SQ_FW_MAJOR   0u
-#define SQ_FW_MINOR   2u
+#define SQ_FW_MINOR   3u
 
 #define SQ_ID0        0x7Du
 #define SQ_ID1        0x53u
@@ -56,6 +64,12 @@
 #define SQ_CMD_COLOUR     0x06u
 #define SQ_CMD_LIST       0x07u
 #define SQ_CMD_MIDI_IN    0x08u
+#define SQ_CMD_LIST_MORE  0x09u
+#define SQ_CMD_ACK        0x0Au
+
+#define SQ_LINK_USB   0u
+#define SQ_LINK_BLE   1u
+#define SQ_BLE_WINDOW 48u
 
 #define SQ_LEDS_BYTES 13u
 #define SQ_LEDS_MID_BYTES 6u

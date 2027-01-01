@@ -1,6 +1,6 @@
 # Rhythm and melody generators
 
-Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: the dice, euclid, chance, trig conditions and step probability.
+Part of seqbaby's engineering notes (see CLAUDE.md for the index). Covers: the dice, euclid, chance, weave, trig conditions and step probability.
 
 ## The dice (`generate.js` + `melodyGen.js`)
 
@@ -240,6 +240,31 @@ WINDOW   first step · last step
   button opens the panel as a modal.
 - The panel's picture is **pitch against time**, not a ring: there is no evenness
   to see here, and a rest, a tie and a leap all have to read at a glance.
+
+## Weave: two patterns crossed (`weave.js` + `weaveUI.js`)
+
+The button beside the chance die. A track plays its own pattern crossed with
+another track's, or with another slot of its own, and nothing is written until
+`write to pattern`. Four rules: `rhythm` (their hits, my notes), `notes` (my
+hits, their notes), `beats` and `passes` (taking turns).
+
+- **It is a generator**, so `stepSource.js` keeps it exclusive with euclid and
+  chance, and `stepGateAt(t, idx, pass)` answers for it. What differs: its gate
+  carries `from`, a whole pattern's per-step arrays, and the transport and the
+  step grid read every step field from that rather than from `t`. Ties, chords,
+  nudges and trig conditions come along.
+- The k-th hit takes the k-th note, going round, so a melody keeps its order on
+  a new rhythm. With a drum part on either side only rhythm crosses.
+- An empty other pattern leaves mine as written, and the panel says so.
+- `src` is a track id at runtime ("" for this track) and a track INDEX in a
+  session, as `comp.source` is: `resolveWeave` runs once the tracks all exist,
+  and in `mix.js`'s `refs` for a deck. `slot` -1 is whatever the other track is
+  playing, and is renumbered by `movePattern`. Removing the source switches the
+  weave off.
+- An edit of the source redraws the tracks woven with it (`repaintWoven`, from
+  `renderStepGrid`; `{woven: false}` stops two tracks woven with each other
+  from redrawing for ever).
+- Builder `setWeave`, MCP `set_weave`. Tests: `test/weave.test.js`.
 
 ## Trig conditions and step probability (`trigCond.js`)
 

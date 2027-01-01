@@ -39,6 +39,7 @@ import { setEngineKey } from "./params.js";
 import { installParamContextMenu } from "./paramMenu.js";
 import { copyPattern, openPatternMenu, renderPatternGrid, setPatternMeter, setPatternMode, syncPatternModeUI } from "./patternBar.js";
 import { attachLevelDrag, setActiveTrack } from "./render.js";
+import { initConductor } from "./conductorUI.js";
 import { initScaleUI, openChordMenu, syncChordUI } from "./scaleUI.js";
 import { inJam, jamTogglePlay } from "./jam.js";
 import { installLeaveGuard, loadShareFromUrl, onExportSet, onImportSet, onLeaveStudio, onLoadSet, onSaveSet, onShareSet, STARTER_TRACKS } from "./session.js";
@@ -1102,6 +1103,8 @@ export function init() {
   renderPatternGrid();
 
   initScaleUI();
+
+  initConductor();
 
   // starter kit — the same list newSet() rebuilds, so "new song" and a fresh
   // page load land on the same session (session.js).

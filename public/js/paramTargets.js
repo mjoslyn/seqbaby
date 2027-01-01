@@ -866,6 +866,8 @@ const PANEL_BADGES = [
     on: (t) => (t.euclid?.on ? ["live"] : []) },
   { sel: ".track-chance", panel: "_chancePanelEl", modal: "_chanceModal", noTotal: true,
     on: (t) => (t.chance?.on ? ["live"] : []) },
+  { sel: ".track-weave", panel: "_weavePanelEl", modal: "_weaveModal", noTotal: true,
+    on: (t) => (t.weave?.on ? ["live"] : []) },
   { sel: ".track-aut", noTotal: true,
     on: (t) => Object.keys(t.automation || {}).filter(k => t.automation[k]?.enabled),
     label: (k) => { const l = lfoForAuto(k); return l ? lfoLabel(l) : autoLabel(k); } },

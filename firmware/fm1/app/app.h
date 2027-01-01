@@ -17,8 +17,8 @@
 int app_sysex(const uint8_t *p, uint32_t n);
 
 /* the store: nothing of ours is kept; the panel calibration is the platform's */
-enum { OBJ_SQ, OBJ_PANEL, OBJ_NOBJ };
-#define APP_STORE_MAP {0xFC000u, 0xDC000u}
+enum { OBJ_SQ, OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };      /* (OBJ_BLE: the radio's address, the platform's too) */
+#define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u}
 
 /* the contract: the platform calls these */
 void app_init(void);
@@ -32,3 +32,5 @@ void app_say(const char *a, const char *b);
 /* the host simulator's checks (expect host, steps, head, page, knobN, slots) */
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);
+#define APP_HOST_CMD                     /* blex F0 .. F7: a frame in over Bluetooth, as the radio hands it over */
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d);

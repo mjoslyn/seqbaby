@@ -52,7 +52,8 @@ Env:
 | sounds | `search_sounds`, `add_sound_track` (a CC0 recording from freesound.org on a sampler or granular track; only with `FREESOUND_API_KEY` set) |
 | sound | `set_params`, `apply_preset`, `set_filter`, `set_eq`, `set_comp`, `set_fx`, `set_fx_chain` |
 | modulation | `add_lfo`, `remove_lfo`, `set_automation`, `remove_automation` |
-| generators | `set_euclid`, `set_chance` |
+| generators | `set_euclid`, `set_chance`, `set_weave` |
+| chords | `set_chords` |
 | code | `write_code` (Strudel code into tracks), `song_as_code` (the song back out as code, with a strudel.cc link) |
 | out | `validate_song`, `export_song`, `share_song`, `audition_song` |
 

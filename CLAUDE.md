@@ -55,8 +55,8 @@ note says "see the X section", X is a heading in one of these files.
 |---|---|
 | `docs/claude/fx.md` | the per-track chain, the rack's order, and every rack stage: bitcrush, reverb, prism, vocoder, repeat, fuzz gun, the worklet stages, NAM, the analog filter models |
 | `docs/claude/instruments.md` | voice types, the engines catalog, and every engine: ladder, oracle, aurora, hellsine, cartridge, gloss, creature, manifold, foundry, leviathan, trellis, silverbox, contagion, hexop, guitar, bass, subby, drone, vox, breath, lancet, halo, siege, squall, granular, the sampler, the sampled instruments, freesound |
-| `docs/claude/generators.md` | euclid, chance, trig conditions and step probability |
-| `docs/claude/transport-views.md` | the transport loop, clips and the arrangement, the piano roll |
+| `docs/claude/generators.md` | euclid, chance, weave, trig conditions and step probability |
+| `docs/claude/transport-views.md` | the transport loop, the song's chords (the conductor), clips and the arrangement, the piano roll |
 | `docs/claude/mix.md` | mix decks and the crossfader, the playlist and automix, the headphone cue |
 | `docs/claude/modulation.md` | the knob layer, LFOs / automation / macro pads, fx buses and sends, the master chain, p-lock |
 | `docs/claude/performance.md` | fill and mute scenes, the computer keyboard and vim mode, the FM-1 controller |
@@ -575,6 +575,13 @@ note says "see the X section", X is a heading in one of these files.
   manner of Vermona's meloDICER. `chanceGen.js` is the generator proper and has
   **no imports**, for `sessionFormat.js`'s reasons; `chance.js` is the track and
   DOM half. See the chance section below.
+- `weave.js` / `weaveUI.js`: a track's pattern crossed with another one,
+  live (their rhythm with my notes, and so on). `weave.js` is the crossing,
+  pure; `weaveUI.js` the track and its panel. See generators.md.
+- `conductor.js` / `conductorUI.js`: the song's chords, which the melodic
+  tracks follow as they play. `conductor.js` is the arithmetic, pure;
+  `conductorUI.js` the `chords` button's panel and what the transport asks.
+  See transport-views.md.
 - `melodyGen.js` — the phrase a melodic track's dice rolls (`generate.js`
   writes it): a motif, repeated, sequenced or answered, then a cadence. **No
   imports**; tested in `test/melodyGen.test.js`. See generators.md.
@@ -602,7 +609,7 @@ npm test               # node --test: the pure modules (session format, chance g
                        #   song previews, a compose turn's change summary, grid avatars, the songs and people explorers,
                        #   the Strudel bridge, the reverb, the filter models, the guitar, the contagion,
                        #   the vox and its phonetic reader, the breath, the lancet, the halo, the squall, the prism, the repeat, the fuzz gun, the throws, the worklet stages, the vocoder,
-                       #   the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold, the foundry, the leviathan, the trellis, the nam stage, the arrangement, the piano view's notes,
+                       #   the ladder, the oracle, the aurora, the hellsine, the cartridge, the gloss, the creature, the manifold, the foundry, the leviathan, the trellis, the nam stage, the arrangement, the piano view's notes, the conductor, the weave,
                        #   the data layer's access rules, auth, the Supabase importer,
                        #   the compose turn's polish pass and hearing notes, the OpenRouter client)
 npm run compose:eval   # a fixed set of compose turns, run and scored (real tokens; see the compose section)
@@ -715,7 +722,8 @@ Switching patterns = re-aliasing + re-render.
 dice button's fill level — how full `randomizeMelody` rolls; drag the dice
 up/down, or left/right for `noteLength`, painted by `paintDiceDensity`),
 `euclid {on, pulses, steps, rotate, gate, accent}` (the euclid generator; `on`
-is live mode — see below),
+is live mode — see below), `weave {on, rule, src, slot}` and `follow` (what it
+does with the song's chords),
 `sampleSpeedMode ("native"|"1xbpm"), sampleDefaults, sampleSource, slices,
 sliceOn, sliceBase, slicePlayMode, pitchLock`, sound config
 `params/filter/eq/comp/lfoConfig/fxConfig` + live handles
@@ -729,7 +737,7 @@ sliceOn, sliceBase, slicePlayMode, pitchLock`, sound config
 metronome button's fill: click volume, dragged like the dice, kept in
 localStorage rather than the song), noteColors,
 currentSetName, audioCtx, ready, masterGain, masterLimiter, masterAnalyser,
-midi, scale {active, root, mode}, activePattern (the SCENE, see the clips
+midi, scale {active, root, mode}, conductor {on, chords}, activePattern (the SCENE, see the clips
 section), patternMode ("repeat"|"chain"|"arrange"), patternSwitchMode
 ("immediate"|"finish"), queuedPattern, patternRepeats[32], patternMeters[32]
 ({num,den} time signatures), chainBarCount, arrBar / arrRecord / arrRecBar
@@ -802,7 +810,7 @@ saved)` — plus runtime slots added by the unlock architecture
   place the dispatch lives, or the second one has to import the first.
 - **`engineData.js`, `soundDefaults.js`, `theoryData.js`, `constants.js`,
   `chanceGen.js`, `melodyGen.js`, `sessionFormat.js`, `historyStore.js`, `songBuilder.js`,
-  `miniNotation.js`, `strudel.js`, `arrangement.js`, `mixPlan.js`, `songThumb.js`, `patternPicture.js`, `rollNotes.js`, `eqDraw.js` and `voxPhonetic.js` must stay importable from Node** — no DOM, no Tone, no `window`. The tests
+  `miniNotation.js`, `strudel.js`, `arrangement.js`, `mixPlan.js`, `songThumb.js`, `patternPicture.js`, `rollNotes.js`, `eqDraw.js`, `conductor.js`, `weave.js` and `voxPhonetic.js` must stay importable from Node** — no DOM, no Tone, no `window`. The tests
   and the MCP server run them; an import of state.js or catalog.js in any of
   them breaks `npm test` at load, which is the guard.
 - **React must never re-set the studio's `innerHTML`** (`app/StudioBody.tsx`).
@@ -956,7 +964,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 135 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 139 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.

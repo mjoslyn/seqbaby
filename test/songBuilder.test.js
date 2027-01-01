@@ -630,3 +630,24 @@ test("a step the section never reaches is refused, and a refused edit extends no
   sb.setStep(t, 0, { step: 40, on: true });
   assert.equal(t.tracks[0].patterns[0].steps.length, 48);
 });
+
+test("the chords and the weave: set by name, and a removed track's index goes", () => {
+  const song = sb.newSong({ bpm: 120 });
+  sb.setScale(song, { root: "A", mode: "minor" });
+  for (const engine of ["808 kick", "subby", "poly saw"]) { try { sb.addTrack(song, { engine, name: engine }); } catch { sb.addTrack(song, { engine: "dm:subby", name: engine }); } }
+  assert.equal(sb.setConductor(song, { chords: ["Am", "F", { name: "E7", beats: 8 }] }).chords, "Am x4 | F x4 | E7 x8");
+  assert.deepEqual(song.conductor.chords.map(c => c.root), [0, 8, 7]);
+  assert.throws(() => sb.setConductor(song, { chords: ["H"] }), /not a chord/);
+  sb.setEuclid(song, 1, { pulses: 3, steps: 8 });
+  sb.setWeave(song, 1, { with: 0, rule: "rhythm" });
+  sb.setWeave(song, 2, { with: 1, rule: "notes" });
+  assert.equal(song.tracks[1].euclid.on, false);
+  assert.throws(() => sb.setWeave(song, 0, { with: 0 }), /needs/);
+  sb.setFollow(song, 1, "root");
+  sb.removeTrack(song, 0);
+  assert.equal(song.tracks[0].weave, undefined);
+  assert.equal(song.tracks[1].weave.withIndex, 0);
+  assert.ok(sb.validate(song).ok);
+  assert.equal(sb.setConductor(song, null), null);
+  assert.equal(song.conductor, undefined);
+});

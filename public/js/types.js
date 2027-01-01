@@ -211,6 +211,12 @@
  *   The euclid generator (euclid.js). `on` is live mode: the transport
  *   generates this track's rhythm instead of reading its written steps.
  *   Modulated values are live-only, in `_euclidMod`.
+ * @property {?{on: boolean, rule: "rhythm"|"notes"|"beats"|"passes", src: string, slot: number}} [weave]
+ *   The pattern crossed live with another (weave.js / weaveUI.js): `src` the
+ *   other track's id, "" its own bank; `slot` -1 whatever it is playing. In a
+ *   session the track is an index, `withIndex`. Exclusive with the generators.
+ * @property {?("move"|"chord"|"root"|"off")} [follow]
+ *   What the track does with the song's chords (conductorUI.js), null its default.
  * @property {?import("./chanceGen.js").ChanceConfig} [chance]
  *   The chance generator (chance.js / chanceGen.js). `on` is live mode, and it
  *   replaces the PITCH as well as the rhythm — a track has one rhythm source,

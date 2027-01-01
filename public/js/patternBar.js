@@ -111,6 +111,7 @@ export function movePattern(from, at) {
     t._patternIdx = renumber(trackSlot(t));
     t._queuedSlot = renumber(t._queuedSlot);
     if (t.arrangement?.length) t.arrangement = remapSlots(t.arrangement, order);
+    if (t.weave?.slot >= 0) t.weave.slot = renumber(t.weave.slot);
   }
   state.patternMeters = pick(state.patternMeters, (m) => ({ num: m.num, den: m.den }));
   state.patternRepeats = pick(state.patternRepeats);

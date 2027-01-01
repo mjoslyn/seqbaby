@@ -625,6 +625,16 @@ export function kbdNoteDown(k, midi, vel) {
   pressNote(k, midi);
 }
 
+/** Hear notes on a track for a moment: nothing is held, captured or recorded. */
+export async function hearNotes(t, notes, dur = 0.6, vel = 0.7) {
+  await ensureAudio();
+  if (!t?.voice || t.muted || !state.audioCtx) return;
+  wakeMasterBus();
+  holdNoiseBed(t, dur);
+  const at = state.audioCtx.currentTime + 0.01;
+  for (const n of t.voice.poly ? notes : notes.slice(0, 1)) { try { t.voice.hit(n, at, dur, vel, hitOptsFor(t)); } catch (e) { console.warn("hear", e); } }
+}
+
 /** The key `id` of kbdNoteDown was let go. */
 export function kbdNoteUp(k) {
   releaseNote(k);

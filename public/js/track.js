@@ -8,6 +8,7 @@ import { renderPatternGrid } from "./patternBar.js";
 import { refreshAutIfOpen, refreshRollIfOpen } from "./pianoRoll.js";
 import { renderEuclidPanel } from "./euclid.js";
 import { renderChancePanel } from "./chance.js";
+import { refreshWeaveUI } from "./weaveUI.js";
 import { applyBusMute, placeBusesLast, renderTrack } from "./render.js";
 import { flushPatternSound, recallPatternSound, refreshPatternSoundUI } from "./patternSound.js";
 import { applySet, loadTrackFromData, migrateTrackData, serializeTrack, trackShellFor } from "./session.js";
@@ -71,6 +72,8 @@ export function createTrack({ name, engineKey, length = totalSteps(), params = n
     // modulated values live in t._chanceMod and are never stored either. A
     // track's rhythm comes from one generator at a time — stepSource.js.
     chance: null,
+    weave: null,                // crossed with another pattern (weaveUI.js)
+    follow: null,               // what it does with the song's chords (conductorUI.js); null its default
     speed: 1,
     // A track added mid-play joins on the step everyone else is on, not at 0:
     // the ticks since every count last started (clips.js, seedFromTransport),
@@ -181,6 +184,8 @@ export function duplicateTrack(src) {
   dup.comp.source = src.comp?.source ?? "self";
   dup.vocSrc = src.vocSrc || "";
   dup.vocHide = !!src.vocHide;
+  dup.weave = src.weave ? { ...src.weave } : null;
+  if (dup.weave) refreshWeaveUI(dup);
 
   // On the pattern its source is on, which a launched clip may have put off
   // the scene (the loader put it on the scene); stopped if its source is.
@@ -319,6 +324,7 @@ export function removeTrack(t) {
   if (t._trackMenuModal) t._trackMenuModal.close();
   if (t._euclidModal) t._euclidModal.close();
   if (t._chanceModal) t._chanceModal.close();
+  if (t._weaveModal) t._weaveModal.close();
   disposeLFOs(t);
   if (t.voice) t.voice.dispose();
   if (t.fxRack) t.fxRack.dispose();

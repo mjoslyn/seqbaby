@@ -20,6 +20,8 @@
 #define KEY_VEL_DEF 100u
 #define PRESS_MS        12u              /* the pressure: a look this often, and a change this big */
 #define PRESS_STEP      3
+#define PRESS_BLE_MS    30u              /* and over Bluetooth, where there is less room */
+#define PRESS_BLE_ROOM  32u
 #define JACK_N          64u              /* the TRS jack's messages on their way from the render to the main loop */
 #define MASTER_WIN      8
 #define MASTER_DEADBAND 24               /* raw counts of 4096: a still hand sends nothing */
@@ -40,6 +42,7 @@ static struct {
     int      on;                         /* a HELLO came inside the timeout */
     uint32_t at;                         /* when the last frame of ours came */
     uint32_t session;                    /* the USB connection it came on */
+    int      ble;                        /* or it came over Bluetooth */
     uint32_t btn, keys, dbtn, dkeys, mbtn, mkeys;   /* the lights: lit, dim, between */
     char     text[SQ_NSLOT][SQ_TEXT_MAX + 1u];
     uint8_t  col[SQ_NSLOT];
@@ -58,15 +61,43 @@ static struct {
     uint32_t q[JACK_N];
 } jack;
 
+/* frames over Bluetooth: the render puts a whole one in, F7 and all, the main loop takes it */
+#define BT_N 1024u
+static struct {
+    volatile uint32_t w, r;
+    uint32_t at;                         /* where the one coming in has got to; w moves when it is whole */
+    int      open;
+    uint8_t  q[BT_N];
+} bt;
+
 /* the screen's bands: each drawn again when what it shows changed */
 enum { R_HEAD, R_STATE, R_KNOB_A, R_KNOB_B, R_STEPS, R_FOOT, R_LIST, R_N };
 #define R_ALL ((1u << R_N) - 1u)
 static uint32_t dirty;
 
 /* ------------------------------------------------------------- panel -> out --- */
+/* Where seqbaby is; with none there, whoever listens. */
+static uint32_t host_link(void) { return !host.on ? TO_USB | TO_BLE : host.ble ? TO_BLE : TO_USB; }
+
 static void out3(uint32_t st, uint32_t d1, uint32_t d2)
 {
-    plat_midi_send(0x03u | st << 8 | d1 << 16 | d2 << 24, TO_USB);
+    plat_midi_send(0x03u | st << 8 | d1 << 16 | d2 << 24, host_link());
+}
+
+/* A frame to seqbaby, F0 .. F7, on the link it is on. Over Bluetooth a SysEx goes as USB-MIDI packets, three
+ * bytes each, the last one saying how many it has. Main loop. */
+static void reply(const uint8_t *f, uint32_t n)
+{
+    uint32_t i;
+    if (!host.ble) {
+        plat_sysex_send(f, n);
+        return;
+    }
+    for (i = 0; i < n; i += 3u) {
+        uint32_t left = n - i, cin = left > 3u ? 4u : 4u + left;
+        plat_midi_send(cin | (uint32_t)f[i] << 8 | (left > 1u ? (uint32_t)f[i + 1u] << 16 : 0u)
+                       | (left > 2u ? (uint32_t)f[i + 2u] << 24 : 0u), TO_BLE);
+    }
 }
 
 static void scan_keys(void)
@@ -91,8 +122,10 @@ static void scan_keys(void)
 static void scan_pressure(void)
 {
     uint32_t i, now = plat_ms();
-    if (!ctl.keys || now - ctl.press_at < PRESS_MS)
+    if (!ctl.keys || now - ctl.press_at < (host.on && host.ble ? PRESS_BLE_MS : PRESS_MS))
         return;
+    if (host.on && host.ble && plat_midi_out_room(TO_BLE) < PRESS_BLE_ROOM)
+        return;                          /* the notes go first */
     ctl.press_at = now;
     for (i = 0; i < NKEYS; i++) {
         int32_t v, d;
@@ -210,28 +243,50 @@ static void host_reset(void)
     host.head = host.page = SQ_NONE;
 }
 
-/* A frame from the computer, the bytes between F0 and F7. 1: ours. Main loop. */
-int app_sysex(const uint8_t *p, uint32_t n)
+/* The lines of a list in a frame, from line `first` on. Where the list ends. */
+static uint32_t list_lines(const uint8_t *b, uint32_t n, uint32_t at, uint32_t first, uint32_t cnt)
 {
-    static const uint8_t ack[] = {0xF0u, SQ_ID0, SQ_ID1, SQ_ID2, SQ_CMD_HELLO_ACK,
-                                  SQ_PROTO, SQ_FW_MAJOR, SQ_FW_MINOR, 0xF7u};
+    uint32_t i;
+    for (i = first; i < first + cnt && i < SQ_LIST_MAX && at + 2u <= n; i++) {
+        uint32_t len = b[at + 1u], k;
+        if (at + 2u + len > n)
+            break;
+        host.icol[i] = b[at] < SQ_NCOL ? b[at] : SQ_COL_GRAY;
+        for (k = 0; k < len && k < SQ_LIST_TEXT; k++)
+            host.item[i][k] = screen_char(b[at + 2u + k]);
+        host.item[i][k] = 0;
+        at += 2u + len;
+    }
+    return i;
+}
+
+/* A frame from the computer, the bytes between F0 and F7. 1: ours. Main loop. */
+static int frame(const uint8_t *p, uint32_t n, int ble)
+{
     const uint8_t *b;
     uint32_t i;
     if (n < 4u || p[0] != SQ_ID0 || p[1] != SQ_ID1 || p[2] != SQ_ID2)
         return 0;
     b = p + 4;
     n -= 4u;
-    if (!host.on || host.session != plat_usb_session()) {
+    if (ble && host.on && !host.ble)
+        return 1;                        /* seqbaby is on the cable */
+    if (!host.on || host.ble != ble || (!ble && host.session != plat_usb_session())) {
         host_reset();                    /* a new seqbaby: nothing of the last one's stays */
         host.on = 1;
+        host.ble = ble;
         host.session = plat_usb_session();
         dirty = R_ALL;
     }
     host.at = plat_ms();
     switch (p[3]) {
     case SQ_CMD_HELLO:
-        plat_sysex_send(ack, sizeof ack);
+    {
+        uint8_t ack[] = {0xF0u, SQ_ID0, SQ_ID1, SQ_ID2, SQ_CMD_HELLO_ACK, SQ_PROTO, SQ_FW_MAJOR, SQ_FW_MINOR,
+                         (uint8_t)(ble ? SQ_LINK_BLE : SQ_LINK_USB), 0xF7u};
+        reply(ack, sizeof ack);
         break;
+    }
     case SQ_CMD_LEDS:
         if (n < SQ_LEDS_BYTES)
             break;
@@ -291,32 +346,77 @@ int app_sysex(const uint8_t *p, uint32_t n)
         dirty |= 1u << R_HEAD | 1u << R_STEPS | 1u << R_LIST;
         break;
     case SQ_CMD_LIST: {
-        uint32_t cnt, at = 3u, was = host.list;
+        uint32_t was = host.list;
         if (n < 3u)
             break;
         host.list = b[0] <= SQ_LIST_BUTTONS ? b[0] : SQ_LIST_NONE;
         host.cursor = b[1];
-        cnt = b[2] > SQ_LIST_MAX ? SQ_LIST_MAX : b[2];
-        for (i = 0; i < cnt && at + 2u <= n; i++) {
-            uint32_t len = b[at + 1u], k;
-            if (at + 2u + len > n)
-                break;
-            host.icol[i] = b[at] < SQ_NCOL ? b[at] : SQ_COL_GRAY;
-            for (k = 0; k < len && k < SQ_LIST_TEXT; k++)
-                host.item[i][k] = screen_char(b[at + 2u + k]);
-            host.item[i][k] = 0;
-            at += 2u + len;
-        }
-        host.nlist = (uint8_t)i;
+        host.nlist = (uint8_t)list_lines(b, n, 3u, 0u, b[2]);
         dirty |= 1u << R_LIST;
         if (was && !host.list)           /* what it covered */
             dirty |= 1u << R_KNOB_A | 1u << R_KNOB_B | 1u << R_STEPS;
         break;
     }
+    case SQ_CMD_LIST_MORE:
+        if (n < 2u || b[0] != host.nlist)   /* only what comes next: a gap would show an old line */
+            break;
+        host.nlist = (uint8_t)list_lines(b, n, 2u, b[0], b[1]);
+        dirty |= 1u << R_LIST;
+        break;
     default:
         break;
     }
     return 1;
+}
+
+int app_sysex(const uint8_t *p, uint32_t n) { return frame(p, n, 0); }
+
+/* A SysEx packet from the computer over Bluetooth: its bytes onto the frame coming in. In the render. */
+static void ble_packet(uint32_t pkt)
+{
+    uint32_t cin = pkt & 0xFu, n = cin == 4u || cin == 7u ? 3u : cin == 5u ? 1u : 2u, i;
+    for (i = 0; i < n; i++) {
+        uint8_t c = (uint8_t)(pkt >> (8u + 8u * i));
+        if (c == 0xF0u) {
+            bt.at = bt.w;
+            bt.open = 1;
+            continue;
+        }
+        if (!bt.open)
+            continue;
+        if ((c >= 0x80u && c != 0xF7u) || (bt.at + 1u) % BT_N == bt.r) {
+            bt.open = 0;                 /* cut short, or no room: dropped whole, and sent again for want of an ACK */
+            continue;
+        }
+        bt.q[bt.at] = c;
+        bt.at = (bt.at + 1u) % BT_N;
+        if (c == 0xF7u) {
+            bt.open = 0;
+            bt.w = bt.at;
+        }
+    }
+}
+
+/* Main loop: the frames that came over Bluetooth, and an answer for how many were read. */
+static void ble_frames(void)
+{
+    static uint8_t f[512];
+    uint32_t n = 0, done = 0, w = bt.w;
+    while (bt.r != w) {
+        uint8_t c = bt.q[bt.r];
+        bt.r = (bt.r + 1u) % BT_N;
+        if (c != 0xF7u) {
+            if (n < sizeof f) f[n++] = c;
+            continue;
+        }
+        frame(f, n, 1);
+        n = 0;
+        done++;
+    }
+    if (done && host.on && host.ble) {
+        uint8_t a[] = {0xF0u, SQ_ID0, SQ_ID1, SQ_ID2, SQ_CMD_ACK, (uint8_t)(done > 127u ? 127u : done), 0xF7u};
+        reply(a, sizeof a);
+    }
 }
 
 /* Notes and CCs from the computer mean nothing here; the ring is still drained
@@ -328,10 +428,12 @@ static void midi_in(void)
     int port;
     while (plat_midi_in(&pkt, &port)) {
         uint32_t st = pkt >> 8 & 0xFFu, next = (jack.w + 1u) % JACK_N;
+        if (port == PORT_BLE && (pkt & 0xFu) >= 4u && (pkt & 0xFu) <= 7u)
+            ble_packet(pkt);
         if (port != PORT_TRS || st < 0x80u || st >= 0xF0u)
             continue;                    /* no clock, no SysEx */
         if (!host.on)
-            plat_midi_send(pkt, TO_USB);
+            plat_midi_send(pkt, TO_USB | TO_BLE);
         else if (next != jack.r) {
             jack.q[jack.w] = pkt;
             jack.w = next;
@@ -343,18 +445,18 @@ static void midi_in(void)
  * there is no room for waits for the next pass. */
 static void jack_out(void)
 {
-    while (jack.r != jack.w && plat_sysex_room() >= 16u) {
+    while (jack.r != jack.w && (host.ble ? plat_midi_out_room(TO_BLE) >= 8u : plat_sysex_room() >= 16u)) {
         uint32_t pkt = jack.q[jack.r];
         uint8_t f[] = {0xF0u, SQ_ID0, SQ_ID1, SQ_ID2, SQ_CMD_MIDI_IN, (uint8_t)(pkt >> 8 & 0x7Fu),
                        (uint8_t)(pkt >> 16 & 0x7Fu), (uint8_t)(pkt >> 24 & 0x7Fu), 0xF7u};
         jack.r = (jack.r + 1u) % JACK_N;
-        plat_sysex_send(f, sizeof f);
+        reply(f, sizeof f);
     }
 }
 
 static void host_watch(void)
 {
-    if (host.on && (plat_ms() - host.at > SQ_HOST_TIMEOUT_MS || host.session != plat_usb_session())) {
+    if (host.on && (plat_ms() - host.at > SQ_HOST_TIMEOUT_MS || (host.ble ? !plat_ble_connected() : host.session != plat_usb_session()))) {
         host.on = 0;
         dirty = R_ALL;
     }
@@ -546,24 +648,33 @@ static void draw_list_buttons(void)
     }
 }
 
+/* the links, as the idle screen says them: a change redraws it */
+static uint32_t links(void)
+{
+    return (plat_usb_session() ? 1u : 0u) | (uint32_t)plat_ble_state() << 1 | (plat_ble_connected() ? 8u : 0u);
+}
+
 static void draw_idle(void)
 {
+    int ble = plat_ble_state();
     lcd_fill(0, 0, 240, 240, C_BLACK);
     draw_text_box(0, 60, 240, &FONT_B, APP_NAME, C_HI, 1);
     draw_text_box(0, 110, 240, &FONT_XS, "OPEN THE STUDIO IN CHROME", C_GRAY, 1);
     draw_text_box(0, 128, 240, &FONT_XS, "AND PRESS FM-1", C_GRAY, 1);
-    draw_text_box(0, 200, 240, &FONT_XS, plat_usb_session() ? "USB CONNECTED" : "NO USB", C_DIM, 1);
+    draw_text_box(0, 182, 240, &FONT_XS, plat_usb_session() ? "USB CONNECTED" : "NO USB", C_DIM, 1);
+    draw_text_box(0, 200, 240, &FONT_XS, plat_ble_connected() ? "BLUETOOTH CONNECTED" : ble == BLE_READY ? "BLUETOOTH READY"
+                  : ble == BLE_STARTING ? "BLUETOOTH STARTING" : "NO BLUETOOTH", C_DIM, 1);
 }
 
 static void draw(void)
 {
     uint32_t d = dirty, e;
     static int was_on = -1;
-    static uint32_t was_usb;
+    static uint32_t was_links;
     if (!host.on) {
-        if (d || was_on != 0 || was_usb != plat_usb_session()) {
+        if (d || was_on != 0 || was_links != links()) {
             was_on = 0;
-            was_usb = plat_usb_session();
+            was_links = links();
             dirty = 0;
             draw_idle();
         }
@@ -678,6 +789,7 @@ static void input(void)
 void app_frame(void)
 {
     input();
+    ble_frames();
     scan_master();
     draw();
 }
@@ -707,7 +819,29 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "list")) *got = host.list;
     else if (!strcmp(what, "nlist")) *got = host.nlist;
     else if (!strcmp(what, "mark0")) *got = host.mark[0];
+    else if (!strcmp(what, "over_ble")) *got = host.on && host.ble;
     else return 0;
+    return 1;
+}
+
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
+{
+    const char *s = plat_host_line;
+    uint32_t pkt = 0, n = 0, v;
+    int at;
+    (void)a; (void)b; (void)c; (void)d;
+    if (strcmp(cmd, "blex"))
+        return 0;
+    while (*s == ' ') s++;
+    s += 4;
+    while (sscanf(s, "%2x%n", &v, &at) == 1) {
+        s += at;
+        pkt |= v << (8u + 8u * n++);
+        if (n == 3u || v == 0xF7u) {
+            ble_packet(pkt | (v == 0xF7u ? 4u + n : 4u));
+            pkt = n = 0;
+        }
+    }
     return 1;
 }
 #endif

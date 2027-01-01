@@ -80,6 +80,7 @@ function controlClassForPath(path) {
     case "comp":   return key ? (key === "source" ? "sq-comp__source" : `comp-${key}`) : null;
     case "euclid": return key ? `p-euc${key}` : null;
     case "chance": return key ? `p-chn${key}` : null;
+    case "weave": return "track-weave";
     case "fxConfig": {
       // A stage's own controls only: an instance ("delay#2") has no class of
       // its own to find, and the chain order is not a control.

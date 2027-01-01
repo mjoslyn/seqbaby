@@ -1,0 +1,71 @@
+# seqbaby over Bluetooth (0.3): frames in as the radio hands them over (blex), answers out as USB-MIDI packets.
+wait 4000
+ble connect
+wait 30
+
+# alone, a key goes to whoever listens
+key 4 down
+wait 60
+expect_out BLE 90 39 64
+key 4 up
+wait 30
+
+# hello, answered with the link (1), and what was read counted
+blex F0 7D 53 51 00 F7
+wait 60
+expect host 1
+expect over_ble 1
+expect_out BLE F0 7D 53
+expect_out BLE 51 01 01
+expect_out BLE 00 03 01
+expect_out BLE 51 0A 01
+
+# now only there
+key 5 down
+wait 60
+expect_out BLE 90 3A 64
+expect_no_out USB 90 3A 64
+key 5 up
+
+# several frames at once, counted together
+blex F0 7D 53 51 03 00 04 41 42 43 F7
+blex F0 7D 53 51 04 14 7F 1E 46 2D 7F 14 50 F7
+blex F0 7D 53 51 02 01 00 00 00 00 00 00 00 00 00 00 00 00 04 00 01 00 00 20 F7
+wait 60
+expect title_len 3
+expect knob7 80
+expect led_btn 1
+expect_out BLE 51 0A 03
+
+# a list in two frames, and one that skips a line: not taken
+blex F0 7D 53 51 07 01 00 02 03 02 41 42 03 02 43 44 F7
+blex F0 7D 53 51 09 02 01 03 03 45 46 47 F7
+wait 60
+expect nlist 3
+blex F0 7D 53 51 09 05 01 03 01 48 F7
+wait 60
+expect nlist 3
+blex F0 7D 53 51 07 00 7F 00 F7
+
+# a frame cut short by another is dropped, the next one is read
+blex F0 7D 53 51 03 00 04 41
+blex F0 7D 53 51 03 00 04 41 42 F7
+wait 60
+expect title_len 2
+
+# the link gone: the panel is its own at once
+ble disconnect
+wait 60
+expect host 0
+wait 60
+shot ble_idle.png
+
+# the cable wins: with seqbaby there, Bluetooth's frames are not read
+ble connect
+sysex F0 7D 53 51 00 F7
+wait 60
+expect over_ble 0
+expect host 1
+blex F0 7D 53 51 03 00 04 41 42 43 44 F7
+wait 60
+expect title_len 0

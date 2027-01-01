@@ -6,6 +6,7 @@ import { engineByKey } from "./catalog.js";
 import { setStatus } from "./dom.js";
 import { euclidFallbackNote } from "./euclid.js";
 import { liveGeneratorOf, stepGateAt } from "./stepSource.js";
+import { conductNotes, holdChord } from "./conductorUI.js";
 import { stepFires } from "./trigCond.js";
 import { initMasterChain } from "./master.js";
 import { loadBassWorklet } from "./bass.js";
@@ -467,6 +468,7 @@ export async function stopPlayback() {
   // voice *releases* it, and a long-release patch would then fade back in
   // over the top of the silence you just asked for.
   silenceAllVoices();
+  holdChord(null);
   for (const t of state.tracks) t.fxRack?.clockStop();
   // The lanes let go: each field one wrote goes back to its knob (automation.js).
   for (const t of state.tracks) restoreLaneBases(t);
@@ -698,14 +700,20 @@ export async function startPlayback(opts = {}) {
         // chords, arps, ratchets and nudges below all still come from the
         // pattern; the dice replaces the pitch and the ratchet too, and says so
         // by handing them back on the gate.
-        const gate = stepGateAt(t, idx);
+        const pass = Math.floor(count / t.length);
+        const gate = stepGateAt(t, idx, pass);
+        // A weave taking turns shows the turn it is on.
+        if (idx === 0 && t.weave?.on && t.weave.rule === "passes") scheduleAtAudible(() => { if (state.playing) renderStepGrid(t); }, stepTime, lat);
         if (isBus || !gate) { slot++; continue; }
+        // Where the step's own fields are read: the track, or the pattern a
+        // weave made (weaveUI.js), which has them all.
+        const p = gate.from || t;
         // A written step may be withheld: its probability and trig condition
         // (trigCond.js), counted in passes of the pattern since the track's
         // count last started. A generator's steps are its own decisions and
         // are left alone. The lane and the playhead above ran regardless.
-        if (!liveGeneratorOf(t) && ((t.probs?.[idx] ?? 1) < 1 || t.conds?.[idx])
-          && !stepFires({ prob: t.probs?.[idx], cond: t.conds?.[idx], pass: Math.floor(count / t.length), fill: state.fill, seed: t.id | 0, step: idx })) {
+        if ((gate.from || !liveGeneratorOf(t)) && ((p.probs?.[idx] ?? 1) < 1 || p.conds?.[idx])
+          && !stepFires({ prob: p.probs?.[idx], cond: p.conds?.[idx], pass, fill: state.fill, seed: t.id | 0, step: idx })) {
           slot++; continue;
         }
         t._seqHeld = true;
@@ -714,7 +722,7 @@ export async function startPlayback(opts = {}) {
         const span = gate.span;
         // A syllable written on the step (vox.js sings it in place of the
         // lyric's next one); "" lets the lyric go on.
-        const word = t.words?.[idx] || "";
+        const word = p.words?.[idx] || "";
         // A note lasts its written step length. Voices that honor `duration`
         // (Plaits, samples, melodic synths) follow it; drum-synth recipes with
         // fixed envelopes don't.
@@ -731,19 +739,19 @@ export async function startPlayback(opts = {}) {
         // on claiming them (chance.js has the button that meets them properly).
         const root = gate.note != null
           ? gate.note
-          : noteForStep(t, idx, t.euclid?.on ? euclidFallbackNote(t) : undefined);
+          : noteForStep(t, idx, t.euclid?.on ? euclidFallbackNote(t) : undefined, p);
         const vel = gate.vel;
-        const chord = t.chords[idx] || "";
-        const arp = !!(t.arps && t.arps[idx]);
-        const cpx = (t.complexities && t.complexities[idx]) || 0;
+        const chord = p.chords[idx] || "";
+        const arp = !!(p.arps && p.arps[idx]);
+        const cpx = (p.complexities && p.complexities[idx]) || 0;
         let notes = chord ? chordNotes(root, chord) : [root];
         if (chord && cpx) notes = invertChord(notes, cpx);
         const chordCount = notes.length;
         // Polyphonic extras (from the piano roll) stack on top of the chord/root.
-        // Per-extra length comes from t.extraLengths; falls back to the anchor's
+        // Per-extra length comes from p.extraLengths; falls back to the anchor's
         // length so the simple "all the same length" stack still works.
-        const extras = t.extraNotes && t.extraNotes[idx];
-        const extraLens = t.extraLengths && t.extraLengths[idx];
+        const extras = p.extraNotes && p.extraNotes[idx];
+        const extraLens = p.extraLengths && p.extraLengths[idx];
         const extraDurs = [];
         if (Array.isArray(extras) && extras.length) {
           for (let e = 0; e < extras.length; e++) {
@@ -753,6 +761,8 @@ export async function startPlayback(opts = {}) {
           }
           notes = [...notes, ...extras];
         }
+        // The song's chords (conductorUI.js), last: what is written is what is moved.
+        notes = conductNotes(t, notes);
         const list = (t.voice.poly && !arp) ? notes : (arp ? notes : [notes[0]]);
         const durationFor = (i) => i < chordCount ? duration : (extraDurs[i - chordCount] ?? duration);
         // Sample-based voices play longer than the step; extend the envelope sustain
@@ -764,10 +774,10 @@ export async function startPlayback(opts = {}) {
         try { fireFilterEnv(t, hitTime, envDur); } catch (e) { console.warn(e); }
         if (arp && notes.length > 1) {
           // classic arpeggiator: rate (beats per note) × range (octaves) × direction
-          const rateBeats = t.arpRates?.[idx] ?? 0.25;
+          const rateBeats = p.arpRates?.[idx] ?? 0.25;
           const rateSec = Math.max(0.02, rateBeats * (60 / currentBpm()));
-          const range = Math.max(1, Math.min(4, t.arpRanges?.[idx] ?? 1));
-          const dir = t.arpDirs?.[idx] ?? "up";
+          const range = Math.max(1, Math.min(4, p.arpRanges?.[idx] ?? 1));
+          const dir = p.arpDirs?.[idx] ?? "up";
           let expanded = [];
           for (let o = 0; o < range; o++) for (const n of notes) expanded.push(n + o * 12);
           let seq;
@@ -820,10 +830,10 @@ export async function startPlayback(opts = {}) {
                 pitchLocked: t.pitchLock !== false,
                 pitchShift: samplePitchMode(t) === "shift",
               };
-          const ratchet = Math.max(1, Math.min(8, Math.round(gate.ratchet ?? t.ratchets?.[idx] ?? 1)));
+          const ratchet = Math.max(1, Math.min(8, Math.round(gate.ratchet ?? p.ratchets?.[idx] ?? 1)));
           // A strum spreads the stack in time, each note starting later and
           // all of them ending where the block chord would have.
-          const strum = strumOffsets(list, t.strums?.[idx], ratchet > 1 && !chord ? duration / ratchet : duration);
+          const strum = strumOffsets(list, p.strums?.[idx], ratchet > 1 && !chord ? duration / ratchet : duration);
           // the vocoder's carrier takes the step's notes (FXRack.notes)
           t.fxRack?.notes(list, hitTime);
           if (ratchet > 1 && !chord) {
@@ -983,11 +993,13 @@ export async function togglePlay() {
 
 /**
  * The effective MIDI note a step will play (respecting drum-kit defaults).
- * @param {Track} t @param {number} idx @returns {number}
+ * @param {Track} t @param {number} idx
+ * @param {number} [fallback] @param {Record<string, any[]>} [from] the pattern to read, a weave's when it has one
+ * @returns {number}
  */
-export function noteForStep(t, idx, fallback) {
+export function noteForStep(t, idx, fallback, from = t) {
   const dflt = fallback ?? engineByKey(t.engineKey)?.defaultNote ?? 60;
-  const raw = t.notes[idx];
+  const raw = from.notes[idx];
   let n;
   if (typeof raw === "number" && Number.isFinite(raw)) n = raw;
   else if (typeof raw === "string") { const m = nameToMidi(raw); n = m != null ? m : dflt; }

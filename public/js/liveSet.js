@@ -38,6 +38,9 @@ import { PATTERN_COUNT } from "./constants.js";
 import { normalizeBlocks } from "./arrangement.js";
 import { announceClips, seedFromTransport } from "./clips.js";
 import { chanceSansThrows, keepThrows } from "./chanceGen.js";
+import { normalizeFollow } from "./conductor.js";
+import { refreshConductorUI, setConductor } from "./conductorUI.js";
+import { refreshWeaveUI, resolveWeave } from "./weaveUI.js";
 import { cloneChance, refreshChanceScale, refreshChanceUI, renderChancePanel } from "./chance.js";
 import { setStatus } from "./dom.js";
 import { refreshEuclidUI, renderEuclidPanel } from "./euclid.js";
@@ -111,6 +114,7 @@ export function applyGlobalsInPlace(cur, target, { pads = true, order = state.tr
     refreshChanceScale();
     syncScaleUI();
   }
+  if (!sameTree(cur.conductor ?? null, target.conductor ?? null)) setConductor(target.conductor);
   if (cur.patternMode !== target.patternMode) setPatternMode(target.patternMode);
   if (cur.patternSwitchMode !== target.patternSwitchMode) {
     state.patternSwitchMode = target.patternSwitchMode === "finish" ? "finish" : "immediate";
@@ -264,6 +268,7 @@ export function applyTrackInPlace(t, a, b, resolveTrack = (i) => state.tracks[i]
     keepThrows(t.chance, b.chance);
     renderChancePanel(t);
   }
+  if ((a.follow ?? null) !== (b.follow ?? null)) { t.follow = normalizeFollow(b.follow); refreshConductorUI(); }
   if (!sameTree(a.baseSound, b.baseSound)) t.baseSound = deepCopy(b.baseSound);
   // The arrangement is plain data: no voice, graph or DOM hangs off it. In
   // arrange mode the next bar line reads the new blocks; the views repaint now.
@@ -494,6 +499,7 @@ export function mergeSet(s, scope = null) {
     t.out = bus && bus !== t && bus.engineKey === "bus" ? String(bus.id) : "master";
     t.sends = resolveSends(td.sends, made, t);
     resolveVocoderRefs(t, td, made);
+    if (resolveWeave(t, td, made)) refreshWeaveUI(t);
     // The p-lock sounds' sidechain sources carry indices into the incoming
     // session too, on every track (a kept track's were copied in whole).
     resolveSoundSources(t, made);

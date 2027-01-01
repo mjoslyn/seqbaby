@@ -76,6 +76,30 @@ select is about to open (pointerdown / focus / keydown) and on the session
 events, grouped by deck while a mix is loaded. Focus is not the song's:
 nothing is saved, undone or shared.
 
+## The song's chords (`conductor.js` + `conductorUI.js`)
+
+The note row's `chords` button: a progression of up to 16 chords, each some
+beats long, which the melodic tracks follow. Parts are written against the
+key's home chord and moved as they play (`conductNotes`, called by the
+transport after a step's notes are gathered); the steps stay as written.
+
+- `state.conductor` is `{on, chords: [{root, type, beats}]}`, null until
+  something is edited (opening the panel shows `startingChords` and changes
+  nothing). `root` is semitones above the key, so a new key moves it all.
+- A track's `follow`: `move` (the default: the part moves along the scale,
+  keeping its shape), `chord`, `root`, `off`. Drum kits and buses never follow
+  (`canFollow`).
+- The progression counts beats from play and goes round; it does not know
+  about patterns or the arrangement.
+- `holdChord` is a chord held by hand (the FM-1's keys) in place of the
+  progression. Runtime only, dropped when the transport stops.
+- On a mix deck the deck's own conductor is the one its tracks follow. Landing
+  makes it the song's; keeping both decks leaves the song's, and if that is on
+  the kept tracks get `follow` off, since they were written to other chords.
+- Saved as `conductor`, and `follow` per track, only when set. Strudel has no
+  word for it. Builder `setConductor` / `setFollow`, MCP `set_chords`. Tests:
+  `test/conductor.test.js`.
+
 ## Clips and the arrangement (`clips.js`, `arrangement.js`, `views.js`, `clipView.js`, `arrangeView.js`)
 
 The studio used to have one picture of a song: the track list, every track on

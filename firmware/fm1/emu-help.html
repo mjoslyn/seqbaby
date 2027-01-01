@@ -68,7 +68,7 @@
     <table>
       <tbody>
         <tr><th scope="row">HOME</th><td>every page of knobs (OCT for more than sixteen). Turn a knob while holding it: back to its default</td></tr>
-        <tr><th scope="row">FX, ENV, EDIT, ARP, LFO</th><td>the track's effects and ADD FX; filter and eq; the generators; ARP, CHORD, SCALE; the lfos running</td></tr>
+        <tr><th scope="row">FX, ENV, EDIT, ARP, LFO</th><td>the track's effects and ADD FX; filter and eq; the generators; ARP, CHORD, SONG CHORDS, SCALE; the lfos running</td></tr>
         <tr><th scope="row">GLO</th><td>a mixer: level, pan and two sends on KNOB1 to 4, the track on PRESETS. Black keys mute</td></tr>
         <tr><th scope="row">SEQ</th><td>the other key mode while held. KNOB1 pattern length, KNOB2 shift, KNOB3 to the right copies the pattern to the next empty one, KNOB4 swing</td></tr>
         <tr><th scope="row" class="sel">SEL</th><td>what every button does with SEL</td></tr>
@@ -102,12 +102,12 @@
         <tr><td>SEL</td><td>shift, while held</td><td></td></tr>
         <tr><td>FX</td><td>the effects: the first one on the track, again its next page or the next effect, then ADD FX</td><td class="sel">throws: the keys are effects, while held</td></tr>
         <tr><td>LFO</td><td>the MOD page of the knob turned last</td><td></td></tr>
-        <tr><td>EDIT</td><td>jump to the generators: DICE, again EUCLID, again CHANCE</td><td class="sel">fill, while held</td></tr>
+        <tr><td>EDIT</td><td>jump to the generators: DICE, again EUCLID, again CHANCE, again WEAVE (this pattern crossed with another)</td><td class="sel">fill, while held</td></tr>
         <tr><td>ENV</td><td>jump to FILTER, again FILTER ENV (the envelope), again EQ</td><td class="sel">mute scene 1 (again: back)</td></tr>
         <tr><td>GLO</td><td>the SCALE page (scale on / off, root, mode, fits song on KNOB 1 to 4); again, or FX, closes it. With the scale on the white keys play its degrees, the root on middle C's key, and the black keys are silent</td><td class="sel">mute scene 2 (again: back)</td></tr>
         <tr><td>HOME</td><td>back to the SOUND page</td><td class="sel">undo</td></tr>
         <tr><td>SAVE</td><td>save the song (the studio's own save)</td><td class="sel">redo</td></tr>
-        <tr><td>ARP</td><td>the ARP page: chord, arp on, rate, range on KNOB 1 to 4, direction and voicing on ALGORITHM and PRESETS. Pick a chord first. ARP again: the CHORD page (chord mode on / off, type, voicing, strum on KNOB 1 to 4; the keys play chords while it is on). ARP again, or FX, closes it</td><td class="sel">mute the track</td></tr>
+        <tr><td>ARP</td><td>the ARP page: chord, arp on, rate, range on KNOB 1 to 4, direction and voicing on ALGORITHM and PRESETS. Pick a chord first. ARP again: the CHORD page (chord mode on / off, type, voicing, strum on KNOB 1 to 4; the keys play chords while it is on). ARP again: the song's chords, which the melodic tracks follow (chord, root, kind, beats on KNOB 1 to 4, on / off on ALGORITHM, what this track does on PRESETS; a white key held plays its chord over the song, and with REC lit writes it). ARP again, or FX, closes it</td><td class="sel">mute the track</td></tr>
         <tr><td>OCT-, OCT+</td><td>octave (keys mode), step page (steps mode)</td><td class="sel">the tempo down, up a bpm</td></tr>
       </tbody>
     </table>
@@ -190,7 +190,7 @@
   // buttons: the name, what it does, what it does with SEL
   const ROWS = [[["FX", "effects", "throws"], ["SEL", "shift", "(hold)"], ["ENV", "filter / eq", "mutes 1"], ["LFO", "mod page", ""],
                  ["EDIT", "dice / euclid", "fill"], ["GLO", "scale / mix", "mutes 2"]],
-                [["HOME", "all pages", "undo"], ["SAVE", "save song", "redo"], ["ARP", "arp / chord", "mute"], ["SEQ", "steps", "solo"],
+                [["HOME", "all pages", "undo"], ["SAVE", "save song", "redo"], ["ARP", "arp / chords", "mute"], ["SEQ", "steps", "solo"],
                  ["PLAY", "play / stop", "cue"], ["REC", "record", ""]]];
   const plain = { SEL: 1 };      // their third line is not a SEL function
   ROWS.forEach((row, r) => row.forEach(([n, a, s], i) =>
