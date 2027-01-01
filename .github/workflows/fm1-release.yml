@@ -1,10 +1,17 @@
-# Cuts a release of the FM-1 firmware, by hand: Actions, "fm-1 release", Run
-# workflow, on main. The version is firmware/fm1/app/proto.h's, so what the
-# release is called is what the panel answers; raise it there first. The tests
-# and the build are fm1-firmware.yml's.
+# Cuts a release of the FM-1 firmware when a change to it reaches main with a
+# version not released yet, or by hand (Actions, "fm-1 release", Run workflow).
+# The version is firmware/fm1/app/proto.h's, so what the release is called is
+# what the panel answers: raising it there is what makes a release. A change
+# without that releases nothing, and the run says so. The tests and the build
+# are fm1-firmware.yml's.
 name: fm-1 release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "firmware/fm1/app/**"
+      - "firmware/fm1/setup.sh"
   workflow_dispatch:
 
 permissions:
@@ -20,6 +27,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.v.outputs.version }}
+      fresh: ${{ steps.v.outputs.fresh }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,12 +43,16 @@ jobs:
           v=$(firmware/fm1/version.sh)
           tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/fm1-v" --jq '.[].ref')
           if printf '%s\n' "$tags" | grep -qxF "refs/tags/fm1-v$v"; then
-            echo "::error::fm1-v$v is already released. Raise SQ_FW_MINOR in firmware/fm1/app/proto.h first."; exit 1
+            msg="fm1-v$v is already released, so nothing was. Raise SQ_FW_MINOR in firmware/fm1/app/proto.h to release this."
+            if [ "$GITHUB_EVENT_NAME" = push ]; then echo "::warning::$msg"; exit 0; fi
+            echo "::error::$msg"; exit 1
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "fresh=true" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
+    if: needs.version.outputs.fresh == 'true'
     uses: ./.github/workflows/fm1-firmware.yml
     with:
       release: true

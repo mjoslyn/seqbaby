@@ -121,14 +121,15 @@ directory and keeps the package as an artifact.
 
 ## Release
 
-1. Raise `SQ_FW_MINOR` (or `MAJOR`) in `app/proto.h`, and the version the
-   tests expect, and get it onto `main`.
-2. On GitHub: Actions, `fm-1 release`, Run workflow, on `main`.
+Raise `SQ_FW_MINOR` (or `MAJOR`) in `app/proto.h`, and the version the tests
+expect. When that reaches `main`, the `fm-1 release` action releases it. It can
+also be run by hand, on `main`: Actions, `fm-1 release`, Run workflow.
 
 It runs the tests, builds the package with that version, and publishes it as
 the release `fm1-vX.Y` with its SHA-256 and the firmware's commits since the
-last one. It refuses a version already released and any branch but `main`.
-Nothing is released on a push, but every firmware push tries the release build.
+last one. A firmware change that keeps a version already released is not
+released, and the run warns of it. Every firmware push, on any branch, tries the
+release build.
 
 ## Flash
 
