@@ -170,5 +170,7 @@ test("a list for Bluetooth: short frames that carry the whole list, in order", (
 test("hello says the link, and an ack counts", () => {
   assert.equal(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 1, 1, 0, 2, 0xF7]).link, P.LINK.USB);
   assert.equal(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 1, 1, 0, 3, 1, 0xF7]).link, P.LINK.BLE);
+  const fw = (minor, link) => P.panelHeard(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 1, 1, 0, minor, link, 0xF7]));
+  assert.deepEqual([fw(3, P.LINK.BLE), fw(3, P.LINK.USB), fw(4, P.LINK.BLE), P.panelHeard(null)], [false, true, true, true]);
   assert.deepEqual(P.parseMessage([0xF0, 0x7D, 0x53, 0x51, 0x0A, 3, 0xF7]), { type: "ack", count: 3 });
 });

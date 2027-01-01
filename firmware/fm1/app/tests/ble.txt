@@ -17,7 +17,7 @@ expect host 1
 expect over_ble 1
 expect_out BLE F0 7D 53
 expect_out BLE 51 01 01
-expect_out BLE 00 03 01
+expect_out BLE 00 04 01
 expect_out BLE 51 0A 01
 
 # now only there
@@ -26,6 +26,14 @@ wait 60
 expect_out BLE 90 3A 64
 expect_no_out USB 90 3A 64
 key 5 up
+turn SELECT 1
+wait 30
+press FX
+wait 30
+release FX
+wait 30
+# the radio's encoder takes every message: it drops one whose CIN is not its status's
+expect ble_refused 0
 
 # several frames at once, counted together
 blex F0 7D 53 51 03 00 04 41 42 43 F7

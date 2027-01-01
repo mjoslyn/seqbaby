@@ -521,6 +521,13 @@ on Android and iOS Safari does not.
   - Mirrors are still sent everything at once.
   - No pairing: any computer near enough can connect to it.
   - Tests: `firmware/fm1/app/tests/ble.txt` (the simulator's BLE link) and
-    `test/fm1Proto.test.js`. Not yet run over a real radio.
+    `test/fm1Proto.test.js`.
+  - Run on a real FM-1 with a Mac: 0.3 connected and its hello arrived, but
+    no key, knob or button did. `out3` gave every message the CIN 3, which
+    USB passes on and the radio's encoder refuses. 0.4 takes the CIN from the
+    status. The simulator hands BLE packets on unencoded, so `midi_to` (app.c)
+    runs the radio's own encoder on each there and ble.txt expects no refusal
+    (`ble_refused`). `panelHeard` (fm1Proto.js) is how the studio tells a 0.3
+    over Bluetooth to update. 0.4 is not yet run over a real radio.
 - Known limits: the cue's audio needs the cable; the vox's lyric is switched from its saved lyrics, not typed; fx copies and removal are the
   studio's; mix decks are not reachable; not yet run on a real FM-1.

@@ -16,6 +16,10 @@
  * (johnskiller, MPL-2.0).
  */
 #include "fastmath.h"
+#if defined(PLAT_HOST) && !defined(PLAT_WEB)
+#define BLE_API static
+#include "../platform/bt/ble/ble_midi.c"     /* the radio's own encoder: the tests hold every message to it (midi_to) */
+#endif
 
 #define KEY_VEL_DEF 100u
 #define PRESS_MS        12u              /* the pressure: a look this often, and a change this big */
@@ -76,12 +80,31 @@ enum { R_HEAD, R_STATE, R_KNOB_A, R_KNOB_B, R_STEPS, R_FOOT, R_LIST, R_N };
 static uint32_t dirty;
 
 /* ------------------------------------------------------------- panel -> out --- */
+/* Every message out goes through here. The simulator hands a Bluetooth one on as it came, where the radio drops
+ * what its CIN does not fit: so there the radio's encoder is asked too, and its refusals counted (expect ble_refused). */
+#if defined(PLAT_HOST) && !defined(PLAT_WEB)
+static struct ble_midi_enc ble_enc;
+static int ble_refused;
+#endif
+static void midi_to(uint32_t pkt, uint32_t to)
+{
+#if defined(PLAT_HOST) && !defined(PLAT_WEB)
+    uint8_t buf[32];
+    if (to & TO_BLE) {
+        ble_midi_enc_begin(&ble_enc, buf, sizeof buf);
+        if (ble_midi_enc_add(&ble_enc, pkt, plat_ms()) < 0)
+            ble_refused++;
+    }
+#endif
+    plat_midi_send(pkt, to);
+}
+
 /* Where seqbaby is; with none there, whoever listens. */
 static uint32_t host_link(void) { return !host.on ? TO_USB | TO_BLE : host.ble ? TO_BLE : TO_USB; }
 
 static void out3(uint32_t st, uint32_t d1, uint32_t d2)
 {
-    plat_midi_send(0x03u | st << 8 | d1 << 16 | d2 << 24, host_link());
+    midi_to(st >> 4 | st << 8 | d1 << 16 | d2 << 24, host_link());   /* the CIN is the status's: the radio drops any other */
 }
 
 /* A frame to seqbaby, F0 .. F7, on the link it is on. Over Bluetooth a SysEx goes as USB-MIDI packets, three
@@ -95,7 +118,7 @@ static void reply(const uint8_t *f, uint32_t n)
     }
     for (i = 0; i < n; i += 3u) {
         uint32_t left = n - i, cin = left > 3u ? 4u : 4u + left;
-        plat_midi_send(cin | (uint32_t)f[i] << 8 | (left > 1u ? (uint32_t)f[i + 1u] << 16 : 0u)
+        midi_to(cin | (uint32_t)f[i] << 8 | (left > 1u ? (uint32_t)f[i + 1u] << 16 : 0u)
                        | (left > 2u ? (uint32_t)f[i + 2u] << 24 : 0u), TO_BLE);
     }
 }
@@ -433,7 +456,7 @@ static void midi_in(void)
         if (port != PORT_TRS || st < 0x80u || st >= 0xF0u)
             continue;                    /* no clock, no SysEx */
         if (!host.on)
-            plat_midi_send(pkt, TO_USB | TO_BLE);
+            midi_to(pkt, TO_USB | TO_BLE);
         else if (next != jack.r) {
             jack.q[jack.w] = pkt;
             jack.w = next;
@@ -820,6 +843,9 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "nlist")) *got = host.nlist;
     else if (!strcmp(what, "mark0")) *got = host.mark[0];
     else if (!strcmp(what, "over_ble")) *got = host.on && host.ble;
+#ifndef PLAT_WEB
+    else if (!strcmp(what, "ble_refused")) *got = ble_refused;
+#endif
     else return 0;
     return 1;
 }

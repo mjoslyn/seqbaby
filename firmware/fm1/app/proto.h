@@ -42,6 +42,8 @@
  * fit. So seqbaby keeps at most SQ_BLE_WINDOW packets of frames unanswered, and sends again what no ACK came
  * for. USB wins: with seqbaby on the cable, frames over Bluetooth are not read.
  *
+ * 0.4 speaks as 0.3 does. 0.3 mislabelled its keys, encoders and buttons for the radio, which sent none of them.
+ *
  * What 0.2 and 0.3 added is added at the end of a frame or as a new command, both of which an older one passes over, so
  * the protocol number is the same and the studio drives any of them.
  */
@@ -49,7 +51,7 @@
 
 #define SQ_PROTO      1u
 #define SQ_FW_MAJOR   0u
-#define SQ_FW_MINOR   3u
+#define SQ_FW_MINOR   4u
 
 #define SQ_ID0        0x7Du
 #define SQ_ID1        0x53u

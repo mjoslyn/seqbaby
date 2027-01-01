@@ -200,6 +200,15 @@ export function parseMessage(d) {
   return null;
 }
 
+/**
+ * Whether this panel is heard over the link it is on: 0.3 connected over
+ * Bluetooth, but its keys, knobs and buttons never left the radio.
+ * @param {{major: number, minor: number, link: number} | null} fw its hello
+ */
+export function panelHeard(fw) {
+  return !fw || fw.link !== LINK.BLE || fw.major > 0 || fw.minor >= 4;
+}
+
 /** Whether a Web MIDI port's name is an FM-1's (this firmware's, fm1-ctrl's, a Windows "USB-Midi" is not guessed at). */
 export function isFm1Port(name) {
   return /fm-?1/i.test(String(name || ""));

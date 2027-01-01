@@ -1858,9 +1858,11 @@ function onMessage(e) {
         dropBle();
         ctl.sent.clear();
         if (overBle()) ctl.ble.flying.push({ packets: 2, at: performance.now() });   // the hello just answered: its ack is on the way
-        setStatus(m.proto === P.PROTO
+        setStatus(!P.panelHeard(m)
+          ? `fm-1 firmware ${m.major}.${m.minor} cannot play over Bluetooth: update it to 0.4, or use the USB cable`
+          : m.proto === P.PROTO
           ? `fm-1 connected${overBle() ? " over Bluetooth" : ""} (firmware ${m.major}.${m.minor})${hasLists() ? "" : ". Update it (firmware/fm1) for the lists on its screen"}`
-          : `fm-1 connected, but its firmware speaks protocol ${m.proto} and this studio ${P.PROTO}: update the firmware`, m.proto !== P.PROTO);
+          : `fm-1 connected, but its firmware speaks protocol ${m.proto} and this studio ${P.PROTO}: update the firmware`, m.proto !== P.PROTO || !P.panelHeard(m));
         syncButton();
       }
     }
@@ -2356,6 +2358,7 @@ function syncButton() {
       : "alpha: an emulated M-VAVE FM-1 as the studio's controller. click opens it in a window and connects (a real FM-1 on USB is not switched on yet)")
     : !ctl.input ? (REAL_DEVICE ? "fm-1: waiting for an FM-1 on USB or Bluetooth, or the emulator. click to stop looking" : "fm-1: waiting for the emulator window. click to stop looking")
     : ctl.input.emulator ? "fm-1 emulator connected. click to disconnect"
+    : !P.panelHeard(ctl.fw) ? "fm-1: this firmware's keys, knobs and buttons do not work over Bluetooth. Update it to 0.4, or use the USB cable. click to disconnect"
     : ctl.fw ? `fm-1 connected${overBle() ? " over Bluetooth" : ""} (firmware ${ctl.fw.major}.${ctl.fw.minor}). click to disconnect`
     : "fm-1 connected. click to disconnect";
 }
