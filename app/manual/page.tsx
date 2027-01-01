@@ -2079,6 +2079,25 @@ export default function ManualPage() {
             records. With the transport stopped it keeps firing at the last tempo.
           </p>
           <p>
+            <span className={styles.ui}>distortion</span> is after the one sequencers
+            came with in the early 2000s. <span className={styles.ui}>model</span>{" "}
+            picks one of five circuits, from soft to evil, and{" "}
+            <span className={styles.ui}>drive</span> is how much.{" "}
+            <span className={styles.ui}>shape</span> pulls the quiet parts up into the
+            dirt, and <span className={styles.ui}>contour</span> takes the fizz off.
+          </p>
+          <p>
+            <span className={styles.ui}>overdrive</span> is a small guitar amp, from
+            the same days.{" "}
+            <span className={styles.ui}>style</span> picks one of six amps and{" "}
+            <span className={styles.ui}>drive</span> pushes it while the level stays
+            about put. <span className={styles.ui}>bass</span>,{" "}
+            <span className={styles.ui}>mid</span> and{" "}
+            <span className={styles.ui}>hi</span> shape what comes out. Turn{" "}
+            <span className={styles.ui}>speaker</span> off for the bare amp, brighter
+            and rawer.
+          </p>
+          <p>
             The <span className={styles.ui}>flanger</span> is a model of a rack unit
             from 1980, two analog delay lines swept against the track.{" "}
             <span className={styles.ui}>manual</span> sets where the delay sits and{" "}

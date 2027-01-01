@@ -55,7 +55,7 @@ voice → filterNode → eqNode → compressor → fxRack → masterGain → mas
 - `compressor` — `TrackCompressor`: native `DynamicsCompressorNode` (self) or
   an analyser-driven envelope follower ducking a pre-output gain (sidechain
   from any track's `voice.getOutputNode()`).
-- `fxRack` — `FXRack`, serial chain in this order: **gain → vinyl → cassette → fuzz →
+- `fxRack` — `FXRack`, serial chain in this order: **gain → vinyl → cassette → fuzz → distortion → overdrive →
   ring mod → wave shaper → crush → auto-wah → chorus → phaser → flanger →
   pitch shift → harmonizer → talk box → vocoder → repeat → tape stop → fuzz gun → resonator → rotary → prism → nam → ott → granulator → pan → delay → tape echo → shimmer → reverb → pump**. `defaultFxConfig()` keys match. That is
   the order of a song with no `fxConfig.order`; see the fx chain section below
@@ -487,11 +487,13 @@ in ─▶ FUZZ (asymmetric + rectified octave, 2x) ─▶ ZAP (svf lowpass, fall
 
 ## The worklet stages (`fxStageSpecs.js` + `stageSources.js` + `workletStages.js`)
 
-Eleven rack stages that share one path through the app, so a twelfth is a table
+Thirteen rack stages that share one path through the app, so a fourteenth is a table
 entry and a processor rather than fifteen files of wiring:
 
 | stage | what it does | clock / notes |
 |---|---|---|
+| `distortion` | five models (soft to evil) under an input, a drive, a shape and a contour | |
+| `overdrive` | six amp styles, bass / mid / hi, a speaker simulation | |
 | `tapestop` | the track slows to a halt and spins back up, every N bars landing on the bar line, or on the `brake` knob | clock |
 | `pump` | the level shaped on the beat: duck, gate, saw, ramp, trance | clock |
 | `resonator` | up to eight tuned comb strings the track strikes, on its notes or fixed, stacked by a chord select | notes |
@@ -530,6 +532,27 @@ entry and a processor rather than fifteen files of wiring:
   from when the node was made is off by however long the context had been
   running. The fuzz gun had that bug and looked right only because it
   free-runs at 120 when no clock syncs it.
+- **The distortion is after the Steinberg / Spectral Design Distortion** of the
+  same days as the overdrive, from its manual page: Input and Output -24..0dB,
+  Shapes (linear, non-linear 1, non-linear 2 the strongest), Contour ("a
+  selective low pass filter"), Drive, the defaults its panel shows, and five
+  factory presets that are algorithms, so they are the `model` select. That
+  contour UP is darker is a reading, not stated; the curves are ours. Unlike
+  the original the level is made up, as the overdrive's is (the same 4x
+  path, `REF` and duck on a swap).
+- **The overdrive is after the Steinberg / Spectral Design Overdrive** of
+  Cubase's VST and SX days: Factory Styles, Speaker Simulation, Bass / Mid /
+  Hi, Drive, Input, Output, with the ranges its manual page gives (all
+  ±15dB) and the drive its panel shows. The manual calls it a guitar amp
+  emulation, and the SX one says its six styles are different algorithms; only the name
+  "magic OD" is known, the other five names and every circuit and figure here
+  are ours. A style is a bass cut and a peak in front of the curve, the
+  curve, a lowpass after. It runs at 4x, brought down through a 4-pole IIR and
+  not a linear-phase FIR: the rack's dry path runs beside the node, and an
+  FIR's dozen samples of delay would comb a half-wet mix in the mids. The
+  makeup is worked out from what the curve does to a sine of `REF` (0.16), so
+  drive gets dirtier more than louder. Every curve is 0 at 0, and a change of
+  `style` ducks for a few ms around the swap.
 - **The harmonizer's window is an even number of the note's periods**
   (`onChord`): a two-tap shifter whose half window is an odd number of
   half-periods cancels the shifted note outright.
@@ -586,7 +609,7 @@ entry and a processor rather than fifteen files of wiring:
   uniform vector only ever visits two lines, and DC went round and locked up.
 - Reasoned, not measured against any unit. `test/workletStages.test.js`
   renders each processor in Node: silence, bounds at every knob up, and what
-  each one claims (the stop's pitch and silence on the bar line and the
+  each one claims (the distortion's models, shape, contour and level, the overdrive's styles, tone, speaker, level, latency, aliasing and tail, the stop's pitch and silence on the bar line and the
   brake, the duck and the gate, the strings' pitch, a fixed fifth and a
   scale third, OTT up / down / flat, the rotor's tremolo, the shimmer's climb
   and death, the vowels and the step sequence, the flanger's notches, sweep,
