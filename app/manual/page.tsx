@@ -21,6 +21,7 @@ const SECTIONS = [
   ["generators", "The three generators"],
   ["keyboard", "Playing from your keyboard"],
   ["vim", "Vim mode"],
+  ["fm1", "The FM-1 controller"],
   ["scale", "Scale and chords"],
   ["engines", "Sound engines"],
   ["silverbox", "The silverbox"],
@@ -844,12 +845,43 @@ export default function ManualPage() {
                 <tr><td><span className={styles.ui}>:nudge 3</span></td><td>Puts the note under the cursor 3/24 of a step late (negative is early, <span className={styles.ui}>:nudge 0</span> back on the grid).</td></tr>
                 <tr><td><span className={styles.ui}>:view clips</span></td><td>Opens the clips, arrange or groove view (<span className={styles.key}>tab</span> cycles them).</td></tr>
                 <tr><td><span className={styles.ui}>:12</span></td><td>Moves the cursor to step 12.</td></tr>
-                <tr><td><span className={styles.ui}>:w</span></td><td>Saves. With a song of yours open it saves the next version straight away. Otherwise it opens the save panel to name it. You need to be signed in.</td></tr>
+                <tr><td><span className={styles.ui}>:w</span></td><td>Saves. With a song of yours open it saves the next version. Otherwise it saves a new song, named for you. You need to be signed in.</td></tr>
                 <tr><td><span className={styles.ui}>:h</span></td><td>Lists every vim key.</td></tr>
                 <tr><td><span className={styles.ui}>:q</span></td><td>Switches vim mode off.</td></tr>
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section className={styles.section} id="fm1">
+          <h2>The FM-1 controller</h2>
+          <p>
+            An M-VAVE FM-1 running seqbaby&apos;s firmware is a controller for the
+            studio: its keys, buttons and knobs play and edit the open song, and
+            its screen and lights show it.
+          </p>
+          <p>
+            <a href="https://github.com/mjoslyn/seqbaby/releases/latest" target="_blank" rel="noopener">Download the latest firmware release</a>{" "}
+            (the <span className={styles.ui}>.fwsc</span> file), then follow{" "}
+            <a href="https://github.com/mjoslyn/seqbaby/tree/main/firmware/fm1#flash" target="_blank" rel="noopener">how to flash it</a>.
+          </p>
+          <div className={styles.note}>
+            Read the flashing steps and take a backup first. An FM-1 has no safe
+            recovery of its own, so an interrupted write can leave it unable to
+            start.
+          </div>
+          <p>
+            Plug it in over USB, or connect it in your computer&apos;s Bluetooth MIDI
+            settings, and open the studio in Chrome or Edge. Press{" "}
+            <span className={styles.ui}>fm-1</span> on the note row and allow MIDI. It
+            reconnects by itself after that.
+          </p>
+          <p>
+            Hold a button on the FM-1 to see what it reaches. The{" "}
+            <a href="/fm1/index.html" target="_blank" rel="noopener">emulator</a> has the
+            full map of the controls, and works as the controller if you do not have
+            an FM-1.
+          </p>
         </section>
 
         <section className={styles.section} id="scale">
@@ -2815,11 +2847,12 @@ bass: note("<eb2 g2>*8").s("sawtooth").lpf(2000).lock()`}</div>
             </table>
           </div>
           <p>
-            Leave the name field blank and the song gets named after what is in it,
+            The first save of a new song names it after what is in it,
             something like <em>basement squelch</em> or <em>soft vapour</em>. The
             adjective comes from the tempo and the key, the noun from whichever engine
-            the song is mostly made of. The name appears in the field when the save
-            box opens, so you can read it and type over it.
+            the song is mostly made of. With{" "}
+            <span className={styles.ui}>save new</span>, the name appears in the field, so
+            you can read it and type over it.
           </p>
           <p>
             A saved song is a tree of versions, and a save never overwrites one.

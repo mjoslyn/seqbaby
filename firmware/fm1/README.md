@@ -89,7 +89,7 @@ emulator already open is taken first (see "The emulator" below).
 1. Flash the firmware (below).
 2. Plug the FM-1 in over USB, or connect it over Bluetooth (below), and open
    the studio in Chrome or Edge.
-3. Press `fm-1 alpha` on the studio's note row and allow MIDI with SysEx. It
+3. Press `fm-1` on the studio's note row and allow MIDI with SysEx. It
    reconnects by itself after that.
 
 ### Bluetooth
@@ -144,7 +144,7 @@ chip's USB download mode (a dongle).
 - Charge the battery and use a good cable.
 - Custom firmware expects stock V15 as the starting point.
 
-Install `seqbaby-X.Y.fwsc` from the [releases](https://github.com/mjoslyn/seqbaby/releases)
+Install `seqbaby-X.Y.fwsc` from the [latest release](https://github.com/mjoslyn/seqbaby/releases/latest)
 (or your own `app/build/seqbaby.fwsc`) with fm1-base's installer
 (`python3 platform/tools/fm1_install.py`, or its web installer page). The same
 tools put stock firmware back.
@@ -162,7 +162,7 @@ pointing at one) and publishes it into the site at
 `public/fm1/`, so it is served at `/fm1/index.html`. Run it after changing
 `app/` and commit the result: deploys do not build it.
 
-Right-click `fm-1 alpha` in the studio: it opens the emulator in a window of
+Right-click `fm-1` in the studio: it opens the emulator in a window of
 its own (a plain click takes one already open). Press `Switch on` there and the two connect. The two pages talk over a BroadcastChannel (fm1-base's
 `port` part), so they must be on the same site and in the same browser; no
 MIDI permission is asked. With `REAL_DEVICE` on, a real FM-1 on USB wins when

@@ -237,7 +237,7 @@ code, text on desktop and icon over its
 
 An M-VAVE FM-1 (a pocket FM synth: 27 keys, 14 buttons, 7 encoders, 41 LEDs, a
 240x240 screen) flashed with the firmware in `firmware/fm1` is the studio's
-controller over USB or Bluetooth. The transport's `fm-1 alpha` button (note row, desktop)
+controller over USB or Bluetooth. The transport's `fm-1` button (note row, desktop)
 connects it. On a phone the button is in the `live` menu
 (`openPerformMenu`, its `controller` row), where a tap is the same
 click. The emulator opens on `contextmenu` alone, which a long press sends
