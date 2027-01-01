@@ -56,6 +56,8 @@
  * 0.6 has bigger text and no step picture: the key lights are the steps, so it passes STEPS over and the studio sends
  * it none. Every track's steps are a screen of their own, GRID.
  *
+ * 0.7 has the page's name over all eight knobs, not between the two rows.
+ *
  * What 0.2, 0.3 and 0.5 added is added at the end of a frame or as a new command, both of which an older one passes over, so
  * the protocol number is the same and the studio drives any of them.
  */
@@ -63,7 +65,7 @@
 
 #define SQ_PROTO      1u
 #define SQ_FW_MAJOR   0u
-#define SQ_FW_MINOR   6u
+#define SQ_FW_MINOR   7u
 
 #define SQ_ID0        0x7Du
 #define SQ_ID1        0x53u
@@ -107,7 +109,7 @@
 #define SQ_SLOT_ENGINE  19u     /* top, small, after the track: its engine */
 #define SQ_SLOT_NAME7   20u     /* MASTER's name and value */
 #define SQ_SLOT_VALUE7  21u
-#define SQ_SLOT_PAGE    22u     /* the page of knobs KNOB 1..4 are on (0.5); its colour is the page's */
+#define SQ_SLOT_PAGE    22u     /* the page of knobs, over them all (0.5); its colour is the page's */
 #define SQ_NSLOT        23u
 #define SQ_TEXT_MAX     20u
 

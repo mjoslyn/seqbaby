@@ -52,7 +52,8 @@
 //             OCT pages it), SAVE the same way: save, save and start a new
 //             song, start one (twice, over work that is not saved), or load one
 //             of the account's, EDIT the
-//             generators and the pattern's x2, x4, pitch and shift, ENV, ARP and LFO theirs,
+//             generators and the pattern's x2, x4, pitch and shift, PLAY whether patterns
+//             loop or chain and when a picked one comes in, ENV, ARP and LFO theirs,
 //             GLO the mixer (level, pan, two sends; black keys mute), SEQ
 //             the other key mode while held (knobs: pattern length, shift,
 //             copy, swing), SEL what every button does with it.
@@ -97,7 +98,7 @@ import { CONDUCTOR_MAX, CONDUCTOR_TYPES, FOLLOWS, degreeChord, progressionBeats,
 import { canFollow, conductorNow, editChord, holdChord, removeChord, resizeConductor, setConductorOn, setFollow, trackFollow } from "./conductorUI.js";
 import { trackWeave } from "./weaveUI.js";
 import { setFill, tapMuteScene } from "./perform.js";
-import { copyPattern } from "./patternBar.js";
+import { copyPattern, setPatternMode } from "./patternBar.js";
 import { flushHistory, hasUnsavedChanges, markExternalEdit, undo, redo } from "./history.js";
 import { hasUnsavedWork, newSet, sessionHasNotes } from "./session.js";
 import { setStatus } from "./dom.js";
@@ -1011,11 +1012,14 @@ function knobMark(t, el) {
 
 /** How long before a hold is a hold: a tap shows no list. */
 const HOLD_MS = 220;
-const LIST_BTNS = ["FX", "ENV", "EDIT", "HOME", "ARP", "LFO", "SAVE"];
+const LIST_BTNS = ["FX", "ENV", "EDIT", "HOME", "ARP", "LFO", "SAVE", "PLAY"];
 /** The lists that do something rather than go somewhere: one pick a hold, by key or by turning a knob and letting go. */
-const MENU_BTNS = ["FX", "SAVE", "EDIT"];
+const MENU_BTNS = ["FX", "SAVE", "EDIT", "PLAY"];
 
 const holding = (name) => ctl.hold?.name === name;
+/** PLAY down, and not for long enough to be a hold: a key or a knob meanwhile is played, not the menu's. */
+const tappingPlay = () => holding("PLAY") && !ctl.hold.used && performance.now() - ctl.hold.at <= HOLD_MS;
+const pressPlay = () => document.getElementById("play")?.click();
 /** The held button's list is on the screen. */
 const listOpen = () => !!ctl.hold && !ctl.hold.used && LIST_BTNS.includes(ctl.hold.name) && performance.now() - ctl.hold.at > HOLD_MS;
 
@@ -1332,7 +1336,27 @@ function editMenu(t) {
 }
 const MAX_LEN = 128;
 
-const menuItems = (t, name) => (name === "SAVE" ? saveMenu() : name === "EDIT" ? editMenu(t) : fxMenu(t));
+/**
+ * PLAY held: how patterns follow one another, and when a picked one comes in.
+ * The pattern bar's two buttons, as they are there: the arrangement is its own
+ * view's, and picking either of these leaves it.
+ */
+function playMenu() {
+  const one = (id, text, on, run) => ({ id, text, on, add: true, colour: on ? tint(P.COL.GREEN, P.COL.WHITE) : tint(P.COL.SOFT, P.COL.GRAY), go: () => {
+    if (!on) { flushHistory(); run(); markExternalEdit(`fm-1 ${text.toLowerCase()}`); }
+    say(text);
+    return "stay";
+  } });
+  const waits = state.patternSwitchMode === "finish", flip = () => document.getElementById("pattern-switch")?.click();
+  return [
+    one("loop", "LOOP PATTERN", state.patternMode === "repeat", () => setPatternMode("repeat")),
+    one("chain", "CHAIN PATTERNS", state.patternMode === "chain", () => setPatternMode("chain")),
+    one("now", "SWITCH: NOW", !waits, flip),
+    one("wait", "SWITCH: WAIT", waits, flip),
+  ];
+}
+
+const menuItems = (t, name) => (name === "PLAY" ? playMenu() : name === "SAVE" ? saveMenu() : name === "EDIT" ? editMenu(t) : fxMenu(t));
 
 /** All a paged list (HOME's, FX's) holds, or null for a button whose list is one page. */
 const longList = (t, name) => (name === "HOME" ? knobPages(t) : name === "FX" ? fxMenu(t) : null);
@@ -1361,6 +1385,7 @@ function holdItems(t, name) {
     .map(({ pg, i }) => ({ text: pageTitle(pg), colour: tint(pageColour(pg)), on: !ctl.mod && !ctl.arp && knobPage(t).at === i, go: () => goPage(i) }));
   switch (name) {
     case "SAVE": return saveMenu();
+    case "PLAY": return playMenu();
     case "FX": {
       const at = P.LIST_MAX * Math.min(ctl.hold?.page || 0, lastListPage(t, "FX"));
       return fxMenu(t).slice(at, at + P.LIST_MAX);
@@ -1392,6 +1417,7 @@ function goArp(page) {
 
 /** What a button does on a tap, when it is let go unspent. */
 function tapButton(t, name) {
+  if (name === "PLAY") { pressPlay(); return; }
   if (name !== "SAVE") ctl.genre = null;        // any page's button is the way out of the genres
   switch (name) {
     case "SAVE": saveSong(); break;
@@ -1905,7 +1931,7 @@ function onKey(key, down, vel) {
     return;
   }
   if (holding("GLO")) { ctl.hold.used = true; if (black >= 0) muteTrack(black); return; }
-  if (ctl.hold && LIST_BTNS.includes(ctl.hold.name)) {
+  if (ctl.hold && LIST_BTNS.includes(ctl.hold.name) && !tappingPlay()) {
     if (MENU_BTNS.includes(ctl.hold.name) && ctl.hold.used) return;   // one pick a hold: the menu is gone
     const item = white >= 0 ? holdItems(activeTrack(), ctl.hold.name)[white] : null;
     ctl.hold.used = true;                       // whatever was pressed, letting go is no tap
@@ -2016,7 +2042,7 @@ function onEncoder(enc, delta) {
   if (enc !== 0) ctl.pagerAt = 0;
   if (enc !== 1) ctl.instrAt = 0;
   const h = ctl.hold;
-  if (h && !ctl.shift) {
+  if (h && !ctl.shift && !tappingPlay()) {
     // A button held and a knob turned: HOME resets the knob, GLO is the mixer, SEQ the pattern.
     const t = activeTrack();
     if (MENU_BTNS.includes(h.name) && !h.used) { turnMenu(t, Math.sign(delta)); return; }
@@ -2204,7 +2230,10 @@ function onButton(btn, down) {
     if (name === "OCT-" || name === "OCT+") { spendSteps(); shiftPatternEdit(t, name === "OCT+" ? 1 : -1); say(name === "OCT+" ? "later" : "earlier"); return; }
   }
   switch (name) {
-    case "PLAY": document.getElementById("play")?.click(); break;
+    case "PLAY":                                // let go: play / stop. With something else held there is no menu: at once
+      if (ctl.hold || ctl.steps.size) pressPlay();
+      else ctl.hold = { name, at: performance.now(), used: false };
+      break;
     case "REC": toggleRecord(); break;   // not a click: the button is disabled on a phone
     case "OCT-": case "OCT+": {
       const d = name === "OCT+" ? 1 : -1;
@@ -2219,6 +2248,7 @@ function onButton(btn, down) {
       break;
     }
     default:
+      if (tappingPlay()) pressPlay();           // the next button came before PLAY was let go
       ctl.hold = { name, at: performance.now(), used: false, temp: ctl.mode === "steps" || ctl.throws ? "keys" : "steps" };
   }
 }
@@ -2351,7 +2381,7 @@ function paintLeds(t) {
   const btn = new Set(), midBtn = new Set(), dimBtn = new Set();
   const keys = new Set(), midKeys = new Set(), dimKeys = new Set();
   const mode = keyMode(), list = tracks();
-  const here = !ctl.mod && !ctl.arp && !ctl.hold ? knobPage(t) : null;
+  const here = !ctl.mod && !ctl.arp && (!ctl.hold || holding("PLAY")) ? knobPage(t) : null;
 
   // With SEL held the buttons show what SEL makes them.
   if (ctl.shift) {
@@ -2402,7 +2432,7 @@ function paintLeds(t) {
   } else if (holding("GLO")) {
     // the mixer: a black key lit is a track that is heard
     P.BLACK_KEYS.forEach((k, i) => { if (list[i]) (list[i].muted ? dimKeys : keys).add(k); });
-  } else if (ctl.hold && LIST_BTNS.includes(ctl.hold.name)) {
+  } else if (ctl.hold && LIST_BTNS.includes(ctl.hold.name) && !tappingPlay()) {
     if (!(MENU_BTNS.includes(ctl.hold.name) && ctl.hold.used)) holdItems(t, ctl.hold.name).forEach((it, i) => (it.on || (it.id && it.id === ctl.hold.pick) ? keys : it.add ? dimKeys : midKeys).add(P.WHITE_KEYS[i]));
   } else if (mode === "throws") {
     P.WHITE_KEYS.forEach((k, i) => (ctl.thrown.has(k) ? keys : i < 8 ? midKeys : dimKeys).add(k));
@@ -2486,6 +2516,11 @@ function overlay(t) {
       return { kind: P.LIST.KEYS, title: "SAVE: KEY OR TURN", cursor: items.indexOf(it), items,
         foot: now < (ctl.dropUntil || 0) && (!it || it.id === "discard") ? "AGAIN TO DISCARD" : sureOpen() && atRisk() && (!it || it.id === "new") ? NOT_SAVED : it ? it.foot : "PRESS A KEY OR TURN" };
     }
+    if (ctl.hold.name === "PLAY") {
+      const { pick, turned } = ctl.hold, it = items.find(x => x.id === pick), mode = { chain: "CHAIN", arrange: "ARRANGE" }[state.patternMode] || "LOOP";
+      return { kind: P.LIST.KEYS, title: "PLAY: KEY OR TURN", colour: P.COL.GREEN, cursor: turned ? items.indexOf(it) : -1, items,
+        foot: it ? "LET GO: SET IT" : `${mode}, ${state.patternSwitchMode === "finish" ? "WAIT" : "NOW"}: KEY SETS` };
+    }
     if (ctl.hold.name === "EDIT" && items.length) {
       const { pick, turned } = ctl.hold, it = items.find(x => x.id === pick);
       return { kind: P.LIST.KEYS, title: "EDIT: KEY OR TURN", cursor: items.findIndex(x => (turned ? x === it : x.on)), items,
@@ -2502,8 +2537,8 @@ function overlay(t) {
       items: items.length ? items : [{ text: empty, colour: P.COL.GRAY }],
       foot: ctl.hold.name === "HOME" ? "TURN A KNOB: RESET" : items.length ? "WHITE KEY: GO THERE" : "TAP LFO: PUT ONE ON" };
   }
-  if (!ctl.hold && !ctl.shift && ctl.genre) return genreScreen();
-  if (!ctl.hold && !ctl.steps.size && !ctl.shift) {
+  if ((!ctl.hold || tappingPlay()) && !ctl.shift && ctl.genre) return genreScreen();
+  if ((!ctl.hold || tappingPlay()) && !ctl.steps.size && !ctl.shift) {
     if (now - ctl.pagerAt < PAGER_MS && !ctl.arp && !ctl.mod) {
       const list = knobPages(t);
       return { kind: P.LIST.KEYS, title: "SELECT: THE PAGES", ...listAround(list.map(pageTitle), Math.min(ctl.knobPage, list.length - 1), list.map(pg => tint(pageColour(pg)))), foot: "OR HOLD HOME" };
@@ -2668,7 +2703,7 @@ function paintScreen(t) {
   // The knobs, each as [name, value, unit, name's colour].
   const pg = knobPage(t), m = pg.held || pg.step ? null : modInfo(t), mp = m ? modCells(m) : null;
   const locking = ctl.steps.size > 0 && ctl.stepLock && t;
-  // The page's name has a line of its own over KNOB 1..4 (0.5: not with more than 32 steps to draw, no room).
+  // The page's name has a line of its own over the knobs (0.5 and 0.6: over KNOB 1..4; 0.5: not with more than 32 steps to draw, no room).
   const own = mp ? COL.BLUE : pageColour(pg), steps = Math.min(trackLen(t), P.STEPS_MAX);
   const strip = colours && (!drawn || steps <= 32);
   if (colours) text(SLOT.PAGE, own, mp ? `MOVES ${m.label}` : pg.step ? "THIS STEP'S OWN" : pg.held || pg.arp || pg.count < 2 ? pageTitle(pg) : `${pageTitle(pg)}  ${pg.at + 1}/${pg.count}`);

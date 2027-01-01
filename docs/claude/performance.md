@@ -288,6 +288,11 @@ on Android and iOS Safari does not.
   while ALGORITHM picks on an ADD page. Names are spelled out (`SPELLED`,
   `CELL_NAMES`), and a turned knob is shown large with its name. **Text is 20
   characters at most** (`TEXT_MAX`): a longer footer is cut.
+- **PLAY held is the pattern modes** (`playMenu`): loop or chain, switch now or
+  wait, the pattern bar's two buttons. So PLAY acts when it is let go, as the
+  page buttons do, or a hold would start or stop the song on its way to the
+  menu. Until `HOLD_MS` it is a tap (`tappingPlay`): keys and knobs still play,
+  and with another button or a step held it acts at once.
 - **GENRE SONG is the compose panel's genre tab** (SAVE held; `ctl.genre`,
   `genreScreen`, `composeItems`). The shell hands the panel over
   (`seqbaby.fm1.composer`, app/ComposeChat.tsx): its families and genres, a
@@ -304,7 +309,7 @@ on Android and iOS Safari does not.
   they do there. Only the question over unsaved work is the FM-1's
   (`menuAsk`), since the dialog is on the other screen. The list is read again
   behind the menu, and not swapped once a song is picked.
-  MY PROMPTS beside it is the same menu (`ctl.genre.flat`, `genreList`) over
+  MY PROMPTS beside it (they add to the open song, see compose.md) is the same menu (`ctl.genre.flat`, `genreList`) over
   the account's saved prompts, sent about the open song (`send`).
 - **A colour is the button a thing belongs to** (`FAMILY`, `pageColour`): its
   page's line and values, its menu, the tag on the second line, SEL's legend.

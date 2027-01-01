@@ -53,7 +53,7 @@ import { applyMuteScenes } from "./perform.js";
 import { parseMeter } from "./meter.js";
 import { refreshParamIndicators } from "./paramTargets.js";
 import { updateGranularSpeedEnabled, updatePlaitsControlsVisibility } from "./params.js";
-import { renderPatternGrid, setPatternMode } from "./patternBar.js";
+import { renderPatternGrid, setPatternMode, SWITCH_UI } from "./patternBar.js";
 import { applyPatternSound, recallLoadedPatternSound, refreshAllPatternLockUI, refreshPatternSoundUI, resolveSoundSources } from "./patternSound.js";
 import { refreshAutIfOpen, refreshRollIfOpen } from "./pianoRoll.js";
 import { applyBusMute, paintDiceDensity, placeBusesLast, refreshMuteSoloUI } from "./render.js";
@@ -122,6 +122,8 @@ export function applyGlobalsInPlace(cur, target, { pads = true, order = state.tr
     if (btn) {
       btn.innerHTML = state.patternSwitchMode === "finish" ? ICON_FINISH : ICON_NOW;
       btn.setAttribute("aria-pressed", String(state.patternSwitchMode === "finish"));
+      btn.title = SWITCH_UI[state.patternSwitchMode].title;
+      btn.dataset.label = state.patternSwitchMode === "finish" ? "finish" : "now";
     }
   }
   if (!sameTree(cur.patternRepeats, target.patternRepeats)) {

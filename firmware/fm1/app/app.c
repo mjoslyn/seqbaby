@@ -645,22 +645,22 @@ static void text_best(int32_t x, int32_t y, const felucca_font_t *const *f, uint
 }
 
 /* The eight knobs as they sit: MASTER, SELECT, PRESETS and ALGORITHM over KNOB 1..4, which are bigger (the page is
- * theirs) under the page's name. Each: the name printed on the panel, what it is now, its value, a bar.
+ * theirs), all under the page's name. Each: the name printed on the panel, what it is now, its value, a bar.
  * e 0..6 the encoders, 7 MASTER. */
 #define CELL_W  59
 #define CELL_IN 55                       /* of it, for text */
-#define TOP_Y   50                       /* (the bands meet: what was over them leaves no line between two) */
-#define TOP_H   55
-#define PAGE_Y  105
+#define PAGE_Y  50                       /* (the bands meet: what was over them leaves no line between two) */
 #define PAGE_H  21
-#define BIG_Y   128
-#define BIG_H   78
+#define TOP_Y   73
+#define TOP_H   59
+#define BIG_Y   132
+#define BIG_H   74
 #define FOOT_Y  206
 #define FOOT_H  34
 static void page_strip(void)
 {
     uint32_t c = host.col[SQ_SLOT_PAGE];
-    cv_begin(240, BIG_Y - PAGE_Y, C_BLACK);
+    cv_begin(240, TOP_Y - PAGE_Y, C_BLACK);
     if (host.text[SQ_SLOT_PAGE][0]) {
         cv_rect(0, 0, 240, PAGE_H, shade(colour(c), 2));
         cv_rect(0, 0, 4, PAGE_H, colour(c));
@@ -691,7 +691,7 @@ static void knob_cell(int32_t x, uint32_t e, const char *printed, int big)
     else knob_bar(x, 48, CELL_W - 6, 4, v, hue, hot);
 }
 
-/* The list, over the knobs: what TOP_Y to FOOT_Y holds. */
+/* The list, over the knobs: what PAGE_Y to FOOT_Y holds. */
 #define LIST_Y 50
 #define LIST_ROW 19
 static void draw_list_keys(void)

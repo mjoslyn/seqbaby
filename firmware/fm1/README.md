@@ -24,6 +24,7 @@ one.** Turning any knob shows its full name and value large.
 | FX | a menu of effects: the ones on the track, to edit, then the others with a `+`, to add. A white key picks one, or turn any knob and let go of FX on it (back past the first: none). OCT- / OCT+ for more |
 | SAVE | save, save and start a new song, start a new song without saving, or LOAD SONG (below), picked as in the FX menu. Then GENRE SONG, the compose panel's genres (see below). Over changes that are not saved, NEW SONG has to be picked twice. Undo brings the old song back until the studio is reloaded |
 | EDIT | the generators, then tools for the pattern the track is on: x2, x4 (longer, repeating what is there), up or down an octave or a semitone, a step later or earlier. Picked as in the FX menu; the tools keep the menu up, so press a key again to do it again |
+| PLAY | the song's pattern modes: loop the pattern or chain them all, and switch to a picked pattern now or wait for the end of the bar. Green is what is set. The menu stays up, so both can be set in one hold. A tap plays or stops when it is let go |
 | ENV, ARP, LFO | the filter and eq pages; ARP, CHORD, SONG CHORDS, SCALE; the track's running lfos |
 | GLO | a mixer: KNOB 1 level, KNOB 2 pan, KNOB 3 and 4 the first two sends, PRESETS the track. Black keys mute their track |
 | SEQ | the other key mode while held (steps from keys, keys from steps). KNOB 1 the pattern's length, KNOB 2 shifts it, KNOB 3 to the right copies it to the next empty pattern and goes there, KNOB 4 the song's swing |
@@ -79,7 +80,8 @@ compose turn of the account's, with the keys free meanwhile and the time on the
 bottom line. When it says READY, hold SAVE to audition it, keep it or discard
 it: until it is kept, the song is the one that was there. MY PROMPTS, under
 GENRE SONG, has the prompts saved in the compose panel: a key picks one, and
-the same key again asks for it, of the open song.
+the same key again asks for it. A saved prompt adds to the open song: the tracks
+there stay.
 
 The screen shows the track in its colour, its engine, pattern and tempo, then
 MASTER and the seven encoders under the names printed on them, each with what
@@ -108,7 +110,8 @@ knobs, its menu and its tag on the second line:
 A knob where more is more (a drive, a level) has a bar that goes from dim to
 red, and its number warms near the top.
 
-The page's name has its own line over KNOB 1 to 4. From 0.6 all the text is
+The page's name has its own line over the knobs (over KNOB 1 to 4 on 0.5 and
+0.6). From 0.6 all the text is
 bigger, and the steps are on the key lights instead of a picture under the
 knobs. Older firmware keeps the picture, and 0.4 and before show the same
 things in white and amber.
