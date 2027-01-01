@@ -17,7 +17,7 @@ expect host 1
 expect over_ble 1
 expect_out BLE F0 7D 53
 expect_out BLE 51 01 01
-expect_out BLE 00 04 01
+expect_out BLE 00 05 01
 expect_out BLE 51 0A 01
 
 # now only there

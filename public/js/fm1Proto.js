@@ -35,10 +35,13 @@ export const ENCODERS = ["SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"];
 export const WHITE_KEYS = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];
 export const BLACK_KEYS = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25];
 
-export const SLOT = { TITLE: 0, INFO: 1, MODE: 2, STATE: 3, NAME0: 4, VALUE0: 11, FOOT: 18, ENGINE: 19, NAME7: 20, VALUE7: 21 };
-export const NSLOT = 22;
+export const SLOT = { TITLE: 0, INFO: 1, MODE: 2, STATE: 3, NAME0: 4, VALUE0: 11, FOOT: 18, ENGINE: 19, NAME7: 20, VALUE7: 21, PAGE: 22 };
+export const NSLOT = 23;
 export const TEXT_MAX = 20;
-export const COL = { DIM: 0, GRAY: 1, AMB: 2, HI: 3, WHITE: 4 };
+/** A line's colour. SOFT and up, and the PAGE slot, are firmware 0.5's (`hasColours`): an older one shows them gray. */
+export const COL = { DIM: 0, GRAY: 1, AMB: 2, HI: 3, WHITE: 4,
+  SOFT: 5, RED: 6, ORANGE: 7, YELLOW: 8, GREEN: 9, CYAN: 10, BLUE: 11, PURPLE: 12, PINK: 13, TRACK: 14 };
+export const NCOL = 15;
 
 export const KNOB_NONE = 127;
 export const NONE = 127;
@@ -91,13 +94,18 @@ export function textFrame(slot, colour, text) {
   return frame(CMD.TEXT, [slot & 0x7F, colour & 0x7F, ...Array.from(t, c => c.charCodeAt(0))]);
 }
 
-/** The bar under each encoder and then MASTER's: eight of 0..1, or null for no knob there. */
-export function knobsFrame(units) {
+/**
+ * The bar under each encoder and then MASTER's: eight of 0..1, or null for no
+ * knob there. `heat` (firmware 0.5): which of them are drawn as a gradient,
+ * because more of them is more.
+ */
+export function knobsFrame(units, heat = null) {
   const body = [];
   for (let i = 0; i < ENCODERS.length + 1; i++) {
     const u = units?.[i];
     body.push(u == null || !Number.isFinite(u) ? KNOB_NONE : Math.round(Math.max(0, Math.min(1, u)) * 100));
   }
+  if (heat) body.push(...bits7(heat.reduce((m, on, i) => m | (on ? 1 << i : 0), 0), 2));
   return frame(CMD.KNOBS, body);
 }
 
@@ -207,6 +215,11 @@ export function parseMessage(d) {
  */
 export function panelHeard(fw) {
   return !fw || fw.link !== LINK.BLE || fw.major > 0 || fw.minor >= 4;
+}
+
+/** Whether this firmware has the colours from COL.SOFT up, and the PAGE line. */
+export function hasColours(fw) {
+  return !!fw && (fw.major > 0 || fw.minor >= 5);
 }
 
 /** Whether a Web MIDI port's name is an FM-1's (this firmware's, fm1-ctrl's, a Windows "USB-Midi" is not guessed at). */

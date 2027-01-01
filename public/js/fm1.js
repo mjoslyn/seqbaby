@@ -1015,6 +1015,26 @@ const listOpen = () => !!ctl.hold && !ctl.hold.used && LIST_BTNS.includes(ctl.ho
 
 const pageTitle = (pg) => (pg.title || "").toUpperCase();
 
+/** A colour of firmware 0.5's, or what an older one shows in its place. */
+const tint = (colour, old = P.COL.HI) => (P.hasColours(ctl.fw) ? colour : old);
+
+/**
+ * What a colour means, and it means one thing: the button a thing belongs to.
+ * The pages, the menus, the knobs on them and SEL's legend all wear it. Red is
+ * recording, and what cannot be had back.
+ */
+const FAMILY = { HOME: P.COL.CYAN, ENV: P.COL.ORANGE, FX: P.COL.GREEN, EDIT: P.COL.PINK, SEQ: P.COL.PINK, ARP: P.COL.PURPLE, LFO: P.COL.BLUE, GLO: P.COL.YELLOW };
+function pageFamily(pg) {
+  if (pg.step || pg.title === "PATTERN") return "SEQ";
+  if (pg.row || pg.add === "fx") return "FX";
+  if (pg.arp) return "ARP";
+  if (/^(FILTER|EQ)/.test(pg.title)) return "ENV";
+  if (/^(DICE|EUCLID|CHANCE|WEAVE)/.test(pg.title)) return "EDIT";
+  if (/^(MIX|ROUTE|CUE|ADD TRACK|COMP)/.test(pg.title)) return "GLO";
+  return "HOME";
+}
+const pageColour = (pg) => FAMILY[pageFamily(pg)];
+
 /** Go to knob page i, out of whatever else was open. */
 function goPage(i) { ctl.mod = null; ctl.arp = false; ctl.knobPage = i; }
 
@@ -1027,10 +1047,10 @@ function fxMenu(t) {
   if (!t) return [];
   const pages = knobPages(t), rows = fxRows(t), open = !ctl.mod && !ctl.arp ? knobPage(t).row : null;
   const on = rows.map(row => ({ row, i: pages.findIndex(pg => pg.row === row) })).filter(({ i }) => i >= 0)
-    .map(({ row, i }) => ({ id: `edit:${row.dataset.fxId || row.dataset.fx}`, text: rowTitle(row), colour: P.COL.WHITE, on: row === open, go: () => goPage(i) }));
+    .map(({ row, i }) => ({ id: `edit:${row.dataset.fxId || row.dataset.fx}`, text: rowTitle(row), colour: tint(P.COL.GREEN, P.COL.WHITE), on: row === open, go: () => goPage(i) }));
   const have = new Set(rows.map(row => row.dataset.fx));
   return [...on, ...ADD_STAGES.filter(s => !have.has(s))
-    .map(s => ({ id: `add:${s}`, text: `+${FX_PICK_LABELS[s] || s}`, add: true, on: false, go: () => addStage(t, s) }))];
+    .map(s => ({ id: `add:${s}`, text: `+${FX_PICK_LABELS[s] || s}`, colour: tint(P.COL.SOFT), add: true, on: false, go: () => addStage(t, s) }))];
 }
 
 /** How long NEW waits for its second press over a song that is not saved. */
@@ -1041,9 +1061,9 @@ const sureOpen = () => performance.now() < (ctl.sureUntil || 0);
 function saveMenu() {
   const sure = sureOpen() && hasUnsavedWork();
   return [
-    { id: "save", text: "SAVE", foot: "LET GO: SAVE", go: () => { saveSong(); } },
-    { id: "savenew", text: "SAVE + NEW", foot: "LET GO: SAVE + NEW", go: () => { saveThenNew(); } },
-    { id: "new", text: sure ? "SURE? NEW" : "NEW SONG", colour: sure ? P.COL.WHITE : undefined, foot: "LET GO: NEW SONG", go: () => startNew() },
+    { id: "save", text: "SAVE", colour: tint(P.COL.CYAN), foot: "LET GO: SAVE", go: () => { saveSong(); } },
+    { id: "savenew", text: "SAVE + NEW", colour: tint(P.COL.CYAN), foot: "LET GO: SAVE + NEW", go: () => { saveThenNew(); } },
+    { id: "new", text: sure ? "SURE? NEW" : "NEW SONG", colour: tint(hasUnsavedWork() ? P.COL.RED : P.COL.CYAN, sure ? P.COL.WHITE : P.COL.HI), foot: "LET GO: NEW SONG", go: () => startNew() },
   ];
 }
 
@@ -1084,9 +1104,10 @@ async function saveThenNew() {
  */
 function editMenu(t) {
   const pages = knobPages(t).map((pg, i) => ({ pg, i })).filter(({ pg }) => JUMPS.EDIT.includes(pg.title))
-    .map(({ pg, i }) => ({ id: `page:${pg.title}`, text: pageTitle(pg), colour: P.COL.WHITE, on: !ctl.mod && !ctl.arp && knobPage(t).at === i, go: () => goPage(i) }));
+    .map(({ pg, i }) => ({ id: `page:${pg.title}`, text: pageTitle(pg), colour: tint(P.COL.PINK, P.COL.WHITE), on: !ctl.mod && !ctl.arp && knobPage(t).at === i, go: () => goPage(i) }));
   if (!t || isBus(t)) return pages;
-  const tool = (text, run) => ({ id: text, text, add: true, on: false, go: () => { run(); return "stay"; } });
+  const tool = (colour) => (text, run) => ({ id: text, text, colour: tint(colour), add: true, on: false, go: () => { run(); return "stay"; } });
+  const longer = tool(P.COL.CYAN), pitched = tool(P.COL.PURPLE), moved = tool(P.COL.YELLOW);   // told apart by what they change
   const times = (n) => () => {
     const slot = trackSlot(t), len = t.patterns[slot].steps.length;
     if (len >= MAX_LEN) { say(`${MAX_LEN} steps: the most`); return; }
@@ -1101,10 +1122,10 @@ function editMenu(t) {
   };
   const move = (by, said) => () => { shiftPatternEdit(t, by); say(said); };
   return [...pages,
-    tool("PATTERN X2", times(2)), tool("PATTERN X4", times(4)),
-    tool("OCTAVE UP", pitch(12, "up an octave")), tool("OCTAVE DOWN", pitch(-12, "down an octave")),
-    tool("SEMITONE UP", pitch(1, "up a semitone")), tool("SEMITONE DOWN", pitch(-1, "down a semitone")),
-    tool("STEP LATER", move(1, "a step later")), tool("STEP EARLIER", move(-1, "a step earlier")),
+    longer("PATTERN X2", times(2)), longer("PATTERN X4", times(4)),
+    pitched("OCTAVE UP", pitch(12, "up an octave")), pitched("OCTAVE DOWN", pitch(-12, "down an octave")),
+    pitched("SEMITONE UP", pitch(1, "up a semitone")), pitched("SEMITONE DOWN", pitch(-1, "down a semitone")),
+    moved("STEP LATER", move(1, "a step later")), moved("STEP EARLIER", move(-1, "a step earlier")),
   ];
 }
 const MAX_LEN = 128;
@@ -1135,7 +1156,7 @@ function turnMenu(t, d) {
  */
 function holdItems(t, name) {
   const pagesOf = (want) => knobPages(t).map((pg, i) => ({ pg, i })).filter(({ pg }) => want(pg))
-    .map(({ pg, i }) => ({ text: pageTitle(pg), on: !ctl.mod && !ctl.arp && knobPage(t).at === i, go: () => goPage(i) }));
+    .map(({ pg, i }) => ({ text: pageTitle(pg), colour: tint(pageColour(pg)), on: !ctl.mod && !ctl.arp && knobPage(t).at === i, go: () => goPage(i) }));
   switch (name) {
     case "SAVE": return saveMenu();
     case "FX": {
@@ -1149,10 +1170,10 @@ function holdItems(t, name) {
       return all.slice(at, at + P.LIST_MAX);
     }
     case "ARP": return [["arp", "ARP"], ["chord", "CHORD"], ["chords", "SONG CHORDS"], ["scale", "SCALE"]]
-      .map(([v, text]) => ({ text, on: ctl.arp === v, go: () => { ctl.mod = null; goArp(v); } }));
+      .map(([v, text]) => ({ text, colour: tint(P.COL.PURPLE), on: ctl.arp === v, go: () => { ctl.mod = null; goArp(v); } }));
     case "LFO": return Object.entries(t?.lfoConfig || {}).filter(([, c]) => c?.enabled)
       .map(([key]) => ({ key, el: controlForKey(t, autoForLfo(key)) })).filter(({ el }) => el).slice(0, P.LIST_MAX)
-      .map(({ key, el }) => ({ text: SPELLED[autoLabel(autoForLfo(key))] || autoLabel(autoForLfo(key)) || knobLabel(el), on: ctl.mod === el, go: () => { ctl.arp = false; ctl.last = el; ctl.mod = el; } }));
+      .map(({ key, el }) => ({ text: SPELLED[autoLabel(autoForLfo(key))] || autoLabel(autoForLfo(key)) || knobLabel(el), colour: tint(P.COL.BLUE), on: ctl.mod === el, go: () => { ctl.arp = false; ctl.last = el; ctl.mod = el; } }));
     default: return [];
   }
 }
@@ -2162,7 +2183,8 @@ function paintLeds(t) {
       const on = !!t.steps?.[idx];
       // The playhead is lit; a note it is on goes out, so it reads on a full row too.
       if (ctl.steps.has(k)) keys.add(k);
-      else if (idx === head) { if (!on) keys.add(k); }
+      else if (idx === head) { if (!on && idx) keys.add(k); }
+      else if (!idx) keys.add(k);               // step 1, note or not: where the pattern starts
       else if (on) (hasLists() ? midKeys : keys).add(k);
       else if (anchorCovering(t, idx) >= 0) dimKeys.add(k);
     });
@@ -2190,18 +2212,22 @@ const TOUCH_MS = 900, PAGER_MS = 1100;
 const touchedNow = () => performance.now() - ctl.touched.at < TOUCH_MS;
 
 /** A long list as the screen has room for it, around the one it is on. `at` -1: none of them. */
-function listAround(names, at) {
+function listAround(names, at, colours = []) {
   const from = clamp(at - 7, 0, Math.max(0, names.length - P.LIST_MAX));
-  return { items: names.slice(from, from + P.LIST_MAX).map(text => ({ text })), cursor: at < 0 ? null : at - from };
+  return { items: names.slice(from, from + P.LIST_MAX).map((text, i) => ({ text, colour: colours[from + i] ?? tint(P.COL.SOFT) })), cursor: at < 0 ? null : at - from };
 }
+
+/** SEL's legend: back and forth, what is heard, the tempo. */
+const SHIFT_COLOUR = { HOME: P.COL.CYAN, SAVE: P.COL.CYAN, FX: P.COL.GREEN, EDIT: P.COL.PINK, ENV: P.COL.ORANGE, GLO: P.COL.ORANGE,
+  ARP: P.COL.YELLOW, SEQ: P.COL.YELLOW, PLAY: P.COL.YELLOW, "OCT-": P.COL.PURPLE, "OCT+": P.COL.PURPLE };
 
 /** What is over the knobs and the steps right now, if anything: {kind, items, cursor, title, foot}. */
 function overlay(t) {
   const now = performance.now();
   if (ctl.shift && now - (ctl.shiftAt || 0) > HOLD_MS && !(touchedNow() && ctl.touched.at > ctl.shiftAt)) {
     const map = shiftMap(t);
-    return { kind: P.LIST.BUTTONS, title: "SEL HELD", foot: "PAN PATTERN PRESET",
-      items: [...P.BUTTONS.map(n => ({ text: map[n] || "" })),
+    return { kind: P.LIST.BUTTONS, title: "SEL HELD", colour: P.COL.SOFT, foot: "PAN PATTERN PRESET",
+      items: [...P.BUTTONS.map(n => ({ text: map[n] || "", colour: tint(SHIFT_COLOUR[n] ?? P.COL.SOFT) })),
         { text: "WHITE: PATTERN", colour: P.COL.WHITE }, { text: "BLACK: TRACK", colour: P.COL.WHITE }] };
   }
   if (listOpen()) {
@@ -2230,7 +2256,7 @@ function overlay(t) {
   if (!ctl.hold && !ctl.steps.size && !ctl.shift) {
     if (now - ctl.pagerAt < PAGER_MS && !ctl.arp && !ctl.mod) {
       const list = knobPages(t);
-      return { kind: P.LIST.KEYS, title: "SELECT: THE PAGES", ...listAround(list.map(pageTitle), Math.min(ctl.knobPage, list.length - 1)), foot: "OR HOLD HOME" };
+      return { kind: P.LIST.KEYS, title: "SELECT: THE PAGES", ...listAround(list.map(pageTitle), Math.min(ctl.knobPage, list.length - 1), list.map(pg => tint(pageColour(pg)))), foot: "OR HOLD HOME" };
     }
     if (t && now - ctl.instrAt < PAGER_MS) {
       return { kind: P.LIST.KEYS, title: "ALGO: INSTRUMENT", ...listAround(instrumentKinds().map(k => k.label), instrumentAt(t)), foot: "STOP ON ONE: LOADS" };
@@ -2242,7 +2268,7 @@ function overlay(t) {
       return { kind: P.LIST.KEYS, title: pg.title, ...listAround(names, at), foot: "PRESETS >: ADD IT" };
     }
     if (keyMode() === "throws" && !touchedNow()) {
-      const col = (group) => THROWS.map((th, i) => ({ text: th.label, colour: [...ctl.thrown.values()].some(h => h.group === group && h.index === i) ? P.COL.WHITE : P.COL.HI }));
+      const col = (group) => THROWS.map((th, i) => ({ text: th.label, colour: [...ctl.thrown.values()].some(h => h.group === group && h.index === i) ? P.COL.WHITE : tint(group ? P.COL.CYAN : P.COL.ORANGE) }));
       return { kind: P.LIST.KEYS, title: "1-8 DRUMS  9-16 REST", items: [...col(0), ...col(1)], foot: "BLACK KEYS: FILL" };
     }
   }
@@ -2271,6 +2297,16 @@ function masterCell(t) {
   return { name, u, value: `${Math.round(u * 100)}%${has || pot.last == null ? "" : pot.last < u ? " UP" : " DOWN"}` };
 }
 
+/** Whether more of this knob is more, so its bar is a gradient: not a choice, and not one with a middle. */
+function warms(el) {
+  if (!el) return false;
+  if (el.virt) return el.name === "velocity";
+  if (el.type !== "range") return false;
+  if (/\b(pan|pos|tilt|balance|tune|pitch|phase)\b/i.test(`${knobLabel(el)} ${el.className.replace(/-/g, " ")}`)) return false;
+  const min = Number(el.min), max = Number(el.max), step = Number(el.step) || 1;
+  return min >= 0 && (max - min) / step >= 12;
+}
+
 /** The value a lane holds on most of its steps: what a locked step stands out from. */
 function commonest(values) {
   const n = new Map();
@@ -2283,23 +2319,26 @@ function paintScreen(t) {
   const { SLOT, COL, MARK } = P;
   const bpm = Math.round(Number(/** @type {HTMLInputElement|null} */ (document.getElementById("bpm"))?.value) || 0);
   text(SLOT.TITLE, t?.muted ? COL.GRAY : COL.WHITE, t ? (t.muted ? "(m) " : "") + (t._cue && cueActive() ? "(c) " : "") + (t.name || "track") : "no track");
-  text(SLOT.ENGINE, COL.AMB, t ? (engineByKey(t.engineKey)?.label || t.engineKey || "") : "");
-  text(SLOT.INFO, COL.GRAY, `P${(t ? trackSlot(t) : state.activePattern) + 1}  ${bpm}`);
+  text(SLOT.ENGINE, tint(COL.TRACK, COL.AMB), t ? (engineByKey(t.engineKey)?.label || t.engineKey || "") : "");
+  text(SLOT.INFO, tint(COL.SOFT, COL.GRAY), `P${(t ? trackSlot(t) : state.activePattern) + 1}  ${bpm}`);
   send("colour", t && !isBus(t) ? P.colourFrame(trackHue(t)[0]) : P.colourFrame(0, 0, 0.6));
 
   const over = overlay(t), keysAre = keyMode();
-  let mode;
-  if (over) mode = over.title;
-  else if (ctl.shift) mode = "SEL HELD";
-  else if (holding("GLO")) mode = "MIXER";
-  else if (stepsShown()) mode = ctl.stepLock ? `LOCK TO STEP ${heldStep().idx + 1}` : `STEP ${heldStep().idx + 1}${ctl.steps.size > 1 ? ` +${ctl.steps.size - 1}` : ""}`;
-  else if (keysAre === "throws") mode = "THROWS";
+  const colours = P.hasColours(ctl.fw);
+  let mode, tag = COL.CYAN;                     // the mode's tag: the sound's colour while the keys play it
+  if (over) { mode = over.title; tag = over.colour ?? (keysAre === "throws" && !ctl.hold ? COL.RED : FAMILY[ctl.hold?.name] ?? COL.CYAN); }
+  else if (ctl.shift) { mode = "SEL HELD"; tag = COL.SOFT; }
+  else if (holding("GLO")) { mode = "MIXER"; tag = COL.YELLOW; }
+  else if (stepsShown()) { tag = COL.PINK; mode = ctl.stepLock ? `LOCK TO STEP ${heldStep().idx + 1}` : `STEP ${heldStep().idx + 1}${ctl.steps.size > 1 ? ` +${ctl.steps.size - 1}` : ""}`; }
+  else if (keysAre === "throws") { mode = "THROWS"; tag = COL.RED; }
   else if (keysAre === "chords") {
     const now = conductorNow().chord;
+    tag = COL.PURPLE;
     mode = now ? `CHORD ${keyName(now)}` : `CHORDS IN ${NOTE_NAMES[state.scale.root | 0] ?? ""} ${state.scale.mode}`;
   }
   else if (keysAre === "steps") {
     const a = page(t) * 16 + 1, len = trackLen(t);
+    tag = COL.PINK;
     mode = `STEPS ${a}-${Math.min(a + 15, len)} OF ${len}`;
   } else {
     // With the scale on the keys are its degrees, so the line names the scale.
@@ -2308,13 +2347,17 @@ function paintScreen(t) {
       : `KEYS ${noteName(P.KEY_NOTE0 + 12 * ctl.oct)}-${noteName(P.KEY_NOTE0 + 26 + 12 * ctl.oct)}`;
     if (state.kbdChordType) mode += ` ${state.kbdChordType}`;
   }
-  text(SLOT.MODE, over || ctl.shift || ctl.hold || stepsShown() ? COL.WHITE : COL.HI, mode);
-  text(SLOT.STATE, state.kbdRecord ? COL.WHITE : state.playing ? COL.HI : COL.DIM,
+  text(SLOT.MODE, colours ? tag : over || ctl.shift || ctl.hold || stepsShown() ? COL.WHITE : COL.HI, mode);
+  text(SLOT.STATE, state.kbdRecord ? tint(COL.RED, COL.WHITE) : state.playing ? tint(COL.GREEN) : tint(COL.GRAY, COL.DIM),
     state.kbdRecord ? "REC" : state.playing ? "PLAY" : "STOP");
 
   // The knobs, each as [name, value, unit, name's colour].
   const pg = knobPage(t), m = pg.held || pg.step ? null : modInfo(t), mp = m ? modCells(m) : null;
   const locking = ctl.steps.size > 0 && ctl.stepLock && t;
+  // The page's name has a line of its own over KNOB 1..4 (not with more than 32 steps to draw: no room).
+  const own = mp ? COL.BLUE : pageColour(pg), steps = Math.min(trackLen(t), P.STEPS_MAX);
+  const strip = colours && steps <= 32;
+  if (colours) text(SLOT.PAGE, own, mp ? `MOVES ${m.label}` : pg.step ? "THIS STEP'S OWN" : pg.held || pg.arp || pg.count < 2 ? pageTitle(pg) : `${pageTitle(pg)}  ${pg.at + 1}/${pg.count}`);
   const cellOf = (i) => {
     if (ctl.shift && i < 3) {
       const pan = i === 0 ? panOf(t) : null, pre = i === 2 ? presetSelect(t) : null;
@@ -2324,7 +2367,7 @@ function paintScreen(t) {
     if (mp && i > 0) { const [name, value, unit] = mp.cells[i]; return [name, value, unit, i === 1 && m.kind !== "none" ? COL.WHITE : COL.GRAY]; }
     if (i === 0) {                            // SELECT: where the pager is
       const at = mp ? "MOD" : pg.arp || pg.held ? pageTitle(pg) : "";
-      return [at || pageTitle(pg) || "PAGE", at ? "" : `${pg.at + 1}/${pg.count}`, at || pg.count < 2 ? null : pg.at / (pg.count - 1), COL.WHITE];
+      return [strip && !at ? "PAGE" : at || pageTitle(pg) || "PAGE", at ? "" : `${pg.at + 1}/${pg.count}`, at || pg.count < 2 ? null : pg.at / (pg.count - 1), COL.WHITE];
     }
     if (pg.sample && i < 3) {
       const list = sampleList(t), x = list[sampleAt(t)], kits = list[0]?.kit != null, k = i - 1;
@@ -2349,14 +2392,15 @@ function paintScreen(t) {
   for (let i = 0; i < NKNOB; i++) {
     const [name, value, unit, colour] = cells[i] = cellOf(i);
     const hot = ctl.touched.enc === i && touchedNow();
-    text(SLOT.NAME0 + i, colour, name);
-    text(SLOT.VALUE0 + i, hot ? COL.WHITE : COL.HI, value);
+    text(SLOT.NAME0 + i, colour === COL.GRAY ? tint(COL.SOFT, COL.GRAY) : colour, name);
+    text(SLOT.VALUE0 + i, hot ? COL.WHITE : tint(ctl.shift && i < 3 ? COL.SOFT : i === 1 && pg.title === "SOUND" && !mp ? COL.TRACK : own), value);
     units.push(unit);
   }
   const master = masterCell(t);
-  text(SLOT.NAME7, COL.GRAY, master.name);
-  text(SLOT.VALUE7, COL.HI, master.value);
-  send("knobs", P.knobsFrame([...units, master.u]));
+  text(SLOT.NAME7, tint(COL.SOFT, COL.GRAY), master.name);
+  text(SLOT.VALUE7, tint(COL.YELLOW), master.value);
+  const warm = units.map((_, i) => (ctl.shift && i < 3 ? false : mp ? mp.cells[i]?.[0] === "AMOUNT" : i > 0 && warms(pg.els[i])));
+  send("knobs", P.knobsFrame([...units, master.u], colours ? [...warm, true] : null));
 
   const len = Math.min(trackLen(t), P.STEPS_MAX), states = [], marks = [];
   const lanes = Object.entries(t?.automation || {}).filter(([, l]) => l?.enabled).map(([, l]) => ({ v: l.values, rest: commonest(l.values) }));
@@ -2380,7 +2424,7 @@ function paintScreen(t) {
   const e = ctl.touched.enc;
   const turned = touchedNow() && e > 0 && e < NKNOB && cells[e][0] ? `${cells[e][0]} ${cells[e][1]}` : "";
   const big = toast || turned;
-  text(SLOT.FOOT, big ? COL.WHITE : COL.GRAY, big || over?.foot || hintFoot(t, pg, mp));
+  text(SLOT.FOOT, toast ? (toast === NOT_SAVED ? tint(COL.RED, COL.WHITE) : COL.WHITE) : turned ? tint(own, COL.WHITE) : tint(COL.SOFT, COL.GRAY), big || over?.foot || hintFoot(t, pg, mp));
   if (hasLists()) send("list", ...(!over ? [P.listFrame(P.LIST.NONE)] : overBle() ? P.listFrames(over.kind, over.items, over.cursor) : [P.listFrame(over.kind, over.items, over.cursor)]));
 }
 

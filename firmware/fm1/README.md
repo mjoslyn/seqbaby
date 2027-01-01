@@ -66,8 +66,32 @@ The screen shows the track in its colour, its engine, pattern and tempo, then
 MASTER and the seven encoders under the names printed on them, each with what
 it does now and its value, and the track's steps: a bar as high as its
 velocity and as long as its note, with marks for a chance or condition, a lock
-and a ratchet. The lights have three levels: lit is where you are or what is
-on, half is something is there, dim can be pressed. MASTER is sent
+and a ratchet.
+
+From firmware 0.5 a colour is the button a thing belongs to, on its page, its
+knobs, its menu and its tag on the second line:
+
+| colour | what |
+| --- | --- |
+| cyan | the sound (HOME), and the keys |
+| orange | the filter and eq (ENV) |
+| seqbaby's pink | the generators (EDIT), and steps (SEQ) |
+| green | the effects (FX) |
+| purple | arp, chords and scale (ARP) |
+| blue | lfos and lanes (LFO) |
+| yellow | levels, routing and the mixer (GLO) |
+| red | recording, throws, and a new song over one that is not saved |
+
+A knob where more is more (a drive, a level) has a bar that goes from dim to
+red, and its number warms near the top.
+
+The page's name has its own line over KNOB 1 to 4, and their values are bigger,
+while the pattern is 32 steps or fewer. Older firmware shows the same things in
+white and amber.
+
+ The lights have three levels: lit is where you are or what is
+on, half is something is there, dim can be pressed. In steps mode step 1 is
+always lit, so the start of the pattern is easy to find. MASTER is sent
 as CC 27.
 
 Without the studio the panel is a plain MIDI controller (fm1-ctrl's map: notes

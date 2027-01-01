@@ -51,6 +51,7 @@ static struct {
     char     text[SQ_NSLOT][SQ_TEXT_MAX + 1u];
     uint8_t  col[SQ_NSLOT];
     uint8_t  knob[NE + 1];               /* the encoders', then MASTER's */
+    uint32_t heat;                       /* a bit each: its bar is a gradient */
     uint8_t  step[SQ_STEPS_MAX], mark[SQ_STEPS_MAX];
     uint8_t  nsteps, head, page;
     uint16_t colour;                     /* the track's */
@@ -241,6 +242,7 @@ static uint32_t slot_region(uint32_t slot)
     if (slot <= SQ_SLOT_INFO || slot == SQ_SLOT_ENGINE) return 1u << R_HEAD;
     if (slot <= SQ_SLOT_STATE) return 1u << R_STATE;
     if (slot == SQ_SLOT_FOOT) return 1u << R_FOOT;
+    if (slot == SQ_SLOT_PAGE) return 1u << R_KNOB_B;
     if (slot >= SQ_SLOT_NAME7) return 1u << R_KNOB_A;
     {
         uint32_t e = slot >= SQ_SLOT_VALUE0 ? slot - SQ_SLOT_VALUE0 : slot - SQ_SLOT_NAME0;
@@ -258,6 +260,7 @@ static void host_reset(void)
     }
     for (i = 0; i <= (uint32_t)NE; i++)
         host.knob[i] = SQ_KNOB_NONE;
+    host.heat = 0;
     host.colour = C_AMB;
     host.list = SQ_LIST_NONE;
     host.nlist = 0;
@@ -344,6 +347,13 @@ static int frame(const uint8_t *p, uint32_t n, int ble)
                 host.knob[i] = b[i];
                 dirty |= i < 3u || i == (uint32_t)NE ? 1u << R_KNOB_A : 1u << R_KNOB_B;
             }
+        {
+            uint32_t heat = n >= (uint32_t)NE + 3u ? bits7(b + NE + 1, 2) : 0u;
+            if (heat != host.heat) {
+                host.heat = heat;
+                dirty |= 1u << R_KNOB_A | 1u << R_KNOB_B;
+            }
+        }
         break;
     case SQ_CMD_STEPS: {
         uint32_t cnt;
@@ -352,6 +362,8 @@ static int frame(const uint8_t *p, uint32_t n, int ble)
         cnt = b[0] > SQ_STEPS_MAX ? SQ_STEPS_MAX : b[0];
         if (n < 3u + cnt)
             break;
+        if ((host.nsteps <= 32u) != (cnt <= 32u))
+            dirty |= 1u << R_KNOB_B;     /* the other layout (ROOMY) */
         host.nsteps = (uint8_t)cnt;
         host.head = b[1];
         host.page = b[2];
@@ -366,7 +378,7 @@ static int frame(const uint8_t *p, uint32_t n, int ble)
         if (n < 3u)
             break;
         host.colour = RGB((uint32_t)b[0] << 1, (uint32_t)b[1] << 1, (uint32_t)b[2] << 1);
-        dirty |= 1u << R_HEAD | 1u << R_STEPS | 1u << R_LIST;
+        dirty = R_ALL;                   /* any line may be in it */
         break;
     case SQ_CMD_LIST: {
         uint32_t was = host.list;
@@ -516,18 +528,76 @@ static uint16_t colour(uint32_t c)
     case SQ_COL_AMB: return C_AMB;
     case SQ_COL_HI: return C_HI;
     case SQ_COL_WHITE: return C_WHITE;
+    case SQ_COL_SOFT: return RGB(196, 196, 206);
+    case SQ_COL_RED: return RGB(255, 88, 80);
+    case SQ_COL_ORANGE: return RGB(255, 152, 56);
+    case SQ_COL_YELLOW: return RGB(250, 216, 72);
+    case SQ_COL_GREEN: return RGB(104, 226, 112);
+    case SQ_COL_CYAN: return RGB(80, 214, 240);
+    case SQ_COL_BLUE: return RGB(124, 164, 255);
+    case SQ_COL_PURPLE: return RGB(196, 140, 255);
+    case SQ_COL_PINK: return RGB(255, 111, 163);   /* seqbaby's own, #ff6fa3 */
+    case SQ_COL_TRACK: return host.colour;
     default: return C_GRAY;
     }
 }
 
-static void slot_text(int32_t x, int32_t y, const felucca_font_t *f, uint32_t slot)
+/* c at n/8 of its brightness, for a note's velocity */
+static uint16_t shade(uint16_t c, uint32_t n)
 {
-    cv_text(x, y, f, host.text[slot], colour(host.col[slot]));
+    uint32_t r = c >> 11, g = c >> 5 & 63u, b = c & 31u;
+    return (uint16_t)((r * n >> 3) << 11 | (g * n >> 3) << 5 | (b * n >> 3));
+}
+
+/* c on a gradient at v of 100: a dim c at the bottom, c itself at 60, amber at 80 (straight to red, a blue would go
+ * through gray), red at the top */
+static uint16_t heat(uint16_t c, uint32_t v)
+{
+    uint32_t r = c >> 11, g = c >> 5 & 63u, b = c & 31u, k;
+    if (v <= 60u) {
+        k = 30u + v * 70u / 60u;         /* of 100 */
+        return (uint16_t)((r * k / 100u) << 11 | (g * k / 100u) << 5 | (b * k / 100u));
+    }
+    if (v <= 80u) {
+        k = (v - 60u) * 5u;
+        return (uint16_t)(((r * (100u - k) + 31u * k) / 100u) << 11 | ((g * (100u - k) + 48u * k) / 100u) << 5 | ((b * (100u - k) + 8u * k) / 100u));
+    }
+    k = (v > 100u ? 20u : v - 80u) * 5u;
+    return (uint16_t)(31u << 11 | ((48u * (100u - k) + 16u * k) / 100u) << 5 | 8u);
+}
+
+/* A knob's bar, v of 100 long */
+static void knob_bar(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t v, uint16_t c, int hot)
+{
+    int32_t i, end = (int32_t)v * w / 100;
+    cv_rect(x, y, w, h, C_LINE);
+    if (!hot) {
+        if (end)
+            cv_rect(x, y, end, h, c);
+        return;
+    }
+    for (i = 0; i < end; i += 2)
+        cv_rect(x + i, y, end - i < 2 ? 1 : 2, h, heat(c, (uint32_t)(i * 100 / w)));
 }
 
 static void slot_right(int32_t right, int32_t y, const felucca_font_t *f, uint32_t slot)
 {
     cv_text(right - text_w(f, host.text[slot]), y, f, host.text[slot], colour(host.col[slot]));
+}
+
+/* A line of the second row: a tag, black on its colour, from SQ_COL_SOFT up; else the text. right: x is its right edge. */
+static void slot_tag(int32_t x, uint32_t slot, int right)
+{
+    const char *t = host.text[slot];
+    int32_t w = text_w(&FONT_XS, t);
+    int tag = host.col[slot] >= SQ_COL_SOFT;
+    if (!w)
+        return;
+    if (right)
+        x -= w + (tag ? 5 : 0);
+    if (tag)
+        cv_rect(x - 5, 0, w + 10, 16, colour(host.col[slot]));
+    cv_text(x, 1, &FONT_XS, t, tag ? C_BLACK : colour(host.col[slot]));
 }
 
 /* text cut to the room it has, so a long name never runs into its neighbour */
@@ -550,6 +620,43 @@ static void text_fit(int32_t x, int32_t y, const felucca_font_t *f, const char *
  * e 0..6 the encoders, 7 MASTER. */
 #define CELL_W 59
 #define CELL_H 47
+/* Up to two rows of steps leave room for the page's name and a bigger KNOB 1..4 */
+#define ROOMY() (host.nsteps <= 32u)
+#define PAGE_Y  95
+#define PAGE_H  17
+#define BIG_H   60
+static void page_strip(void)
+{
+    uint32_t c = host.col[SQ_SLOT_PAGE];
+    cv_begin(240, PAGE_H, C_BLACK);
+    if (host.text[SQ_SLOT_PAGE][0]) {
+        cv_rect(0, 0, 240, PAGE_H - 1, shade(colour(c), 2));
+        cv_rect(0, 0, 3, PAGE_H - 1, colour(c));
+        text_fit(8, 1, &FONT_XS, host.text[SQ_SLOT_PAGE], 226, colour(c));
+    }
+    cv_blit(0, PAGE_Y);
+}
+
+static void big_cell(int32_t x, uint32_t e, const char *printed)
+{
+    uint32_t v = host.knob[e], name = SQ_SLOT_NAME0 + e, value = SQ_SLOT_VALUE0 + e;
+    uint16_t c = colour(host.col[value]), hue = c;
+    int hot = (int)(host.heat >> e & 1u);
+    const char *t = host.text[value];
+    if (hot && v != SQ_KNOB_NONE && v > 60u && host.col[value] != SQ_COL_WHITE)
+        c = heat(c, v);                  /* the number warms with its bar */
+    text_fit(x, 0, &FONT_T, printed, CELL_W - 4, RGB(108, 108, 118));
+    text_fit(x, 11, &FONT_XS, host.text[name], CELL_W - 4, colour(host.col[name]));
+    if (text_w(&FONT_B, t) <= CELL_W - 4)
+        cv_text(x, 27, &FONT_B, t, c);
+    else
+        text_fit(x, 30, &FONT_XS, t, CELL_W - 4, c);
+    if (v == SQ_KNOB_NONE)
+        return;
+    if (v > 100u) v = 100u;
+    knob_bar(x, 50, CELL_W - 6, 5, v, hue, hot);
+}
+
 static void knob_cell(int32_t x, uint32_t e, const char *printed)
 {
     uint32_t v = host.knob[e];
@@ -561,23 +668,14 @@ static void knob_cell(int32_t x, uint32_t e, const char *printed)
     if (v == SQ_KNOB_NONE)
         return;
     if (v > 100u) v = 100u;
-    cv_rect(x, 41, CELL_W - 6, 3, C_LINE);
-    if (v)
-        cv_rect(x, 41, (int32_t)v * (CELL_W - 6) / 100, 3, C_HI);
-}
-
-/* c at n/8 of its brightness, for a note's velocity */
-static uint16_t shade(uint16_t c, uint32_t n)
-{
-    uint32_t r = c >> 11, g = c >> 5 & 63u, b = c & 31u;
-    return (uint16_t)((r * n >> 3) << 11 | (g * n >> 3) << 5 | (b * n >> 3));
+    knob_bar(x, 41, CELL_W - 6, 3, v, host.col[value] >= SQ_COL_SOFT ? colour(host.col[value]) : C_HI, (int)(host.heat >> e & 1u));
 }
 
 /* The pattern: a note is a bar in the track's colour, as high as it is loud and
  * as long as it lasts. Over it, a dash: it may not play (a chance or a
  * condition); two: a ratchet. Under it, a dot: a knob is locked there. */
-#define STEPS_Y 142
-#define STEPS_H 72
+#define STEPS_Y (ROOMY() ? 172 : 142)
+#define STEPS_H (ROOMY() ? 44 : 74)
 static void draw_steps(void)
 {
     uint32_t n = host.nsteps, rows = (n + 15u) / 16u, i;
@@ -587,8 +685,8 @@ static void draw_steps(void)
         cv_blit(0, STEPS_Y);
         return;
     }
-    ch = STEPS_H / (int32_t)rows - 4;
-    if (ch > 34) ch = 34;
+    ch = (STEPS_H - 2) / (int32_t)rows - 4;
+    if (ch > 36) ch = 36;
     for (i = 0; i < n; i++) {
         int32_t x = 1 + (int32_t)(i % 16u) * 15, y = (int32_t)(i / 16u) * (ch + 4);
         uint32_t s = host.step[i], m = host.mark[i], vel = m / SQ_MARK_VEL & 7u;
@@ -660,6 +758,8 @@ static void draw_list_buttons(void)
             int32_t x = (int32_t)(i % 6u) * 40;
             uint32_t b = AT[i].b;
             cv_rect(x + 1, 1, 37, 46, C_LINE);
+            if (b < host.nlist && host.item[b][0] && host.icol[b] >= SQ_COL_SOFT)
+                cv_rect(x + 1, 1, 37, 2, colour(host.icol[b]));
             cv_text(x + 4, 4, &FONT_T, AT[i].name, C_GRAY);
             if (b < host.nlist)
                 text_fit(x + 4, 24, &FONT_T, host.item[b], 34, colour(host.icol[b]));
@@ -711,11 +811,15 @@ static void draw(void)
     dirty = 0;
     if (d >> R_HEAD & 1u) {
         cv_begin(240, 28, C_BLACK);
-        cv_rect(0, 4, 3, 20, host.colour);
-        slot_text(6, 4, &FONT_B, SQ_SLOT_TITLE);
+        {   /* the track's name, on its colour (gray: muted) */
+            int32_t w = text_w(&FONT_B, host.text[SQ_SLOT_TITLE]);
+            if (w)
+                cv_rect(0, 2, w + 12, 23, host.col[SQ_SLOT_TITLE] == SQ_COL_GRAY ? C_GRAY : host.colour);
+            cv_text(6, 4, &FONT_B, host.text[SQ_SLOT_TITLE], C_BLACK);
+        }
         slot_right(234, 5, &FONT_XS, SQ_SLOT_INFO);
         {   /* the engine, in what the track's name and the info leave */
-            int32_t x = 6 + text_w(&FONT_B, host.text[SQ_SLOT_TITLE]) + 8;
+            int32_t x = 6 + text_w(&FONT_B, host.text[SQ_SLOT_TITLE]) + 14;
             int32_t room = 234 - text_w(&FONT_XS, host.text[SQ_SLOT_INFO]) - 8 - x;
             text_fit(x, 5, &FONT_XS, host.text[SQ_SLOT_ENGINE], room, colour(host.col[SQ_SLOT_ENGINE]));
         }
@@ -723,9 +827,8 @@ static void draw(void)
     }
     if (d >> R_STATE & 1u) {
         cv_begin(240, 18, C_BLACK);
-        slot_text(6, 0, &FONT_XS, SQ_SLOT_MODE);
-        slot_right(234, 0, &FONT_XS, SQ_SLOT_STATE);
-        cv_line(0, 16, 239, 16, C_LINE);
+        slot_tag(6, SQ_SLOT_MODE, 0);
+        slot_tag(235, SQ_SLOT_STATE, 1);
         cv_blit(0, 30);
     }
     if (host.list) {
@@ -745,18 +848,24 @@ static void draw(void)
     }
     if (d >> R_KNOB_B & 1u) {            /* KNOB 1..4 */
         static const char KN[4][7] = {"KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"};
-        cv_begin(240, CELL_H, C_BLACK);
-        for (e = 3; e < (uint32_t)NE; e++)
-            knob_cell(4 + (int32_t)(e - 3u) * CELL_W, e, KN[e - 3u]);
-        cv_blit(0, 48 + CELL_H);
+        int big = ROOMY();
+        if (big)
+            page_strip();
+        cv_begin(240, big ? BIG_H : CELL_H, C_BLACK);
+        for (e = 3; e < (uint32_t)NE; e++) {
+            if (big) big_cell(4 + (int32_t)(e - 3u) * CELL_W, e, KN[e - 3u]);
+            else knob_cell(4 + (int32_t)(e - 3u) * CELL_W, e, KN[e - 3u]);
+        }
+        cv_blit(0, big ? PAGE_Y + PAGE_H : 48 + CELL_H);
     }
     if (d >> R_STEPS & 1u)
         draw_steps();
     if (d >> R_FOOT & 1u) {              /* what was just done, big where it fits; else a hint */
         const char *t = host.text[SQ_SLOT_FOOT];
         cv_begin(240, 24, C_BLACK);
-        if (host.col[SQ_SLOT_FOOT] == SQ_COL_WHITE && text_w(&FONT_M, t) <= 232)
-            cv_text(4, 0, &FONT_M, t, C_WHITE);
+        uint32_t c = host.col[SQ_SLOT_FOOT];
+        if ((c == SQ_COL_WHITE || c > SQ_COL_SOFT) && text_w(&FONT_M, t) <= 232)
+            cv_text(4, 0, &FONT_M, t, colour(c));
         else {
             cv_line(0, 0, 239, 0, C_LINE);
             text_fit(6, 6, &FONT_XS, t, 230, colour(host.col[SQ_SLOT_FOOT]));

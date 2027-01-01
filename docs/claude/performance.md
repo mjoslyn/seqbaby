@@ -288,6 +288,19 @@ on Android and iOS Safari does not.
   while ALGORITHM picks on an ADD page. Names are spelled out (`SPELLED`,
   `CELL_NAMES`), and a turned knob is shown large with its name. **Text is 20
   characters at most** (`TEXT_MAX`): a longer footer is cut.
+- **A colour is the button a thing belongs to** (`FAMILY`, `pageColour`): its
+  page's line and values, its menu, the tag on the second line, SEL's legend.
+  Give anything new its family's, not one that looks nice; red is recording and
+  what cannot be had back. A knob where more is more (`warms`: not a choice,
+  not one with a middle) has a gradient for a bar, dim to red, and its number
+  warms past 60. The colours from `COL.SOFT` up and the PAGE line are
+  firmware 0.5's: `tint(new, old)` picks what an older one shows, and the
+  screen of 0.4 is to stay as it was. The firmware draws two layouts (`ROOMY`,
+  app.c): over 32 steps there is no room for the page's line, so the studio
+  puts its name back in SELECT's cell (`strip`).
+- **Step 1's key is always lit in steps mode** (out as the playhead passes),
+  note or not: an empty pattern lit nothing to start from. Whether it holds a
+  note is on the screen.
 - **A step held is its own page** (`ctl.steps`, `stepPage`, `STEP_CELLS`):
   the note goes on or off at release, so the hold is free. It shows after
   `STEP_SHOW_MS`, or at once when a knob is turned (`stepsShown`): a tap does

@@ -47,7 +47,7 @@ sysex_out
 sysex F0 7D 53 51 00 F7
 wait 30
 expect host 1
-expect_sysex F0 7D 53 51 01 01 00 04 00 F7
+expect_sysex F0 7D 53 51 01 01 00 05 00 F7
 
 # the lights are seqbaby's now: SEQ (bit 9) and PLAY's green (bit 14) lit,
 # white keys 0 and 4 lit, key 2 dim; a held key lights nothing by itself
@@ -67,29 +67,32 @@ wait 30
 # the screen: a title, the info, the mode, the state, seven knobs, a message
 sysex F0 7D 53 51 03 00 04 61 63 69 64 20 62 61 73 73 F7
 expect title_len 9
-sysex F0 7D 53 51 03 13 02 73 69 6C 76 65 72 62 6F 78 F7
+sysex F0 7D 53 51 03 13 0E 73 69 6C 76 65 72 62 6F 78 F7
 expect engine_len 9
-sysex F0 7D 53 51 03 01 01 50 33 20 31 32 38 F7
-sysex F0 7D 53 51 03 02 03 53 54 45 50 53 20 31 2D 31 36 F7
-sysex F0 7D 53 51 03 03 03 50 4C 41 59 F7
-sysex F0 7D 53 51 03 04 01 56 4F 4C F7
-sysex F0 7D 53 51 03 05 01 43 55 54 4F 46 46 F7
-sysex F0 7D 53 51 03 06 01 52 45 53 4F F7
-sysex F0 7D 53 51 03 07 01 48 41 52 4D F7
-sysex F0 7D 53 51 03 08 01 54 49 4D 42 F7
-sysex F0 7D 53 51 03 09 01 4D 4F 52 50 48 F7
-sysex F0 7D 53 51 03 0A 01 44 45 43 41 59 F7
-sysex F0 7D 53 51 03 0B 03 30 2E 38 30 F7
-sysex F0 7D 53 51 03 0C 03 31 2E 32 6B F7
-sysex F0 7D 53 51 03 0D 03 30 2E 34 35 F7
-sysex F0 7D 53 51 03 0E 03 30 2E 35 30 F7
-sysex F0 7D 53 51 03 0F 03 30 2E 32 30 F7
-sysex F0 7D 53 51 03 10 03 30 2E 37 30 F7
-sysex F0 7D 53 51 03 11 03 30 2E 33 30 F7
-sysex F0 7D 53 51 03 12 01 53 45 4C 20 2B 20 4B 45 59 3A 20 50 41 54 54 45 52 4E F7
-sysex F0 7D 53 51 04 50 3C 2D 32 14 46 1E F7
+sysex F0 7D 53 51 03 01 05 50 33 20 31 32 38 F7
+sysex F0 7D 53 51 03 02 0D 53 54 45 50 53 20 31 2D 31 36 F7
+sysex F0 7D 53 51 03 03 09 50 4C 41 59 F7
+sysex F0 7D 53 51 03 04 05 56 4F 4C F7
+sysex F0 7D 53 51 03 05 05 43 55 54 4F 46 46 F7
+sysex F0 7D 53 51 03 06 05 52 45 53 4F F7
+sysex F0 7D 53 51 03 07 05 48 41 52 4D F7
+sysex F0 7D 53 51 03 08 05 54 49 4D 42 F7
+sysex F0 7D 53 51 03 09 05 4D 4F 52 50 48 F7
+sysex F0 7D 53 51 03 0A 05 44 45 43 41 59 F7
+sysex F0 7D 53 51 03 0B 0A 30 2E 38 30 F7
+sysex F0 7D 53 51 03 0C 0A 31 2E 32 6B F7
+sysex F0 7D 53 51 03 0D 0A 30 2E 34 35 F7
+sysex F0 7D 53 51 03 0E 0A 30 2E 35 30 F7
+sysex F0 7D 53 51 03 0F 0A 30 2E 32 30 F7
+sysex F0 7D 53 51 03 10 0A 30 2E 37 30 F7
+sysex F0 7D 53 51 03 11 0A 30 2E 33 30 F7
+# its page's name, and the track's colour
+sysex F0 7D 53 51 03 16 0A 53 4F 55 4E 44 20 20 31 2F 31 39 F7
+sysex F0 7D 53 51 06 24 72 38 F7
+sysex F0 7D 53 51 03 12 05 53 45 4C 20 2B 20 4B 45 59 3A 20 50 41 54 54 45 52 4E F7
+sysex F0 7D 53 51 04 50 3C 2D 32 14 46 64 60 78 01 F7
 expect knob0 80
-expect knob6 30
+expect knob6 100
 # 32 steps, playing step 5, the keys on the first sixteen
 sysex F0 7D 53 51 05 20 05 00  02 00 00 00 01 03 00 00  02 00 01 00 00 00 01 00  02 00 00 00 01 00 00 00  02 00 00 01 00 00 01 00 F7
 wait 60

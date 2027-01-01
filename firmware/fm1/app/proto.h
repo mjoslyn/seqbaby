@@ -20,7 +20,8 @@
  *                               Then, from 0.2, 6 more: buttons (2) and keys (4) at a level between dim and lit
  *   TEXT   slot, colour, text   a line of the screen (ASCII, SQ_TEXT_MAX at most; none clears it)
  *   KNOBS  7 bytes              the bar under each encoder, 0..100; SQ_KNOB_NONE: no knob there.
- *                               An eighth, from 0.2: MASTER's
+ *                               An eighth, from 0.2: MASTER's. Then, from 0.5, 2 bytes: a bit a knob, in the
+ *                               same order, for the ones where more is more: drawn as a gradient, dim to red
  *   STEPS  count, head, page, count x state   the step picture: count 0..64, head the playing
  *                               step (SQ_NONE: none), page the first of the 16 steps on the keys
  *                               (SQ_NONE: not shown), state SQ_STEP_*.
@@ -44,14 +45,17 @@
  *
  * 0.4 speaks as 0.3 does. 0.3 mislabelled its keys, encoders and buttons for the radio, which sent none of them.
  *
- * What 0.2 and 0.3 added is added at the end of a frame or as a new command, both of which an older one passes over, so
+ * 0.5 has more colours (SQ_COL_SOFT and up; an older one shows those gray, so the studio sends it the first five) and
+ * the page's name as a line of its own (SQ_SLOT_PAGE).
+ *
+ * What 0.2, 0.3 and 0.5 added is added at the end of a frame or as a new command, both of which an older one passes over, so
  * the protocol number is the same and the studio drives any of them.
  */
 #pragma once
 
 #define SQ_PROTO      1u
 #define SQ_FW_MAJOR   0u
-#define SQ_FW_MINOR   4u
+#define SQ_FW_MINOR   5u
 
 #define SQ_ID0        0x7Du
 #define SQ_ID1        0x53u
@@ -92,7 +96,8 @@
 #define SQ_SLOT_ENGINE  19u     /* top, small, after the track: its engine */
 #define SQ_SLOT_NAME7   20u     /* MASTER's name and value */
 #define SQ_SLOT_VALUE7  21u
-#define SQ_NSLOT        22u
+#define SQ_SLOT_PAGE    22u     /* the page of knobs KNOB 1..4 are on (0.5); its colour is the page's */
+#define SQ_NSLOT        23u
 #define SQ_TEXT_MAX     20u
 
 /* a line's colour */
@@ -101,7 +106,18 @@
 #define SQ_COL_AMB    2u
 #define SQ_COL_HI     3u
 #define SQ_COL_WHITE  4u
-#define SQ_NCOL       5u
+/* from 0.5. SQ_SLOT_MODE and SQ_SLOT_STATE in one of these are a tag: black on the colour */
+#define SQ_COL_SOFT   5u
+#define SQ_COL_RED    6u
+#define SQ_COL_ORANGE 7u
+#define SQ_COL_YELLOW 8u
+#define SQ_COL_GREEN  9u
+#define SQ_COL_CYAN   10u
+#define SQ_COL_BLUE   11u
+#define SQ_COL_PURPLE 12u
+#define SQ_COL_PINK   13u
+#define SQ_COL_TRACK  14u     /* the track's own (SQ_CMD_COLOUR) */
+#define SQ_NCOL       15u
 
 #define SQ_KNOB_NONE  127u
 #define SQ_NONE       127u

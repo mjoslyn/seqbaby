@@ -37,6 +37,8 @@ test("the numbers are the firmware's", () => {
   for (const [k, v] of Object.entries(P.STEP)) assert.equal(v, def(`SQ_STEP_${k}`), k);
   assert.equal(P.SLOT.NAME7, def("SQ_SLOT_NAME7"));
   assert.equal(P.SLOT.VALUE7, def("SQ_SLOT_VALUE7"));
+  assert.equal(P.SLOT.PAGE, def("SQ_SLOT_PAGE"));
+  assert.equal(P.NCOL, def("SQ_NCOL"));
   for (const [k, v] of Object.entries(P.MARK)) assert.equal(v, def(`SQ_MARK_${k}`), k);
   for (const [k, v] of Object.entries(P.LIST)) assert.equal(v, def(`SQ_LIST_${k}`), k);
   assert.equal(P.LIST_MAX, def("SQ_LIST_MAX"));
@@ -61,7 +63,21 @@ test("the panel's shape", () => {
   assert.equal(P.SLOT.VALUE0, P.SLOT.NAME0 + P.ENCODERS.length);
   assert.equal(P.SLOT.FOOT, P.SLOT.VALUE0 + P.ENCODERS.length);
   assert.equal(P.SLOT.NAME7, P.SLOT.ENGINE + 1);
-  assert.equal(P.NSLOT, P.SLOT.VALUE7 + 1);
+  assert.equal(P.SLOT.PAGE, P.SLOT.VALUE7 + 1);
+  assert.equal(P.NSLOT, P.SLOT.PAGE + 1);
+});
+
+test("the colours are firmware 0.5's: an older one gets the first five", () => {
+  const fw = (major, minor) => P.hasColours({ major, minor, link: 0 });
+  assert.deepEqual([P.hasColours(null), fw(0, 1), fw(0, 4), fw(0, 5), fw(1, 0)], [false, false, false, true, true]);
+  assert.equal(Math.max(...Object.values(P.COL)), P.NCOL - 1);
+});
+
+test("the knobs' gradient is two bytes after the eight bars, and only when asked for", () => {
+  const plain = P.knobsFrame([0, 0.5, 1]), heat = P.knobsFrame([0, 0.5, 1], [false, true, false, false, false, false, false, true]);
+  assert.equal(heat.length, plain.length + 2);
+  assert.deepEqual(heat.slice(0, -3), plain.slice(0, -1));
+  assert.deepEqual(heat.slice(-3, -1), [0b10, 1]);
 });
 
 const sevenBit = (f) => f.slice(1, -1).every(b => b >= 0 && b < 0x80);
