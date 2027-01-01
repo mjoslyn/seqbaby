@@ -446,13 +446,13 @@ function runCommand(line) {
       // Saving is the shell's (the account bar): its button, found by a hook
       // rather than its text, which reads "saved v5" for a moment after a save.
       // With a song of your own open it saves the next version on the spot and
-      // says so on itself; otherwise it opens the panel that names the song.
+      // says so on itself; otherwise the session becomes a song, named for it.
       const btn = document.querySelector("[data-sq-save]");
       if (!btn) return "E: sign in to save";
       if (btn.disabled) return "already saving";
-      const quick = btn.dataset.sqSave === "quick";
+      const next = btn.dataset.sqSave === "version";
       btn.click();
-      return quick ? "saving the next version" : "save: name it and press save";
+      return next ? "saving the next version" : "saving as a new song";
     }
   }
   return `E: not a command: ${cmd}. Try :k :bpm :p :len :cut :res :fx :nudge :view :w :q :h`;
@@ -477,7 +477,7 @@ const COMMANDS = [
   ["fx", "an effect's level: :fx reverb .5", true],
   ["nudge", "the cursor's note off the grid, -12..12 24ths of a step", true],
   ["view", "groove, clips or arrange (tab cycles them)", true],
-  ["w", "open the save panel", false],
+  ["w", "save the song", false],
   ["h", "every vim key", false],
   ["q", "vim mode off", false],
 ];

@@ -144,7 +144,7 @@ panel ──▶ POST /api/compose ──▶ ComposeLimits.take ──▶ Compose
   (`specificTitle`, planner.mjs) and the builder names it. It rides on the review bar's proposal and
   is handed to `setComposedTitle` (app/songs/suggestName.ts) on `keep` (at
   once when the turn changed nothing else), and `suggestSongName` offers it
-  in both save boxes before the generated name. A session arriving (opened,
+  before the generated name (the first save takes it; the songs menu's box offers it). A session arriving (opened,
   shared, `new`) clears it, so it never names another song.
 - **The conversation follows the song** (`song_chats`). **A transcript is its author's alone.** `song_chats` is owner-only
   both ways with no public read (held by `test/data.test.js`), `loadSongChat`

@@ -617,10 +617,13 @@ v1 ──▶ v2 ──▶ v3 ──▶ v5      (kept editing)
   `saveNamedSong` take `parentVersionId`, defaulting to the song's tip. Open v2
   and the next save names v2, so it branches instead of burying it. That is the
   entire mechanism.
-- **The top-bar `save` asks nothing once a song of your own is open**
-  (`app/SaveButton.tsx`): it saves the next version by id (`saveSong`, off
-  `openSong.versionId`) and says so on the button (`saved v5`). Its name +
-  public popup is only for a session with no song yet, or a template.
+- **The top-bar `save` asks nothing** (`app/SaveButton.tsx`). With a song of
+  your own open it saves the next version by id (`saveSong`, off
+  `openSong.versionId`) and says so on the button (`saved v5`). A session with
+  no song yet, or a template, becomes a new private song at once
+  (`saveFirst`): the name is `suggestSongName`'s, always `titleGenerated`, the
+  tags a kept compose turn's, and the button says the name. It used to open a
+  name + public box. `data-sq-said` is how it went, for the FM-1's screen.
   **`save new` sits beside it** while a song of yours is open: a name field
   (a freshly generated name, selected, never the open song's:
   `suggestNewSongName`, which draws `generateSongName(data, salt)` again
@@ -692,7 +695,7 @@ owner types. They are the song's, not a version's.
   184 genre names (a native `datalist`, so no popup inside a popup). Enter
   or a comma ends a tag, backspace in an empty field takes the last back,
   and what is typed when the field loses focus becomes a tag. In the save
-  box (both the first save and `save new`), and under a songs-menu row
+  box (`save new`'s), and under a songs-menu row
   behind its `#` button, where each change is written at once.
 - **A composed song tags itself.** A turn's genre is the picker's own when
   the genre tab built the prompt (`meta.genre`), else what the model said:
@@ -700,7 +703,7 @@ owner types. They are the song's, not a version's.
   it when it is a listed genre (`genreTag`, tools.mjs) and handed back as
   the job's `genre`. It rides on the review bar's proposal (`tags`) and
   lands on `keep`: added to the open song's tags when one of the account's
-  own is open, else kept for the save box to offer (`addComposedTags` /
+  own is open, else kept for the first save to carry (`addComposedTags` /
   `suggestSongTags`, suggestName.ts, cleared when another session arrives).
   A turn on a mix deck tags nothing.
 - **The songs explorer searches, shows and filters by them**
@@ -803,8 +806,9 @@ derived from the session itself: `<adjective> <noun>`, e.g. `basement squelch`,
   the same name) -- deliberately NOT a hash of the whole blob, which carries
   base64 sample payloads and would rename a song for re-uploading the same
   drum hit.
-- **Offered in the field, not sprung at save.** Both save UIs prefill the name
-  box when they open (`app/songs/suggestName.ts`), so the generated name is
+- **The top-bar save uses it unasked**, and says it on the button; the songs
+  menu renames. **Where there is a name box it is offered in it**: the songs
+  menu and `save new` prefill theirs when they open (`app/songs/suggestName.ts`), so the generated name is
   something you read and edit before pressing save. Once per opening, tracked by
   a ref rather than by depending on the field's value -- re-offering the moment
   it goes empty would make it unclearable. A name typed over the offer is the

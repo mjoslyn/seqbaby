@@ -5,7 +5,8 @@ import { normalizeTags } from "@/lib/songTags.js";
 
 // The name a save field offers for a session that has never been saved.
 //
-// Both save UIs call this when their popup opens, so the generated name is
+// The top-bar save takes it as it is, and says it on the button. The songs
+// menu calls this when its panel opens, so the generated name is
 // something you can read and edit before pressing save rather than something
 // the save springs on you afterwards.
 //

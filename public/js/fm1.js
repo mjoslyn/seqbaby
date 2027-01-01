@@ -1781,14 +1781,20 @@ const IS_FX = (pg) => !!pg.row || pg.add === "fx";
 
 /**
  * SAVE presses the studio's own save button (as vim's :w does): the next
- * version of the open song, or its name box when the session has no song yet.
+ * version of the open song, or a new song, named for what is in it. How it went
+ * is what the button says once it is done (`data-sq-said`).
  */
 function saveSong() {
   const btn = /** @type {HTMLButtonElement|null} */ (document.querySelector("[data-sq-save]"));
   if (!btn || btn.disabled) { say(btn ? "saving" : "sign in to save"); return; }
-  const quick = btn.dataset.sqSave === "quick";
   btn.click();
-  say(quick ? "saved" : "name it in the studio");
+  say("saving");
+  const t0 = performance.now();
+  const look = () => {
+    if (btn.disabled && performance.now() - t0 < 30000) { setTimeout(look, 150); return; }
+    say(btn.disabled ? "still saving" : (btn.dataset.sqSaid || "saved").replace(" · ", ", "));   // the panel has no ·
+  };
+  setTimeout(look, 150);
 }
 
 /** Whether the page showing is one of a shortcut button's. */
