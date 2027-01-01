@@ -563,9 +563,15 @@ entry and a processor rather than fifteen files of wiring:
   `style` ducks for a few ms around the swap.
 - **The mutant is after the Mutronics Mutator**: two channels, each a lowpass
   and a VCA, both reachable by an envelope follower (`follow`, or `gate`, which
-  opens fully over a threshold with hysteresis) and an LFO. Written from the
-  general layout, with no manual or unit to hand: the ladder, the ranges, the
-  LFO shapes and the names are reasoned. Not here: an external key input.
+  opens fully over a threshold with hysteresis) and an LFO. From
+  the manual of Softube's version: the follower's two modes, attack to 2s,
+  release to 5s, the LFO's 0.1 to 100Hz and its triangle, square and two ramps,
+  the env sweep's centre zero, a VCA after the filter on the same envelope, a
+  filter that self-oscillates. Reasoned: the ladder and its slope, the cutoff
+  range, every depth, `sens`. Ours: `drive`, sync, `random`, `sides` linked (the
+  box has an envelope a side), and `width` as a phase where the box has a link
+  switch, normal or inverted (0 and 1 here). Not here: its external input, the
+  envelope keyed by another sound.
   The ladder is zero-delay at 2x with its clip on the input node, and has no
   latency. `reso` oscillates past about 0.93; after half a second of quiet the
   loop gain is capped under that (`hold`), so a whistle always dies. The LFO

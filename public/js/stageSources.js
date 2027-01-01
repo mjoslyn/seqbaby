@@ -406,7 +406,8 @@ registerProcessor("sq-ws-overdrive", Overdrive);
 // ---- mutant -----------------------------------------------------------------------
 // After the Mutronics Mutator: two channels, each a resonant lowpass and a VCA,
 // both worked by an envelope follower and an LFO. The architecture is the
-// box's; every figure and circuit here is ours.
+// box's, and so are the times and the LFO's range (its manual); the circuits
+// and the rest of the figures are ours.
 //
 // - The filter is a 4-pole ladder solved without a delay in its loop, at twice
 //   the rate, the clip on what goes into it, so the peak is held and not the

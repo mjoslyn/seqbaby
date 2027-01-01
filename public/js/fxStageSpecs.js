@@ -54,11 +54,11 @@ export const WORKLET_STAGE_SPECS = {
       reso:    [0.55, "reso",    "the peak at the cutoff. Near the top it whistles by itself, until the track goes quiet"],
       drive:   [0.2,  "drive",   "how hard the track goes into the filter: warmer, then squashed"],
       sens:    [0.5,  "sens",    "how loud the track has to be to open the envelope all the way; up for a quiet track"],
-      attack:  [0.15, "attack",  "how fast the envelope rises, half a millisecond to half a second"],
-      release: [0.45, "release", "how long the envelope takes to fall, 10 ms to 3 seconds"],
+      attack:  [0.15, "attack",  "how fast the envelope rises, half a millisecond to two seconds"],
+      release: [0.45, "release", "how long the envelope takes to fall, 10 ms to 5 seconds"],
       env:     [0.72, "env",     "how far the envelope moves the cutoff, eight octaves either way: the middle is none, below it louder is darker"],
       lfo:     [0.15, "lfo",     "how far the lfo moves the cutoff, up to four octaves either side"],
-      rate:    [0.5,  "rate",    "the lfo's speed: a note value on sync, 0.03 to 30 hz free"],
+      rate:    [0.5,  "rate",    "the lfo's speed: a note value on sync, 0.1 to 100 hz free"],
       gate:    [0,    "env vca", "the envelope on the level: up, the track only sounds while the envelope is open"],
       trem:    [0,    "lfo vca", "the lfo on the level: a tremolo, or a chopper with the square"],
       width:   [0,    "width",   "the right side's lfo against the left's: together at zero, opposite at the top"],
@@ -292,9 +292,9 @@ export const TAPEECHO_HEADS = {
 /** The mutant: its cutoff, its free LFO and its synced one (steps a cycle), and
  *  its envelope's times. */
 export const MUTANT_HZ = [30, 600];
-export const MUTANT_RATE = [0.03, 1000];
-export const MUTANT_ATTACK = [0.0005, 1000];
-export const MUTANT_RELEASE = [0.01, 300];
+export const MUTANT_RATE = [0.1, 1000];
+export const MUTANT_ATTACK = [0.0005, 4000];
+export const MUTANT_RELEASE = [0.01, 500];
 export const MUTANT_STEPS = [64, 32, 16, 12, 8, 6, 4, 3, 2, 4 / 3, 1, 1 / 2];
 export const MUTANT_STEP_LABELS = ["4 bars", "2 bars", "1 bar", "1/2d", "1/2", "1/4d", "1/4", "1/8d", "1/8", "1/8t", "1/16", "1/32"];
 /** A knob on a [bottom, how many times that at the top] scale. */
