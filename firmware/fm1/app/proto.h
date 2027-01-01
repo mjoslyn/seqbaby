@@ -22,7 +22,7 @@
  *   KNOBS  7 bytes              the bar under each encoder, 0..100; SQ_KNOB_NONE: no knob there.
  *                               An eighth, from 0.2: MASTER's. Then, from 0.5, 2 bytes: a bit a knob, in the
  *                               same order, for the ones where more is more: drawn as a gradient, dim to red
- *   STEPS  count, head, page, count x state   the step picture: count 0..64, head the playing
+ *   STEPS  count, head, page, count x state   the step picture (up to 0.5): count 0..64, head the playing
  *                               step (SQ_NONE: none), page the first of the 16 steps on the keys
  *                               (SQ_NONE: not shown), state SQ_STEP_*.
  *                               Then, from 0.2, count x mark: SQ_MARK_* bits, and the velocity 0..7 above them
@@ -31,6 +31,11 @@
  *                               SQ_LIST_NONE takes it away, SQ_LIST_KEYS numbers the lines 1..16 for the
  *                               white keys, SQ_LIST_BUTTONS names the fourteen buttons where they are on
  *                               the panel (two more items: lines of text). cursor SQ_NONE: none
+ *   GRID   count, cursor        every track's steps, over the knobs (0.6): count rows 0..8 (0: away), cursor the
+ *                               keys' track (SQ_NONE: none)
+ *   GRID_ROW   row, r, g, b, colour, 16 x cell, text   a row: its colour, its name (in SQ_COL_*) and its sixteen
+ *                               steps, SQ_CELL_* and the velocity 0..7 above it
+ *   GRID_HEADS count x head     each row's playing step 0..15 (SQ_NONE: none in sight)
  *   LIST_MORE  first, count, then count x (colour, length, text)   the lines of a list from `first` on (0.3),
  *                               for a link that takes no long frames
  * FM-1 -> seqbaby, SysEx:
@@ -48,6 +53,9 @@
  * 0.5 has more colours (SQ_COL_SOFT and up; an older one shows those gray, so the studio sends it the first five) and
  * the page's name as a line of its own (SQ_SLOT_PAGE).
  *
+ * 0.6 has bigger text and no step picture: the key lights are the steps, so it passes STEPS over and the studio sends
+ * it none. Every track's steps are a screen of their own, GRID.
+ *
  * What 0.2, 0.3 and 0.5 added is added at the end of a frame or as a new command, both of which an older one passes over, so
  * the protocol number is the same and the studio drives any of them.
  */
@@ -55,7 +63,7 @@
 
 #define SQ_PROTO      1u
 #define SQ_FW_MAJOR   0u
-#define SQ_FW_MINOR   5u
+#define SQ_FW_MINOR   6u
 
 #define SQ_ID0        0x7Du
 #define SQ_ID1        0x53u
@@ -72,6 +80,9 @@
 #define SQ_CMD_MIDI_IN    0x08u
 #define SQ_CMD_LIST_MORE  0x09u
 #define SQ_CMD_ACK        0x0Au
+#define SQ_CMD_GRID       0x0Bu
+#define SQ_CMD_GRID_ROW   0x0Cu
+#define SQ_CMD_GRID_HEADS 0x0Du
 
 #define SQ_LINK_USB   0u
 #define SQ_LINK_BLE   1u
@@ -130,6 +141,13 @@
 #define SQ_MARK_LOCK    2u      /* an automation value of its own */
 #define SQ_MARK_RATCH   4u      /* a ratchet, a chord's strum */
 #define SQ_MARK_VEL     8u      /* x 0..7: the velocity */
+
+#define SQ_GRID_MAX     8u
+#define SQ_CELL_OFF     0u
+#define SQ_CELL_END     1u      /* past the pattern's last step */
+#define SQ_CELL_TIE     2u
+#define SQ_CELL_ON      3u
+#define SQ_CELL_VEL     4u      /* x 0..7: the velocity */
 
 #define SQ_LIST_NONE    0u
 #define SQ_LIST_KEYS    1u

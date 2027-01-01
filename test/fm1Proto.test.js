@@ -73,6 +73,16 @@ test("the colours are firmware 0.5's: an older one gets the first five", () => {
   assert.equal(Math.max(...Object.values(P.COL)), P.NCOL - 1);
 });
 
+test("firmware 0.6 draws no steps: the key lights are the steps", () => {
+  const fw = (major, minor) => P.drawsSteps({ major, minor, link: 0 });
+  assert.deepEqual([P.drawsSteps(null), fw(0, 1), fw(0, 5), fw(0, 6), fw(1, 0)], [false, true, true, false, false]);
+});
+
+test("a velocity is a light: soft dim, a new note's the middle, loud lit", () => {
+  assert.deepEqual([0, 0.39, 0.4, 0.5, 0.69, 0.7, 1, undefined, NaN].map(P.velLight),
+    ["dim", "dim", "mid", "mid", "mid", "lit", "lit", "mid", "mid"]);
+});
+
 test("the knobs' gradient is two bytes after the eight bars, and only when asked for", () => {
   const plain = P.knobsFrame([0, 0.5, 1]), heat = P.knobsFrame([0, 0.5, 1], [false, true, false, false, false, false, false, true]);
   assert.equal(heat.length, plain.length + 2);

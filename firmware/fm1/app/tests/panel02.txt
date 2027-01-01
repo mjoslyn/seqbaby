@@ -62,8 +62,6 @@ sysex F0 7D 53 51 03 15 03 38 30 25 F7
 sysex F0 7D 53 51 04 14 7F 1E 46 2D 7F 14 50 F7
 expect knob7 80
 sysex F0 7D 53 51 03 12 04 43 55 54 4F 46 46 20 31 2E 32 4B F7
-sysex F0 7D 53 51 05 20 05 00 02 00 00 01 02 00 00 00 01 03 03 00 02 00 00 00 02 00 00 00 01 00 01 00 00 00 00 00 02 00 00 00 38 00 00 19 3A 00 00 00 2C 00 00 00 30 00 00 00 38 00 00 00 08 00 27 00 00 00 00 00 38 00 00 00 F7
-expect mark0 56
 wait 60
 shot page.png
 
@@ -85,9 +83,26 @@ shot buttons.png
 # and away again, what was under it still there
 sysex F0 7D 53 51 07 00 7F 00 F7
 expect list 0
-expect steps 32
 wait 60
 shot under.png
+
+# every track's steps, over the knobs, each with its playhead
+sysex F0 7D 53 51 0C 00 72 50 20 04 1F 00 00 00 1F 00 00 00 1F 00 00 00 1F 00 00 00 6B 69 63 6B F7
+sysex F0 7D 53 51 0C 01 38 40 70 04 00 00 00 00 1B 00 00 07 00 00 00 00 1B 00 00 07 73 6E 61 72 65 F7
+sysex F0 7D 53 51 0C 02 60 38 72 01 0F 00 17 00 0F 00 17 00 0F 00 17 00 0F 00 17 00 68 61 74 F7
+sysex F0 7D 53 51 0C 03 24 72 38 04 1F 02 02 13 00 0B 00 00 17 02 00 00 01 01 01 01 61 63 69 64 20 62 61 73 73 F7
+sysex F0 7D 53 51 0B 04 03 F7
+sysex F0 7D 53 51 0D 04 04 04 08 F7
+wait 60
+sysex F0 7D 53 51 0D 05 05 05 03 F7
+expect grid 4
+expect head0 5
+wait 60
+shot grid.png
+sysex F0 7D 53 51 0B 00 7F F7
+expect grid 0
+wait 60
+shot after_grid.png
 
 # a list cut short in the middle of a line: the whole lines of it are kept
 sysex F0 7D 53 51 07 01 7F 03 03 02 41 42 03 09 41 F7

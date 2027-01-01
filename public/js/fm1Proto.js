@@ -11,7 +11,10 @@
 export const PROTO = 1;
 export const SYSEX_ID = [0x7D, 0x53, 0x51];          // non-commercial, "SQ"
 
-export const CMD = { HELLO: 0x00, HELLO_ACK: 0x01, LEDS: 0x02, TEXT: 0x03, KNOBS: 0x04, STEPS: 0x05, COLOUR: 0x06, LIST: 0x07, MIDI_IN: 0x08, LIST_MORE: 0x09, ACK: 0x0A };
+/** The grid of every track's steps: its rows at most, and a cell (the velocity 0..7 in it x VEL). */
+export const GRID_MAX = 8;
+export const CELL = { OFF: 0, END: 1, TIE: 2, ON: 3, VEL: 4 };
+export const CMD = { HELLO: 0x00, HELLO_ACK: 0x01, LEDS: 0x02, TEXT: 0x03, KNOBS: 0x04, STEPS: 0x05, COLOUR: 0x06, LIST: 0x07, MIDI_IN: 0x08, LIST_MORE: 0x09, ACK: 0x0A, GRID: 0x0B, GRID_ROW: 0x0C, GRID_HEADS: 0x0D };
 
 /** What the panel is on, as its hello says (firmware 0.3 on). */
 export const LINK = { USB: 0, BLE: 1 };
@@ -120,6 +123,26 @@ export function stepsFrame(states, head = null, page = null, marks = []) {
   return frame(CMD.STEPS, [s.length, idx(head), idx(page), ...s, ...s.map((_, i) => (marks[i] ?? 7 * MARK.VEL) & 0x7F)]);
 }
 
+/** Every track's steps, over the knobs (firmware 0.6): how many rows (0: away), and which is the keys' track. */
+export function gridFrame(rows = 0, cursor = null) {
+  return frame(CMD.GRID, [Math.min(rows, GRID_MAX), cursor == null || cursor < 0 ? NONE : cursor]);
+}
+
+/**
+ * One of its rows: the track's hue, its name and sixteen cells, each null (past
+ * the pattern's end) or {kind: CELL.*, vel: 0..1}.
+ */
+export function gridRowFrame(row, hue, colour, name, cells) {
+  const rgb = colourFrame(...hue).slice(5, 8);
+  const at = Array.from({ length: 16 }, (_, i) => { const c = cells[i]; return c ? c.kind + CELL.VEL * Math.round(Math.max(0, Math.min(1, c.vel ?? 0)) * 7) : CELL.END; });
+  return frame(CMD.GRID_ROW, [row, ...rgb, colour, ...at, ...Array.from(plainText(name), c => c.charCodeAt(0))]);
+}
+
+/** Each row's playing step, 0..15, or null. */
+export function gridHeadsFrame(heads) {
+  return frame(CMD.GRID_HEADS, heads.slice(0, GRID_MAX).map(h => (h == null || h < 0 || h > 15 ? NONE : h)));
+}
+
 /** The track's colour, from an hsl (degrees, 0..1, 0..1). */
 export function colourFrame(h, s = 0.75, l = 0.62) {
   const a = s * Math.min(l, 1 - l);
@@ -220,6 +243,21 @@ export function panelHeard(fw) {
 /** Whether this firmware has the colours from COL.SOFT up, and the PAGE line. */
 export function hasColours(fw) {
   return !!fw && (fw.major > 0 || fw.minor >= 5);
+}
+
+/** Whether this firmware draws the steps: from 0.6 its screen is all text, and the key lights are the steps. */
+export function drawsSteps(fw) {
+  return !!fw && fw.major === 0 && fw.minor < 6;
+}
+
+/**
+ * The light a velocity is: the keys have three levels (about 3, 15 and 100%
+ * of lit, which the eye takes as even steps). 0.5, a new note's, is the middle.
+ * @returns {"dim" | "mid" | "lit"}
+ */
+export function velLight(vel) {
+  const v = Number.isFinite(vel) ? vel : 0.5;
+  return v < 0.4 ? "dim" : v < 0.7 ? "mid" : "lit";
 }
 
 /** Whether a Web MIDI port's name is an FM-1's (this firmware's, fm1-ctrl's, a Windows "USB-Midi" is not guessed at). */

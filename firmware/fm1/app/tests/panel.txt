@@ -47,7 +47,7 @@ sysex_out
 sysex F0 7D 53 51 00 F7
 wait 30
 expect host 1
-expect_sysex F0 7D 53 51 01 01 00 05 00 F7
+expect_sysex F0 7D 53 51 01 01 00 06 00 F7
 
 # the lights are seqbaby's now: SEQ (bit 9) and PLAY's green (bit 14) lit,
 # white keys 0 and 4 lit, key 2 dim; a held key lights nothing by itself
@@ -93,14 +93,9 @@ sysex F0 7D 53 51 03 12 05 53 45 4C 20 2B 20 4B 45 59 3A 20 50 41 54 54 45 52 4E
 sysex F0 7D 53 51 04 50 3C 2D 32 14 46 64 60 78 01 F7
 expect knob0 80
 expect knob6 100
-# 32 steps, playing step 5, the keys on the first sixteen
-sysex F0 7D 53 51 05 20 05 00  02 00 00 00 01 03 00 00  02 00 01 00 00 00 01 00  02 00 00 00 01 00 00 00  02 00 00 01 00 00 01 00 F7
+# (0.5's step picture: passed over)
+sysex F0 7D 53 51 05 04 01 00  02 00 00 00 F7
 wait 60
-expect steps 32
-expect head 5
-expect page 0
-expect step0 2
-expect step4 1
 shot screen.png
 
 # a slot out of range, a short LEDS frame: taken, nothing changed
@@ -120,7 +115,6 @@ shot gone.png
 sysex F0 7D 53 51 00 F7
 wait 30
 expect host 1
-expect steps 0
 expect title_len 0
 
 # the cable out and in is a new session too

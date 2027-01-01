@@ -87,7 +87,7 @@
         <tr><th scope="row">Keys mode</th><td>All 27 keys play the track's instrument, F3 to G5. OCT- / OCT+ move the octave.
           With REC lit, what is played is recorded (or written a step at a time while stopped). On a real FM-1, leaning on a key pushes the knob turned last.</td></tr>
         <tr><th scope="row">Steps mode (SEQ)</th><td>The 16 white keys are 16 steps of the track's pattern: press one to put a note
-          there or take it away. Their lights show the pattern and the playhead. OCT- / OCT+ page through a longer
+          there or take it away. Their lights show the notes, brighter for louder, and the playhead. OCT- / OCT+ page through a longer
           pattern. The black keys pick tracks 1 to 11.</td></tr>
         <tr><th scope="row">Throws (SEL + FX)</th><td>Effects while a key is held: white keys 1 to 8 on the drums, 9 to 16 on everything
           else. Stutter 1/4, 1/8, 1/16, 1/32, chop, sweep down, sweep up, mute. Black keys: the fill. SEQ leaves. The song is not changed.</td></tr>
@@ -105,7 +105,7 @@
         <tr><td>SEQ</td><td>steps mode on / off</td><td class="sel">solo the track</td></tr>
         <tr><td>SEL</td><td>shift, while held</td><td></td></tr>
         <tr><td>FX</td><td>the effects: the first one on the track, again its next page or the next effect, then ADD FX</td><td class="sel">throws: the keys are effects, while held</td></tr>
-        <tr><td>LFO</td><td>the MOD page of the knob turned last</td><td></td></tr>
+        <tr><td>LFO</td><td>the MOD page of the knob turned last</td><td class="sel">the grid: every track's steps on the screen, and back</td></tr>
         <tr><td>EDIT</td><td>jump to the generators: DICE, again EUCLID, again CHANCE, again WEAVE (this pattern crossed with another)</td><td class="sel">fill, while held</td></tr>
         <tr><td>ENV</td><td>jump to FILTER, again FILTER ENV (the envelope), again EQ</td><td class="sel">mute scene 1 (again: back)</td></tr>
         <tr><td>GLO</td><td>the SCALE page (scale on / off, root, mode, fits song on KNOB 1 to 4); again, or FX, closes it. With the scale on the white keys play its degrees, the root on middle C's key, and the black keys are silent</td><td class="sel">mute scene 2 (again: back)</td></tr>
@@ -193,7 +193,7 @@
     };
   }
   // buttons: the name, what it does, what it does with SEL
-  const ROWS = [[["FX", "effects", "throws"], ["SEL", "shift", "(hold)"], ["ENV", "filter / eq", "mutes 1"], ["LFO", "mod page", ""],
+  const ROWS = [[["FX", "effects", "throws"], ["SEL", "shift", "(hold)"], ["ENV", "filter / eq", "mutes 1"], ["LFO", "mod page", "grid"],
                  ["EDIT", "dice / euclid", "fill"], ["GLO", "scale / mix", "mutes 2"]],
                 [["HOME", "all pages", "undo"], ["SAVE", "save song", "redo"], ["ARP", "arp / chords", "mute"], ["SEQ", "steps", "solo"],
                  ["PLAY", "play / stop", "cue"], ["REC", "record", ""]]];

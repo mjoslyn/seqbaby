@@ -766,6 +766,8 @@ export async function startPlayback(opts = {}) {
         // The song's chords (conductorUI.js), last: what is written is what is moved.
         notes = conductNotes(t, notes);
         const list = (t.voice.poly && !arp) ? notes : (arp ? notes : [notes[0]]);
+        // and which, for the FM-1's key lights (fm1.js), until they end
+        scheduleAtAudible(() => { if (state.playing) t._heard = { notes: list, vel, until: performance.now() + duration * 1000 }; }, stepTime, lat);
         const durationFor = (i) => i < chordCount ? duration : (extraDurs[i - chordCount] ?? duration);
         // Sample-based voices play longer than the step; extend the envelope sustain
         // so the ADSR actually shapes the whole sample, not just the first few ms.

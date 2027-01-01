@@ -307,12 +307,30 @@ on Android and iOS Safari does not.
   not one with a middle) has a gradient for a bar, dim to red, and its number
   warms past 60. The colours from `COL.SOFT` up and the PAGE line are
   firmware 0.5's: `tint(new, old)` picks what an older one shows, and the
-  screen of 0.4 is to stay as it was. The firmware draws two layouts (`ROOMY`,
-  app.c): over 32 steps there is no room for the page's line, so the studio
-  puts its name back in SELECT's cell (`strip`).
-- **Step 1's key is always lit in steps mode** (out as the playhead passes),
-  note or not: an empty pattern lit nothing to start from. Whether it holds a
-  note is on the screen.
+  screen of 0.4 is to stay as it was. 0.5 draws two layouts: over 32 steps it
+  has no room for the page's line, so the studio puts its name back in
+  SELECT's cell (`strip`).
+- **From firmware 0.6 the screen is text and the key lights are the steps**
+  (`drawsSteps`: only 0.5 and older are sent STEPS, `stepPicture`, and they
+  are to look as they did). The firmware picks the biggest of its faces that
+  fits (`text_best`); `FONT_C` / `FONT_CL` are condensed ones of ours
+  (`firmware/fm1/fonts/make_font.py` writes `app/font_c.h`). Its bands have to
+  meet, since a list or the grid is drawn over them and only they wipe it.
+- **A light is a velocity** (`velLight`: dim, half, lit). The platform has
+  those three levels; its 64-level mode takes PLAY's green light away. So in
+  steps mode dim is a soft note and nothing else: a tie is shown only for the
+  step being held. The playhead is lit, and out where the step is lit already.
+  Step 1 is always lit, note or not, since an empty pattern lit nothing to
+  start from. In keys mode the keys show what the track plays (`heardKeys`),
+  read from `t._heard`, which the transport writes at the audible moment with
+  the notes it really fired (chance, a weave and the song's chords included),
+  folded into the octaves the keys reach.
+- **The grid** (SEL + LFO, `ctl.grid`, `paintGrid`, 0.6) is every track's steps
+  over the knobs: GRID, a GRID_ROW a track, GRID_HEADS. The heads are a frame
+  of their own so a playing step is one short frame, and the firmware redraws
+  only the cells the playheads left and came to. Steps come from `stepGates`,
+  so a generator and a weave show as they play. A page's button or SELECT puts
+  it away (`KNOB_BTNS`), since those ask for knobs.
 - **A step held is its own page** (`ctl.steps`, `stepPage`, `STEP_CELLS`):
   the note goes on or off at release, so the hold is free. It shows after
   `STEP_SHOW_MS`, or at once when a knob is turned (`stepsShown`): a tap does
@@ -456,11 +474,12 @@ on Android and iOS Safari does not.
   keys are the key's own chords in order, sevenths an octave up, held as long
   as the key (`keyMode()` is "chords", over `ctl.mode`); stopped, the track
   plays the chord (`hearNotes`). With REC lit a key writes its chord into the
-  slot shown and moves on. The steps' picture is the progression in beats.
+  slot shown and moves on. The steps' picture (0.5 and older) is the
+  progression in beats.
   SEQ and the throws leave the page, since they want the keys.
 - **WEAVE is the fourth EDIT page**: with, pattern, takes, live, write. The
-  line under the picture says the rule in words (`WEAVE_FOOT`), and the
-  picture is the woven result while it is live.
+  bottom line says the rule in words (`WEAVE_FOOT`), and the
+  grid (0.5 and older: the picture) is the woven result while it is live.
 - **LFO opens the MOD page of the knob turned last** (`ctl.mod`, `modInfo`,
   `modTurn`, `modCells`): that knob's lfo on six encoders, SELECT leaving it (shape on ALGO with
   off as the stop before the first shape, then

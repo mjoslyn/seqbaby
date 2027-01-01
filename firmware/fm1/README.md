@@ -52,7 +52,7 @@ one.** Turning any knob shows its full name and value large.
 | EDIT | jump to the generators: DICE, again EUCLID, again CHANCE, again WEAVE (not on a bus). SEL + EDIT, held: fill |
 | ENV | jump to FILTER, again FILTER ENV (the envelope), again EQ. SEL + ENV: mute scene 1 (again: back) |
 | GLO | the SCALE page (the studio's scale on / off on KNOB 1, root on KNOB 2, mode on KNOB 3, fits song on KNOB 4); GLO again, or FX, closes it. With the scale on, the white keys play its degrees in order, the root on middle C's key, the keys that play the root lit dim, and the black keys are silent; the screen names the scale. SEL + GLO: mute scene 2. Scenes are stored in the studio |
-| LFO | the MOD page of the knob turned last (LFO again, or FX, leaves it): ALGO the shape, with off as the stop before the first shape, PRESET amount, K1 length (rate when free), K2 phase, K3 sync, K4 polarity; SEL: fine. On a knob with an automation lane: ALGO the lane on / off, PRESET to the left removes it |
+| LFO | the MOD page of the knob turned last (LFO again, or FX, leaves it): ALGO the shape, with off as the stop before the first shape, PRESET amount, K1 length (rate when free), K2 phase, K3 sync, K4 polarity; SEL: fine. On a knob with an automation lane: ALGO the lane on / off, PRESET to the left removes it. SEL + LFO: the grid, every track's steps (below) |
 | HOME | back to the SOUND page (SEL + HOME: undo) |
 | SAVE | saves the song, as the studio's save button does: the next version of the open song, or a new song with a name made for it, which the screen shows (SEL + SAVE: redo) |
 | ARP | the ARP page: chord on KNOB 1, arp on / off, rate, range on KNOB 2 to 4, direction and voicing on ALGO and PRESET (strum is on the CHORD page). It plays chord mode, so pick a chord first. ARP again: the CHORD page (chord mode on / off on KNOB 1, which remembers the chord, then type, voicing, strum; the keys play chords while it is on, and the screen names the chord). ARP again: the song's chords, a progression the melodic tracks follow. KNOB 1 picks a chord (past the last: `ADD >`), KNOB 2 its root, KNOB 3 its kind, KNOB 4 its beats (under one: `< REMOVE`), ALGO switches the chords on, PRESETS says what this track does (moves with them, chord notes, root, off). The white keys are the key's own chords: hold one to play it over the progression, or with REC lit write it there. ARP again, or FX, closes it. SEL + ARP: mute the track. SEL + SEQ: solo it |
@@ -74,9 +74,13 @@ the same key again asks for it, of the open song.
 
 The screen shows the track in its colour, its engine, pattern and tempo, then
 MASTER and the seven encoders under the names printed on them, each with what
-it does now and its value, and the track's steps: a bar as high as its
-velocity and as long as its note, with marks for a chance or condition, a lock
-and a ratchet.
+it does now and its value.
+
+**The grid** (SEL + LFO, firmware 0.6) is a screen of every track's steps: a
+row a track, a bar a note, as high as it is loud, each row with its own
+playhead. Eight rows around the keys' track, each the sixteen being heard (in
+steps mode, the keys' track is the sixteen on the keys). The keys and knobs go
+on as they were. SEL + LFO again, or any page's button, brings the knobs back.
 
 From firmware 0.5 a colour is the button a thing belongs to, on its page, its
 knobs, its menu and its tag on the second line:
@@ -95,14 +99,24 @@ knobs, its menu and its tag on the second line:
 A knob where more is more (a drive, a level) has a bar that goes from dim to
 red, and its number warms near the top.
 
-The page's name has its own line over KNOB 1 to 4, and their values are bigger,
-while the pattern is 32 steps or fewer. Older firmware shows the same things in
-white and amber.
+The page's name has its own line over KNOB 1 to 4. From 0.6 all the text is
+bigger, and the steps are on the key lights instead of a picture under the
+knobs. Older firmware keeps the picture, and 0.4 and before show the same
+things in white and amber.
 
- The lights have three levels: lit is where you are or what is
-on, half is something is there, dim can be pressed. In steps mode step 1 is
-always lit, so the start of the pattern is easy to find. MASTER is sent
-as CC 27.
+The lights have three levels: lit is where you are or what is on, half is
+something is there, dim can be pressed. Where they are notes, the level is the
+velocity: dim is soft (under 40%), half is the middle, lit is loud (70% and
+up).
+
+- In steps mode the white keys are the steps, and the playhead runs along them.
+  Step 1 is always lit, so the start of the pattern is easy to find. Hold a
+  step to see how long its note is. With more than sixteen steps the top line
+  says which sixteen is playing (`PLAY 3/4`).
+- In keys mode the keys light with the notes the track plays. A note outside
+  the keys' range lights the same note in the nearest octave.
+
+MASTER is sent as CC 27.
 
 Without the studio the panel is a plain MIDI controller (fm1-ctrl's map: notes
 53..79 with poly pressure, encoders CC 20..26 relative, buttons CC 40..53), and

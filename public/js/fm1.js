@@ -65,7 +65,8 @@
 //             GLO (the SCALE page: scale on / off, root, mode, fits song;
 //             again, or FX, closed; with SEL: mute scene 2),
 //             EDIT (to DICE, again EUCLID, again CHANCE; with SEL: fill, held),
-//             LFO (the MOD page of the knob turned last; again, or FX, leaves it),
+//             LFO (the MOD page of the knob turned last; again, or FX, leaves it;
+//             with SEL: the grid, every track's steps on the screen),
 //             HOME (the SOUND page; with SEL: undo),
 //             SAVE (the studio's own save; with SEL: redo),
 //             ARP (the ARP page: chord, arp on, rate, range, direction, voicing,
@@ -117,6 +118,7 @@ import { outputVolume, setOutputVolume, cueActive, cueConfig, setCue, toggleCue,
 
 const PREF_KEY = "seqbaby.fm1.v1";
 const PAINT_MS = 33;
+const HEARD_GAP_MS = 45;
 const HELLO_MS = 1000;
 
 /**
@@ -164,6 +166,7 @@ const ctl = {
   touched: { enc: -1, at: 0 },   // the knob turned last, and when: shown big
   steps: new Map(),          // steps mode: the steps held, key -> {idx, at, used}
   stepLock: false,           // with a step held: false its own values, true the page's knobs, locked to it
+  grid: false,               // the screen is every track's steps (SEL + LFO), not the knobs
   throws: false,             // the keys are throws
   thrown: new Map(),         // key -> {group, index}
   press: null,               // the knob pressure is on: {t, key, el, base, now}
@@ -1788,6 +1791,29 @@ function noteForPanelKey(key) {
   return midi < 0 || midi > 127 ? null : midi;
 }
 
+/**
+ * The panel's keys for what the track is playing right now (transport.js's
+ * `_heard`): the key that plays each note, or where the keys do not reach it
+ * the same note in the nearest octave that they do.
+ * @returns {Set<number>}
+ */
+function heardKeys(t) {
+  const out = new Set(), h = t?._heard;
+  // Out a moment before it ends, so the same note again is seen as another.
+  if (!state.playing || !h || h.until - HEARD_GAP_MS < performance.now()) return out;
+  const at = new Map();
+  for (let k = 0; k < P.NKEYS; k++) { const m = noteForPanelKey(k); if (m != null && !at.has(m)) at.set(m, k); }
+  if (!at.size) return out;
+  const all = [...at.keys()], lo = Math.min(...all), hi = Math.max(...all);
+  for (const n of h.notes) {
+    let m = Math.round(n);
+    while (m < lo) m += 12;
+    while (m > hi) m -= 12;
+    if (at.has(m)) out.add(at.get(m));
+  }
+  return out;
+}
+
 /** With REC lit a key wrote a note, or its length: history and a jam are told, a run of them as one edit. */
 function recorded() { if (state.kbdRecord) markExternalEdit("fm-1 record", "fm1rec"); }
 
@@ -1909,6 +1935,7 @@ function turnKnob(el, delta, fine) {
 function turnPage(t, delta) {
   if (ctl.arp) { ctl.arp = false; ctl.pageAcc = 0; return; }
   ctl.pageAcc = Math.sign(ctl.pageAcc) === -Math.sign(delta) ? delta : ctl.pageAcc + delta;
+  ctl.grid = false;
   ctl.pagerAt = performance.now();             // the list is up from the first click
   const steps = Math.trunc(ctl.pageAcc / 2);
   if (!steps) return;
@@ -2084,6 +2111,7 @@ function shiftMap(t) {
   return {
     FX: "THROWS", ENV: scene(0), EDIT: "FILL", GLO: scene(1), HOME: "UNDO", SAVE: "REDO",
     ARP: t?.muted ? "UNMUTE" : "MUTE", SEQ: "SOLO", PLAY: "CUE", "OCT-": "BPM -", "OCT+": "BPM +",
+    ...(hasGrid() ? { LFO: ctl.grid ? "KNOBS" : "GRID" } : {}),
   };
 }
 
@@ -2099,6 +2127,7 @@ function onButton(btn, down) {
     if (h?.name !== name) return;
     const pick = h.pick && !h.used ? menuItems(t, h.name).find(it => it.id === h.pick) : null;
     ctl.hold = null;
+    if (KNOB_BTNS.includes(name)) ctl.grid = false;      // asked for a page of knobs: they are shown
     if (pick) { pick.go(); if (name !== "SAVE" && !pick.add) say(pick.text); return; }
     if (!h.used && performance.now() - h.at < 2 * HOLD_MS) tapButton(t, name);
     return;
@@ -2147,6 +2176,7 @@ function shiftButton(t, name) {
       markExternalEdit("fm-1 mutes");
       break;
     }
+    case "LFO": if (hasGrid()) ctl.grid = !ctl.grid; break;
     case "HOME": undo(); say("undo"); break;
     case "SAVE": redo(); say("redo"); break;
     case "ARP": if (t) muteTrack(tracks().indexOf(t)); break;
@@ -2266,6 +2296,7 @@ function paintLeds(t) {
     if (t?._cue && cueActive()) btn.add(B.PLAY);
     if (state.fill) btn.add(B.EDIT);
     if (ctl.throws) btn.add(B.FX);
+    if (ctl.grid && hasGrid()) btn.add(B.LFO);
     if (t?.muted) btn.add(B.ARP);
     if (t?.soloed) btn.add(B.SEQ);
     SCENE_BTNS.forEach((n, i) => { if (state._muteScene === i) btn.add(B[n]); else if (state.muteScenes?.[i]) midBtn.add(B[n]); });
@@ -2299,6 +2330,7 @@ function paintLeds(t) {
   }
   if (state.kbdRecord) btn.add(B.REC); else dimBtn.add(B.REC);
 
+  const lightOf = (level) => (level === "lit" ? keys : level === "dim" ? dimKeys : hasLists() ? midKeys : keys);
   const trackKeys = () => P.BLACK_KEYS.forEach((k, i) => { if (list[i]) (list[i] === t ? keys : midKeys).add(k); });
   if (ctl.shift) {
     P.WHITE_KEYS.forEach((k, i) => (i === state.activePattern ? keys : isPatternNonEmpty(i) ? midKeys : dimKeys).add(k));
@@ -2325,20 +2357,23 @@ function paintLeds(t) {
     trackKeys();
   } else if (mode === "steps") {
     const base = page(t) * 16, len = trackLen(t);
-    const head = state.playing && t ? t._nowIdx : -1;
+    const head = state.playing && t ? t._nowIdx : -1, held = ctl.steps.size ? heldStep() : null;
     P.WHITE_KEYS.forEach((k, i) => {
       const idx = base + i;
       if (idx >= len) return;
-      const on = !!t.steps?.[idx];
-      // The playhead is lit; a note it is on goes out, so it reads on a full row too.
+      // A note is as bright as it is loud. Step 1 is lit, note or not: where the pattern starts.
+      const level = !idx ? "lit" : t.steps?.[idx] ? P.velLight(t.velocities?.[idx]) : null;
       if (ctl.steps.has(k)) keys.add(k);
-      else if (idx === head) { if (!on && idx) keys.add(k); }
-      else if (!idx) keys.add(k);               // step 1, note or not: where the pattern starts
-      else if (on) (hasLists() ? midKeys : keys).add(k);
-      else if (anchorCovering(t, idx) >= 0) dimKeys.add(k);
+      // The playhead is lit, and out on a step that is lit already, so it reads on a full row too.
+      else if (idx === head) { if (level !== "lit") keys.add(k); }
+      else if (level) lightOf(level).add(k);
+      // How long the held step's note is. (Not every note's: dim is a soft one.)
+      else if (held && anchorCovering(t, idx) === held.idx) midKeys.add(k);
     });
     trackKeys();
   } else {
+    // What the track is playing, as it plays it, as bright as it is loud.
+    const heard = heardKeys(t), level = heard.size ? P.velLight(t._heard.vel) : null;
     // Dim: the Cs, or with the scale on the white keys that play its root.
     const iv = scaleIntervals();
     for (let k = 0; k < P.NKEYS; k++) {
@@ -2346,6 +2381,7 @@ function paintLeds(t) {
       const isRoot = iv ? deg != null && ((deg % iv.length) + iv.length) % iv.length === 0
                         : (P.KEY_NOTE0 + k) % 12 === 0;
       if (ctl.heldKeys.has(k) && !(iv && deg == null)) keys.add(k);
+      else if (heard.has(k)) { if (level === "dim" && isRoot) midKeys.add(k); else lightOf(level).add(k); }
       else if (isRoot) dimKeys.add(k);
     }
   }
@@ -2434,6 +2470,7 @@ function hintFoot(t, pg, mp) {
   const p = ctl.press?.el;
   if (p) return `PRESS: ${knobLabel(p)}`;
   if (keyMode() === "chords") return state.kbdRecord ? (chordSlot() < CONDUCTOR_MAX ? `KEY: WRITES CHORD ${chordSlot() + 1}` : "") : "HOLD A KEY: PLAY IT";
+  if (gridShown()) return "SEL + LFO: THE KNOBS";
   const c = composing();
   if (c?.phase === "busy") return `WRITING SONG ${since(c.startedAt)}`;
   if (c?.phase === "review") return "READY: HOLD SAVE";
@@ -2446,7 +2483,7 @@ function masterCell(t) {
   const vol = !ctl.shift && t ? trackControl(t, ".p-vol") : null;
   const u = vol ? (controlUnit(vol) ?? 0) : outputVolume(), pot = ctl.pot;
   const has = pot.key === (vol ? `t${t.id}` : "out") && pot.wrote != null && Math.abs(u - pot.wrote) <= 0.02;
-  const name = vol || !ctl.shift ? "track vol" : "output";
+  const name = vol || !ctl.shift ? (P.drawsSteps(ctl.fw) ? "track vol" : "volume") : "output";
   return { name, u, value: `${Math.round(u * 100)}%${has || pot.last == null ? "" : pot.last < u ? " UP" : " DOWN"}` };
 }
 
@@ -2468,8 +2505,68 @@ function commonest(values) {
   return best;
 }
 
+const hasGrid = () => !!ctl.fw && !P.drawsSteps(ctl.fw);
+/** The buttons whose page is knobs, so pressing one puts the grid away. */
+const KNOB_BTNS = ["FX", "ENV", "EDIT", "HOME", "ARP", "LFO"];
+/** Whether the grid is up: not under a held step's values, or GLO's or SEQ's knobs. */
+const gridShown = () => ctl.grid && hasGrid() && !stepsShown() && !(ctl.hold && performance.now() - ctl.hold.at > HOLD_MS);
+
+/**
+ * The grid: every track's steps as they play (a generator's and a weave's
+ * too), eight rows around the keys' track. A row is the sixteen being heard;
+ * the keys' own, in steps mode, the sixteen on the keys.
+ */
+function paintGrid(t) {
+  if (!hasGrid()) return;
+  if (!gridShown()) { send("grid", P.gridFrame()); return; }
+  const all = tracks().filter(x => !isBus(x)), at = all.indexOf(t);
+  const from = clamp(at - 4, 0, Math.max(0, all.length - P.GRID_MAX)), rows = all.slice(from, from + P.GRID_MAX), heads = [];
+  rows.forEach((x, r) => {
+    const len = trackLen(x), head = state.playing ? x._nowIdx ?? -1 : -1;
+    const base = 16 * (x === t && (keyMode() === "steps" || head < 0) ? page(x) : head < 0 ? 0 : Math.floor(head / 16));
+    const gateAt = stepGates(x), cells = [];
+    let until = -1;
+    for (let i = 0; i < Math.min(len, base + 16); i++) {      // from the start: a long note runs into this sixteen
+      const gate = gateAt(i);
+      if (gate) until = i + gate.span;
+      if (i >= base) cells.push(gate ? { kind: P.CELL.ON, vel: gate.vel } : { kind: i < until ? P.CELL.TIE : P.CELL.OFF });
+    }
+    heads.push(head >= base && head < base + 16 ? head - base : null);
+    send(`gridrow${r}`, P.gridRowFrame(r, [trackHue(x)[0]], x.muted ? P.COL.GRAY : P.COL.WHITE, x.name || "track", cells));
+  });
+  send("gridheads", P.gridHeadsFrame(heads));
+  send("grid", P.gridFrame(rows.length, at - from));
+}
+
+/** The sixteen the playhead is on, where the keys are steps and one may be out of sight: " 3/4". */
+function playingPage(t, keysAre) {
+  const n = keysAre === "steps" && state.playing && t?._nowIdx >= 0 ? pages(t) : 0;
+  return n > 1 ? ` ${Math.floor(t._nowIdx / 16) + 1}/${n}` : "";
+}
+
+/** The pattern as the picture of steps firmware 0.5 and older draw. */
+function stepPicture(t, pg, keysAre) {
+  if (pg.arp && ctl.arp === "chords") return chordPicture();
+  const { MARK } = P, len = Math.min(trackLen(t), P.STEPS_MAX), states = [], marks = [];
+  const lanes = Object.entries(t?.automation || {}).filter(([, l]) => l?.enabled).map(([, l]) => ({ v: l.values, rest: commonest(l.values) }));
+  const gateAt = t?.weave?.on ? stepGates(t) : null;       // a weave is drawn as it plays
+  let until = 0;
+  for (let i = 0; i < len; i++) {
+    const gate = gateAt?.(i);
+    const vel = gate?.vel ?? t.velocities?.[i] ?? 0.8;
+    if (gate) until = i + gate.span;
+    if (gateAt ? gate : t.steps?.[i]) states.push(vel > 0.6 && t.accents?.has?.(i) ? P.STEP.ACCENT : P.STEP.ON);
+    else states.push((gateAt ? i < until : anchorCovering(t, i) >= 0) ? P.STEP.TIE : P.STEP.OFF);
+    // A lock is a step whose value is not what most of its lane holds.
+    const lock = lanes.some(l => l.v[i] !== l.rest);
+    marks.push((hasTrig(t.probs?.[i], t.conds?.[i]) ? MARK.TRIG : 0) | (lock ? MARK.LOCK : 0)
+      | ((t.ratchets?.[i] || 1) > 1 || t.strums?.[i] ? MARK.RATCH : 0) | Math.round(clamp(vel, 0, 1) * 7) * MARK.VEL);
+  }
+  return P.stepsFrame(states, state.playing && t ? t._nowIdx : null, keysAre === "steps" && !ctl.shift ? page(t) * 16 : null, marks);
+}
+
 function paintScreen(t) {
-  const { SLOT, COL, MARK } = P;
+  const { SLOT, COL } = P;
   const bpm = Math.round(Number(/** @type {HTMLInputElement|null} */ (document.getElementById("bpm"))?.value) || 0);
   text(SLOT.TITLE, t?.muted ? COL.GRAY : COL.WHITE, t ? (t.muted ? "(m) " : "") + (t._cue && cueActive() ? "(c) " : "") + (t.name || "track") : "no track");
   text(SLOT.ENGINE, tint(COL.TRACK, COL.AMB), t ? (engineByKey(t.engineKey)?.label || t.engineKey || "") : "");
@@ -2477,7 +2574,7 @@ function paintScreen(t) {
   send("colour", t && !isBus(t) ? P.colourFrame(trackHue(t)[0]) : P.colourFrame(0, 0, 0.6));
 
   const over = overlay(t), keysAre = keyMode();
-  const colours = P.hasColours(ctl.fw);
+  const colours = P.hasColours(ctl.fw), drawn = P.drawsSteps(ctl.fw);
   let mode, tag = COL.CYAN;                     // the mode's tag: the sound's colour while the keys play it
   if (over) { mode = over.title; tag = over.colour ?? (keysAre === "throws" && !ctl.hold ? COL.RED : FAMILY[ctl.hold?.name] ?? COL.CYAN); }
   else if (ctl.shift) { mode = "SEL HELD"; tag = COL.SOFT; }
@@ -2502,14 +2599,14 @@ function paintScreen(t) {
   }
   text(SLOT.MODE, colours ? tag : over || ctl.shift || ctl.hold || stepsShown() ? COL.WHITE : COL.HI, mode);
   text(SLOT.STATE, state.kbdRecord ? tint(COL.RED, COL.WHITE) : state.playing ? tint(COL.GREEN) : tint(COL.GRAY, COL.DIM),
-    state.kbdRecord ? "REC" : state.playing ? "PLAY" : "STOP");
+    (state.kbdRecord ? "REC" : state.playing ? "PLAY" : "STOP") + playingPage(t, keysAre));
 
   // The knobs, each as [name, value, unit, name's colour].
   const pg = knobPage(t), m = pg.held || pg.step ? null : modInfo(t), mp = m ? modCells(m) : null;
   const locking = ctl.steps.size > 0 && ctl.stepLock && t;
-  // The page's name has a line of its own over KNOB 1..4 (not with more than 32 steps to draw: no room).
+  // The page's name has a line of its own over KNOB 1..4 (0.5: not with more than 32 steps to draw, no room).
   const own = mp ? COL.BLUE : pageColour(pg), steps = Math.min(trackLen(t), P.STEPS_MAX);
-  const strip = colours && steps <= 32;
+  const strip = colours && (!drawn || steps <= 32);
   if (colours) text(SLOT.PAGE, own, mp ? `MOVES ${m.label}` : pg.step ? "THIS STEP'S OWN" : pg.held || pg.arp || pg.count < 2 ? pageTitle(pg) : `${pageTitle(pg)}  ${pg.at + 1}/${pg.count}`);
   const cellOf = (i) => {
     if (ctl.shift && i < 3) {
@@ -2555,22 +2652,7 @@ function paintScreen(t) {
   const warm = units.map((_, i) => (ctl.shift && i < 3 ? false : mp ? mp.cells[i]?.[0] === "AMOUNT" : i > 0 && warms(pg.els[i])));
   send("knobs", P.knobsFrame([...units, master.u], colours ? [...warm, true] : null));
 
-  const len = Math.min(trackLen(t), P.STEPS_MAX), states = [], marks = [];
-  const lanes = Object.entries(t?.automation || {}).filter(([, l]) => l?.enabled).map(([, l]) => ({ v: l.values, rest: commonest(l.values) }));
-  const gateAt = t?.weave?.on ? stepGates(t) : null;       // a weave is drawn as it plays
-  let until = 0;
-  for (let i = 0; i < len; i++) {
-    const gate = gateAt?.(i);
-    const vel = gate?.vel ?? t.velocities?.[i] ?? 0.8;
-    if (gate) until = i + gate.span;
-    if (gateAt ? gate : t.steps?.[i]) states.push(vel > 0.6 && t.accents?.has?.(i) ? P.STEP.ACCENT : P.STEP.ON);
-    else states.push((gateAt ? i < until : anchorCovering(t, i) >= 0) ? P.STEP.TIE : P.STEP.OFF);
-    // A lock is a step whose value is not what most of its lane holds.
-    const lock = lanes.some(l => l.v[i] !== l.rest);
-    marks.push((hasTrig(t.probs?.[i], t.conds?.[i]) ? MARK.TRIG : 0) | (lock ? MARK.LOCK : 0)
-      | ((t.ratchets?.[i] || 1) > 1 || t.strums?.[i] ? MARK.RATCH : 0) | Math.round(clamp(vel, 0, 1) * 7) * MARK.VEL);
-  }
-  send("steps", pg.arp && ctl.arp === "chords" ? chordPicture() : P.stepsFrame(states, state.playing && t ? t._nowIdx : null, keysAre === "steps" && !ctl.shift ? page(t) * 16 : null, marks));
+  if (drawn) send("steps", stepPicture(t, pg, keysAre));
 
   // What just happened, big: a message, or the knob being turned.
   const toast = ctl.toast && performance.now() < ctl.toastUntil ? ctl.toast : "";
@@ -2578,6 +2660,7 @@ function paintScreen(t) {
   const turned = touchedNow() && e > 0 && e < NKNOB && cells[e][0] ? `${cells[e][0]} ${cells[e][1]}` : "";
   const big = toast || turned;
   text(SLOT.FOOT, toast ? (toast === NOT_SAVED ? tint(COL.RED, COL.WHITE) : COL.WHITE) : turned ? tint(own, COL.WHITE) : tint(COL.SOFT, COL.GRAY), big || over?.foot || hintFoot(t, pg, mp));
+  paintGrid(t);
   if (hasLists()) send("list", ...(!over ? [P.listFrame(P.LIST.NONE)] : overBle() ? P.listFrames(over.kind, over.items, over.cursor) : [P.listFrame(over.kind, over.items, over.cursor)]));
 }
 
