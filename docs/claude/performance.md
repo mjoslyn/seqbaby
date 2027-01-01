@@ -332,10 +332,10 @@ on Android and iOS Safari does not.
   steps mode dim is a soft note and nothing else: a tie is shown only for the
   step being held. The playhead is lit, and out where the step is lit already.
   Step 1 is always lit, note or not, since an empty pattern lit nothing to
-  start from. In keys mode the keys show what the track plays (`heardKeys`),
-  read from `t._heard`, which the transport writes at the audible moment with
-  the notes it really fired (chance, a weave and the song's chords included),
-  folded into the octaves the keys reach.
+  start from. In keys mode the same steps and playhead show while the song
+  plays, over keys that still play notes: the sixteen being heard, from
+  `stepGates`, so a generator's and a weave's show as they play. The black keys
+  are notes there, so they do not light for tracks.
 - **The grid** (SEL + LFO, `ctl.grid`, `paintGrid`, 0.6) is every track's steps
   over the knobs: GRID, a GRID_ROW a track, GRID_HEADS. The heads are a frame
   of their own so a playing step is one short frame, and the firmware redraws

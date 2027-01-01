@@ -125,8 +125,9 @@ up).
   Step 1 is always lit, so the start of the pattern is easy to find. Hold a
   step to see how long its note is. With more than sixteen steps the top line
   says which sixteen is playing (`PLAY 3/4`).
-- In keys mode the keys light with the notes the track plays. A note outside
-  the keys' range lights the same note in the nearest octave.
+- In keys mode the same steps and playhead show while the song plays, and the
+  keys still play notes. They follow the sixteen being played. Stopped, the Cs
+  are dim (with the scale on, its root).
 
 MASTER is sent as CC 27.
 

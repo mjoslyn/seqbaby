@@ -121,7 +121,6 @@ import { outputVolume, setOutputVolume, cueActive, cueConfig, setCue, toggleCue,
 
 const PREF_KEY = "seqbaby.fm1.v1";
 const PAINT_MS = 33;
-const HEARD_GAP_MS = 45;
 const HELLO_MS = 1000;
 
 /**
@@ -1881,29 +1880,6 @@ function noteForPanelKey(key) {
   return midi < 0 || midi > 127 ? null : midi;
 }
 
-/**
- * The panel's keys for what the track is playing right now (transport.js's
- * `_heard`): the key that plays each note, or where the keys do not reach it
- * the same note in the nearest octave that they do.
- * @returns {Set<number>}
- */
-function heardKeys(t) {
-  const out = new Set(), h = t?._heard;
-  // Out a moment before it ends, so the same note again is seen as another.
-  if (!state.playing || !h || h.until - HEARD_GAP_MS < performance.now()) return out;
-  const at = new Map();
-  for (let k = 0; k < P.NKEYS; k++) { const m = noteForPanelKey(k); if (m != null && !at.has(m)) at.set(m, k); }
-  if (!at.size) return out;
-  const all = [...at.keys()], lo = Math.min(...all), hi = Math.max(...all);
-  for (const n of h.notes) {
-    let m = Math.round(n);
-    while (m < lo) m += 12;
-    while (m > hi) m -= 12;
-    if (at.has(m)) out.add(at.get(m));
-  }
-  return out;
-}
-
 /** With REC lit a key wrote a note, or its length: history and a jam are told, a run of them as one edit. */
 function recorded() { if (state.kbdRecord) markExternalEdit("fm-1 record", "fm1rec"); }
 
@@ -2449,14 +2425,18 @@ function paintLeds(t) {
       (ctl.chordKeys.has(k) || is(heard, c) ? keys : songChords().some(x => is(x, c)) ? midKeys : dimKeys).add(k);
     }
     trackKeys();
-  } else if (mode === "steps") {
-    const base = page(t) * 16, len = trackLen(t);
-    const head = state.playing && t ? t._nowIdx : -1, held = ctl.steps.size ? heldStep() : null;
+  } else if (mode === "steps" || (mode === "keys" && state.playing && t && !isBus(t))) {
+    // The steps. Under keys that play notes they are there while the song
+    // runs: the sixteen being heard, as they play (a generator's, a weave's).
+    const edit = mode === "steps", len = trackLen(t);
+    const head = state.playing && t ? t._nowIdx ?? -1 : -1, held = edit && ctl.steps.size ? heldStep() : null;
+    const base = 16 * (edit ? page(t) : Math.floor(Math.max(0, head) / 16)), gateAt = edit ? null : stepGates(t);
+    const velAt = (idx) => (gateAt ? gateAt(idx)?.vel : t.steps?.[idx] ? t.velocities?.[idx] ?? 0.5 : null);
     P.WHITE_KEYS.forEach((k, i) => {
       const idx = base + i;
       if (idx >= len) return;
       // A note is as bright as it is loud. Step 1 is lit, note or not: where the pattern starts.
-      const level = !idx ? "lit" : t.steps?.[idx] ? P.velLight(t.velocities?.[idx]) : null;
+      const vel = velAt(idx), level = !idx ? "lit" : vel != null ? P.velLight(vel) : null;
       if (ctl.steps.has(k)) keys.add(k);
       // The playhead is lit, and out on a step that is lit already, so it reads on a full row too.
       else if (idx === head) { if (level !== "lit") keys.add(k); }
@@ -2464,10 +2444,9 @@ function paintLeds(t) {
       // How long the held step's note is. (Not every note's: dim is a soft one.)
       else if (held && anchorCovering(t, idx) === held.idx) midKeys.add(k);
     });
-    trackKeys();
+    if (edit) trackKeys();
+    else for (const k of ctl.heldKeys) { midKeys.delete(k); dimKeys.delete(k); keys.add(k); }
   } else {
-    // What the track is playing, as it plays it, as bright as it is loud.
-    const heard = heardKeys(t), level = heard.size ? P.velLight(t._heard.vel) : null;
     // Dim: the Cs, or with the scale on the white keys that play its root.
     const iv = scaleIntervals();
     for (let k = 0; k < P.NKEYS; k++) {
@@ -2475,7 +2454,6 @@ function paintLeds(t) {
       const isRoot = iv ? deg != null && ((deg % iv.length) + iv.length) % iv.length === 0
                         : (P.KEY_NOTE0 + k) % 12 === 0;
       if (ctl.heldKeys.has(k) && !(iv && deg == null)) keys.add(k);
-      else if (heard.has(k)) { if (level === "dim" && isRoot) midKeys.add(k); else lightOf(level).add(k); }
       else if (isRoot) dimKeys.add(k);
     }
   }
@@ -2639,7 +2617,7 @@ function paintGrid(t) {
 
 /** The sixteen the playhead is on, where the keys are steps and one may be out of sight: " 3/4". */
 function playingPage(t, keysAre) {
-  const n = keysAre === "steps" && state.playing && t?._nowIdx >= 0 ? pages(t) : 0;
+  const n = (keysAre === "steps" || keysAre === "keys") && state.playing && t?._nowIdx >= 0 ? pages(t) : 0;
   return n > 1 ? ` ${Math.floor(t._nowIdx / 16) + 1}/${n}` : "";
 }
 
