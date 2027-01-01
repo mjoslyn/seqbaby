@@ -50,7 +50,8 @@
 //             back to its default), FX a menu: the effects on the track to edit,
 //             then the rest to add (a white key, or turn a knob and let go;
 //             OCT pages it), SAVE the same way: save, save and start a new
-//             song, or start one (twice, over work that is not saved), EDIT the
+//             song, start one (twice, over work that is not saved), or load one
+//             of the account's, EDIT the
 //             generators and the pattern's x2, x4, pitch and shift, ENV, ARP and LFO theirs,
 //             GLO the mixer (level, pan, two sends; black keys mute), SEQ
 //             the other key mode while held (knobs: pattern length, shift,
@@ -154,7 +155,7 @@ const ctl = {
   pot: { last: null, key: null, wrote: null },   // MASTER: where it was, what it has hold of
   last: null,                // the knob an encoder turned last
   mod: null,                 // the MOD page: the knob it is about
-  genre: null,               // the GENRE SONG menu, or MY PROMPTS (`prompts`): {prompts, fam, at, page, picking, turnedAt, pressedAt}
+  genre: null,               // the GENRE SONG menu, or a flat list, MY PROMPTS or LOAD SONG (`songs`): {flat, songs, ask, fam, at, page, picking, turnedAt, pressedAt}
   arp: false,                // the ARP button's page: false | "arp" | "chord" | "chords" (the song's) | "scale"
   chordAt: 0,                // the SONG CHORDS page: which chord (one past the last: add)
   chordCut: false,           // its beats turned below one: the next turn takes the chord out
@@ -1070,7 +1071,7 @@ const sureOpen = () => performance.now() < (ctl.sureUntil || 0);
 
 /** @type {null | {families: {id: string, name: string}[], genres: {id: string, name: string, family: string}[], state: () => any, build: (id: string) => void, send: (text: string) => void}} */
 let composer = null;
-export function setFm1Composer(c) { composer = c; if (!c) ctl.genre = null; }
+export function setFm1Composer(c) { composer = c; if (!c && !ctl.genre?.songs) ctl.genre = null; }
 
 const composing = () => (hasLists() ? composer?.state() : null) || null;
 const familyList = (fam) => composer.genres.filter(g => g.family === composer.families[fam]?.id);
@@ -1078,8 +1079,8 @@ const familyList = (fam) => composer.genres.filter(g => g.family === composer.fa
 const familyName = (f) => f.name.split(" & ")[0].toUpperCase();
 const since = (at) => { const s = Math.max(0, Math.round((Date.now() - at) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
-/** What the menu picks from: one family's genres, or the account's saved prompts. */
-const genreList = (g) => (g.prompts ? (composing()?.prompts || []).map(s => ({ id: s, name: s.replace(/\s+/g, " ") })) : familyList(g.fam));
+/** What the menu picks from: one family's genres, the account's saved prompts, or its songs. */
+const genreList = (g) => (g.songs ? g.songs : g.flat ? (composing()?.prompts || []).map(s => ({ id: s, name: s.replace(/\s+/g, " ") })) : familyList(g.fam));
 
 function openGenres(prompts = false) {
   const why = composing()?.why;
@@ -1088,7 +1089,7 @@ function openGenres(prompts = false) {
   dropSteps();
   setThrows(false);
   goPage(ctl.knobPage);
-  ctl.genre = { prompts, fam: ctl.lastFamily || 0, at: -1, page: 0, picking: !prompts, turnedAt: 0, pressedAt: 0 };
+  ctl.genre = { flat: prompts, fam: ctl.lastFamily || 0, at: -1, page: 0, picking: !prompts, turnedAt: 0, pressedAt: 0 };
 }
 
 function goFamily(i, picking) {
@@ -1098,18 +1099,19 @@ function goFamily(i, picking) {
 
 /** A white key on the menu: a family, a genre, and the same genre again to build it. */
 function genreKey(white) {
-  const g = ctl.genre, ask = composing()?.ask, now = performance.now();
+  const g = ctl.genre, ask = menuAsk(), now = performance.now();
   // The press that built it may have been one of several: the question is read before it is answered.
   if (ask) { if (g.askedAt && now - g.askedAt > 800) ask[white]?.run(); return; }
   if (g.picking) { if (composer.families[white]) goFamily(white, false); return; }
   const list = genreList(g);
-  if (white < 0 && g.prompts) return;
+  if (white < 0 && g.flat) return;
   // A black key is one at random, not built until a white key says so.
   const at = white < 0 ? Math.floor(Math.random() * list.length) : g.page * P.LIST_MAX + white;
   if (!list[at]) return;
   if (white >= 0 && at === g.at) {
     if (now - g.pressedAt < 200) return;        // a key that bounced
-    if (g.prompts) composer.send(list[at].id); else composer.build(list[at].id);
+    if (g.songs) pickSong(list[at]);
+    else if (g.flat) composer.send(list[at].id); else composer.build(list[at].id);
     return;
   }
   Object.assign(g, { at, page: Math.floor(at / P.LIST_MAX), pressedAt: now });
@@ -1119,8 +1121,8 @@ function genreKey(white) {
 function turnGenre(enc, delta) {
   const g = ctl.genre, d = Math.sign(delta);
   ctl.touched.at = -Infinity;                   // the bottom line is the menu's
-  if (composing()?.ask) return;
-  if (enc === 0 && !g.prompts) {
+  if (menuAsk() || !genreList(g).length) return;
+  if (enc === 0 && !g.flat) {
     ctl.genreAcc = Math.sign(ctl.genreAcc || 0) === -d ? delta : (ctl.genreAcc || 0) + delta;
     const steps = Math.trunc(ctl.genreAcc / 2);
     ctl.genreAcc -= steps * 2;
@@ -1137,27 +1139,87 @@ const genrePages = () => Math.ceil(genreList(ctl.genre).length / P.LIST_MAX);
 
 /** What the menu shows: a question the build has to ask first, the families, or one family's genres. */
 function genreScreen() {
-  const g = ctl.genre, ask = composing()?.ask, kind = P.LIST.KEYS, colour = P.COL.CYAN, soft = tint(P.COL.SOFT);
+  const g = ctl.genre, ask = menuAsk(), kind = P.LIST.KEYS, colour = P.COL.CYAN, soft = tint(P.COL.SOFT);
   if (ask) return { kind, colour: P.COL.RED, title: "SONG IS NOT SAVED", cursor: null, foot: "PRESS A KEY", items: ask.map(a => ({ text: a.text, colour: tint(P.COL.CYAN) })) };
   if (g.picking) return { kind, colour, title: "PICK A GENRE", cursor: g.fam, foot: "KEY, OR TURN SELECT", items: composer.families.map(f => ({ text: familyName(f), colour: tint(P.COL.CYAN) })) };
   const list = genreList(g), n = genrePages(), from = g.page * P.LIST_MAX, on = list[g.at];
-  return { kind, colour, title: on ? on.name.toUpperCase() : `${g.prompts ? "MY PROMPTS" : `GENRE ${familyName(composer.families[g.fam])}`}${n > 1 ? ` ${g.page + 1}/${n}` : ""}`,
-    cursor: on ? g.at - from : null, items: list.slice(from, from + P.LIST_MAX).map(x => ({ text: x.name.toUpperCase(), colour: soft })),
-    foot: on ? (g.prompts ? "KEY AGAIN: SEND IT" : "KEY AGAIN: BUILD IT") : g.prompts && n < 2 ? "PRESS A KEY OR TURN" : n > 1 ? "PICK ONE. OCT: MORE" : "BLACK KEY: SURPRISE" };
+  return { kind, colour, title: on ? on.name.toUpperCase() : `${g.songs ? "LOAD SONG" : g.flat ? "MY PROMPTS" : `GENRE ${familyName(composer.families[g.fam])}`}${n > 1 ? ` ${g.page + 1}/${n}` : ""}`,
+    cursor: on ? g.at - from : null, items: list.slice(from, from + P.LIST_MAX).map(x => ({ text: x.name.toUpperCase(), colour: x.open ? tint(P.COL.CYAN, P.COL.WHITE) : soft })),
+    foot: !list.length ? "LOADING THE LIST" : on ? (g.songs ? "KEY AGAIN: LOAD IT" : g.flat ? "KEY AGAIN: SEND IT" : "KEY AGAIN: BUILD IT") : g.flat && n < 2 ? "PRESS A KEY OR TURN" : n > 1 ? "PICK ONE. OCT: MORE" : "BLACK KEY: SURPRISE" };
 }
 
 /** Once a paint: the menu settles on the family SELECT stopped at, and a turn that began or ended says so. */
 function watchComposer() {
   const c = composing(), g = ctl.genre, was = ctl.composePhase;
   if (g?.turnedAt && performance.now() - g.turnedAt > PAGER_MS) { g.turnedAt = 0; g.picking = false; }
-  if (g) g.askedAt = c?.ask ? g.askedAt || performance.now() : 0;
+  if (g) g.askedAt = menuAsk() ? g.askedAt || performance.now() : 0;
   ctl.composePhase = c?.phase ?? null;
   if (!c || was === c.phase) return;
-  if (c.phase === "busy") { ctl.genre = null; say("writing it"); }
+  if (c.phase === "busy") { if (!ctl.genre?.songs) ctl.genre = null; say("writing it"); }
   else if (was === "busy") {
     say(c.phase === "review" ? "song ready" : c.failed ? "no song: see studio" : "compose: answered");
     ctl.toastUntil += 3000;
   }
+}
+
+// ---- LOAD SONG: the account's songs ------------------------------------------
+// The songs panel is the shell's too (app/SongsMenu.tsx): it hands over its
+// list and its own way of opening one (`setFm1Songs`).
+
+/** @type {null | {list: () => {id: string, title: string, open: boolean}[], refresh: () => Promise<{error?: string}>, open: (id: string) => Promise<{error?: string}>}} */
+let songsPanel = null;
+export function setFm1Songs(c) { songsPanel = c; if (!c && ctl.genre?.songs) ctl.genre = null; }
+
+/** The question over the menu: the compose panel's, or LOAD SONG's own. */
+const menuAsk = () => (ctl.genre?.songs ? ctl.genre.ask : composing()?.ask) || null;
+
+const songList = () => songsPanel.list().map(s => ({ id: s.id, name: (s.title || "untitled").replace(/\s+/g, " "), open: s.open }));
+
+function openSongs() {
+  if (!songsPanel) { say("SIGN IN TO LOAD"); return; }
+  dropSteps();
+  setThrows(false);
+  goPage(ctl.knobPage);
+  const g = ctl.genre = { flat: true, songs: songList(), ask: null, fam: 0, at: -1, page: 0, picking: false, turnedAt: 0, pressedAt: 0 };
+  // The list as it is now, unless one is picked by then: it must not change under a second press.
+  songsPanel.refresh().catch(() => ({ error: "offline" })).then(({ error }) => {
+    if (ctl.genre !== g || g.at >= 0 || !songsPanel) return;
+    g.songs = songList();
+    g.page = clamp(g.page, 0, Math.max(0, genrePages() - 1));
+    if (!g.songs.length) { ctl.genre = null; say(error ? "CANNOT GET SONGS" : "no saved songs"); }
+  });
+}
+
+/** A song picked twice: opened, or over work that is not saved a question first. */
+function pickSong(song) {
+  if (!atRisk()) { loadSong(song); return; }
+  const wrote = composing()?.phase === "review";     // what compose wrote is kept or not in SAVE's menu, not by a save
+  ctl.genre.ask = [
+    ...(wrote ? [] : [{ text: "SAVE + LOAD", run: () => saveThenLoad(song) }]),
+    { text: "JUST LOAD", run: () => loadSong(song) },
+    { text: "CANCEL", run: () => { ctl.genre.ask = null; } },
+  ];
+}
+
+async function loadSong(song) {
+  ctl.genre = null;
+  say("loading");
+  ctl.toastUntil += 20000;
+  const res = await songsPanel?.open(song.id);
+  if (!res || res.error) { say("did not load"); return; }
+  dropSteps();
+  ctl.busId = null;
+  ctl.page = 0;
+  goPage(0);
+  say(song.name);
+}
+
+/** As SAVE + NEW: only once it is saved, and not over what was edited meanwhile. */
+async function saveThenLoad(song) {
+  ctl.genre = null;
+  if (!await saveSong()) return;                // it did not save, and the screen says so
+  if (hasUnsavedWork()) { say("EDITED: STILL HERE"); return; }
+  await loadSong(song);
 }
 
 /** What SAVE's menu holds for the compose panel: its genres, the turn being written, or what to do with what it wrote. */
@@ -1193,13 +1255,14 @@ function sayKept() {
   setTimeout(look, 300);
 }
 
-/** SAVE held: save, save and start a new song, or start one without saving; then the compose panel's. */
+/** SAVE held: save, save and start a new song, start one without saving, or load one; then the compose panel's. */
 function saveMenu() {
   const risk = atRisk(), sure = sureOpen() && risk;
   return [
     { id: "save", text: "SAVE", colour: tint(P.COL.CYAN), foot: "LET GO: SAVE", go: () => { saveSong(); } },
     { id: "savenew", text: "SAVE + NEW", colour: tint(P.COL.CYAN), foot: "LET GO: SAVE + NEW", go: () => { saveThenNew(); } },
     { id: "new", text: sure ? "SURE? NEW" : "NEW SONG", colour: tint(risk ? P.COL.RED : P.COL.CYAN, sure ? P.COL.WHITE : P.COL.HI), foot: "LET GO: NEW SONG", go: () => startNew() },
+    { id: "load", text: "LOAD SONG", colour: tint(songsPanel ? P.COL.CYAN : P.COL.GRAY), foot: songsPanel ? "LET GO: YOUR SONGS" : "SIGN IN TO LOAD", go: () => openSongs() },
     ...composeItems(),
   ];
 }
@@ -2346,7 +2409,7 @@ function paintLeds(t) {
   } else if (mode === "genre") {
     const { items, cursor } = genreScreen();
     items.forEach((_, i) => (i === cursor ? keys : midKeys).add(P.WHITE_KEYS[i]));
-    if (!ctl.genre.picking && !ctl.genre.prompts && !composing()?.ask) for (const k of P.BLACK_KEYS) dimKeys.add(k);
+    if (!ctl.genre.picking && !ctl.genre.flat && !menuAsk()) for (const k of P.BLACK_KEYS) dimKeys.add(k);
   } else if (mode === "chords") {
     // Lit: the chord being heard. Mid: one the progression uses. Dim: the rest of the key's.
     const heard = conductorNow().chord, is = (a, b) => !!a && !!b && a.root === b.root && a.type === b.type;

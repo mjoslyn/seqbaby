@@ -129,11 +129,18 @@ export default function SongsMenu() {
     return () => window.removeEventListener("seqbaby:ready", onReady);
   }, []);
 
-  const refresh = useCallback(async () => {
+  // The list for a caller outside React (the FM-1's menu, below), which reads
+  // it the moment a refresh resolves: before the render that sets `songs`.
+  const songsRef = useRef(songs);
+  const refresh = useCallback(async (): Promise<{ error?: string }> => {
     const res = await listSongs();
     if (res.error) setStatus({ text: res.error, err: true });
-    else setSongs(res.songs);
+    else {
+      songsRef.current = res.songs;
+      setSongs(res.songs);
+    }
     setLoaded(true);
+    return { error: res.error };
   }, []);
 
   useEffect(() => () => {
@@ -240,18 +247,9 @@ export default function SongsMenu() {
     ],
   );
 
-  const doLoad = useCallback(async (song: SongListItem) => {
-    if (!(await confirmOpen(`"${song.title}"`))) return;
-    // The menu closes on the tap, not when the song has arrived: on a phone
-    // it is a sheet over the studio, and a song's round trip plus its load is
-    // seconds of a list that looks like it ignored the tap. A failure puts
-    // the panel back with its reason.
-    closeWith("opening\u2026", 20000);
-    const failed = (text: string) => {
-      setFlash("");
-      setOpen(true);
-      setStatus({ text, err: true });
-    };
+  // Put a saved song in the studio. Whoever calls it has already asked about
+  // what it replaces.
+  const openSaved = useCallback(async (song: SongListItem): Promise<{ error?: string; isTemplate?: boolean }> => {
     let res: Awaited<ReturnType<typeof loadSong>>;
     try {
       res = await loadSong(song.id);
@@ -263,9 +261,9 @@ export default function SongsMenu() {
       // page on the new build, which opens it (OpenSongOnLoad). Leaving was
       // already agreed to above.
       location.assign(`/studio?open=${encodeURIComponent(song.id)}`);
-      return;
+      return new Promise(() => {}); // the page is going
     }
-    if (res.error) return failed(res.error);
+    if (res.error) return { error: res.error };
     try {
       window.seqbaby?.applySet(res.data);
       setOpenSong({
@@ -275,11 +273,43 @@ export default function SongsMenu() {
         isTemplate: !!res.isTemplate,
       });
       syncSongUrl(song.id);
-      closeWith(res.isTemplate ? "from template: saving makes a new song" : "opened", 3000);
+      return { isTemplate: !!res.isTemplate };
     } catch (e) {
-      failed(`could not open it: ${(e as Error).message}`);
+      return { error: `could not open it: ${(e as Error).message}` };
     }
-  }, [closeWith]);
+  }, []);
+
+  const doLoad = useCallback(async (song: SongListItem) => {
+    if (!(await confirmOpen(`"${song.title}"`))) return;
+    // The menu closes on the tap, not when the song has arrived: on a phone
+    // it is a sheet over the studio, and a song's round trip plus its load is
+    // seconds of a list that looks like it ignored the tap. A failure puts
+    // the panel back with its reason.
+    closeWith("opening\u2026", 20000);
+    const res = await openSaved(song);
+    if (res.error) {
+      setFlash("");
+      setOpen(true);
+      setStatus({ text: res.error, err: true });
+      return;
+    }
+    closeWith(res.isTemplate ? "from template: saving makes a new song" : "opened", 3000);
+  }, [closeWith, openSaved]);
+
+  // The FM-1's LOAD SONG menu (public/js/fm1.js) is this list and this way of
+  // opening one. It asks about unsaved work on its own screen.
+  useEffect(() => {
+    if (!ready) return;
+    window.seqbaby?.fm1?.songs?.({
+      list: () => songsRef.current.map((s) => ({ id: s.id, title: s.title, open: s.id === getOpenSong().id })),
+      refresh,
+      open: async (id) => {
+        const song = songsRef.current.find((s) => s.id === id);
+        return song ? openSaved(song) : { error: "no such song" };
+      },
+    });
+    return () => window.seqbaby?.fm1?.songs?.(null);
+  }, [ready, refresh, openSaved]);
 
   const doDelete = useCallback(
     async (song: SongListItem) => {

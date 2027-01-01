@@ -67,6 +67,14 @@ declare global {
             send: (text: string) => void;
           } | null,
         ) => void;
+        /** The account's songs, for the FM-1's LOAD SONG menu. `open` asks nothing: the panel has asked. */
+        songs?: (
+          c: {
+            list: () => Array<{ id: string; title: string; open: boolean }>;
+            refresh: () => Promise<{ error?: string }>;
+            open: (id: string) => Promise<{ error?: string }>;
+          } | null,
+        ) => void;
       };
       serializeSet: () => unknown;
       /** Start / stop the transport (idempotent, unlike the play button). */

@@ -298,7 +298,13 @@ on Android and iOS Safari does not.
   since a turn costs one of the account's, and NEW SONG and DISCARD do while
   a song waits (`atRisk`). Texts fit the list's 14 letters; the full genre
   name is the title line once picked (`test/genres.test.js` holds the widths).
-  MY PROMPTS beside it is the same menu (`ctl.genre.prompts`, `genreList`) over
+  LOAD SONG is the same menu over the account's songs (`ctl.genre.songs`,
+  `openSongs`): app/SongsMenu.tsx hands over its list and its own way of
+  opening one (`seqbaby.fm1.songs`), so a template, a version and the URL go as
+  they do there. Only the question over unsaved work is the FM-1's
+  (`menuAsk`), since the dialog is on the other screen. The list is read again
+  behind the menu, and not swapped once a song is picked.
+  MY PROMPTS beside it is the same menu (`ctl.genre.flat`, `genreList`) over
   the account's saved prompts, sent about the open song (`send`).
 - **A colour is the button a thing belongs to** (`FAMILY`, `pageColour`): its
   page's line and values, its menu, the tag on the second line, SEL's legend.
