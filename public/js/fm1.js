@@ -50,7 +50,8 @@
 //             back to its default), FX a menu: the effects on the track to edit,
 //             then the rest to add (a white key, or turn a knob and let go;
 //             OCT pages it), SAVE the same way: save, save and start a new
-//             song, or start one (twice, over work that is not saved), ENV, EDIT, ARP and LFO theirs,
+//             song, or start one (twice, over work that is not saved), EDIT the
+//             generators and the pattern's x2, x4, pitch and shift, ENV, ARP and LFO theirs,
 //             GLO the mixer (level, pan, two sends; black keys mute), SEQ
 //             the other key mode while held (knobs: pattern length, shift,
 //             copy, swing), SEL what every button does with it.
@@ -87,7 +88,7 @@ import { focusTrack } from "./trackSwitch.js";
 import { writeKnobValue, readoutText } from "./knob.js";
 import { trackControl, controlUnit, unitToControl, targetsForControl, trackForControl, hasMod, hasMacroOn, modOwns, controlForKey, autoForLfo, refreshParamIndicators } from "./paramTargets.js";
 import { canModulate, syncLFO, freshLfoEntry, lfoBipolar, lfoPhase, lfoEuclid, lfoRateLabel } from "./lfo.js";
-import { anchorCovering, removeNote, startNote, extendNote, maxLengthAt, resizePattern, shiftPatternEdit } from "./track.js";
+import { anchorCovering, removeNote, startNote, extendNote, maxLengthAt, resizePattern, shiftPatternEdit, extendPatternByDuplicate, transposePatternEdit } from "./track.js";
 import { renderStepGrid } from "./stepGrid.js";
 import { liveGeneratorOf, stepGates } from "./stepSource.js";
 import { CONDUCTOR_MAX, CONDUCTOR_TYPES, FOLLOWS, degreeChord, progressionBeats, startingChords } from "./conductor.js";
@@ -1006,7 +1007,7 @@ function knobMark(t, el) {
 const HOLD_MS = 220;
 const LIST_BTNS = ["FX", "ENV", "EDIT", "HOME", "ARP", "LFO", "SAVE"];
 /** The lists that do something rather than go somewhere: one pick a hold, by key or by turning a knob and letting go. */
-const MENU_BTNS = ["FX", "SAVE"];
+const MENU_BTNS = ["FX", "SAVE", "EDIT"];
 
 const holding = (name) => ctl.hold?.name === name;
 /** The held button's list is on the screen. */
@@ -1076,13 +1077,45 @@ async function saveThenNew() {
   say(said);                                    // the name it was saved under
 }
 
-const menuItems = (t, name) => (name === "SAVE" ? saveMenu() : fxMenu(t));
+/**
+ * EDIT held: the generators' pages, then what can be done to the pattern the
+ * track is on. Those keep the menu up ("stay"), so a key pressed again does it
+ * again; each press is its own undo step.
+ */
+function editMenu(t) {
+  const pages = knobPages(t).map((pg, i) => ({ pg, i })).filter(({ pg }) => JUMPS.EDIT.includes(pg.title))
+    .map(({ pg, i }) => ({ id: `page:${pg.title}`, text: pageTitle(pg), colour: P.COL.WHITE, on: !ctl.mod && !ctl.arp && knobPage(t).at === i, go: () => goPage(i) }));
+  if (!t || isBus(t)) return pages;
+  const tool = (text, run) => ({ id: text, text, add: true, on: false, go: () => { run(); return "stay"; } });
+  const times = (n) => () => {
+    const slot = trackSlot(t), len = t.patterns[slot].steps.length;
+    if (len >= MAX_LEN) { say(`${MAX_LEN} steps: the most`); return; }
+    flushHistory();
+    extendPatternByDuplicate(t, slot, len * n);
+    markExternalEdit(`fm-1 pattern x${n}`);
+    say(`${t.patterns[slot].steps.length} steps`);
+  };
+  const pitch = (semis, said) => () => {
+    const n = transposePatternEdit(t, semis);
+    say(n > 0 ? said : n < 0 ? (semis > 0 ? "no room above" : "no room below") : "no notes to move");
+  };
+  const move = (by, said) => () => { shiftPatternEdit(t, by); say(said); };
+  return [...pages,
+    tool("PATTERN X2", times(2)), tool("PATTERN X4", times(4)),
+    tool("OCTAVE UP", pitch(12, "up an octave")), tool("OCTAVE DOWN", pitch(-12, "down an octave")),
+    tool("SEMITONE UP", pitch(1, "up a semitone")), tool("SEMITONE DOWN", pitch(-1, "down a semitone")),
+    tool("STEP LATER", move(1, "a step later")), tool("STEP EARLIER", move(-1, "a step earlier")),
+  ];
+}
+const MAX_LEN = 128;
+
+const menuItems = (t, name) => (name === "SAVE" ? saveMenu() : name === "EDIT" ? editMenu(t) : fxMenu(t));
 
 /** All a paged list (HOME's, FX's) holds, or null for a button whose list is one page. */
 const longList = (t, name) => (name === "HOME" ? knobPages(t) : name === "FX" ? fxMenu(t) : null);
 const lastListPage = (t, name) => Math.max(0, Math.floor(((longList(t, name)?.length || 1) - 1) / P.LIST_MAX));
 
-/** A knob turned with FX or SAVE held: along the menu, to be let go on. Back past the first is none of them. */
+/** A knob turned with a menu's button held: along the menu, to be let go on. Back past the first is none of them. */
 function turnMenu(t, d) {
   const h = ctl.hold, all = menuItems(t, h.name);
   let at = all.findIndex(it => it.id === h.pick);
@@ -1110,7 +1143,7 @@ function holdItems(t, name) {
       return fxMenu(t).slice(at, at + P.LIST_MAX);
     }
     case "ENV": return pagesOf((pg) => /^(FILTER|EQ)/.test(pg.title));
-    case "EDIT": return pagesOf((pg) => /^(DICE|EUCLID|CHANCE|WEAVE)/.test(pg.title));
+    case "EDIT": return editMenu(t);
     case "HOME": {
       const all = pagesOf(() => true), at = P.LIST_MAX * Math.min(ctl.hold?.page || 0, lastListPage(t, "HOME"));
       return all.slice(at, at + P.LIST_MAX);
@@ -1622,8 +1655,8 @@ function onKey(key, down, vel) {
     ctl.hold.used = true;                       // whatever was pressed, letting go is no tap
     if (item) {
       const r = item.go();
-      if (r === "stay") { ctl.hold.used = false; ctl.hold.at = -Infinity; }
-      else if (!MENU_BTNS.includes(ctl.hold.name) || ctl.hold.name === "FX" && !item.add) say(item.text);
+      if (r === "stay") { ctl.hold.used = false; ctl.hold.at = -Infinity; ctl.hold.pick = null; ctl.touched.at = -Infinity; }
+      else if (!MENU_BTNS.includes(ctl.hold.name) || ctl.hold.name !== "SAVE" && !item.add) say(item.text);
     }
     return;
   }
@@ -1898,7 +1931,7 @@ function onButton(btn, down) {
     if (h?.name !== name) return;
     const pick = h.pick && !h.used ? menuItems(t, h.name).find(it => it.id === h.pick) : null;
     ctl.hold = null;
-    if (pick) { pick.go(); if (name === "FX" && !pick.add) say(pick.text); return; }
+    if (pick) { pick.go(); if (name !== "SAVE" && !pick.add) say(pick.text); return; }
     if (!h.used && performance.now() - h.at < 2 * HOLD_MS) tapButton(t, name);
     return;
   }
@@ -2171,6 +2204,11 @@ function overlay(t) {
       const it = items.find(x => x.id === ctl.hold.pick);
       return { kind: P.LIST.KEYS, title: "SAVE: KEY OR TURN", cursor: items.indexOf(it), items,
         foot: sureOpen() && hasUnsavedWork() && (!it || it.id === "new") ? NOT_SAVED : it ? it.foot : "PRESS A KEY OR TURN" };
+    }
+    if (ctl.hold.name === "EDIT" && items.length) {
+      const { pick, turned } = ctl.hold, it = items.find(x => x.id === pick);
+      return { kind: P.LIST.KEYS, title: "EDIT: KEY OR TURN", cursor: items.findIndex(x => (turned ? x === it : x.on)), items,
+        foot: now < ctl.toastUntil ? ctl.toast : it ? (it.add ? "LET GO: DO IT" : "LET GO: GO THERE") : "PRESS A KEY OR TURN" };
     }
     if (ctl.hold.name === "FX") {
       const { pick, turned } = ctl.hold, n = lastListPage(t, "FX") + 1, it = items.find(x => x.id === pick);

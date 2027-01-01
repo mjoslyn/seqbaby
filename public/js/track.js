@@ -453,6 +453,35 @@ export function shiftPatternEdit(t, by) {
   setStatus(`${name}: pattern ${slot + 1} shifted ${n} step${n === 1 ? "" : "s"} ${by < 0 ? "earlier" : "later"}`);
 }
 
+/**
+ * Move every note of the pattern `t` is on by `semis` semitones, the notes
+ * stacked on a step with it, as its own undo step. All of it or none: a note
+ * held at the end of the range would bend the part out of shape.
+ * @param {Track} t @param {number} semis
+ * @returns {number} the notes moved; 0 none to move; -1 no room
+ */
+export function transposePatternEdit(t, semis) {
+  const slot = trackSlot(t), p = t?.patterns?.[slot];
+  if (!p || t.engineKey === "bus" || !semis) return 0;
+  const at = [];
+  p.steps.forEach((on, i) => { if (on && p.notes[i] != null) at.push(i); });
+  const all = at.flatMap(i => [p.notes[i], ...(p.extraNotes?.[i] || [])]);
+  if (!all.length) return 0;
+  if (Math.min(...all) + semis < 0 || Math.max(...all) + semis > 127) return -1;
+  flushHistory();
+  for (const i of at) {
+    p.notes[i] += semis;
+    if (p.extraNotes?.[i]) p.extraNotes[i] = p.extraNotes[i].map(n => n + semis);
+  }
+  const name = t.name?.trim() || "track";
+  markExternalEdit(`transpose ${name}`);
+  renderStepGrid(t);
+  refreshRollIfOpen(t);
+  renderPatternGrid();
+  setStatus(`${name}: pattern ${slot + 1} ${semis > 0 ? "up" : "down"} ${Math.abs(semis)} semitone${Math.abs(semis) === 1 ? "" : "s"}`);
+  return all.length;
+}
+
 // resizeTrack now resizes only the active pattern (per-pattern lengths).
 export function resizeTrack(t, len) {
   resizePattern(t, t._patternIdx ?? state.activePattern, len);

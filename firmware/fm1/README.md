@@ -23,7 +23,8 @@ one.** Turning any knob shows its full name and value large.
 | HOME | every page of knobs (OCT- / OCT+ for more than sixteen). Turn a knob while holding it: back to its default |
 | FX | a menu of effects: the ones on the track, to edit, then the others with a `+`, to add. A white key picks one, or turn any knob and let go of FX on it (back past the first: none). OCT- / OCT+ for more |
 | SAVE | save, save and start a new song, or start a new song without saving, picked as in the FX menu. Over changes that are not saved, the last has to be picked twice. Undo brings the old song back until the studio is reloaded |
-| ENV, EDIT, ARP, LFO | the filter and eq pages; the generators; ARP, CHORD, SONG CHORDS, SCALE; the track's running lfos |
+| EDIT | the generators, then tools for the pattern the track is on: x2, x4 (longer, repeating what is there), up or down an octave or a semitone, a step later or earlier. Picked as in the FX menu; the tools keep the menu up, so press a key again to do it again |
+| ENV, ARP, LFO | the filter and eq pages; ARP, CHORD, SONG CHORDS, SCALE; the track's running lfos |
 | GLO | a mixer: KNOB 1 level, KNOB 2 pan, KNOB 3 and 4 the first two sends, PRESETS the track. Black keys mute their track |
 | SEQ | the other key mode while held (steps from keys, keys from steps). KNOB 1 the pattern's length, KNOB 2 shifts it, KNOB 3 to the right copies it to the next empty pattern and goes there, KNOB 4 the song's swing |
 | SEL | what every button does with SEL |

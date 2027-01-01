@@ -273,7 +273,12 @@ on Android and iOS Safari does not.
   page's. SAVE held is the other menu (`MENU_BTNS`, `saveMenu`): save, save
   then new, or new. `startNew` is `newSet` without its dialog, so over
   `hasUnsavedWork` it has to be picked twice (`SURE_MS`); `saveThenNew` blanks
-  only once the save is in and nothing was edited meanwhile. HOME held is
+  only once the save is in and nothing was edited meanwhile. EDIT held is
+  the third, `editMenu`: the generators' pages, then the pattern's tools (x2,
+  x4, octave, semitone, step shift), which return "stay" so the menu is up for
+  another press. The pitch ones are `transposePatternEdit`: this pattern alone,
+  its stacked notes too, all or none (the track head's oct buttons move every
+  pattern and clamp). HOME held is
   every page, and a knob turned resets it (`resetKnob`, its `defaultValue`); GLO held is the
   mixer (`mixPage`, black keys mute); SEQ held is the other key mode
   (`keyMode`) with `patternPage`'s length / shift / copy / swing; SEL held is
