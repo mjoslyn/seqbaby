@@ -97,6 +97,7 @@ export const ENGINE_MODULES = [
   "jam.js",
   "jamActivity.js",
   "jamSync.js",
+  "keyTail.js",
   "keyboard.js",
   "knob.js",
   "knobNav.js",

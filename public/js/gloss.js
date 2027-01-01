@@ -232,6 +232,9 @@ class GlossProcessor extends AudioWorkletProcessor {
       const at = Math.max(0, Math.round(m.when * this.sr));
       this.queue.push(at, false, m.id, m.note, m.freq, m.vel, m.glide);
       this.queue.push(at + Math.max(1, Math.round(m.dur * this.sr)), true, m.id, 0, 0, 0, 0);
+    } else if (m.type === "noteoff") {
+      // One live key let go (keyTail.js), at its own time.
+      this.queue.push(Math.max(0, Math.round(m.when * this.sr)), true, m.id, 0, 0, 0, 0);
     } else if (m.type === "off") {
       const at = Math.max(0, Math.round(m.when * this.sr));
       this.queue.keepOffsBefore(at);
@@ -672,5 +675,7 @@ export function buildGlossVoice(output) {
       });
     },
     release: (time) => post({ type: "off", when: Math.max(Number(time) || 0, ctx.currentTime) }),
+    lastNoteId: () => noteId,
+    releaseNote: (id, time) => post({ type: "noteoff", id, when: Math.max(Number(time) || 0, ctx.currentTime) }),
   };
 }

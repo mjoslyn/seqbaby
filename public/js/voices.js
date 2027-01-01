@@ -1,3 +1,4 @@
+import { LiveKeys, keyTailSeconds, oneVoice } from "./keyTail.js";
 import { applySampleFadeEnvelope, loadBuffer, makeShiftPlanner, oneShotStop, SHIFT_GRAIN, SHIFT_HOP, startSampleSource } from "./buffers.js";
 import { bundledSampleUrl, engineByKey, instrumentNoteUrl, instrumentOf } from "./catalog.js";
 // The Plaits WASM port is an ambient global (public/woscillators.js, loaded
@@ -1702,19 +1703,37 @@ export class DrumSynthVoice {
   // the envelope sustains, then release once no keyboard keys remain held. (The
   // Tone builders expose only a synth-wide release, so a held chord releases when
   // the last key lifts — fine for playing, and it also releases any sequencer
-  // notes if you play while the transport runs.)
+  // notes if you play while the transport runs.) The worklet synths with a
+  // decay release each note by itself, once the decay is heard: keyTail.js.
   noteOn(midiNote, time, velocity = 1, opts = null) {
+    const live = this._liveKeys(), mono = !!live && oneVoice(this.kind, this.params);
+    live?.before(midiNote, time, mono);
     if (!this._heldNotes) this._heldNotes = new Set();
     this._heldNotes.add(midiNote);
     try { this.built.trigger(midiNote, time, 30, Math.max(0, Math.min(1, velocity)), opts?.stack ? { stack: opts.stack } : undefined); }
     catch (e) { console.warn("drum-synth noteOn", e); }
+    live?.press(midiNote, time, mono);
+  }
+  _liveKeys() {
+    // A latched drone ends only with the synth-wide release.
+    if (!this.built?.releaseNote || this.built.latches?.()) return null;
+    if (this._live?.built !== this.built) this._live = new LiveKeys(this.built);
+    return this._live;
   }
   noteOff(midiNote, time) {
     this._heldNotes?.delete(midiNote);
+    const live = this._liveKeys();
+    if (live) {
+      // The chord arp plays every key it holds, so its keys end together.
+      const back = oneVoice(this.kind, this.params) && !(this.kind === "cartridge" && this.params?.crtarp === "chord");
+      live.release(midiNote, time, keyTailSeconds(this.kind, this.params), back);
+      return;
+    }
     if (!this._heldNotes || this._heldNotes.size === 0) { try { this.built.release?.(time); } catch {} }
   }
   silence(now) {
     this._heldNotes?.clear();
+    this._live?.clear();
     // A builder can tell a stop from a key let go (the halo: a key closes a
     // choked hat, a stop fades a crash too); the rest release either way.
     try { if (this.built.silence) this.built.silence(now); else this.built.release?.(now); } catch {}

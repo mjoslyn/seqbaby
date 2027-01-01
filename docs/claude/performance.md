@@ -111,6 +111,20 @@ that land together are one step, and a key still down from an earlier step
 stays that step's long note), plus retroactive **Capture** (32s rolling
 buffer, slices back to the last 1.5s silence gap and writes a clip).
 
+**A key let go waits for the decay** (`keyTail.js`, `DrumSynthVoice.noteOn` /
+`noteOff`). The ten worklet synths with an amp decay (cartridge, contagion,
+foundry, gloss, hellsine, hexop, ladder, leviathan, manifold, oracle) release a
+live note once its decay has come down to the sustain, so a tapped pluck is the
+whole pluck. `keyTailSeconds` reads the time off the track's params: about none
+near full sustain, none with an attack over 100ms (a swell is played by
+holding it) or the ladder's VCA off its envelope. A change to one of those
+processors' envelope times has to be made there too. It is a message for one
+note (`noteoff`), where a key let go used to release the whole synth, the
+pattern's notes with it. On one voice (mono, the chord arp) a new key cuts the
+tail, so a tapped line still retriggers, and letting go of a key over another
+held one gives the pitch back at once. Steps are not touched: a step's length
+is still its gate. `test/keyTail.test.js`.
+
 **Step input.** Record armed (vim's insert, or the button) with the transport STOPPED:
 a note key writes at the step cursor (`state.kbdCursor`, one index wrapped to
 each track's length) instead of the playhead. Keys held together are one

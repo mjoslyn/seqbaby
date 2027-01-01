@@ -258,6 +258,8 @@ note says "see the X section", X is a heading in one of these files.
 - `render.js` / `stepGrid.js` / `stepEditor.js` /
   `patternBar.js` / `scaleUI.js` / `meters.js` / `beat.js` — UI.
 - `keyboard.js` — computer-keyboard performance mode + capture.
+- `keyTail.js` — a live key let go waits for the sound's decay before its
+  release, a note at a time. Pure; tested in `test/keyTail.test.js`.
 - `vim.js` — vim mode, a toggle (`` ` ``; there is no button): normal /
   insert / play / visual / command over the step-input cursor. The studio's
   only keyboard layer besides the piano keys. See the keyboard section.
@@ -966,7 +968,7 @@ npm run deploy
   An inline marker (`window.__seqbabyServerBoot`) tells the paths apart, and
   `ScriptLoader.tsx` keeps its onload-chained injection for the soft-nav case
   (e.g. arriving from `/login`).
-- `app/EnginePreload.tsx` emits `modulepreload` for all 139 modules listed in
+- `app/EnginePreload.tsx` emits `modulepreload` for all 140 modules listed in
   `app/engineAssets.ts` (at `engineAsset("/js/<name>")`; the hints used to
   point at the site root and 404). The graph is 8 levels deep, so without it the browser
   needs up to eight sequential round trips just to discover the code.
