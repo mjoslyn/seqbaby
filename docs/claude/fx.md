@@ -56,7 +56,7 @@ voice → filterNode → eqNode → compressor → fxRack → masterGain → mas
   an analyser-driven envelope follower ducking a pre-output gain (sidechain
   from any track's `voice.getOutputNode()`).
 - `fxRack` — `FXRack`, serial chain in this order: **gain → vinyl → cassette → fuzz → distortion → overdrive →
-  ring mod → wave shaper → crush → auto-wah → chorus → phaser → flanger →
+  ring mod → wave shaper → crush → auto-wah → mutant → chorus → phaser → flanger →
   pitch shift → harmonizer → talk box → vocoder → repeat → tape stop → fuzz gun → resonator → rotary → prism → nam → ott → granulator → pan → delay → tape echo → shimmer → reverb → pump**. `defaultFxConfig()` keys match. That is
   the order of a song with no `fxConfig.order`; see the fx chain section below
   for a track's own order and a stage added more than once.
@@ -487,13 +487,14 @@ in ─▶ FUZZ (asymmetric + rectified octave, 2x) ─▶ ZAP (svf lowpass, fall
 
 ## The worklet stages (`fxStageSpecs.js` + `stageSources.js` + `workletStages.js`)
 
-Thirteen rack stages that share one path through the app, so a fourteenth is a table
+Fourteen rack stages that share one path through the app, so a fifteenth is a table
 entry and a processor rather than fifteen files of wiring:
 
 | stage | what it does | clock / notes |
 |---|---|---|
 | `distortion` | five models (soft to evil) under an input, a drive, a shape and a contour | |
 | `overdrive` | six amp styles, bass / mid / hi, a speaker simulation | |
+| `mutant` | a resonant ladder and a VCA a side, both moved by an envelope follower and an LFO | clock |
 | `tapestop` | the track slows to a halt and spins back up, every N bars landing on the bar line, or on the `brake` knob | clock |
 | `pump` | the level shaped on the beat: duck, gate, saw, ramp, trance | clock |
 | `resonator` | up to eight tuned comb strings the track strikes, on its notes or fixed, stacked by a chord select | notes |
@@ -560,6 +561,16 @@ entry and a processor rather than fifteen files of wiring:
   went in. Made up to one fixed level, a hot bass came out 5dB down and a
   quiet one 10dB up. Every curve is 0 at 0, and a change of
   `style` ducks for a few ms around the swap.
+- **The mutant is after the Mutronics Mutator**: two channels, each a lowpass
+  and a VCA, both reachable by an envelope follower (`follow`, or `gate`, which
+  opens fully over a threshold with hysteresis) and an LFO. Written from the
+  general layout, with no manual or unit to hand: the ladder, the ranges, the
+  LFO shapes and the names are reasoned. Not here: an external key input.
+  The ladder is zero-delay at 2x with its clip on the input node, and has no
+  latency. `reso` oscillates past about 0.93; after half a second of quiet the
+  loop gain is capped under that (`hold`), so a whistle always dies. The LFO
+  is at +1 when the filter is open AND the VCA is up. On sync its phase and its
+  random values come from the step clock, so a song repeats itself.
 - **The harmonizer's window is an even number of the note's periods**
   (`onChord`): a two-tap shifter whose half window is an odd number of
   half-periods cancels the shifted note outright.
@@ -616,7 +627,7 @@ entry and a processor rather than fifteen files of wiring:
   uniform vector only ever visits two lines, and DC went round and locked up.
 - Reasoned, not measured against any unit. `test/workletStages.test.js`
   renders each processor in Node: silence, bounds at every knob up, and what
-  each one claims (the distortion's models, shape, contour and level, the overdrive's styles, tone, speaker, level, latency, aliasing and tail, the stop's pitch and silence on the bar line and the
+  each one claims (the distortion's models, shape, contour and level, the overdrive's styles, tone, speaker, level, latency, aliasing and tail, the mutant's slope, follower, gate, LFO and whistle, the stop's pitch and silence on the bar line and the
   brake, the duck and the gate, the strings' pitch, a fixed fifth and a
   scale third, OTT up / down / flat, the rotor's tremolo, the shimmer's climb
   and death, the vowels and the step sequence, the flanger's notches, sweep,

@@ -2098,6 +2098,17 @@ export default function ManualPage() {
             and rawer.
           </p>
           <p>
+            <span className={styles.ui}>mutant</span> is after a stereo filter box from
+            the 90s. Each side is a resonant lowpass, and the track&apos;s own loudness
+            opens it: <span className={styles.ui}>sens</span> sets how loud it has to
+            be, <span className={styles.ui}>env</span> how far the filter moves, up or
+            down. An lfo moves it too, in time with the song. Both can work the level
+            as well (<span className={styles.ui}>env vca</span>,{" "}
+            <span className={styles.ui}>lfo vca</span>), for gates and choppers. Set{" "}
+            <span className={styles.ui}>envelope</span> to gate and every hit opens it
+            all the way. Start with wet all the way up on a drum loop.
+          </p>
+          <p>
             The <span className={styles.ui}>flanger</span> is a model of a rack unit
             from 1980, two analog delay lines swept against the track.{" "}
             <span className={styles.ui}>manual</span> sets where the delay sits and{" "}

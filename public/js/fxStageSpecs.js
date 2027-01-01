@@ -1,5 +1,5 @@
 // ---- The worklet stages, as data ---------------------------------------------
-// Thirteen rack stages share one path through the app (workletStages.js): each is
+// Fourteen rack stages share one path through the app (workletStages.js): each is
 // an AudioWorklet node inside the rack's linear wet/dry crossfade, every knob a
 // 0..1 k-rate AudioParam, every select a message. What each one IS lives here,
 // once: its knobs (default, label, what it does), its selects, whether it takes
@@ -44,6 +44,32 @@ export const WORKLET_STAGE_SPECS = {
       style: [["vocal", "smooth", "crunch", "bite", "heavy", "blown"], "vocal", "style",
         "six amps: vocal has a hump in the mids, like a mouth, smooth is round, crunch leans like a tube, bite clips flat and tight, heavy is two stages, blown is a torn speaker"],
       speaker: [["on", "off"], "on", "speaker", "the speaker cabinet after the amp: on rolls off the fizz and the rumble, off is the bare amp, bright and raw"],
+    },
+  },
+  mutant: {
+    label: "mutant", color: "#b2ff59", clock: true,
+    tip: "a stereo analog filter box from the 90s: a resonant lowpass and a level on each side, moved by the track's own loudness and by an LFO",
+    knobs: {
+      cutoff:  [0.35, "cutoff",  "where the filter rests, 30 hz to 18 khz, before the envelope and the lfo move it"],
+      reso:    [0.55, "reso",    "the peak at the cutoff. Near the top it whistles by itself, until the track goes quiet"],
+      drive:   [0.2,  "drive",   "how hard the track goes into the filter: warmer, then squashed"],
+      sens:    [0.5,  "sens",    "how loud the track has to be to open the envelope all the way; up for a quiet track"],
+      attack:  [0.15, "attack",  "how fast the envelope rises, half a millisecond to half a second"],
+      release: [0.45, "release", "how long the envelope takes to fall, 10 ms to 3 seconds"],
+      env:     [0.72, "env",     "how far the envelope moves the cutoff, eight octaves either way: the middle is none, below it louder is darker"],
+      lfo:     [0.15, "lfo",     "how far the lfo moves the cutoff, up to four octaves either side"],
+      rate:    [0.5,  "rate",    "the lfo's speed: a note value on sync, 0.03 to 30 hz free"],
+      gate:    [0,    "env vca", "the envelope on the level: up, the track only sounds while the envelope is open"],
+      trem:    [0,    "lfo vca", "the lfo on the level: a tremolo, or a chopper with the square"],
+      width:   [0,    "width",   "the right side's lfo against the left's: together at zero, opposite at the top"],
+    },
+    selects: {
+      follow: [["follow", "gate"], "follow", "envelope",
+        "follow: the envelope traces the track's loudness. gate: it opens fully on every hit over the threshold and shuts under it, whatever the level"],
+      shape: [["triangle", "saw up", "saw down", "square", "random"], "triangle", "lfo shape",
+        "triangle sweeps, the saws ramp one way, square jumps, random holds a new value each cycle. The same song gets the same ones on sync"],
+      sync: [["sync", "free"], "sync", "timing", "sync: the lfo runs in note values on the sequencer's grid. free: in hertz"],
+      link: [["linked", "dual"], "linked", "sides", "linked: one envelope moves both sides. dual: each side follows its own"],
     },
   },
   tapestop: {
@@ -263,6 +289,16 @@ export const tapeechoSec = (v) => TAPEECHO_FREE[0] * Math.pow(TAPEECHO_FREE[1], 
 export const TAPEECHO_HEADS = {
   1: [1, 0, 0], 2: [0, 1, 0], 3: [0, 0, 1], "1+2": [1, 1, 0], "1+3": [1, 0, 1], "2+3": [0, 1, 1], all: [1, 1, 1],
 };
+/** The mutant: its cutoff, its free LFO and its synced one (steps a cycle), and
+ *  its envelope's times. */
+export const MUTANT_HZ = [30, 600];
+export const MUTANT_RATE = [0.03, 1000];
+export const MUTANT_ATTACK = [0.0005, 1000];
+export const MUTANT_RELEASE = [0.01, 300];
+export const MUTANT_STEPS = [64, 32, 16, 12, 8, 6, 4, 3, 2, 4 / 3, 1, 1 / 2];
+export const MUTANT_STEP_LABELS = ["4 bars", "2 bars", "1 bar", "1/2d", "1/2", "1/4d", "1/4", "1/8d", "1/8", "1/8t", "1/16", "1/32"];
+/** A knob on a [bottom, how many times that at the top] scale. */
+export const expKnob = (range, v) => range[0] * Math.pow(range[1], Math.min(1, Math.max(0, Number(v) || 0)));
 /** The flanger's two delay ranges, in seconds, and how much of each a full
  *  sweep covers (a doubler that swept its whole range would be a siren). */
 export const FLANGER_RANGES = { flange: [0.00035, 0.012, 1], double: [0.012, 0.05, 0.15] };

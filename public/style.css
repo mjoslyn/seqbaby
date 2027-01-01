@@ -1660,6 +1660,7 @@ body.view-mix .sq-add-track-row { display: none; }
 .sq-fx__row[data-fx="overdrive"] .sq-fx__title { color: #e57373; }
 .sq-fx__row[data-fx="ringmod"] .sq-fx__title { color: #e0a8ff; }
 .sq-fx__row[data-fx="autowah"] .sq-fx__title { color: #ffd166; }
+.sq-fx__row[data-fx="mutant"] .sq-fx__title { color: #b2ff59; }
 .sq-fx__row[data-fx="chorus"] .sq-fx__title { color: #9fd7ff; }
 .sq-fx__row[data-fx="phaser"] .sq-fx__title { color: #b69cff; }
 .sq-fx__row[data-fx="flanger"] .sq-fx__title { color: #7adfc8; }

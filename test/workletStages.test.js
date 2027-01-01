@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { STAGE_PRELUDE, STAGE_SOURCES } from "../public/js/stageSources.js";
 import {
-  HARMONIZER_SEMIS, PUMP_RATES, TAPEECHO_STEPS, TAPESTOP_EVERY, TAPESTOP_LENGTH, WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS,
+  HARMONIZER_SEMIS, MUTANT_STEPS, PUMP_RATES, TAPEECHO_STEPS, TAPESTOP_EVERY, TAPESTOP_LENGTH, WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS,
   workletStageDefaults, workletStageRowHtml,
 } from "../public/js/fxStageSpecs.js";
 import { defaultFxConfig } from "../public/js/soundDefaults.js";
@@ -609,4 +609,63 @@ test("distortion and overdrive: as loud out as in, a quiet track or a hot one", 
     const d = db(rms(a, SR * 0.3) / (amp * Math.SQRT1_2));
     assert.ok(Math.abs(d) < 6, `${key} ${v} at ${amp}: ${d.toFixed(1)}dB`);
   }
+});
+
+// ---- the mutant ----
+const MUT = { cutoff: 0.5, reso: 0, drive: 0, env: 0.5, lfo: 0, gate: 0, trem: 0, width: 0 };   // ~735Hz, nothing moving
+const mut = (set, knobs, secs, feed, o) => render("mutant", make("mutant", set), secs, feed, { ...MUT, ...knobs }, o);
+
+test("mutant: a four-pole lowpass with a peak, at the level it was given", () => {
+  const lvl = (hz, k) => db(rms(mut({}, k, 0.6, sine(hz, 0.05)).L, SR * 0.3) / (0.05 * Math.SQRT1_2));
+  assert.ok(Math.abs(lvl(80)) < 1, `pass ${lvl(80)}`);
+  const slope = lvl(3000) - lvl(6000);
+  assert.ok(slope > 20 && slope < 28, `slope ${slope}`);
+  assert.ok(lvl(735, { reso: 0.7 }) > lvl(735) + 12, "peak");
+  for (const drive of [0, 0.5, 1]) { const d = db(rms(mut({}, { cutoff: 0.8, drive }, 0.6, sine(220, 0.15)).L, SR * 0.3) / (0.15 * Math.SQRT1_2)); assert.ok(Math.abs(d) < 8, `drive ${drive}: ${d}`); }
+});
+
+test("mutant: the envelope opens the filter on a loud hit, and below the middle shuts it", () => {
+  const top = (env, amp) => tone(mut({}, { cutoff: env > 0.5 ? 0.3 : 0.8, env, attack: 0 }, 0.5, sine(2000, amp)).L, 2000, SR * 0.3, SR * 0.5) / amp;
+  assert.ok(db(top(0.8, 0.1) / top(0.8, 0.005)) > 20);
+  assert.ok(db(top(0.2, 0.1) / top(0.2, 0.005)) < -20);
+});
+
+test("mutant: gate opens the same for any hit over the threshold, and shuts the level after it", () => {
+  const go = (amp) => mut({ follow: "gate" }, { cutoff: 1, gate: 1, attack: 0.2, release: 0.2 }, 1, (i) => (i < SR / 2 ? sine(300, amp)(i) : sine(300, 0.004)(i))).L;
+  const a = go(0.08), b = go(0.3);
+  assert.ok(Math.abs(db(rms(b, SR * 0.2, SR * 0.4) / rms(a, SR * 0.2, SR * 0.4) * 0.08 / 0.3)) < 1.5);
+  assert.ok(rms(a, SR * 0.8) < 1e-4, "shut");
+});
+
+test("mutant: the synced square chops on the grid, and width swaps the sides", () => {
+  const k = { cutoff: 1, trem: 1, rate: at(MUTANT_STEPS, 2) };
+  const { L, R } = mut({ shape: "square" }, { ...k, width: 1 }, 1.2, sine(440, 0.2));
+  const step = (a, s) => rms(a, s * SPS + 1500, (s + 1) * SPS - 500);
+  for (let s = 2; s < 8; s++) {
+    const [open, shut] = s % 2 ? [R, L] : [L, R];
+    assert.ok(step(open, s) > 0.1 && step(shut, s) < 0.005, `step ${s}: ${step(open, s)} ${step(shut, s)}`);
+  }
+});
+
+test("mutant: linked moves both sides, dual each its own", () => {
+  const p = (link) => {
+    const q = make("mutant", { link }), prm = Object.fromEntries(Object.entries({ ...workletStageDefaults().mutant, ...MUT, cutoff: 1, gate: 1, attack: 0 }).filter(([, v]) => typeof v === "number").map(([k, v]) => [k, Float32Array.of(v)]));
+    let e = 0;
+    for (let b = 0; b < 200; b++) {
+      const ins = [[new Float32Array(Q), new Float32Array(Q)]], outs = [[new Float32Array(Q), new Float32Array(Q)]];
+      for (let i = 0; i < Q; i++) { ins[0][0][i] = sine(300, 0.3)(b * Q + i); ins[0][1][i] = ins[0][0][i] * 0.02; }
+      q.process(ins, outs, prm);
+      if (b > 150) e = Math.max(e, rms(outs[0][1]));
+    }
+    return e;
+  };
+  assert.ok(p("linked") > 5 * p("dual"));
+});
+
+test("mutant: whistles at the top of reso in tune, and dies when the track stops", () => {
+  const { L } = mut({}, { reso: 1 }, 6, (i) => (i < SR ? noise(0.01)() : i < 1.4 * SR ? 1e-5 : 0));
+  const f = zc(L, 52800, 67200) / 0.6;
+  assert.ok(Math.abs(12 * Math.log2(f / 734.8)) < 1, `${f}Hz`);
+  assert.ok(rms(L, 52800, 67200) > 0.02, "whistles");
+  assert.equal(rms(L, 5 * SR), 0);
 });

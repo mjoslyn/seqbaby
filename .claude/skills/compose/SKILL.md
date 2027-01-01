@@ -431,7 +431,7 @@ rhythm, or leave it out.
 - Filter: cutoff 1 is open. A bass closes to 0.3..0.5 with `env` 0.3..0.6 and
   a short decay for a plucked shape; a pad opens slowly with `attack`.
 - The rack's default order: gain, vinyl, cassette, fuzz, distortion, overdrive,
-  ringmod, shaper, crush, autowah, chorus, phaser, flanger, pitchshift, harmonizer, talkbox,
+  ringmod, shaper, crush, autowah, mutant, chorus, phaser, flanger, pitchshift, harmonizer, talkbox,
   vocoder, repeat, tapestop, fuzzgun, resonator, rotary, prism, nam, ott,
   granulator, pan, delay, tapeecho, shimmer, reverb, pump. A stage is on when its wet (or amount) is
   above 0; gain and pan are neutral at 0.5. `set_fx_chain` reorders it, and
@@ -469,6 +469,11 @@ rhythm, or leave it out.
   "heavy", "blown" (torn, an octave up); `drive` 0.1 warm, 0.45 crunch, 0.7+ a
   wall; `bass` / `mid` / `hi` rest at 0.5; `speaker` "off" for raw and bright.
   wet 0.3..0.5 keeps the low end of the dry track.
+- `mutant`: a 90s stereo filter box, wet 1. On a drum loop: `cutoff` 0.3,
+  `env` 0.75, `release` 0.35, the filter opens on each hit. On a pad: `env`
+  0.5 (none), `lfo` 0.4, `rate` 0.18 (a bar), `width` 1. A chopper: `shape`
+  "square", `trem` 1, `rate` 0.91 (1/16). `follow` "gate" with `gate` 1 hits
+  as hard on every note. `env` under 0.5 ducks. Turn `sens` up on a quiet track.
 - `tapestop`: `every` 0.5 is every 2 bars, 0.75 every 4, ending on the bar
   line; a lane on `brake` (above 0.5 stops) for a stop exactly where wanted.
   A drop's best friend.

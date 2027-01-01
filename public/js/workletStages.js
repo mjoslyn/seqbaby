@@ -1,5 +1,5 @@
-// ---- The worklet stages: one path into the rack for thirteen effects -------------
-// distortion, overdrive, tape stop, pump, resonator, harmonizer, ott, flanger, granulator, rotary, tape echo, shimmer, talk box. What
+// ---- The worklet stages: one path into the rack for fourteen effects -------------
+// distortion, overdrive, mutant, tape stop, pump, resonator, harmonizer, ott, flanger, granulator, rotary, tape echo, shimmer, talk box. What
 // each one is (knobs, selects, clock, notes) is fxStageSpecs.js; their DSP is
 // stageSources.js. This is the browser half: registering the processors (one
 // Blob URL for all of them), building a stage's node, the select messages, the
@@ -11,8 +11,8 @@
 // the input wired to the wet bus, so the stage passes its signal.
 
 import {
-  GRANULATOR_DIVS, GRANULATOR_DIV_LABELS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATE_LABELS, PUMP_RATES, SHIMMER_INTERVALS, TAPEECHO_STEPS, TAPEECHO_STEP_LABELS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
-  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, flangerHz, granulatorRate, granulatorSize, pickFrom, tapeechoSec, workletStageKnobs, workletStageRowHtml, workletStageSelects,
+  GRANULATOR_DIVS, GRANULATOR_DIV_LABELS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, MUTANT_ATTACK, MUTANT_HZ, MUTANT_RATE, MUTANT_RELEASE, MUTANT_STEPS, MUTANT_STEP_LABELS, PUMP_RATE_LABELS, PUMP_RATES, SHIMMER_INTERVALS, TAPEECHO_STEPS, TAPEECHO_STEP_LABELS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
+  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, expKnob, flangerHz, granulatorRate, granulatorSize, pickFrom, tapeechoSec, workletStageKnobs, workletStageRowHtml, workletStageSelects,
 } from "./fxStageSpecs.js";
 import { allStagesSource } from "./stageSources.js";
 
@@ -66,6 +66,8 @@ export function stageScaleMask() { try { return _scaleMask(); } catch { return -
 const pct = (v) => `${Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 100)}%`;
 const steps = (n) => `${n} step${n === 1 ? "" : "s"}`;
 const db = (v, span) => { const d = Math.round((Number(v) - 0.5) * span * 10) / 10; return `${d > 0 ? "+" : d < 0 ? "\u2212" : ""}${Math.abs(d)} dB`; };
+const hz = (f) => (f >= 1000 ? `${(f / 1000).toFixed(1)} khz` : f < 10 ? `${f.toFixed(2)} hz` : `${Math.round(f)} hz`);
+const ms = (s) => (s >= 1 ? `${s.toFixed(1)} s` : s < 0.01 ? `${(s * 1000).toFixed(1)} ms` : `${Math.round(s * 1000)} ms`);
 const semiName = (s) => s === 0 ? "off" : `${s > 0 ? "+" : "\u2212"}${Math.abs(s)} st`;
 const degName = (d) => {
   if (d === 0) return "off";
@@ -78,6 +80,14 @@ export const STAGE_READOUTS = {
   distortion: { input: (v) => db(Number(v) - 0.5, 24), output: (v) => db(Number(v) - 0.5, 24) },
   overdrive: {
     bass: (v) => db(v, 30), mid: (v) => db(v, 30), hi: (v) => db(v, 30), input: (v) => db(v, 30), output: (v) => db(v, 30),
+  },
+  mutant: {
+    cutoff: (v) => hz(expKnob(MUTANT_HZ, v)),
+    attack: (v) => ms(expKnob(MUTANT_ATTACK, v)),
+    release: (v) => ms(expKnob(MUTANT_RELEASE, v)),
+    env: (v) => { const o = Math.round((Number(v) - 0.5) * 160) / 10; return o ? `${o > 0 ? "+" : "\u2212"}${Math.abs(o)} oct` : "none"; },
+    lfo: (v) => `\u00b1${(4 * Number(v)).toFixed(1)} oct`,
+    rate: (v, cfg) => (cfg?.sync === "free" ? hz(expKnob(MUTANT_RATE, v)) : MUTANT_STEP_LABELS[MUTANT_STEPS.indexOf(pickFrom(MUTANT_STEPS, v))]),
   },
   tapestop: {
     every: (v) => { const b = pickFrom(TAPESTOP_EVERY, v); return b ? `${b} bar${b === 1 ? "" : "s"}` : "off"; },

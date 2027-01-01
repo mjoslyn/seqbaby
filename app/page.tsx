@@ -81,6 +81,7 @@ const FX = [
   ["shaper", "a waveshaper with a preamp in front of it and a choice of curves."],
   ["crush", "a bitcrusher modelled as a converter: a sample clock set in hertz and a quantiser that clips at full scale, so it aliases the way the old ones did."],
   ["auto-wah", "a wah that follows the envelope of what you play."],
+  ["mutant", "a stereo filter box from the 90s: a resonant lowpass on each side that opens with the track's own loudness, and an lfo on the filter and the level."],
   ["chorus", "chorus, with rate and depth."],
   ["phaser", "phaser, with rate and depth."],
   ["flanger", "a flanger modelled on a rack unit from 1980: two analog delay lines, regeneration up to a howl, a manual sweep, an envelope follower and a long delay for doubling."],

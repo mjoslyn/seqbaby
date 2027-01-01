@@ -1,5 +1,5 @@
 // ---- The worklet stages' processors, as source text --------------------------
-// Thirteen AudioWorklet processors (fxStageSpecs.js says what each one is), one
+// Fourteen AudioWorklet processors (fxStageSpecs.js says what each one is), one
 // shared prelude, all registered from one Blob URL by workletStages.js. Each
 // processor is wrapped in its own block, so their helpers cannot collide.
 // No imports but data, so the tests render them in Node.
@@ -8,7 +8,7 @@
 // dollar-brace inside them, comments included (CLAUDE.md's gotchas).
 
 import {
-  DISTORTION_CONTOUR, FLANGER_RANGES, GRANULATOR_DIVS, GRANULATOR_JUMPS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPEECHO_FREE, TAPEECHO_HEADS, TAPEECHO_STEPS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
+  DISTORTION_CONTOUR, FLANGER_RANGES, GRANULATOR_DIVS, GRANULATOR_JUMPS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, MUTANT_ATTACK, MUTANT_HZ, MUTANT_RATE, MUTANT_RELEASE, MUTANT_STEPS, PUMP_RATES, RESONATOR_CHORDS, SHIMMER_INTERVALS, TAPEECHO_FREE, TAPEECHO_HEADS, TAPEECHO_STEPS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
   WORKLET_STAGE_SPECS,
 } from "./fxStageSpecs.js";
 
@@ -401,6 +401,129 @@ class Overdrive extends StageBase {
   }
 }
 registerProcessor("sq-ws-overdrive", Overdrive);
+}`;
+
+// ---- mutant -----------------------------------------------------------------------
+// After the Mutronics Mutator: two channels, each a resonant lowpass and a VCA,
+// both worked by an envelope follower and an LFO. The architecture is the
+// box's; every figure and circuit here is ours.
+//
+// - The filter is a 4-pole ladder solved without a delay in its loop, at twice
+//   the rate, the clip on what goes into it, so the peak is held and not the
+//   output flattened. No FIR, so no latency against the dry track.
+// - Past about 0.93 of the knob it oscillates. Once the track has been quiet for
+//   half a second the loop is held under that, so a whistle always dies.
+// - The envelope is a fast peak detector and then the attack and release, or a
+//   slow attack on a rectified wave would never get to the top.
+const MUTANT = `{
+const KNOBS = ${knobsOf("mutant")};
+const HZ = ${J(MUTANT_HZ)}, RATE = ${J(MUTANT_RATE)}, ATT = ${J(MUTANT_ATTACK)}, REL = ${J(MUTANT_RELEASE)};
+const STEPS = ${J(MUTANT_STEPS)};
+const CB = 8;
+function ex(r, v) { return r[0] * Math.pow(r[1], clamp(v, 0, 1)); }
+function wave(shape, t) {
+  const c = Math.floor(t), p = t - c;
+  if (shape === "saw up") return 2 * p - 1;
+  if (shape === "saw down") return 1 - 2 * p;
+  if (shape === "square") return p < 0.5 ? 1 : -1;
+  if (shape === "random") return 2 * hash(c, 31) - 1;
+  return p < 0.5 ? 4 * p - 1 : 3 - 4 * p;
+}
+class Mutant extends StageBase {
+  ${descriptors}
+  constructor(o) {
+    super(o);
+    this.idle = true; this.first = true; this.ph = 0; this.quiet = 0; this.hold = 0;
+    this.ch = [0, 1].map(() => ({ s: new Float64Array(4), x: 0, pk: 0, env: 0, open: false, lfo: 0, g: 0, vca: 1 }));
+    this.k = 0; this.pre = 1;
+  }
+  process(inputs, outputs, parameters) {
+    if (!this.alive) return false;
+    const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
+    const inp = inputs[0], iL = inp && inp[0], iR = inp && (inp[1] || inp[0]);
+    const P = this.params(parameters, KNOBS), c = this.clock, sel = this.sel;
+    c.at(this.tick(n));
+    const synced = sel.sync !== "free", div = STEPS[pickI(STEPS.length, P.rate)], inc = ex(RATE, P.rate) / sampleRate;
+    let any = false;
+    if (iL) for (let i = 0; i < n; i++) if (Math.abs(iL[i]) > 1e-7 || Math.abs(iR[i]) > 1e-7) { any = true; break; }
+    this.quiet = any ? 0 : this.quiet + n;
+    if (this.idle && !any) {
+      c.pos += c.sps * n; this.ph += inc * n;
+      oL.fill(0); if (oR !== oL) oR.fill(0);
+      return true;
+    }
+    this.idle = false;
+    const sens = Math.pow(10, 2 * clamp(P.sens, 0, 1));       // 0 to 40 dB
+    const up = 1 - Math.exp(-CB / (ex(ATT, P.attack) * sampleRate)), dn = 1 - Math.exp(-CB / (ex(REL, P.release) * sampleRate));
+    const fall = Math.exp(-CB / (0.012 * sampleRate)), slew = 1 - Math.exp(-CB / (0.0015 * sampleRate));
+    const base = Math.log2(HZ[0]) + Math.log2(HZ[1]) * clamp(P.cutoff, 0, 1);
+    const envOct = (clamp(P.env, 0, 1) - 0.5) * 16, lfoOct = 4 * clamp(P.lfo, 0, 1);
+    const gate = clamp(P.gate, 0, 1), trem = clamp(P.trem, 0, 1), wide = 0.5 * clamp(P.width, 0, 1);
+    const SR2 = sampleRate * 2, top = Math.log2(Math.min(HZ[0] * HZ[1], sampleRate * 0.45));
+    this.hold = clamp(this.hold + (this.quiet > 0.5 * sampleRate ? 1 : -1) * n / (0.05 * sampleRate), 0, 1);
+    let kT = 4.3 * Math.pow(clamp(P.reso, 0, 1), 0.9);
+    kT = Math.min(kT, 4.3 - 0.8 * this.hold);
+    const preT = Math.pow(10, 1.2 * clamp(P.drive, 0, 1));
+    if (this.first) { this.k = kT; this.pre = preT; }
+    const dk = (kT - this.k) * 0.3 / n, dp = (preT - this.pre) * 0.3 / n;
+    const k0 = this.k, p0 = this.pre, mono = oR === oL;
+    const linked = sel.link !== "dual", gated = sel.follow === "gate";
+    let loud = 0;
+    for (let st = 0; st < n; st += CB) {
+      const e = Math.min(n, st + CB), m = e - st;
+      const t = synced ? c.pos / div : this.ph;
+      let a = 0, b = 0;
+      if (iL) for (let i = st; i < e; i++) { const u = Math.abs(iL[i]), v = Math.abs(iR[i]); if (u > a) a = u; if (v > b) b = v; }
+      if (linked) a = b = Math.max(a, b);
+      for (let ch = 0; ch < 2; ch++) {
+        const C = this.ch[ch], s = C.s, x = ch ? iR : iL;
+        C.pk = Math.max(ch ? b : a, C.pk * fall);
+        const lvl = C.pk * sens;
+        C.open = lvl > (C.open ? 0.35 : 0.5);
+        const want = gated ? (C.open ? 1 : 0) : Math.min(1, lvl);
+        C.env += (want - C.env) * (want > C.env ? up : dn);
+        const w = wave(sel.shape, t + ch * wide);
+        C.lfo = this.first ? w : C.lfo + (w - C.lfo) * slew;
+        const oct = clamp(base + envOct * C.env + lfoOct * C.lfo, 4.3, top);
+        const gT = Math.tan(Math.PI * Math.pow(2, oct) / SR2);
+        const vT = (1 - gate + gate * C.env) * (1 - trem * 0.5 * (1 - C.lfo));
+        if (this.first) { C.g = gT; C.vca = vT; }
+        // the cutoff and the level ramped across the run, so neither steps
+        const dg = (gT - C.g) / m, dv = (vT - C.vca) / m;
+        let g = C.g, vca = C.vca;
+        for (let i = st; i < e; i++) {
+          g += dg; vca += dv;
+          const k = k0 + dk * i, pre = p0 + dp * i;
+          // the ladder loses bass as the peak comes up; half of it is put back
+          const xi = (x ? x[i] : 0) * pre * (1 + 0.5 * k), mid = 0.5 * (C.x + xi);
+          C.x = xi;
+          const h = 1 / (1 + g), G = g * h, G2 = G * G, den = 1 / (1 + k * G2 * G2);
+          let y = 0;
+          for (let o = 0; o < 2; o++) {
+            const S = h * (G2 * G * s[0] + G2 * s[1] + G * s[2] + s[3]);
+            y = tanhA(((o ? xi : mid) - k * S) * den);
+            for (let q = 0; q < 4; q++) { const v = (y - s[q]) * G; y = v + s[q]; s[q] = y + v; }
+          }
+          y *= Math.pow(pre, -0.6);
+          const ab = Math.abs(y);
+          if (ab > loud) loud = ab;
+          y = knee(y * vca);
+          if (!ch) oL[i] = y; else if (mono) oL[i] = 0.5 * (oL[i] + y); else oR[i] = y;
+        }
+        C.g = gT; C.vca = vT;
+      }
+      this.first = false;
+      c.pos += c.sps * m; this.ph += inc * m;
+    }
+    this.k = k0 + dk * n; this.pre = p0 + dp * n;
+    if (!any && loud < 1e-6 && this.ch[0].env < 1e-3 && this.ch[1].env < 1e-3) {
+      this.idle = true; this.first = true;
+      for (const C of this.ch) { C.s.fill(0); C.x = 0; C.pk = 0; C.env = 0; C.open = false; }
+    }
+    return true;
+  }
+}
+registerProcessor("sq-ws-mutant", Mutant);
 }`;
 
 // ---- tape stop ------------------------------------------------------------------
@@ -1432,7 +1555,7 @@ registerProcessor("sq-ws-tapeecho", TapeEcho);
 }`;
 
 export const STAGE_SOURCES = {
-  distortion: DISTORTION, overdrive: OVERDRIVE,
+  distortion: DISTORTION, overdrive: OVERDRIVE, mutant: MUTANT,
   tapestop: TAPESTOP, pump: PUMP, resonator: RESONATOR, harmonizer: HARMONIZER,
   ott: OTT, flanger: FLANGER, granulator: GRANULATOR, rotary: ROTARY, tapeecho: TAPEECHO, shimmer: SHIMMER, talkbox: TALKBOX,
 };
