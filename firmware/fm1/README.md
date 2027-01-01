@@ -119,6 +119,18 @@ python3 platform/tools/build.py app          # app/build/seqbaby.fwsc
 The `fm-1 firmware` GitHub Action does the same on a push that touches this
 directory and keeps the package as an artifact.
 
+## Release
+
+1. Raise `SQ_FW_MINOR` (or `MAJOR`) in `app/proto.h`, and the version the
+   tests expect, and get it onto `main`.
+2. On GitHub: Actions, `fm-1 release`, Run workflow, on `main`.
+
+It runs the tests, builds the package with that version, and publishes it as
+the release `fm1-vX.Y` with its SHA-256 and the firmware's commits since the
+last one. It refuses a version already released and any branch but `main`.
+Nothing is released on a push. To try the build alone, run `fm-1 firmware`
+with its `release` box ticked: an artifact, and nothing published.
+
 ## Flash
 
 Read this first: an FM-1 has no safe recovery of its own. A write that is
@@ -130,7 +142,8 @@ chip's USB download mode (a dongle).
 - Charge the battery and use a good cable.
 - Custom firmware expects stock V15 as the starting point.
 
-Install `app/build/seqbaby.fwsc` with fm1-base's installer
+Install `seqbaby-X.Y.fwsc` from the [releases](https://github.com/mjoslyn/seqbaby/releases)
+(or your own `app/build/seqbaby.fwsc`) with fm1-base's installer
 (`python3 platform/tools/fm1_install.py`, or its web installer page). The same
 tools put stock firmware back.
 

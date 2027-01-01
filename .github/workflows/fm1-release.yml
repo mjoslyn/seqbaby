@@ -1,0 +1,84 @@
+# Cuts a release of the FM-1 firmware, by hand: Actions, "fm-1 release", Run
+# workflow, on main. The version is firmware/fm1/app/proto.h's, so what the
+# release is called is what the panel answers; raise it there first. The tests
+# and the build are fm1-firmware.yml's.
+name: fm-1 release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fm1-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The version, and that it is new
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Releases are cut from main, not ${GITHUB_REF_NAME}."; exit 1
+          fi
+          v=$(firmware/fm1/version.sh)
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/fm1-v" --jq '.[].ref')
+          if printf '%s\n' "$tags" | grep -qxF "refs/tags/fm1-v$v"; then
+            echo "::error::fm1-v$v is already released. Raise SQ_FW_MINOR in firmware/fm1/app/proto.h first."; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    uses: ./.github/workflows/fm1-firmware.yml
+    with:
+      release: true
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: seqbaby-fm1-firmware
+          path: out
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          pkg="seqbaby-$V.fwsc"
+          cd out
+          test -f "$pkg"
+          sha256sum "$pkg" > "$pkg.sha256"
+          last=$(git tag --list 'fm1-v*' --sort=-v:refname | head -1)
+          {
+            echo "seqbaby's controller firmware for the M-VAVE FM-1, version $V (alpha)."
+            echo
+            echo "**Before you install:** charge the battery, use a good cable and do not interrupt it. A write that is cut off can leave the FM-1 unable to start. [How to back up, install and go back to stock](https://github.com/$GITHUB_REPOSITORY/blob/fm1-v$V/firmware/fm1/README.md#flash)."
+            echo
+            echo "### Changes"
+            git log --no-merges --format='- %s (%h)' ${last:+"$last"..}"$GITHUB_SHA" -- ':(top)firmware/fm1'
+            echo
+            echo "SHA-256: \`$(cut -d' ' -f1 "$pkg.sha256")\`"
+          } > ../notes.md
+          gh release create "fm1-v$V" "$pkg" "$pkg.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "FM-1 firmware $V" --notes-file ../notes.md
