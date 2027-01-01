@@ -2079,13 +2079,15 @@ export default function ManualPage() {
             records. With the transport stopped it keeps firing at the last tempo.
           </p>
           <p>
-            <span className={styles.ui}>distortion</span> is the plain one to reach for
-            first. <span className={styles.ui}>boost</span> pushes the track into the
-            clip while the level stays put.{" "}
-            <span className={styles.ui}>feedback</span> sends some of the result round
-            again, thicker and more nasal. <span className={styles.ui}>tone</span> takes
-            the fizz off, and <span className={styles.ui}>spatial</span> clips the left
-            and right differently, so a mono sound spreads out.
+            <span className={styles.ui}>overdrive</span> is a small guitar amp, after
+            the one that came with sequencers in the early 2000s.{" "}
+            <span className={styles.ui}>style</span> picks one of six amps and{" "}
+            <span className={styles.ui}>drive</span> pushes it while the level stays
+            about put. <span className={styles.ui}>bass</span>,{" "}
+            <span className={styles.ui}>mid</span> and{" "}
+            <span className={styles.ui}>hi</span> shape what comes out. Turn{" "}
+            <span className={styles.ui}>speaker</span> off for the bare amp, brighter
+            and rawer.
           </p>
           <p>
             The <span className={styles.ui}>flanger</span> is a model of a rack unit

@@ -13,17 +13,22 @@
 // keys ("tapestop#2") parse them with [a-z]+.
 
 export const WORKLET_STAGE_SPECS = {
-  distortion: {
-    label: "distortion", color: "#ff8a80",
-    tip: "one simple, hard-working distortion: boost for crunch, feedback for bite, and a different clip on each side for width",
+  overdrive: {
+    label: "overdrive", color: "#e57373",
+    tip: "a small guitar amp in a box, after the overdrive early 2000s sequencers came with: six styles, a three-band tone and a speaker",
     knobs: {
-      boost:    [0.5, "boost",    "how hard the track is pushed into the clip, up to 48 dB. The level is made up as it goes, so it gets dirtier more than louder"],
-      feedback: [0.2, "feedback", "some of the distorted sound sent back into the input: thicker, more sustained and more nasal as it goes up"],
-      tone:     [0.7, "tone",     "a lowpass after the clip: low is dark and woolly, high is all the fizz"],
-      spatial:  [0,   "spatial",  "the left and right sides clipped differently, so even a mono track spreads out; zero treats both the same"],
-      output:   [0.5, "output",   "the output level, twelve dB either way"],
+      drive:  [0.52, "drive",  "how hard the amp is pushed. The level is made up as it goes, so it gets dirtier more than louder"],
+      bass:   [0.5,  "bass",   "the bottom after the drive, fifteen dB either way"],
+      mid:    [0.5,  "mid",    "the middle after the drive, fifteen dB either way"],
+      hi:     [0.5,  "hi",     "the top after the drive, fifteen dB either way"],
+      input:  [0.5,  "input",  "the level going into the amp, sixteen dB either way: down cleans it up"],
+      output: [0.5,  "output", "the level coming out, sixteen dB either way"],
     },
-    selects: {},
+    selects: {
+      style: [["magic od", "smooth", "crunch", "bite", "heavy", "blown"], "magic od", "style",
+        "six amps: magic od has a vocal mid hump, smooth is round, crunch leans like a tube, bite clips flat and tight, heavy is two stages, blown is a torn speaker"],
+      speaker: [["on", "off"], "on", "speaker", "the speaker cabinet after the amp: on rolls off the fizz and the rumble, off is the bare amp, bright and raw"],
+    },
   },
   tapestop: {
     label: "tape stop", color: "#c9a227", clock: true,
@@ -245,9 +250,6 @@ export const TAPEECHO_HEADS = {
 /** The flanger's two delay ranges, in seconds, and how much of each a full
  *  sweep covers (a doubler that swept its whole range would be a siren). */
 export const FLANGER_RANGES = { flange: [0.00035, 0.012, 1], double: [0.012, 0.05, 0.15] };
-/** The distortion's tone lowpass in Hz at a knob position. */
-export const DISTORTION_TONE = [500, 36];
-export const distortionToneHz = (v) => DISTORTION_TONE[0] * Math.pow(DISTORTION_TONE[1], Math.min(1, Math.max(0, Number(v) || 0)));
 /** The sweep's speed in Hz at a knob position: the knob it always had. */
 export const flangerHz = (v) => 0.05 + 3.95 * Math.min(1, Math.max(0, Number(v) || 0));
 export const pickFrom = (list, v) => list[Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * (list.length - 1))];

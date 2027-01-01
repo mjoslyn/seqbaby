@@ -137,7 +137,7 @@ voice → filter → eq → compressor → fx rack → master (or an fx bus) →
   `growl`) built as ladder and SVF worklets with the saturator inside the
   feedback path. ADSR filter envelope.
 - **EQ**: five bands. **Compressor**: self or sidechained from any track.
-- **FX rack**, default order: gain → vinyl → cassette → fuzz → distortion → ring
+- **FX rack**, default order: gain → vinyl → cassette → fuzz → overdrive → ring
   mod → wave shaper → crush → auto-wah → chorus → phaser → flanger → pitch shift →
   harmonizer → talk box → vocoder → repeat → tape stop → fuzz gun → resonator →
   rotary → prism → nam → ott → granulator → pan → delay → tape echo → shimmer →

@@ -1,5 +1,5 @@
 // ---- The worklet stages: one path into the rack for twelve effects -------------
-// distortion, tape stop, pump, resonator, harmonizer, ott, flanger, granulator, rotary, tape echo, shimmer, talk box. What
+// overdrive, tape stop, pump, resonator, harmonizer, ott, flanger, granulator, rotary, tape echo, shimmer, talk box. What
 // each one is (knobs, selects, clock, notes) is fxStageSpecs.js; their DSP is
 // stageSources.js. This is the browser half: registering the processors (one
 // Blob URL for all of them), building a stage's node, the select messages, the
@@ -12,7 +12,7 @@
 
 import {
   GRANULATOR_DIVS, GRANULATOR_DIV_LABELS, HARMONIZER_DEGREES, HARMONIZER_SEMIS, PUMP_RATE_LABELS, PUMP_RATES, SHIMMER_INTERVALS, TAPEECHO_STEPS, TAPEECHO_STEP_LABELS, TAPESTOP_EVERY, TAPESTOP_LENGTH,
-  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, distortionToneHz, flangerHz, granulatorRate, granulatorSize, pickFrom, tapeechoSec, workletStageKnobs, workletStageRowHtml, workletStageSelects,
+  WORKLET_STAGE_KEYS, WORKLET_STAGE_SPECS, flangerHz, granulatorRate, granulatorSize, pickFrom, tapeechoSec, workletStageKnobs, workletStageRowHtml, workletStageSelects,
 } from "./fxStageSpecs.js";
 import { allStagesSource } from "./stageSources.js";
 
@@ -75,10 +75,8 @@ const degName = (d) => {
 
 /** `(value, config) -> text` for the knobs that read out in units; the rest read as a percent. */
 export const STAGE_READOUTS = {
-  distortion: {
-    boost: (v) => `+${Math.round(Number(v) * 48)} dB`,
-    tone: (v) => { const hz = distortionToneHz(v); return hz < 1000 ? `${Math.round(hz)} hz` : `${(hz / 1000).toFixed(1)} khz`; },
-    output: (v) => db(v, 24),
+  overdrive: {
+    bass: (v) => db(v, 30), mid: (v) => db(v, 30), hi: (v) => db(v, 30), input: (v) => db(v, 32), output: (v) => db(v, 32),
   },
   tapestop: {
     every: (v) => { const b = pickFrom(TAPESTOP_EVERY, v); return b ? `${b} bar${b === 1 ? "" : "s"}` : "off"; },

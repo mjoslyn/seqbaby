@@ -212,7 +212,7 @@ note says "see the X section", X is a heading in one of these files.
   the transport's grid, each with a falling zap, one AudioWorklet rack
   stage clocked as repeat.js is. See the fuzz gun section below.
 - `fxStageSpecs.js` / `stageSources.js` / `workletStages.js` — twelve rack
-  stages on one path: distortion, tape stop, pump, resonator, harmonizer, ott, flanger,
+  stages on one path: overdrive, tape stop, pump, resonator, harmonizer, ott, flanger,
   granulator, rotary, tape echo, shimmer, talk box. `fxStageSpecs.js` is what each one is, as data (knobs,
   selects, clock, notes, colour; **no imports**); `stageSources.js` their
   processors as source text; `workletStages.js` the browser half. See the

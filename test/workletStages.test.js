@@ -458,43 +458,57 @@ test("tape echo: feed throws one note, ping crosses the sides, hiss needs someth
   assert.ok(rms(age, 19 * SR, 20 * SR) < 1e-5, "and none after them");
 });
 
-test("distortion: boost adds harmonics at a held level", () => {
-  const run = (k, feed = sine(220, 0.25)) => render("distortion", make("distortion"), 1, feed, { feedback: 0, tone: 1, ...k }).L;
-  const dirt = (a) => tone(a, 660, SR / 2, SR) / tone(a, 220, SR / 2, SR);
-  const soft = run({ boost: 0 }), mid = run({ boost: 0.4 }), hard = run({ boost: 1 });
-  assert.ok(dirt(soft) < 0.02, `clean ${dirt(soft)}`);
-  assert.ok(dirt(mid) > 0.1 && dirt(hard) > dirt(mid), `${dirt(mid)} ${dirt(hard)}`);
-  const ref = rms(soft, SR / 2);
-  for (const boost of [0.2, 0.5, 0.8, 1]) for (const feedback of [0, 0.5, 1]) {
-    const d = db(rms(run({ boost, feedback }), SR / 2) / ref);
-    assert.ok(Math.abs(d) < 4.5, `boost ${boost} feedback ${feedback}: ${d.toFixed(1)}dB`);
+const OD_STYLES = WORKLET_STAGE_SPECS.overdrive.selects.style[0];
+const od = (sel, knobs, secs = 0.6, feed = sine(440, 0.16)) => render("overdrive", make("overdrive", { speaker: "off", ...sel }), secs, feed, knobs);
+const H = (a, n) => tone(a, 440 * n, SR * 0.3, SR * 0.6) / tone(a, 440, SR * 0.3, SR * 0.6);
+
+test("overdrive: six different styles near one level, drive and input", () => {
+  const ref = 0.16 * Math.SQRT1_2, prints = [];
+  for (const style of OD_STYLES) {
+    for (const drive of [0, 0.3, 0.6, 1]) {
+      const d = db(rms(od({ style }, { drive }).L, SR * 0.3) / ref);
+      assert.ok(Math.abs(d) < 5, `${style} drive ${drive}: ${d.toFixed(1)}dB`);
+    }
+    prints.push([2, 3, 4, 5].map((n) => H(od({ style }, { drive: 0.5 }).L, n)));
+    assert.ok(H(od({ style: "smooth" }, { drive: 0.8 }).L, 3) > 2 * H(od({ style: "smooth" }, { drive: 0.2 }).L, 3), "drive");
   }
-  // below the clip, feedback is what makes a gentle boost bite
-  assert.ok(dirt(run({ boost: 0.15, feedback: 1 })) > 2 * dirt(run({ boost: 0.15 })), "feedback distorts more");
-  assert.ok(tone(run({ boost: 0.6, tone: 0.1 }), 2200 + 220 * 1, SR / 2, SR) < 0.2 * tone(run({ boost: 0.6 }), 2420, SR / 2, SR), "tone darkens");
-  const o = db(rms(run({ output: 1 }), SR / 2) / rms(run({ output: 0.5 }), SR / 2));
-  assert.ok(Math.abs(o - 12) < 0.2, `output ${o}`);
+  for (let i = 0; i < OD_STYLES.length; i++) for (let j = 0; j < i; j++) {
+    const far = Math.max(...prints[i].map((v, k) => Math.abs(v - prints[j][k])));
+    assert.ok(far > 0.03, `${OD_STYLES[i]} is not ${OD_STYLES[j]}: ${far}`);
+  }
+  assert.ok(H(od({ style: "smooth" }, { drive: 0.5, input: 0 }).L, 3) < 0.5 * H(od({ style: "smooth" }, { drive: 0.5 }).L, 3), "input down cleans up");
 });
 
-test("distortion: spatial splits a mono track without leaning, zero keeps it mono", () => {
-  const run = (spatial) => render("distortion", make("distortion"), 1, sine(220, 0.25), { spatial });
-  const m = run(0), w = run(1);
-  assert.deepEqual(m.L, m.R);
-  const diff = w.L.map((v, i) => v - w.R[i]);
-  assert.ok(rms(diff, SR / 2) > 0.1 * rms(w.L, SR / 2), "sides differ");
-  assert.ok(Math.abs(db(rms(w.L, SR / 2) / rms(w.R, SR / 2))) < 2, "level stays centred");
+test("overdrive: bass, mid, hi, output and the speaker", () => {
+  const lvl = (hz, k, sel) => db(rms(od({ style: "smooth", ...sel }, { drive: 0, ...k }, 0.6, sine(hz, 0.02)).L, SR * 0.3));
+  for (const [k, hz, other] of [["bass", 50, 3000], ["mid", 750, 60], ["hi", 9000, 200]]) {
+    const up = lvl(hz, { [k]: 0.9 }) - lvl(hz, {}), down = lvl(hz, { [k]: 0.1 }) - lvl(hz, {});
+    assert.ok(Math.abs(up - 12) < 1.5 && Math.abs(down + 12) < 1.5, `${k} ${up} ${down}`);
+    assert.ok(Math.abs(lvl(other, { [k]: 0.9 }) - lvl(other, {})) < 2, `${k} leaves ${other} alone`);
+  }
+  assert.ok(Math.abs(lvl(440, { output: 0.25 }) - lvl(440, {}) + 8) < 0.2, "output");
+  const cab = (hz) => lvl(hz, {}, { speaker: "on" }) - lvl(hz, {});
+  assert.ok(cab(10000) < -18 && cab(30) < -8 && Math.abs(cab(440)) < 2, `${cab(10000)} ${cab(30)} ${cab(440)}`);
 });
 
-test("distortion: no latency to comb the dry, no aliasing to speak of, and it always dies", () => {
-  // a quiet click, clean: its peak is within three samples of where it went in
-  const { L } = render("distortion", make("distortion"), 0.1, (i) => (i === 1000 ? 0.05 : 0), { boost: 0, feedback: 0, tone: 1 });
+test("overdrive: no latency to comb the dry, little aliasing, dies, and swaps style without a click", () => {
+  const { L } = od({ style: "bite" }, { drive: 0 }, 0.1, (i) => (i === 1000 ? 0.05 : 0));
   let top = 0; for (let i = 0; i < L.length; i++) if (Math.abs(L[i]) > Math.abs(L[top])) top = i;
   assert.ok(top >= 1000 && top <= 1003, `peak at ${top}`);
-  // 5kHz clipped hard: 9 * 5000 folds to 3000 at 48k
-  const a = render("distortion", make("distortion"), 1, sine(5000, 0.25), { boost: 0.6, feedback: 0, tone: 1 }).L;
-  const alias = db(tone(a, 3000, SR / 2, SR) / tone(a, 5000, SR / 2, SR));
+  // 5kHz clipped flat: its ninth harmonic folds to 3000 at 48k
+  const a = od({ style: "bite" }, { drive: 0.6 }, 0.6, sine(5000, 0.16)).L;
+  const alias = db(tone(a, 3000, SR * 0.3, SR * 0.6) / tone(a, 5000, SR * 0.3, SR * 0.6));
   assert.ok(alias < -40, `alias ${alias.toFixed(1)}dB`);
-  const t = render("distortion", make("distortion"), 3, (i) => (i < SR / 2 ? sine(110, 0.5)(i) : 0), { boost: 1, feedback: 1, spatial: 1 });
-  assert.ok(bounded(t.L, t.R));
-  assert.equal(rms(t.L, 2 * SR), 0, "silent after the note");
+  for (const style of OD_STYLES) {
+    const t = od({ style, speaker: "on" }, { drive: 1, bass: 1, mid: 1, hi: 1, input: 1 }, 2, (i) => (i < SR / 2 ? sine(110, 0.9)(i) : 0));
+    assert.ok(bounded(t.L, t.R), style);
+    assert.equal(rms(t.L, 1.5 * SR), 0, `${style} silent after the note`);
+  }
+  const jump = (x) => { let m = 0; for (let i = SR * 0.2 | 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i] - x[i - 1])); return m; };
+  const still = Math.max(...["smooth", "crunch"].map((style) => jump(od({ style }, { drive: 0.3 }).L)));
+  let sent = false;
+  const moved = render("overdrive", make("overdrive", { style: "smooth", speaker: "off" }), 0.6, sine(440, 0.16), { drive: 0.3 }, {
+    at: (now, p) => { if (!sent && now > 0.3) { sent = true; send(p, { type: "set", set: { style: "crunch", speaker: "on" } }); } },
+  }).L;
+  assert.ok(jump(moved) < still * 1.6, `swap ${jump(moved)} against ${still}`);
 });

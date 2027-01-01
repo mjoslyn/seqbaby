@@ -55,7 +55,7 @@ voice → filterNode → eqNode → compressor → fxRack → masterGain → mas
 - `compressor` — `TrackCompressor`: native `DynamicsCompressorNode` (self) or
   an analyser-driven envelope follower ducking a pre-output gain (sidechain
   from any track's `voice.getOutputNode()`).
-- `fxRack` — `FXRack`, serial chain in this order: **gain → vinyl → cassette → fuzz → distortion →
+- `fxRack` — `FXRack`, serial chain in this order: **gain → vinyl → cassette → fuzz → overdrive →
   ring mod → wave shaper → crush → auto-wah → chorus → phaser → flanger →
   pitch shift → harmonizer → talk box → vocoder → repeat → tape stop → fuzz gun → resonator → rotary → prism → nam → ott → granulator → pan → delay → tape echo → shimmer → reverb → pump**. `defaultFxConfig()` keys match. That is
   the order of a song with no `fxConfig.order`; see the fx chain section below
@@ -492,7 +492,7 @@ entry and a processor rather than fifteen files of wiring:
 
 | stage | what it does | clock / notes |
 |---|---|---|
-| `distortion` | a biased clip with feedback, a tone, and the two sides clipped apart | |
+| `overdrive` | six amp styles, bass / mid / hi, a speaker simulation | |
 | `tapestop` | the track slows to a halt and spins back up, every N bars landing on the bar line, or on the `brake` knob | clock |
 | `pump` | the level shaped on the beat: duck, gate, saw, ramp, trance | clock |
 | `resonator` | up to eight tuned comb strings the track strikes, on its notes or fixed, stacked by a chord select | notes |
@@ -531,16 +531,18 @@ entry and a processor rather than fifteen files of wiring:
   from when the node was made is off by however long the context had been
   running. The fuzz gun had that bug and looked right only because it
   free-runs at 120 when no clock syncs it.
-- **The distortion is after Cubase's stock Distortion**: its controls (boost,
-  feedback, tone, spatial, output), our own circuit, nothing measured from it.
-  A biased tanh at 4x, brought down through a 4-pole IIR and not a
-  linear-phase FIR: the rack's dry path runs beside the node, and an FIR's
-  dozen samples of delay would comb a half-wet mix in the mids. The feedback
-  is taken round the clip after the boost with a loop gain of 0.92 at most, and
-  the clip's slope is never past 1, so it always dies. Each side is made up to
-  its own drive and bias, so `spatial` widens without leaning, and `boost`
-  gets dirtier more than louder: the makeup holds a 0.16 peak (`REF`), so a
-  quieter track still comes up, as it would into any clip.
+- **The overdrive is after the Steinberg / Spectral Design Overdrive** of
+  Cubase's VST and SX days: Factory Styles, Speaker Simulation, Bass / Mid /
+  Hi, Drive, Input, Output, read off a screenshot of its panel. Its manual says
+  the six styles are different algorithms emulating a guitar amp; only the name
+  "magic OD" is known, the other five names and every circuit and figure here
+  are ours. A style is a bass cut and a peak in front of the curve, the
+  curve, a lowpass after. It runs at 4x, brought down through a 4-pole IIR and
+  not a linear-phase FIR: the rack's dry path runs beside the node, and an
+  FIR's dozen samples of delay would comb a half-wet mix in the mids. The
+  makeup is worked out from what the curve does to a sine of `REF` (0.16), so
+  drive gets dirtier more than louder. Every curve is 0 at 0, and a change of
+  `style` ducks for a few ms around the swap.
 - **The harmonizer's window is an even number of the note's periods**
   (`onChord`): a two-tap shifter whose half window is an odd number of
   half-periods cancels the shifted note outright.
@@ -597,7 +599,7 @@ entry and a processor rather than fifteen files of wiring:
   uniform vector only ever visits two lines, and DC went round and locked up.
 - Reasoned, not measured against any unit. `test/workletStages.test.js`
   renders each processor in Node: silence, bounds at every knob up, and what
-  each one claims (the distortion's harmonics, level, width, latency and tail, the stop's pitch and silence on the bar line and the
+  each one claims (the overdrive's styles, tone, speaker, level, latency, aliasing and tail, the stop's pitch and silence on the bar line and the
   brake, the duck and the gate, the strings' pitch, a fixed fifth and a
   scale third, OTT up / down / flat, the rotor's tremolo, the shimmer's climb
   and death, the vowels and the step sequence, the flanger's notches, sweep,

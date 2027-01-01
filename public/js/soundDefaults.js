@@ -65,7 +65,7 @@ export function defaultFxConfig() {
     nam:        { wet: 0, input: 0.5, output: 0.5, gate: 0, bass: 0.5, mid: 0.5, treble: 0.5, norm: "on", cab: "off", mic: 0.5, cabmix: 1, model: null, ir: null },
     delay:      { time: 0.375, fbk: 0.35, wet: 0, sync: false, div: 0.5 },
     reverb:     { decay: 2, wet: 0 },
-    // The worklet stages (fxStageSpecs.js): distortion, tape stop, pump, resonator,
+    // The worklet stages (fxStageSpecs.js): overdrive, tape stop, pump, resonator,
     // harmonizer, ott, flanger, granulator, rotary, tape echo, shimmer, talk box. Off, every knob at rest.
     ...workletStageDefaults(),
   };
