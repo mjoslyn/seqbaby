@@ -14,6 +14,22 @@ declare global {
   /** Where a set's replay is (public/js/setRecorder.js). */
   type SetReplayState = { playing: boolean; step: number; steps: number; seconds: number; total: number; ended: boolean };
 
+  /** One of the compose panel's buttons as the FM-1 offers it. Texts are 14 letters at most, `said` 20. */
+  type Fm1ComposeAction = { id: string; text: string; said?: string; run: () => void };
+  type Fm1ComposeState = {
+    phase: "idle" | "busy" | "review";
+    /** Why nothing can be built right now, 20 letters at most, or "". */
+    why: string;
+    startedAt: number;
+    /** The last turn ended in an error. */
+    failed: boolean;
+    /** What keeping did about saving, as the panel says it. */
+    note: string;
+    /** The open song has changes not saved, and a build waits on what to do with them. */
+    ask: Fm1ComposeAction[] | null;
+    actions: Fm1ComposeAction[];
+  };
+
   interface Window {
     seqbaby?: {
       version: number;
@@ -35,6 +51,18 @@ declare global {
         forkPoint: () => { start: unknown; step: number; rest?: unknown };
         /** Open the studio on a fork point, armed to record. */
         openFork: (point: { start: unknown; step: number; rest?: unknown }, opts?: { setId?: string | null }) => Promise<void>;
+      };
+      /** The FM-1 controller (public/js/fm1.js); only what the shell calls is typed. */
+      fm1?: {
+        /** The compose panel's genres and its buttons, for the FM-1's GENRE SONG menu. null takes them away. */
+        composer?: (
+          c: {
+            families: Array<{ id: string; name: string }>;
+            genres: Array<{ id: string; name: string; family: string }>;
+            state: () => Fm1ComposeState | null;
+            build: (id: string) => void;
+          } | null,
+        ) => void;
       };
       serializeSet: () => unknown;
       /** Start / stop the transport (idempotent, unlike the play button). */

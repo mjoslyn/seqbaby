@@ -22,7 +22,7 @@ one.** Turning any knob shows its full name and value large.
 | --- | --- |
 | HOME | every page of knobs (OCT- / OCT+ for more than sixteen). Turn a knob while holding it: back to its default |
 | FX | a menu of effects: the ones on the track, to edit, then the others with a `+`, to add. A white key picks one, or turn any knob and let go of FX on it (back past the first: none). OCT- / OCT+ for more |
-| SAVE | save, save and start a new song, or start a new song without saving, picked as in the FX menu. Over changes that are not saved, the last has to be picked twice. Undo brings the old song back until the studio is reloaded |
+| SAVE | save, save and start a new song, or start a new song without saving, picked as in the FX menu. Then GENRE SONG, the compose panel's genres (see below). Over changes that are not saved, the last has to be picked twice. Undo brings the old song back until the studio is reloaded |
 | EDIT | the generators, then tools for the pattern the track is on: x2, x4 (longer, repeating what is there), up or down an octave or a semitone, a step later or earlier. Picked as in the FX menu; the tools keep the menu up, so press a key again to do it again |
 | ENV, ARP, LFO | the filter and eq pages; ARP, CHORD, SONG CHORDS, SCALE; the track's running lfos |
 | GLO | a mixer: KNOB 1 level, KNOB 2 pan, KNOB 3 and 4 the first two sends, PRESETS the track. Black keys mute their track |
@@ -61,6 +61,14 @@ one.** Turning any knob shows its full name and value large.
 A knob's name starts with `~` while an lfo is on it and `*` while an
 automation lane is. With REC on and the transport playing, turning a knob
 records its lane.
+
+SAVE held, then GENRE SONG, has the studio's compose panel write a song: a
+white key (or SELECT) picks a family, a white key (or any other knob) a genre,
+and the same key again builds it. OCT- and OCT+ page a long family, a black key
+picks one at random, any page button leaves. It takes a few minutes and a
+compose turn of the account's, with the keys free meanwhile and the time on the
+bottom line. When it says READY, hold SAVE to audition it, keep it or discard
+it: until it is kept, the song is the one that was there.
 
 The screen shows the track in its colour, its engine, pattern and tempo, then
 MASTER and the seven encoders under the names printed on them, each with what

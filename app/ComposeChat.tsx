@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getOpenSong, setOpenSong, subscribeOpenSong } from "@/app/songs/openSong";
 import { addComposedTags, setComposedTitle, suggestNewSongName } from "@/app/songs/suggestName";
-import { genreById } from "@/app/songs/genres";
+import { GENRES, GENRE_FAMILIES, genreAsk, genreById } from "@/app/songs/genres";
 import { normalizeTags } from "@/lib/songTags.js";
 import GroovePicker from "@/app/GroovePicker";
 import { addSongTags, loadSongChat, saveSong, saveSongChat } from "@/app/songs/actions";
@@ -1135,6 +1135,49 @@ export default function ComposeChat({
     },
     [send],
   );
+
+  // The FM-1's GENRE SONG menu (public/js/fm1.js) is this panel's genre tab and
+  // review bar on a controller's screen: the same calls, the same order, the
+  // same questions first. It reads the last render's.
+  const fm1Ref = useRef<{ state: Fm1ComposeState; build: (id: string) => void } | null>(null);
+  useEffect(() => {
+    const saved = signedIn && !!songId && !isTemplate && !review?.deck;
+    const actions: Fm1ComposeAction[] = !review ? [] : [
+      { id: "audition", text: review.fresh ? "LOAD TO A DECK" : review.before ? "STOP AUDITION" : "AUDITION", said: review.fresh ? "on a new deck" : review.before ? "your song again" : "playing the new one", run: () => void (review.before ? stopAudition() : audition()) },
+      ...(!review.fresh && review.newSong && saved ? [{ id: "keepnew", text: "KEEP: NEW SONG", run: () => void keepChanges("new") }] : []),
+      ...(!review.fresh ? [{ id: "keep", text: saved && review.newSong ? "KEEP: VERSION" : "KEEP", run: () => void keepChanges("version") }] : []),
+      { id: "discard", text: "DISCARD", said: "discarded", run: discardChanges },
+    ];
+    fm1Ref.current = {
+      state: {
+        phase: sending ? "busy" : review ? "review" : "idle",
+        why: !canCompose ? "SIGN IN TO COMPOSE" : composeOff ? "COMPOSE IS RESTING" : planOut ? "NO TURNS LEFT" : freeBlocked ? "CHECK IN THE STUDIO" : "",
+        startedAt,
+        failed: messages[messages.length - 1]?.role === "error",
+        note: saveNote,
+        ask: pendingBuild ? [
+          { id: "save", text: savingFirst ? "SAVING" : "SAVE, BUILD", run: () => void resolveBuild("save") },
+          { id: "skip", text: "BUILD, NO SAVE", run: () => void resolveBuild("skip") },
+          { id: "cancel", text: "CANCEL", run: () => void resolveBuild("cancel") },
+        ] : null,
+        actions,
+      },
+      build: (id) => {
+        const g = genreById(id);
+        if (g && !sending) buildGroove(genreAsk(g), { genre: g.id, shown: `build a ${g.name} song` });
+      },
+    };
+  });
+  useEffect(() => {
+    if (!ready) return;
+    window.seqbaby?.fm1?.composer?.({
+      families: GENRE_FAMILIES,
+      genres: GENRES,
+      state: () => fm1Ref.current?.state ?? null,
+      build: (id) => fm1Ref.current?.build(id),
+    });
+    return () => window.seqbaby?.fm1?.composer?.(null);
+  }, [ready]);
 
   if (!ready) return null;
 

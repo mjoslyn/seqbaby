@@ -288,6 +288,16 @@ on Android and iOS Safari does not.
   while ALGORITHM picks on an ADD page. Names are spelled out (`SPELLED`,
   `CELL_NAMES`), and a turned knob is shown large with its name. **Text is 20
   characters at most** (`TEXT_MAX`): a longer footer is cut.
+- **GENRE SONG is the compose panel's genre tab** (SAVE held; `ctl.genre`,
+  `genreScreen`, `composeItems`). The shell hands the panel over
+  (`seqbaby.fm1.composer`, app/ComposeChat.tsx): its families and genres, a
+  `state()` and a `build(id)`. So a build is the same turn with the same
+  limits, the same question over unsaved changes (`ask`) and the same review,
+  whose buttons are in SAVE's menu while a song waits. Nothing is decided
+  here: a rule about compose goes in the panel. A genre takes a second press,
+  since a turn costs one of the account's, and NEW SONG and DISCARD do while
+  a song waits (`atRisk`). Texts fit the list's 14 letters; the full genre
+  name is the title line once picked (`test/genres.test.js` holds the widths).
 - **A colour is the button a thing belongs to** (`FAMILY`, `pageColour`): its
   page's line and values, its menu, the tag on the second line, SEL's legend.
   Give anything new its family's, not one that looks nice; red is recording and

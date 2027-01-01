@@ -73,3 +73,13 @@ test("every genre has a short line for the picker, and the request never carries
   }
   assert.equal(genreBlurb("nope"), "");
 });
+
+test("the FM-1's screen has room for every genre and family (public/js/fm1.js)", () => {
+  for (const g of GENRES) assert.ok(g.name.length <= 20, g.name);
+  for (const f of GENRE_FAMILIES) {
+    const all = GENRES.filter((g) => g.family === f.id).map((g) => g.name.slice(0, 14));
+    assert.equal(new Set(all).size, all.length, `${f.name}: two genres read the same cut to 14`);
+    assert.ok(`GENRE ${f.name.split(" & ")[0]} 1/2`.length <= 20, f.name);
+  }
+  assert.ok(GENRE_FAMILIES.length <= 16, "a white key each");
+});
