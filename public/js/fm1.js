@@ -2849,8 +2849,21 @@ function openEmulator() {
 const bluetoothScreen = () => /** @type {any} */ (window).seqbabyApp?.bluetoothMidi || null;
 async function openBluetooth() {
   let ok = false;
+  takeFm1();
   try { ok = (await bluetoothScreen()?.()) !== false; } catch {}
   if (!ok) setStatus("the Bluetooth MIDI screen could not open", true);
+}
+
+/** With the panel off and the Bluetooth list up: an FM-1 that connects switches it on. */
+async function takeFm1() {
+  if (ctl.on) return;                       // findPorts is listening already
+  try { ctl.access = ctl.access || await navigator.requestMIDIAccess({ sysex: true }); } catch { return; }
+  if (ctl.on) return;
+  const look = () => {
+    if (!ctl.on && [...ctl.access.inputs.values()].some(p => P.isFm1Port(p.name) && p.state !== "disconnected")) connectFm1();
+  };
+  ctl.access.onstatechange = look;          // connectFm1 and disconnectFm1 put their own in its place
+  look();
 }
 
 function findPorts() {
